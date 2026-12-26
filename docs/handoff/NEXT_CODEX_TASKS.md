@@ -2,6 +2,8 @@
 
 ## Expedition checkpoint
 
+For the next unarmed playtest, use the [supply routes and sanity budgets](../research/FIELD_ROUTES.md). Can a first-time player distinguish a side locker from Stores, reserve a ticket for the booth and recognize a real strike warning? See [entity cues](../research/BACKROOMS_ENTITIES.md) and [supply discovery](../research/BACKROOMS_SUPPLIES.md). These are research notes, not additional spawns or balance changes.
+
 Begin in [Level 0](../technical/THRESHOLD.md). Compare the grid, bridge and ladder lip against the linked PIE captures, especially during movement and when looking down. Play through each switchback both ways, test ladder return on each floor, and profile the large maze wings before adding more. Check that deployment restores Service Halls exposure. The other-level exits are not built; all live entries lead to Level 1.
 
 Read [current status](CURRENT_STATUS.md) first. Preserve the tested editor route, local saves and the older maps. Run `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal` with the editor closed. Perform a manual pacing pass via the [atlas](../design/SERVICE_HALLS_ATLAS.svg). Verify cue readability at the first split, hunt escape, both return arches, and storage after closing and reopening PIE. Log measured times separately from graph estimates.
