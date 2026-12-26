@@ -151,6 +151,11 @@ class Combat:
                 break
         if self.loan:
             return
+        feedback = self.s.field.shot(obj)
+        if feedback:
+            self.hit = .2
+            self.sound.play("hit")
+            self.s.notify(feedback)
         if obj in self.s.parts:
             self.hit = .2
             self.sound.play("hit")

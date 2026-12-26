@@ -28,7 +28,15 @@ TICKET = CURRENCY_ITEM_ID
 BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
+AMMO = "ammo_9mm_crude"
 ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
+# Emergency supplies are separate from the random cache in each optional wing.
+RESUPPLY = {
+    "Sump Gallery": {WATER: 1, AMMO: 2, SCRAP: 1},
+    "Condensate Court": {WATER: 1, AMMO: 3, BATTERY: 1},
+    "Relay Choir": {WATER: 2, AMMO: 4, BATTERY: 2},
+    "Lost Parcel Bay": {WATER: 2, AMMO: 5, BATTERY: 1, SCRAP: 2},
+}
 # Layer -> (seed sanity drain multiplier, guaranteed cache contents).
 OFFICE_LAYERS = {
     1: (1.5, {TICKET: 2, WATER: 1}),
@@ -66,6 +74,7 @@ class ExpeditionRun:
         self._sanity = self._new_sanity()
         self._office_opened = set(data.get("office_opened", []))
         self._opened: set[str] = set()
+        self._resupplied: set[str] = set()
         self._cache_rolls: dict[str, str] = {}
         self._looted: list[str] = []
         if not data:
@@ -100,8 +109,12 @@ class ExpeditionRun:
     def strike(self, bearing: float) -> str:
         if not self.active:
             return ""
-        result = self.injuries.strike(bearing,self.vest)
+        result = self.injuries.strike(bearing, self.vest)
         return self.die() + " " + result if self.injuries.fatal else result
+
+    def encounter_strike(self, kind: str, bearing: float) -> str:
+        """Apply the same warned contact and hard loss, naming the actual threat."""
+        return self.strike(bearing).replace("Stalker:", f"{kind}:", 1)
 
     @property
     def sanity(self) -> float:
@@ -185,7 +198,7 @@ class ExpeditionRun:
             f"{'T' if s.item_id == TICKET else 'S'} {s.contributed_quantity}/{s.required_quantity}"
             for s in progress
         )
-        return (f"Tickets {count(TICKET)}  Scrap {count(SCRAP)}  Water {count(WATER)}"
+        return (f"Tickets {count(TICKET)}  Scrap {count(SCRAP)}  Water {count(WATER)}  9mm {count(AMMO)}"
                 f" | Storage {stored} | Lamp {board}")
 
     def deploy(self) -> str:
@@ -209,6 +222,7 @@ class ExpeditionRun:
         self._inventory.carried = pack
         self._bought.clear()
         self._opened.clear()
+        self._resupplied.clear()
         self._cache_rolls.clear()
         self._looted.clear()
         self._sanity = self._new_sanity()
@@ -224,6 +238,24 @@ class ExpeditionRun:
             self._inventory.carried, self._sanity, self._office_opened = previous
             return False
         return True
+
+    def office_searched(self, cache_id: str) -> bool:
+        return isinstance(cache_id, str) and cache_id.strip() in self._office_opened
+
+    def searched(self, cache_id: str) -> bool:
+        return isinstance(cache_id, str) and cache_id.strip() in self._opened
+
+    def resupplied(self, zone: str) -> bool:
+        return isinstance(zone, str) and zone in self._resupplied
+
+    def resupply(self, zone: str) -> str:
+        if not self.active:
+            return "Deploy first."
+        if not isinstance(zone, str) or zone not in RESUPPLY:
+            return "Unknown resupply site."
+        if self.resupplied(zone):
+            return "Emergency supplies already collected."
+        return self._collect(zone, RESUPPLY[zone], resupply=True)
 
     def search_office(self, layer: int, cache_id: str) -> str:
         if self.active:
@@ -253,7 +285,7 @@ class ExpeditionRun:
             items = {self._cache_rolls[cache_id]: 1}
         return self._collect(cache_id, items)
 
-    def _collect(self, cache_id: str, items: dict[str, int]) -> str:
+    def _collect(self, cache_id: str, items: dict[str, int], *, resupply: bool = False) -> str:
         pack = deepcopy(self._inventory.carried)
         try:
             for item_id, count in items.items():
@@ -262,7 +294,8 @@ class ExpeditionRun:
             return "Backpack full."
         if self.active:
             self._inventory.carried = pack
-            self._opened.add(cache_id)
+            claims = self._resupplied if resupply else self._opened
+            claims.add(cache_id)
             self._looted.extend(items)
         elif not self._commit_office(pack, self._sanity, self._office_opened | {cache_id}):
             return "Could not save. Cache untouched."

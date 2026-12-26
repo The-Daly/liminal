@@ -22,6 +22,7 @@ GATE = "hub_arrival_gate"
 STABLE = "stable_extraction"
 BOOTH = "hidden_ticket_booth_exit"
 FLICKER = "flicker_corridor"
+SMILER_CELL = (85,36)
 EXIT_OFFSET = 5
 TRADER = "npc_roster_the_turnstile"
 
@@ -93,6 +94,10 @@ def floor():
     return cells
 
 
+def strip_outage(i,j):
+    return j == SMILER_CELL[1] and abs(i-SMILER_CELL[0]) <= 2
+
+
 def shell():
     cells = floor()
     for i, j in sorted(cells):
@@ -106,6 +111,8 @@ def shell():
         yield x,y,4.29, 2.6,.48,.19, "ink"
         for side in (-1, 1):
             tube = "amber" if pattern == 5 else "glow"
+            if strip_outage(i,j):
+                tube = "metal"
             yield x,y+.124*side,4.17, 2.4,.078,.06, "metal" if pattern == 7 and side < 0 else tube
             yield x+1.24*side,y,4.16, .08,.46,.082,"metal"
         yield x+2.9,y,4.16, .22,8,.22, "rust"

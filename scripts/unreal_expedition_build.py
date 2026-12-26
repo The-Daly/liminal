@@ -218,6 +218,51 @@ def service_prop(label,model,x,y,yaw):
     block.set_actor_hidden_in_game(True)
 
 
+def field_sites(scene, movable):
+    from field_sites import DENS, marker, ration_sites, tag_model
+    from hall_encounters import Encounter
+
+    torch = spawn(u.SpotLight, "LD_FieldTorch")
+    torch.tags = ["LD_FieldTorch"]
+    lens = torch.get_component_by_class(u.SpotLightComponent)
+    lens.set_mobility(u.ComponentMobility.MOVABLE)
+    lens.set_cast_shadows(False)
+    lens.set_editor_properties(dict(intensity=0., attenuation_radius=1750.,
+                                    inner_cone_angle=12., outer_cone_angle=26.))
+    for kind, den in DENS.items():
+        x,y = den.xy
+        model_actor(marker("Den",kind),kind,x,y,Encounter(kind).z,mobile=True)
+        z,w,d,h = den.core
+        proxy = movable(marker("Core",kind),x,y,z,w,d,h,"ink")
+        comp = proxy.get_component_by_class(u.StaticMeshComponent)
+        comp.set_visibility(False)
+        comp.set_cast_shadow(False)
+        proxy.set_actor_hidden_in_game(True)
+        if kind == "Weaver":
+            movable("LD_WebAnchor",x,y,4.035,2.9,2.9,.27,"metal")
+        # Cool rim behind each den, but keep the Smiler recess nearly black.
+        light(*den.along(-2.6), color=(.52,.78,.98), intensity=9 if kind=="Smiler" else 1750)
+        if kind in ("Hound","Mimic"):
+            light(*den.along(2.2), color=(1.,.88,.64), intensity=450)
+
+    for site in ration_sites():
+        x,y = site.x,site.y
+        model_actor(marker("Stand",site.key),"RationStand",x,y,0,90)
+        proxy = movable(marker("Desk",site.key),x,y,.36,1.31,.88,.72,"ink",True)
+        proxy.get_component_by_class(u.StaticMeshComponent).set_visibility(False)
+        proxy.set_actor_hidden_in_game(True)
+        model_actor(marker("Ration",site.key),"RationCase",x,y,.72,90)
+        sign("9MM    /    WATER",x,y+.42,.59,90,5)
+        light(x,y+1,color=(1.,.85,.57),intensity=950)
+    for p in scene.stations():
+        if p.action == "loot":
+            depth,z = (.31,1.63) if scene.cabinet(p.key) else (.425,.48)
+            model_actor(marker("Tag",p.key),tag_model(p.key),p.x,p.y+depth,z,90)
+        elif p.key == scene.TRADER:
+            model_actor("LD_TradePlate","TagTrade",p.x,p.y-.76,2.37,180)
+            sign("LIVE 9MM    /    RESERVE A BOOTH TICKET",p.x,p.y,2.63,180,11)
+
+
 def build():
     from collections import defaultdict
     import expedition_scene as scene
@@ -367,7 +412,7 @@ def build():
     light(fx,fy,"LD_Flicker",(.9,1,.94),5800)
     for i,j in sorted(scene.floor()):
         if (i+j)%3 == 0 or (-10 <= j <= -7 and -1 <= i <= 1):
-            if (i,j) == (3,4):
+            if (i,j) == (3,4) or scene.strip_outage(i,j):
                 continue
             light(i*scene.CELL,j*scene.CELL)
     for zone,(x,y) in scene.ZONES.items():
@@ -433,6 +478,7 @@ def build():
             lamp.set_actor_location(u.Vector(x*100,y*100,(h-layer*threshold.DEPTH)*100),False,True)
             lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
                 dict(attenuation_radius=430,source_radius=34,max_draw_distance=2600,specular_scale=0.))
+    field_sites(scene, movable)
     sign("00    /    THRESHOLD",0,-83.84,2.64,90,23)
     spawn(u.PlayerStart,"Threshold",*scene.START,scene.EYE,90)
     u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(

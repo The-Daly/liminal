@@ -12,6 +12,8 @@ from expedition_guide import Guide
 from expedition_panel import Terminal
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
+from field_sites import DENS, ration_sites
+from ld_field import Field
 from ld_expedition_hud import FieldHUD
 from ld_expedition_combat import Combat
 from ld_operator_view import OperatorView
@@ -25,7 +27,7 @@ def key(name):
 
 KEYS = {name: key(name) for name in (
     "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L",
-    "LeftMouseButton", "RightMouseButton", "V", "O")}
+    "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -37,9 +39,9 @@ class Session:
     def __init__(self, world, pc, pawn):
         self.world, self.pc, self.pawn = world, pc, pawn
         self.run = ExpeditionRun(save_path)
-        self.guide = Guide()
+        self.guide = Guide({kind: den.cell for kind, den in DENS.items()})
         self.target = scene.GATE
-        self.places = tuple(scene.stations())
+        self.places = (*scene.stations(), *ration_sites())
         self.held = set()
         self.terminal = None
         self.time = self.refresh = self.return_at = 0.0
@@ -64,6 +66,7 @@ class Session:
         self.pool_cell = None
         self.ramp = None
         self.offices = {i:tuple(stack.fixtures(i)) for i in (1,2,3)}
+        self.field = Field(self)
         self.transit = None
         self.notify("WASD   Move       R   Find field station       O   Operator")
 
@@ -97,12 +100,13 @@ class Session:
                 self.door(True)
                 self.hunter = Stalker()
                 self.combat.reset()
+                self.field.reset()
                 self.target = scene.GATE
             return result
         if action == "practice":
             return self.combat.borrow()
-        if action == "loot":
-            result = self.run.loot(place.key)
+        if action in ("loot", "resupply"):
+            result = self.field.search(place)
             if place.key == "arrival" and self.target == scene.GATE:
                 self.target = scene.STABLE
             return result
@@ -156,6 +160,7 @@ class Session:
     def threat(self, dt, x, y):
         fx,fy = scene.ZONES[scene.FLICKER]
         if abs(x-fx) > 60 or abs(y-fy) > 60:
+            self.hunter.warning = ""
             return
         stalker = self.hunter
         if stalker.tick(dt,x-fx,y-fy,self.run.sanity):
@@ -179,9 +184,11 @@ class Session:
                          if self.guided else self.message if self.time<self.until else "")
             return
         if self.run.active:
-            title = f"01   SERVICE HALLS    /    SANITY {self.run.sanity:.1f}    [Q] Water"
+            lamp = "ON" if self.field.light_on else "OFF"
+            title = f"01   /   SANITY {self.run.sanity:.1f}   [Q] Water   [G] Light {lamp}   [H] Scan   [B] Supplies"
             route = self.guide.hint(x,y,self.pc.get_control_rotation().yaw,self.target)
-            guide = f"{scene.LABELS[self.target]}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
+            label = scene.LABELS.get(self.target, "TRACE / " + self.target.upper())
+            guide = f"{label}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
             if self.combat.loan:
                 guide = f"Armor dummy   /   {self.combat.dummy.label}   /   [V] Reset + cycle kit"
             elif self.target == "range":
@@ -189,7 +196,7 @@ class Session:
                     guide = "Training   /   Borrow at blue counter [E]   /   [L] Load   /   Left click to fire"
             if self.target in (scene.BOOTH, scene.STABLE) and route == "On site":
                 guide = "Find the lit return arch [E] in the northeast corner."
-            alert = self.hunter.warning
+            alert = self.field.warning or self.hunter.warning
         else:
             title = "M.E.G.   /   FIELD STATION     01    [O] Operator"
             guide = "Storage in side room   /   Signal Lamp board by gate   /   Deploy under amber lights"
@@ -199,6 +206,9 @@ class Session:
         self.hud.set(self.hud.guide, guide)
         self.hud.set(self.hud.health, self.run.injuries.summary(self.run.vest) if self.run.active else "")
         prompt = "[E] " + place.prompt if place else ""
+        if place and ((place.action == "loot" and self.run.searched(place.key))
+                      or (place.action == "resupply" and self.run.resupplied(place.key))):
+            prompt = "Already searched"
         mode = self.terminal_mode(place)
         if mode == "trade":
             prompt = "[E] Talk    /    [I] Trade"
@@ -261,9 +271,12 @@ class Session:
         hint = "Find amber stripes to climb"
         if math.dist((a,b),(x,y))<2.1:
             hint = "[E] Search case" if action=="case" else "[E] Deploy to 01 / Service Halls"
+            if action == "case" and self.run.office_searched(key):
+                hint = "Already searched"
             if "E" in pressed:
                 if action=="case":
                     self.notify(self.run.search_office(self.layer,key))
+                    self.field.office(key)
                 else:
                     msg = self.interact(self.nearby(0,scene.DOOR_Y-1.6))
                     if self.run.active:
@@ -391,13 +404,20 @@ class Session:
                 self.target = scene.STABLE
             if not panel and "T" in pressed:
                 self.target = "range"
+            if not panel and pressed.intersection(("H", "B")):
+                targets = tuple(DENS if "H" in pressed else scene.WINGS)
+                index = targets.index(self.target) + 1 if self.target in targets else 0
+                self.target = targets[index % len(targets)]
             result = self.run.tick(dt)
             if result:
                 self.notify(result)
         self.combat.tick(dt,x,y,pressed,panel)
         if self.run.active:
             self.threat(dt,x,y)
+        if self.run.active:
+            self.field.tick(dt, x, y, () if panel else pressed)
         if active and not self.run.active:
+            self.field.reset()
             self.combat.display(False)
             self.terminal = None
             self.hud.show_terminal(None)

@@ -14,6 +14,8 @@ Play uses the checked-in assets under `Content/Expedition`. No Blender or downlo
 | SM_LD_Calibration, SM_LD_CalibrationHard, SM_LD_CalibrationSoft | model_range_form.py | Range mannequin with switchable layers. V resets its health and cycles protection. The shared resolver tests authored coverage shapes, not mesh triangles. |
 | SM_LD_ServiceLadder, SM_LD_LoftLadder | model_ladders.py | 5.00 m service ladders at the gallery shafts and a 3.26 m loft ladder at the Clippers Route Wall. Each has a separate collision proxy. |
 | SM_LD_Flicker | model_stalker.py | One moving silhouette over the 14 hidden attack-trace shapes. The threat model still controls its movement. |
+| SM_LD_Hound, Clump, Duller, Smiler, Weaver, Mimic | model_hall_prowlers.py, model_hall_shadows.py, model_hall_lures.py | Movable meshes and separate trace-only cores in optional Service Halls aisles. |
+| SM_LD_RationStand, RationCase, TagWater, TagSecurity, TagTrade, TagGeneral | model_supply_signs.py | Four stocked trolleys, 20 removable tags and the Turnstile plate. |
 
 [Weapon presentation and terms](../design/WEAPON_PRESENTATION.md). The local UVs on moving gear sample the existing CC0 [surface library](../research/LEVEL1_ART_AUDIO.md). Slot names are an import contract. The builder fails if an assigned slot or model is missing.
 
@@ -52,6 +54,16 @@ The FBX flag is process-local: both imports use the FBX factory rather than Inte
 - `-PropsOnly` imports the ladders **and** the service props and calibration meshes. Have all those FBXs available in `Saved/Models`.
 
 Check for `LD: FIELD ASSETS READY` in `Saved/Logs/ld_cast.log` and, if the static import ran, `LD: MODELS READY` in `Saved/Logs/ld_models.log`. Check for Python errors. Then [rebuild the generated expedition map](../testing/V0_1_SMOKE_TEST.md#rebuild-only-after-editing-geometry) if placement, pivots, role mappings or material slots changed. Never track Saved, Blender dependencies or the intermediate FBX files.
+
+## Optional field assets
+
+With existing field materials, run each of the four new modeling scripts above using the same Blender Python environment. Import before rebuilding the map. In PowerShell with UE closed:
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\LiminalDominion.uproject" "-ExecutePythonScript=$PWD\scripts\unreal_field_assets.py" -unattended -nop4 -nosplash -RenderOffscreen -noraytracing -nosound -NoFocus -log=ld_field.log
+```
+
+Require `LD: FIELD ASSETS READY` in the import log and no Python errors. For the seven review angles after rebuilding, substitute `unreal_threshold_capture.py` and add `-LDFieldViews`. Screenshots go to a fresh `Saved/LightingReview-*` directory. Do not commit the intermediate FBXs.
 
 ## Verification
 

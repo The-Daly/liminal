@@ -24,12 +24,14 @@ _ARRIVAL = 0.75 * CELL
 class Guide:
     """Reuse one guide per tester so routes and steering remain stable across ticks."""
 
-    def __init__(self):
+    def __init__(self, markers=None):
         self._floor, self._zones = build_plan()
         self._zones.update(WINGS)
         self._tour = [name for name in _TOUR if name in self._zones]
         self._tour.extend(name for name in self._zones if name not in _TOUR)
         self._zones["range"] = (RANGE[0] - 2, RANGE[1])
+        if markers:
+            self._zones.update(markers)
         self._routes = {}
         self._last = None
         self._approach = None

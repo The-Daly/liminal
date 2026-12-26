@@ -46,7 +46,23 @@ def capture():
     shots = root / "Screenshots" / "WindowsEditor"
     review = Path(mkdtemp(prefix="LightingReview-",dir=root))
     fault_test = "-LDLampTest" in u.SystemLibrary.get_command_line()
-    for name,layer,x,y,yaw,pitch in (VIEWS[-1:] if fault_test else VIEWS):
+    views = VIEWS[-1:] if fault_test else VIEWS
+    if "-LDFieldViews" in u.SystemLibrary.get_command_line():
+        from field_sites import DENS, ration_sites
+        session.interact(next(p for p in session.places if p.action == "deploy"))
+        assert session.run.active
+        views = []
+        for name, den in DENS.items():
+            distance = 5.6 if name in ("Clump", "Duller") else 3.2
+            pitch = {"Weaver": 23, "Hound": -17, "Smiler": -1}.get(name, -8)
+            views.append((name, 0, *den.along(distance), -90 if den.axis[1] else 180, pitch))
+        case = next(ration_sites())
+        views.append(("Ration", 0, case.x-.56, case.y+1.56, -70, -17))
+    for name,layer,x,y,yaw,pitch in views:
+        if name in live.DENS:
+            session.target = name
+        elif name == "Ration":
+            session.target = case.key
         session.level(layer)
         session.ramp = None
         session.place_depth(x,y,layer)
@@ -63,7 +79,8 @@ def capture():
         frame = 0
         start = session.time
         while True:
-            u.SystemLibrary.execute_console_command(session.world,"Shot",session.pc)
+            command = "Shot ShowUI" if "-LDWithHUD" in u.SystemLibrary.get_command_line() else "Shot"
+            u.SystemLibrary.execute_console_command(session.world,command,session.pc)
             for _ in range(120):
                 yield
                 added = set(shots.glob("ScreenShot*.png")) - previous

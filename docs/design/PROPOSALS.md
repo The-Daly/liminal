@@ -1,5 +1,13 @@
 # Design Proposals
 
+## Optional Service Halls encounters and marked supplies
+
+Requested after the entity and field-route research. Keep the one-Stalker
+V0.1 objective, safe station, hard loss, and free exit intact. Put original
+encounters in optional Level 1 offshoots only. Test their tells and escapes
+without requiring ammo, and distinguish real resupply from training and
+ambient props. No new mandatory gate or change to the locked core rules.
+
 Codex should add new mechanics here before implementation.
 
 ## Distant faction homes (pending)

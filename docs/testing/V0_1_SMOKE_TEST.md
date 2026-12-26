@@ -30,6 +30,8 @@ Check all three sloped corridors in both directions using the [Level 0 guide](..
 
 ### New wings and field terminals
 
+See the [illustrated field guide](../design/HALLS_FIELD_GUIDE.md). Press B for supply wings and H for optional entity traces. Check the warning and unarmed escape for each; G toggles the light. At a teal stand try E twice, then search the original cache separately. The 9mm total includes loaded rounds. Bank the remaining rounds, redeploy and confirm the case returns.
+
 Use N to select each optional wing. Follow the HUD to a center, search the yellow cache once, then follow the second arm back out. Mint wall strips indicate a direction toward Stable. Amber signs mark detours. Arrows are relative to a player **facing the plate**. No sign gives away the booth.
 
 | Wing | Recognition | Walk from Receiving | Via wing to Stable |
@@ -61,6 +63,8 @@ Append `-Rendered` to exercise offscreen 3D rendering. The default test uses nul
 The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
 
 The regression checks a real pawn sweep to every named destination and all 282 cells of the added gallery. It also walks from Receiving to the loan counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected for each resident kit, the Stalker, point firing, ADS and Condensate Court. See [asset rebuild notes](../technical/EXPEDITION_MODELS.md). No packaged build, listening test or human pacing pass is implied.
+
+The field drill checks six unarmed escapes, six visibility traces and pistol interruptions, flashlight response, all four emergency bundles, claim reset and banked ammunition after restart. It provides a pistol only on the disposable profile if needed, not free field ammunition. The stand-alone script switch `-LDFieldOnly` skips the earlier route and emits its own `LD: FIELD DRILL PASSED`, not a full pass.
 
 ### Rebuild only after editing geometry
 

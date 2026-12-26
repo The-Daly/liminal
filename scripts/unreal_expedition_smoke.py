@@ -624,7 +624,163 @@ def first_session():
     return contents(s.run)
 
 
+def unarmed_drill(s):
+    from field_sites import DENS
+
+    for kind, den in DENS.items():
+        x, y = den.xy
+        creature = s.field.encounters[kind]
+        place(x, y - 1.25 if kind == "Clump" else y + .85)
+        s.pc.set_control_rotation(u.Rotator(yaw=90))
+        if kind == "Smiler":
+            yield from tap("G")
+        if kind == "Clump":
+            command("Input.+key W 1")
+        until = s.time + .8
+        while creature.phase != "windup" and s.time < until:
+            yield
+        if kind == "Clump":
+            command("Input.-key W")
+            s.move.stop_movement_immediately()
+        check(creature.phase == "windup" and s.field.warning, "warned contact " + kind)
+        if kind == "Hound":
+            s.pc.set_control_rotation(u.Rotator(yaw=-90))
+        elif kind == "Duller":
+            place(x-2, y)
+        elif kind == "Smiler":
+            yield from tap("G")
+        elif kind in ("Weaver", "Mimic"):
+            place(*den.along(3.4))
+        until = s.time + 1.8
+        while s.time < until:
+            yield
+        check(creature.phase not in ("windup","cooldown") and s.run.injuries.health.hp["thorax"] == 100,
+              "unarmed escape " + kind)
+    place(0,0)
+    yield
+
+
+def field_drill(s):
+    from field_sites import DENS, marker, ration_sites, tag_model
+    from expedition_run import AMMO, RESUPPLY
+
+    field = s.field
+    stored = contents(s.run)
+    yield from unarmed_drill(s)
+    count = lambda: s.run._inventory.carried.quantity(AMMO)
+    tags = [p for p in s.places if p.action == "loot"]
+    for p in tags:
+        check_model(s.actors[marker("Tag",p.key)], tag_model(p.key))
+    check_model(s.actors["LD_TradePlate"], "TagTrade")
+    check(len(tags) == 20, "20 standard cache tags and trade plate")
+    sites = {p.key:p for p in ration_sites()}
+    for zone in scene.WINGS:
+        yield from tap("B")
+        p = sites[zone]
+        check(s.target == zone and "m" in s.guide.hint(0,0,0,zone), "route to " + zone)
+        case = s.actors[marker("Ration",zone)]
+        check_model(case, "RationCase")
+        check_model(s.actors[marker("Stand",zone)], "RationStand")
+        place(p.x,p.y+1.6)
+        before = count()
+        yield from tap("E")
+        check(case.get_editor_property("hidden") and count() == before + RESUPPLY[zone][AMMO]
+              and not s.run.searched(zone), "live field bundle at " + zone)
+        pack = s.run.pack
+        yield from tap("E")
+        check("already" in s.message and s.run.pack == pack, "no duplicate " + zone)
+    place(p.x-4,p.y+1.6)
+    yield from tap("E")
+    check(s.run.searched(zone) and s.actors[marker("Tag",zone)].get_editor_property("hidden"),
+          "regular cache still usable, search tag cleared")
+    # Supply no ammunition via test fixtures. The field pistol uses the case rounds.
+    if not s.combat.field.owned:
+        s.run._inventory.carried.add_item(s.run._registry,"weapon_service_pistol")
+    yield from tap("L")
+    while s.combat.field.reloading:
+        yield
+    check(s.combat.field.loaded == 8 and count() == 14, "field cases supply a full magazine + six")
+    for kind, den in DENS.items():
+        yield from tap("H")
+        check(s.target == kind and "m" in s.guide.hint(0,0,0,kind), "scanner route " + kind)
+        creature = field.encounters[kind]
+        mesh = field.bodies[kind].get_component_by_class(u.StaticMeshComponent)
+        check(mesh.get_editor_property("static_mesh").get_name() == "SM_LD_" + kind
+              and all(m and m.get_name().startswith("M_Field_") for m in mesh.get_materials()),
+              "field model + materials " + kind)
+        place(*den.along(6.))
+        s.pc.set_control_rotation(u.Rotator(yaw=-90 if den.axis[1] else 180))
+        yield
+        if kind == "Smiler":
+            yield from tap("G")
+            check(field.lens.get_editor_property("intensity") > 0 and creature.phase == "stalk",
+                  "torch attracts Smiler")
+            yield from tap("G")
+            check(not field.light_on and creature.phase == "watch", "darkness breaks Smiler pursuit")
+        # Let moving cores reach their leash, then aim the real player camera.
+        until = s.time + 1.5
+        while s.time < until:
+            yield
+        check(kind in field.warning and creature.phase != "windup", "approach warning " + kind)
+        origin = s.combat.camera.get_camera_location()
+        target = field.cores[kind].get_actor_location()
+        s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(origin,target))
+        yield
+        yield
+        check(s.combat.trace() == field.cores[kind], "unobstructed visibility trace " + kind)
+        before = count()
+        yield from tap("LeftMouseButton")
+        check(creature.phase == "stagger" and count() == before-1,
+              "one live round interrupts " + kind)
+    den = DENS["Weaver"]
+    yield from tap("G")
+    place(*den.xy)
+    yield
+    yield
+    check(field.encounters["Weaver"].phase == "windup" and not s.run.injuries.health.bleeding,
+          "overhead warning before contact")
+    place(*den.along(3.2))
+    yield
+    yield
+    check(field.encounters["Weaver"].phase == "hang", "stepped clear of dropping web")
+    # A side strike can split damage with an arm. Face the web from just
+    # inside its footprint and allow time for four warnings and recoveries.
+    s.pc.set_control_rotation(u.Rotator(yaw=180))
+    place(*den.along(.9))
+    until = s.time + 21.
+    while s.run.active and s.time < until:
+        yield
+    check(not s.run.active and "Weaver" in s.message and count() == 0
+          and not field.light_on and contents(s.run) == stored, "contact loss, torch off, safe locker")
+    while s.return_at:
+        yield
+    place(0,scene.DOOR_Y-1)
+    yield from tap("E")
+    check(s.run.active and not any(s.actors[marker("Ration",key)].get_editor_property("hidden")
+                                   for key in sites), "redeploy rearms emergency cases")
+    place(p.x,p.y+1.6)
+    yield from tap("E")
+    remaining = count()
+    x,y = scene.ZONES[scene.STABLE]
+    place(x+scene.EXIT_OFFSET,y+6)
+    yield from tap("E")
+    check(remaining > 0 and not s.run.active and count() == remaining, "live rounds survive extraction")
+    while s.return_at:
+        yield
+    yield from tap("E")
+    check(count() == 0 and any(key==AMMO and n>=remaining for key,_,n in contents(ExpeditionRun(live.save_path))),
+          "deposited live rounds survive save reload")
+
+
 def test():
+    if "-LDFieldOnly" in u.SystemLibrary.get_command_line():
+        while live.session is None:
+            yield
+        place(0,scene.DOOR_Y-1)
+        yield from tap("E")
+        yield from field_drill(live.session)
+        u.log("LD: FIELD DRILL PASSED")
+        return
     stored = yield from first_session()
     check(bool(stored), "left supplies in the locker")
     level.editor_request_end_play()
@@ -661,6 +817,7 @@ def test():
         s.place_depth(x,y-1,i+1)
         yield from tap("E")
         check("Looted" in s.message and s.run.sanity<initial,f"office loot and sanity {i+2}")
+        check(s.actors[f"LD_Supply_zero-{i+1}-0"].get_editor_property("hidden"), "empty office case removed")
         yield from tap("E")
         check("already" in s.message, "office cache cannot repeat")
         s.place_depth(0,-226,i+1)
@@ -672,6 +829,7 @@ def test():
     s.place_depth(x+1,y,3)
     yield from tap("E")
     check(s.layer==0 and s.run.active and s.pawn.get_actor_location().y>-6000,"deep service entry")
+    yield from field_drill(s)
     u.log("LD: EXPEDITION SMOKE PASSED")
 
 
@@ -701,7 +859,7 @@ if world.get_name() != "LD_ServiceHalls_Expedition":
 batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
-deadline = time.monotonic() + 270
+deadline = time.monotonic() + 315
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

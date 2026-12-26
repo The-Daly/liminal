@@ -2,7 +2,7 @@
 
 ## Expedition checkpoint
 
-For the next unarmed playtest, use the [supply routes and sanity budgets](../research/FIELD_ROUTES.md). Can a first-time player distinguish a side locker from Stores, reserve a ticket for the booth and recognize a real strike warning? See [entity cues](../research/BACKROOMS_ENTITIES.md) and [supply discovery](../research/BACKROOMS_SUPPLIES.md). These are research notes, not additional spawns or balance changes.
+For the next unarmed playtest, compare the [optional encounters and emergency cases](../design/HALLS_FIELD_GUIDE.md) with the [earlier route budgets](../research/FIELD_ROUTES.md). Time the Sump approaches in both directions. Can a new player evade both threats without firing, distinguish the two searches and return without an explicit scanner target? The research documents describe the pre-implementation baseline.
 
 Begin in [Level 0](../technical/THRESHOLD.md). Compare the grid, bridge and ladder lip against the linked PIE captures, especially during movement and when looking down. Play through each switchback both ways, test ladder return on each floor, and profile the large maze wings before adding more. Check that deployment restores Service Halls exposure. The other-level exits are not built; all live entries lead to Level 1.
 
