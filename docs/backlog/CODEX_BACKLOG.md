@@ -1,5 +1,12 @@
 # Codex Backlog — Version 0.1
 
+## Expedition field test
+
+- [x] Build and reload one continuous Service Halls map with distant faction footholds.
+- [x] Exercise HUD, input, entry, caches, sanity, Stalker, exits, deposits, Signal Lamp and local persistence in UE 5.7 PIE.
+- [ ] Time full walks with a human tester. Check long-route water supply, signs and return guidance.
+- [ ] Replace editor-only interactions with package-safe Blueprint behavior and rerun the same tests.
+
 ## Phase 1 — Data Foundation
 
 - [x] Validate current schemas.

@@ -1,6 +1,15 @@
 # Current Status
 
-This file replaces the old starter-pack mental model with the current repo state.
+## Start here: Service Halls Expedition
+
+The active Windows UE 5.7 startup map is `LD_ServiceHalls_Expedition`. Use **Play > Selected Viewport**, one player, default Player Start. This slice starts at the M.E.G. field station, not in the older menu. The three legacy maps remain separate.
+
+- [Test and controls](../testing/V0_1_SMOKE_TEST.md), [floor atlas](../design/SERVICE_HALLS_ATLAS.svg), [vocabulary audit](../design/GAME_VOCABULARY.md).
+- In-engine smoke passed: map reload, 23,861 instances, viewport HUD, W movement, bulkhead collision, swept paths to all 13 zone centers, dialogue with 21 static roster figures, both exits and missing ticket rejection, loot, sanity, Stalker kill, safe storage, persistent contributions and a visible completed lamp. The test relocates the player between checkpoints. It is not a human pacing or performance pass.
+- The floor has 1,307 expedition cells plus nine hub cells, each 8 m square. Centerline estimates at 2.5 m/s: 9:01 from Receiving to Stable, 11:57 archive to exchange, 13:46 archive to route wall, 11:25 exchange to route wall. Models exclude looting, detours and diagonal cornering.
+- This is **one resident level**. No stream, server, shooter combat, recruitment, faction switching, cross-level capital, full trader or packaged build is claimed. A fading return masks relocation within that same map. Research: [early levels](../research/EARLY_LEVELS.md), [deep routes](../research/DEEP_ROUTES.md), [optional puzzles](../research/PUZZLES.md). The source summary is available, not the complete build transcript.
+- Gameplay is an editor Python adapter (`Content/Python/ld_expedition.py`) using the existing seed registry through `scripts/expedition_run.py`. No transient Python row definitions are loaded on startup. This does not resolve production DataTable imports. Save data is isolated at `Saved/ServiceHalls/meg.json`.
+- Source: `scripts/service_halls_plan.py`, `expedition_scene.py`, posts, dressing, cast, threat and guide. The map and materials are tracked. Rebuilding overwrites the generated map. Preserve manual changes separately first.
 
 ## Project State
 
@@ -20,7 +29,7 @@ This file replaces the old starter-pack mental model with the current repo state
 
 ### Unreal Project
 
-- The Unreal project opens into `LD_Hub_Greybox`.
+- The original hub is available manually as `LD_Hub_Greybox`.
 - Repo-owned maps exist:
   - `Content/Maps/LD_Hub_Greybox.umap`
   - `Content/Maps/LD_PersonalRoom_Greybox.umap`
@@ -80,10 +89,7 @@ This file replaces the old starter-pack mental model with the current repo state
 - repo-side operations-hub helpers now expose left-rail nav, center deployment brief, right-rail operator status, and footer telemetry defaults
 - the hub now contains a repo-owned serious frontend staging area for title/server/faction/character/main-menu visualization
 - the frontend controller and serious widgets now carry repo-owned default realm/faction/wipe/callsign state, route-target defaults, and operations-hub dashboard text in their class defaults
-- `WBP_MainPlayerMenu` now carries a deliberate three-column operations layout instead of an empty shell
-- the menu boot path now works in-editor and has been backtested with captured Unreal camera frames
-- `BP_MainMenuPawn` now exists as the working menu-boot pawn in `LD_Level1_ServiceHalls_Greybox`
-- `BP_LDGameMode` now boots into a menu presentation state instead of dropping the player directly into a live gameplay character
+- `BP_MainMenuPawn` and `BP_LDGameMode` belong to the old menu experiment. Do not assume the main widget is available in every checkout or that menu boot works.
 - `Content/Python/ld_playable_loop_runtime.py` now bridges the repo-side loop models into PIE for a graybox runtime path covering deploy, loot, sanity, extract, deposit, and board contribution flow
 - repo-side smoke-test preparation now has a single repeatable command plus a written manual checklist
 - repo-side simulation of the intended loop exists
@@ -95,7 +101,7 @@ This file replaces the old starter-pack mental model with the current repo state
 - The serious frontend now has repo-backed state and summary helpers plus runtime menu-state switching, but its UMG graphs are still shell-level rather than a final viewport-driven implementation.
 - The serious frontend now has an in-world staging space and preview-anchor placements, but it is still not a clickable UMG flow yet.
 - Most Blueprint actors now have their data contracts in place, but they still need final graph-level behavior rather than the current Python-assisted graybox runtime.
-- The first full interactive deploy -> loot -> sanity -> encounter -> extract -> deposit -> contribute loop is not yet running in-editor.
+- Production Blueprint equivalents of the tested expedition interactions are still outstanding.
 - SaveGame and persistence are not yet bridged through Blueprint runtime behavior.
 - HUD widgets exist but are not yet driving a real player loop.
 
@@ -137,4 +143,4 @@ The repo is ready for a Codex pass focused on:
 1. replacing the crashing Python-row-struct DataTable import path with editor-authored or native structs
 2. turning the menu controller and serious frontend widgets into an actual title -> server -> faction -> character -> main-menu flow
 3. turning the stamped Blueprint metadata into real deployment, loot, extraction, storage, and board behavior
-4. the first real in-editor smoke-test loop
+4. matching the expedition regression in a packaged Windows build

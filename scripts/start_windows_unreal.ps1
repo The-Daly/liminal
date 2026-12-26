@@ -224,7 +224,7 @@ if ($ShouldBuild) {
 
 if (-not $NoLaunch) {
     Write-Step "Launching Unreal Editor"
-    Start-Process -FilePath $Engine.EditorPath -ArgumentList @($ProjectPath) -WorkingDirectory $RepoRoot
+    Start-Process -FilePath $Engine.EditorPath -ArgumentList @('"' + $ProjectPath + '"') -WorkingDirectory $RepoRoot
 }
 
 Write-Host ""

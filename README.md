@@ -1,6 +1,10 @@
-# Liminal Dominion — Codex Starter Repo
+# Liminal Dominion
 
-This package is structured for **Codex**, not Claude.
+**Play the Level 1 prototype:** open `LiminalDominion.uproject` with UE 5.7 on Windows.
+Play `LD_ServiceHalls_Expedition` in **Selected Viewport**. Approach the amber gate and press **E**.
+This is an editor-only M.E.G. field station build. It bypasses the old menu.
+
+[Controls and test](docs/testing/V0_1_SMOKE_TEST.md) | [Floor atlas](docs/design/SERVICE_HALLS_ATLAS.svg) | [Game vocabulary](docs/design/GAME_VOCABULARY.md) | [Current handoff](docs/handoff/CURRENT_STATUS.md)
 
 Codex should use `AGENTS.md` as the persistent project instruction file, then work from the current handoff pack in `docs/handoff/`.
 

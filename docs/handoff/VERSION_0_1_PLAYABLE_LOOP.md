@@ -1,6 +1,6 @@
 # Version 0.1 Playable Loop
 
-This file is the practical target loop for the current repo state.
+This file describes the original multi-map target. For the tested single-map expedition use [the current checklist](../testing/V0_1_SMOKE_TEST.md).
 
 ## Purpose
 

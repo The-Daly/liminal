@@ -1,0 +1,206 @@
+"""Render a standalone Service Halls field sheet. Run with Python 3.9+."""
+
+import json
+from collections import deque
+from itertools import combinations, groupby
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+if __package__:
+    from .service_halls_plan import CELL, Point, build_plan
+else:
+    from service_halls_plan import CELL, Point, build_plan
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "docs/design/SERVICE_HALLS_ATLAS.svg"
+GATE = "hub_arrival_gate"
+STEP = 10
+INK, PAPER, MUTED = "#0b141c", "#f0f4ed", "#a5bbc7"
+GOLD, MINT = "#ffce78", "#87e5c2"
+FACTIONS = {"meg": ("M.E.G.", "#88c4f6"), "bntg": ("B.N.T.G.", "#f1b883"),
+            "clippers": ("Clippers", "#deb0da")}
+
+# Leader offsets from the real centers, in page pixels. No floor geometry here.
+# (horizontal offset, vertical offset, text anchor)
+LABELS = {
+    GATE: (40, 66, "start"),
+    "main_service_spine": (-110, -46, "end"),
+    "service_hall_north": (56, -156, "start"),
+    "fogged_storage_bay": (-140, -141, "end"),
+    "meg_archive_office": (-77, 15, "end"),
+    "flicker_corridor": (123, -50, "start"),
+    "utility_room_cluster": (67, 0, "start"),
+    "bntg_broken_trader_kiosk": (73, 0, "start"),
+    "abandoned_theater_corner": (-95, 144, "end"),
+    "crawlspace_route": (70, -77, "start"),
+    "clippers_route_wall": (76, 0, "start"),
+    "stable_extraction": (-52, 0, "end"),
+    "hidden_ticket_booth_exit": (90, 0, "start"),
+    "hub": (0, 92, "middle"),
+}
+
+
+def walks(cells: set[Point], start: Point) -> dict[Point, float]:
+    """Shortest center-to-center walks in meters, including unlisted bypasses."""
+    queue = deque([start])
+    distance = {start: 0.0}
+    while queue:
+        x, y = queue.popleft()
+        for p in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if p in cells and p not in distance:
+                distance[p] = distance[x, y] + CELL
+                queue.append(p)
+    if distance.keys() != cells:
+        raise ValueError("Disconnected Service Halls floor")
+    return distance
+
+
+def page(point: Point) -> Point:
+    x, y = point
+    return 635 + STEP * x, 820 - STEP * y
+
+
+def floor_path(cells: set[Point]) -> str:
+    """Merge adjacent cells into horizontal strips without adding any floor."""
+    strips = []
+    for y, row in groupby(sorted((y, x) for x, y in cells), key=lambda p: p[0]):
+        for _, run in groupby(enumerate(row), key=lambda item: item[1][1] - item[0]):
+            xs = [point[1] for _, point in run]
+            x0, y0 = page((xs[0], y))
+            width = len(xs) * STEP
+            strips.append(f"M{x0 - STEP // 2} {y0 - STEP // 2}h{width}v{STEP}h-{width}Z")
+    return " ".join(strips)
+
+
+def marker(kind, x, y, color):
+    shape = {
+        "zone": '<circle r="9"/>',
+        "foothold": '<rect x="-11" y="-11" width="22" height="22" rx="2"/>',
+        "exit": '<path d="M0 -15L15 0 0 15 -15 0Z"/>',
+        "gate": '<circle r="13"/><circle r="7"/>',
+        "hub": '<path d="M-13 12V-3L0 -14 13 -3V12Z"/>',
+    }[kind]
+    return (f'<g transform="translate({x} {y})" fill="{INK}" stroke="{color}" stroke-width="3">'
+            f'{shape}<circle r="3" fill="{color}" stroke="none"/></g>')
+
+
+def render() -> str:
+    cells, zones = build_plan()
+    layouts = json.loads((ROOT / "data/seed/level_layouts.seed.json").read_text(encoding="utf-8"))
+    layout = next(row for row in layouts if row["level_id"] == "level1_service_halls")
+    names = {z["zone_id"]: z["display_name"] for z in layout["zones"]}
+    factions = {f["zone_id"]: f["faction_id"] for f in layout["faction_footholds"]}
+    if names.keys() != zones.keys() or set(LABELS) != set(zones) | {"hub"}:
+        raise ValueError("Update atlas callouts for the current floor plan")
+    gate = zones[GATE]
+    x, y = gate
+    while (x, y - 1) in cells:
+        y -= 1
+    if y == gate[1] or (x - 1, y) in cells or (x + 1, y) in cells:
+        raise ValueError("Expected a terminal stem south of Hub Arrival Gate")
+    cells.update((x+i,y-j) for i in (-1,0,1) for j in (1,2,3))
+    zones["hub"], names["hub"] = (x,y-2), "Field Station"
+    distances = walks(cells, gate)
+
+    svg = [f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1660"
+ width="1800" height="1660" role="img" aria-labelledby="title description">
+<title id="title">Liminal Dominion | Level 1 Service Halls</title>
+<desc id="description">North is positive Y. Shortest walks from Hub Arrival Gate
+follow shared edges of {CELL:g} meter cells. The hub is at the south end of the gate stem.</desc>
+<defs>
+ <style>
+ text {{ font-family: "Segoe UI", "DejaVu Sans", sans-serif; font-weight: 600 }}
+ .mono {{ font-family: Consolas, "DejaVu Sans Mono", monospace; font-weight: 400 }}
+ </style>
+ <radialGradient id="paper"><stop stop-color="#162a36"/><stop offset="1" stop-color="{INK}"/></radialGradient>
+ <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse" x="35" y="20">
+  <path d="M0 100V0H100" stroke="#334856" fill="none"/>
+  <path d="M0 5V0H5M95 0H100V5M0 95V100H5M95 100H100V95" stroke="#58717e" fill="none"/>
+ </pattern>
+</defs>
+<rect width="1800" height="1660" fill="{INK}"/>
+<rect x="32" y="158" width="1736" height="1440" fill="url(#paper)"/>
+<rect x="32" y="158" width="1736" height="1440" fill="url(#grid)" stroke="#455a66"/>''']
+    add = svg.append
+
+    def label(x, y, value, size=20, color=PAPER, anchor="start", mono=False):
+        style = ' class="mono"' if mono else ""
+        add(f'<text x="{x}" y="{y}" font-size="{size}" text-anchor="{anchor}"'
+            f' fill="{color}"{style}>{escape(value)}</text>')
+
+    def line(d, color=MUTED, width=2):
+        add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"/>')
+
+    label(60, 48, "L I M I N A L   D O M I N I O N    /    EXPEDITION ATLAS", 18, GOLD, mono=True)
+    label(56, 122, "Service Halls", 66)
+    label(1740, 65, "LEVEL   01", 34, GOLD, "end", True)
+    label(1740, 117, "Shortest walks from Hub Arrival Gate", 25, PAPER, "end")
+    label(1650, 236, "N", 28, PAPER, "middle")
+    add(f'<path d="M1650 250L1625 326 1650 310 1675 326Z" fill="{PAPER}"/>')
+    add(f'<path d="M1650 259V309L1671 321Z" fill="#526c7d"/>')
+    label(1650, 357, "+Y", 20, MUTED, "middle", True)
+
+    add(f'<path id="floor" fill="#a1b7c1" shape-rendering="crispEdges" d="{floor_path(cells)}"/>')
+    for key, center in zones.items():
+        px, py = page(center)
+        dx, dy, anchor = LABELS[key]
+        tx, ty = px + dx, py + dy
+        kind, color = "zone", PAPER
+        detail = f"{distances[center]:,.0f} m"
+        if key in factions:
+            kind, color = "foothold", FACTIONS[factions[key]][1]
+        elif key in ("stable_extraction", "hidden_ticket_booth_exit"):
+            kind, color = "exit", MINT
+            detail += "  /  " + ("No item" if key == "stable_extraction" else "Movie Ticket")
+        elif key in (GATE, "hub"):
+            kind, color = ("gate" if key == GATE else "hub"), GOLD
+
+        add(f'<g id="{key}" data-metres="{distances[center]:g}">')
+        add(f'<title>{escape(names[key])} | {detail}</title>')
+        end = tx - 12 if dx > 0 else tx + 12 if dx < 0 else tx
+        leader = f"M{px} {py}L{end} {ty - 24 if dx == 0 else ty}"
+        line(leader, INK, 5)
+        line(leader, color, 1.6)
+        add(marker(kind, px, py, color))
+        label(tx, ty, names[key], 24, color, anchor)
+        label(tx, ty + 26, detail, 20, MUTED, anchor, True)
+        add("</g>")
+
+    # Use empty margins for the key and distances between the three footholds.
+    line("M76 1172H355M1344 1182H1724", "#58717e")
+    label(76, 1213, "MAP KEY", 22, GOLD, mono=True)
+    add('<rect x="82" y="1247" width="28" height="10" fill="#a1b7c1"/>')
+    label(134, 1260, "Walkable floor", 22)
+    for i, (kind, color, title) in enumerate([
+        ("zone", PAPER, "Named zone"), ("foothold", MUTED, "Faction foothold"),
+        ("exit", MINT, "Extraction"), ("gate", GOLD, "Distance origin"),
+    ]):
+        y = 1300 + i * 48
+        add(marker(kind, 96, y, color))
+        label(134, y + 8, title, 22)
+    bar = STEP * 10
+    for i in range(3):
+        add(f'<rect x="{76 + i * bar}" y="1500" width="{bar}" height="10" '
+            f'fill="{PAPER if i != 1 else INK}" stroke="{PAPER}"/>')
+    for i in range(4):
+        label(76 + i * bar, 1540, f"{i * 10 * CELL:g}", 18, MUTED, "middle", True)
+    label(397, 1540, "m", 18, MUTED, mono=True)
+    label(1344, 1224, "BETWEEN FOOTHOLDS", 22, GOLD, mono=True)
+    for i, (a, b) in enumerate(combinations(factions, 2)):
+        y = 1274 + i * 49
+        for zone, x in ((a, 1344), (b, 1474)):
+            name, color = FACTIONS[factions[zone]]
+            label(x, y, name, 21, color)
+        line(f"M1441 {y - 7}h20", MUTED)
+        meters = walks(cells, zones[a])[zones[b]]
+        label(1724, y, f"{meters:,.0f} m", 21, PAPER, "end", True)
+    label(56, 1637, f"{len(cells):,} FLOOR CELLS   /   {CELL:g} m PER CELL", 18, MUTED, mono=True)
+    label(1744, 1637, "CENTER TO CENTER   /   SHARED EDGES ONLY", 18, MUTED, "end", True)
+    add("</svg>")
+    return "\n".join(svg) + "\n"
+
+
+if __name__ == "__main__":
+    OUTPUT.write_bytes(render().encode("utf-8"))
+    print(f"Wrote {OUTPUT}")

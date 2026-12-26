@@ -1,3 +1,7 @@
+param(
+    [switch]$Unreal,
+    [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
+)
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -9,23 +13,50 @@ Write-Host "Repo: $repoRoot"
 Write-Host ""
 Write-Host "[1/3] Validate seed data" -ForegroundColor Yellow
 py -3 scripts/validate_seed_data.py
+if ($LASTEXITCODE) { throw "Seed validation failed" }
 
 Write-Host ""
 Write-Host "[2/3] Export Unreal CSVs" -ForegroundColor Yellow
 py -3 scripts/export_unreal_datatables.py
+if ($LASTEXITCODE) { throw "CSV export failed" }
 
 Write-Host ""
 Write-Host "[3/3] Run unit tests" -ForegroundColor Yellow
 py -3 -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Unit tests failed" }
 
 Write-Host ""
 Write-Host "Smoke-check prerequisites passed." -ForegroundColor Green
+if ($Unreal) {
+    $editor = Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+    $project = Join-Path $repoRoot "LiminalDominion.uproject"
+    $smoke = Join-Path $PSScriptRoot "unreal_expedition_smoke.py"
+    $filename = "ExpeditionSmoke-$PID.log"
+    $log = Join-Path $repoRoot "Saved\Logs\$filename"
+    $arguments = @(
+        ('"' + $project + '"'), ('-ExecutePythonScript="' + $smoke + '"'),
+        '-unattended', '-nop4', '-nosplash', '-nullrhi', '-nosound', '-NoLoadingScreen',
+        '-NoLiveCoding', '-NoCrashDialog', '-NoAnalytics', '-NoFocus', '-NoRestoreOpenAssetTabs',
+        '-NoAutoReimport', '-NoSourceControl', '-NoPluginChanges', '-ExecCmds="t.MaxFPS 30"', "-log=$filename"
+    )
+    Write-Host "Running Play In Editor with a disposable profile. Log: $log"
+    $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
+    if (-not $process.WaitForExit(240000)) {
+        $process.Kill()
+        throw "Unattended editor exceeded 240 seconds. See $log"
+    }
+    $result = Get-Content -LiteralPath $log
+    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION"
+    if ($process.ExitCode -ne 0 -or -not ($result -match "LD: EXPEDITION SMOKE PASSED") -or
+        ($result -match "LogPython: Error:|LD: EXPEDITION SMOKE FAILED|Fatal error:")) {
+        throw "PIE regression failed. See $log"
+    }
+}
 Write-Host ""
 Write-Host "Next Unreal manual test:"
 Write-Host "1. Open LiminalDominion.uproject"
-Write-Host "2. Press Play"
-Write-Host "3. Walk this flow:"
-Write-Host "   title -> server -> character -> faction -> setup -> main menu -> deploy -> loot -> sanity -> encounter -> extract -> deposit -> contribute"
+Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
+Write-Host "3. Walk to the amber gate. E deploys and interacts. Q drinks, N cycles, R guides home."
 Write-Host ""
 Write-Host "Checklist doc:"
 Write-Host "docs/testing/V0_1_SMOKE_TEST.md"

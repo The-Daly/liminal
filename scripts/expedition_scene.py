@@ -1,0 +1,166 @@
+"""Editor-independent blocking. Coordinates and box dimensions are in meters."""
+from collections import Counter
+from dataclasses import dataclass
+
+from expedition_dressing import scenery
+from expedition_posts import scenery as post
+from foothold_cast import cast
+from service_halls_plan import CELL, build_plan
+
+
+HUB = (0, -72)
+START = (0, -74)
+DOOR_Y = -60
+EYE = 1.58
+ZONES = {name: (x*CELL, y*CELL) for name, (x, y) in build_plan()[1].items()}
+ZONES["hub"] = HUB
+GATE = "hub_arrival_gate"
+STABLE = "stable_extraction"
+BOOTH = "hidden_ticket_booth_exit"
+FLICKER = "flicker_corridor"
+EXIT_OFFSET = 5
+
+LABELS = {
+    GATE: "01 / RECEIVING",
+    "main_service_spine": "02 / MAIN SPINE",
+    "service_hall_north": "03 / NORTH",
+    "fogged_storage_bay": "04 / STORES",
+    "meg_archive_office": "05 / M.E.G.   ARCHIVE",
+    FLICKER: "06 / FLICKER",
+    "utility_room_cluster": "07 / UTILITIES",
+    "bntg_broken_trader_kiosk": "08 / B.N.T.G.   EXCHANGE",
+    "abandoned_theater_corner": "09 / THEATER",
+    "crawlspace_route": "10 / CRAWLSPACE",
+    "clippers_route_wall": "11 / CLIPPERS   ROUTE WALL",
+    STABLE: "12 / SERVICE RETURN",
+    BOOTH: "13 / TICKET BOOTH",
+    "hub": "M.E.G.   /   FIELD STATION",
+}
+
+
+@dataclass(frozen=True)
+class Station:
+    action: str
+    key: str
+    x: float
+    y: float
+    prompt: str
+    detail: str = ""
+
+
+def stations():
+    yield Station("deploy", "gate", 0, DOOR_Y, "Cycle bulkhead / deploy")
+    yield Station("deposit", "locker", -8, -75, "Deposit carried items")
+    yield Station("contribute", "board", -5, -65, "Fund Signal Lamp from storage")
+    for zone, (x, y) in ZONES.items():
+        if zone in (STABLE, BOOTH):
+            yield Station("extract", zone, x+EXIT_OFFSET, y+7, "Return / Movie Ticket" if zone == BOOTH else "Stable return")
+        elif zone not in ("hub", FLICKER):
+            yield Station("loot", "arrival" if zone == GATE else zone, x-2, y-2, "Search cache")
+    # Basic supplies along the long return corridor, away from room entrances.
+    for index, (x, y) in enumerate([(-21, -26), (-30, -6), (-11, 17), (12, 30), (74, -8), (45, -28)]):
+        yield Station("loot", f"side_{index}", x*CELL+2, y*CELL+2, "Search side locker")
+    for row, x, y in residents():
+        yield Station("talk", row["id"], x, y, row["name"], row["line"])
+
+
+def residents():
+    count = Counter()
+    for row in cast():
+        zone = row["zone"]
+        x, y = ZONES[zone]
+        slot = count[zone]
+        count[zone] += 1
+        offset = (-4, 4) if zone == "hub" else (-8, -5.7, -3.4, 2, 4.3, 6.6, 8.9)
+        yield row, x + (6 if zone == "hub" else 2.7), y + offset[slot]
+
+
+def floor():
+    cells, _ = build_plan()
+    cells.update((i, j) for i in (-1, 0, 1) for j in (-10, -9, -8))
+    return cells
+
+
+def shell():
+    cells = floor()
+    for i, j in sorted(cells):
+        x, y = i*CELL, j*CELL
+        pattern = (i*23 + j*43) % 19
+        yield x,y,-.1, CELL,CELL,.2, "concrete"
+        yield x,y,4.5, CELL,CELL,.2, "roof"
+        yield x,y-3.98,.003, CELL,.04,.006, "metal"
+        yield x-3.98,y,.003, .04,CELL,.006, "metal"
+        # Pools of light, drop beams and a continuous overhead cable tray.
+        yield x,y,4.29, 2.6,.48,.19, "ink"
+        yield x,y,4.18, 2.4,.28,.04, "amber" if pattern == 5 else "glow"
+        yield x+2.9,y,4.16, .22,8,.22, "rust"
+        yield x+3.2,y,4.16, .13,8,.13, "metal"
+        if pattern % 3 == 0:
+            yield x,y+3.78,4.10, 8,.34,.58, "concrete"
+        for a,b in ((1,0),(-1,0),(0,-1),(0,1)):
+            if (i+a,j+b) in cells:
+                continue
+            def panel(depth,z,width,thick,height,color):
+                return (x+a*depth,y+b*depth,z,thick if a else width,width if a else thick,height,color)
+            yield panel(4.1,2.2,8.2,.2,4.4,"bone" if pattern < 6 else "cement")
+            yield panel(3.97,.54,8,.06,1.08,"olive")
+            yield panel(3.935,1.15,8,.04,.09,"ochre")
+            yield panel(3.93,.1,8,.09,.2,"ink")
+            if (pattern+a-b) % 5 == 1:
+                yield panel(3.87,1.29,1.9,.16,2.58,"metal")
+                yield panel(3.77,1.22,1.61,.08,2.44,"blue")
+                yield panel(3.71,1.75,1.13,.06,.32,"ink")
+                yield panel(3.83,2.87,.76,.18,.15,"amber")
+        if all((i+a,j+b) in cells for a,b in ((1,0),(0,1),(1,1))):
+            yield x+4,y+4,2.2,.62,.62,4.4,"cement"
+            yield x+4,y+4,.54,.69,.69,1.08,"olive"
+            yield x+4,y+4,1.21,.7,.7,.16,"ochre"
+
+
+def structure():
+    yield from shell()
+    # A sealed deployment throat and a separate storage alcove.
+    for sign in (-1, 1):
+        yield sign*2.8,DOOR_Y,2.2,2.4,.6,4.4,"metal"
+        yield sign*1.7,DOOR_Y-.34,1.55,.18,.08,3.1,"amber"
+        yield sign*1.38,-55,.012,.08,15,.02,"ochre"
+    yield 0,DOOR_Y,3.75,3.2,.6,1.3,"ink"
+    yield -4,-81,2.2,.2,6,4.4,"blue"
+    yield -4,-71,2.2,.2,3,4.4,"blue"
+    yield -8,-75,1,2.6,.82,2,"metal"
+    for n in (-1,0,1):
+        yield -8+n*.83,-75.43,1,.77,.08,1.92,"teal"
+        yield -8+n*.83,-75.49,1.6,.51,.05,.12,"white"
+    yield -5,-65,1.45,3,.38,2.9,"ink"
+    for n in range(5):
+        yield -6+n*.49,-65.22,1.5,.4,.05,.76 if n%2 else 1.2,"bone"
+    for zone, (x,y) in ZONES.items():
+        if zone not in ("hub", "crawlspace_route"):
+            yield x,y,3.3,6,.16,.75,"ink"
+            for dx in (-2.6,2.6):
+                yield x+dx,y,4,.06,.06,.8,"metal"
+        for dx,dy,z,w,d,h,color in post(zone) + scenery(zone):
+            yield x+dx,y+dy,z,w,d,h,color
+        if zone in (STABLE, BOOTH):
+            x += EXIT_OFFSET
+            for side in (-1,1):
+                yield x+side*2,y+8,2.2,.4,6,4.4,"metal"
+                yield x+side*1.75,y+5,1.8,.12,.14,3.6,"amber" if zone == BOOTH else "mint"
+            yield x,y+10.8,2.2,4,.4,4.4,"teal"
+            yield x,y+5,3.93,4,.4,.94,"ink"
+            yield x,y+8,1.05,1.3,.7,2.1,"metal"
+            yield x,y+7.62,1.46,.93,.08,.43,"mint"
+        if zone == "crawlspace_route":
+            yield x,y,3.48,22,22,1.84,"metal"
+            yield x,y,2.51,1.1,.28,.08,"amber"
+    for obj in stations():
+        if obj.action == "loot":
+            x,y = obj.x,obj.y
+            yield x,y,.44,1.5,.9,.88,"olive"
+            yield x,y,.91,1.58,.96,.12,"ochre"
+            for offset in (-.5,.5):
+                yield x+offset,y,.5,.1,1,1,"metal"
+            yield x,y,.99,.51,.22,.05,"amber"
+    for row,x,y in residents():
+        for dx,dy,z,w,d,h,color in row["parts"]:
+            yield x+dx,y+dy,z,w,d,h,color

@@ -1,6 +1,10 @@
 # Next Codex Tasks
 
-This file is the recommended execution order for the next Codex work on the repo.
+## Expedition checkpoint
+
+Read [current status](CURRENT_STATUS.md) first. Preserve the tested editor route, local saves and the older maps. Run `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal` with the editor closed. Perform a manual pacing pass via the [atlas](../design/SERVICE_HALLS_ATLAS.svg). Verify cue readability at the first split, hunt escape, both return arches, and storage after closing and reopening PIE. Log measured times separately from graph estimates.
+
+Then tackle the production path below. Keep the working field station available until the replacement passes its regression. Proposals for remote capitals, puzzles and predictive loading are not approvals.
 
 ## Priority Order
 

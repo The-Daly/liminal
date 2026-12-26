@@ -64,7 +64,7 @@ class InventoryContainer:
                 stack.quantity += moved
                 remaining -= moved
                 if remaining == 0:
-                    return
+                    break
 
         while remaining > 0:
             if len(trial_stacks) >= self.max_slots:

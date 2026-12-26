@@ -203,10 +203,9 @@ class MenuRuntimeController:
             self.reset_session()
             return True
 
-        worlds = unreal.EditorLevelLibrary.get_pie_worlds(False)
-        if not worlds:
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+        if not world or "LD_ServiceHalls_Expedition" in world.get_name():
             return True
-        world = worlds[0]
         player_controller = unreal.GameplayStatics.get_player_controller(world, 0)
         if player_controller is None:
             return True
