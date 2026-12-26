@@ -8,6 +8,13 @@ CELL = 8.0
 _SEED = Path(__file__).resolve().parents[1] / "data/seed/level_layouts.seed.json"
 Point = tuple[int, int]
 
+# Optional landmarks for the atlas and dressing, not gameplay zone IDs.
+WINGS: dict[str, Point] = {
+    "Sump Gallery": (-49, -10),
+    "Lost Parcel Bay": (61, -47),
+    "Relay Choir": (89, 30),
+}
+
 # Intermediate corners only. Each route starts and ends at its seed centers.
 _BENDS = {
     "route_gate_to_spine": (
@@ -67,6 +74,20 @@ _LOOPS = (
     ((38, -56), (33, -56), (33, -63), (42, -63), (42, -59)),
 )
 
+# Leave and rejoin one short stretch of the same hall. The room lies between
+# the two arms, so neither entrance is a dead end or a cross-map shortcut.
+_WING_LOOPS = (
+    # Stable approach: the gallery runs north-south along the outer wall.
+    ((-34, -13), (-39, -13), (-39, -18), (-45, -18), (-45, -14),
+     (-49, -14), WINGS["Sump Gallery"], (-49, -4), (-42, -4), (-42, -7), (-34, -7)),
+    # Southern circuit: enter from the loading aisle, leave through a side door.
+    ((57, -31), (57, -36), (53, -36), (53, -43), (61, -43),
+     WINGS["Lost Parcel Bay"], (67, -47), (67, -39), (62, -39), (62, -31)),
+    # Flicker to utilities: a stepped outer run around a shorter return aisle.
+    ((74, 31), (79, 31), (79, 36), (88, 36), (88, 34), (93, 34), (93, 30),
+     WINGS["Relay Choir"], (84, 30), (84, 23), (80, 23), (80, 26), (74, 26)),
+)
+
 # Half-extents, in cells, for the less compact rooms and intermediate bays.
 _ROOMS = {
     "main_service_spine": (4, 1),
@@ -75,6 +96,8 @@ _ROOMS = {
     "flicker_corridor": (4, 1),
     "utility_room_cluster": (2, 2),
     "abandoned_theater_corner": (3, 2),
+    "Sump Gallery": (1, 2),
+    "Lost Parcel Bay": (2, 1),
 }
 _BAYS = (
     ((-21, -26), 2, 1), ((-30, -6), 1, 1), ((-11, 17), 2, 1),
@@ -98,8 +121,8 @@ def _room(cells: set[Point], center: Point, rx: int, ry: int) -> None:
                  for j in range(y - ry, y + ry + 1))
 
 
-def build_plan() -> tuple[set[Point], dict[str, Point]]:
-    """Return fresh floor and center cells. Every shared edge is traversable."""
+def _base_plan() -> tuple[set[Point], dict[str, Point]]:
+    """Build the original corridors and hub stem independently of optional wings."""
     layouts = json.loads(_SEED.read_text(encoding="utf-8"))
     layout = next(row for row in layouts if row["level_id"] == "level1_service_halls")
     zones = {}
@@ -125,4 +148,14 @@ def build_plan() -> tuple[set[Point], dict[str, Point]]:
     # The hub owns the space south of this isolated six-cell stem.
     x, y = zones["hub_arrival_gate"]
     _hall(cells, (x, y), (x, y - 7))
+    return cells, zones
+
+
+def build_plan() -> tuple[set[Point], dict[str, Point]]:
+    """Return the complete walkable floor and only the original seed centers."""
+    cells, zones = _base_plan()
+    for loop in _WING_LOOPS:
+        _hall(cells, *loop)
+    for name, center in WINGS.items():
+        _room(cells, center, *_ROOMS.get(name, (1, 1)))
     return cells, zones

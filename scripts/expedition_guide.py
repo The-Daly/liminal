@@ -4,9 +4,9 @@ import math
 from collections import deque
 
 if __package__:
-    from .service_halls_plan import CELL, Point, build_plan
+    from .service_halls_plan import CELL, WINGS, Point, build_plan
 else:
-    from service_halls_plan import CELL, Point, build_plan
+    from service_halls_plan import CELL, WINGS, Point, build_plan
 
 
 # Follow the southern circuit, then the north halls back to the stable door.
@@ -26,6 +26,7 @@ class Guide:
 
     def __init__(self):
         self._floor, self._zones = build_plan()
+        self._zones.update(WINGS)
         self._tour = [name for name in _TOUR if name in self._zones]
         self._tour.extend(name for name in self._zones if name not in _TOUR)
         self._routes = {}

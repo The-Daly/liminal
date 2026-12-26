@@ -1,4 +1,5 @@
 """PIE-only UMG field overlay, attached to the player's game viewport."""
+from textwrap import wrap
 import unreal as u
 
 
@@ -12,6 +13,14 @@ class FieldHUD:
         self.info = self.line(pc, 32, -93, 1280, 55, 17, (1,.88,.56), (0,1))
         self.prompt = self.line(pc, -268, 114, 536, 53, 19, (1,.91,.57), (.5,.5))
         self.alert = self.line(pc, -268, 177, 536, 53, 19, (1,.38,.21), (.5,.5))
+        self.terminal = []
+        for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
+                        *[(-580,-158+i*51,580,51) for i in range(7)],
+                        (0,-158,580,65),(0,-93,580,47),(0,-46,580,49),
+                        (0,3,580,130),(0,133,580,66),(-580,199,1160,64)]:
+            index = self.line(pc,x,y,w,h,20,(.8,.87,.81),(.5,.5))
+            self.terminal.append(index)
+            self.set(index,"")
 
     def line(self, pc, x,y,w,h,size,color,anchor=(0,0)):
         panel = u.new_object(u.Border, outer=pc)
@@ -40,3 +49,23 @@ class FieldHUD:
         panel,label = self.widgets[index]
         panel.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if value else u.SlateVisibility.COLLAPSED)
         label.set_text(value)
+
+    def show_terminal(self, terminal):
+        if not terminal:
+            for index in self.terminal:
+                self.set(index,"")
+            return
+        header, title, items, details, prompt = terminal.display()
+        if len(details) >= 4:
+            details[3] = "\n".join(wrap(details[3],34))
+        values = [header,title,*items,*([" "]*(7-len(items))),*details,*([" "]*(5-len(details))),prompt]
+        for i,(index,value) in enumerate(zip(self.terminal,values)):
+            panel, label = self.widgets[index]
+            active = value.startswith(">  ")
+            base = (.23,.14,.032) if active else (.018,.043,.047) if i in (0,9,14) else (.008,.014,.014)
+            panel.set_brush_color(u.LinearColor(*base,.97))
+            ink = (1,.78,.32) if active or i in (0,1,9,13) else (.8,.87,.81)
+            tint = u.SlateColor()
+            tint.set_editor_property("specified_color", u.LinearColor(*ink,1))
+            label.set_color_and_opacity(tint)
+            self.set(index,value)

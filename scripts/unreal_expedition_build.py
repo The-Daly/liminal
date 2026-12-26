@@ -1,4 +1,6 @@
 """Generate the standalone Level 1 expedition map from checked-in geometry."""
+import math
+
 import unreal as u
 
 MAP = "/Game/Maps/LD_ServiceHalls_Expedition"
@@ -109,6 +111,7 @@ def build():
     from collections import defaultdict
     import expedition_scene as scene
     from expedition_threat import PARTS
+    from expedition_wayfinding import signs
 
     world = u.EditorLoadingAndSavingUtils.new_blank_map(False)
     world.get_world_settings().set_editor_property("default_game_mode", u.GameModeBase)
@@ -116,7 +119,8 @@ def build():
     mesh = u.load_asset("/Engine/BasicShapes/Cube")
     mats = {key: material(key) for key in PALETTE}
     groups = defaultdict(list)
-    for x,y,z,w,d,h,key in scene.structure():
+    panels = signs()
+    for x,y,z,w,d,h,key in scene.furnished(panels):
         groups[key].append(u.Transform(location=[x*100,y*100,z*100], scale=[w,d,h]))
     for key, items in groups.items():
         batch(kind, mesh, mats[key], key, items)
@@ -145,7 +149,14 @@ def build():
             light(i*scene.CELL,j*scene.CELL)
     for zone,(x,y) in scene.ZONES.items():
         if zone not in ("hub",scene.FLICKER):
-            light(x,y, color=(1,.65,.33) if zone in (scene.BOOTH,"abandoned_theater_corner") else (.68,.84,1))
+            tint = {
+                scene.BOOTH: (1,.65,.33),
+                "abandoned_theater_corner": (1,.65,.33),
+                "Sump Gallery": (.18,.84,.75),
+                "Lost Parcel Bay": (1,.56,.18),
+                "Relay Choir": (.36,.65,1),
+            }.get(zone, (.68,.84,1))
+            light(x,y,color=tint)
         if zone not in ("hub", "crawlspace_route"):
             sign(scene.LABELS[zone], x,y+.10,3.12,90,34)
             sign(scene.LABELS[zone], x,y-.10,3.12,-90,34)
@@ -159,6 +170,11 @@ def build():
         sign("RETURN   [ E ]",x+scene.EXIT_OFFSET,y+4.76,3.76)
     for row,x,y in scene.residents():
         sign(row["name"],x,y,2.04,180,16)
+        if row["id"] == scene.TRADER:
+            sign("[I]   TRADE",x,y,2.32,180,17)
+    for x,y,z,yaw,text,_ in panels:
+        angle = math.radians(yaw)
+        sign(text, x+.05*math.cos(angle),y+.05*math.sin(angle),z,yaw,24)
     spawn(u.PlayerStart,"Field Station",*scene.START,scene.EYE,90)
     u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(
         u.Vector(0,-7400,165),u.Rotator(yaw=90))

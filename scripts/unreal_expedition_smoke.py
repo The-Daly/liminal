@@ -1,4 +1,5 @@
 """Unattended PIE test. Run only with -ExecutePythonScript in a disposable editor."""
+import math
 import time
 import traceback
 from collections import defaultdict
@@ -8,7 +9,9 @@ from tempfile import TemporaryDirectory
 import unreal as u
 import ld_expedition as live
 import expedition_scene as scene
-from expedition_run import ExpeditionRun
+from expedition_locker import contents
+from expedition_run import ExpeditionRun, BATTERY, TICKET
+from expedition_wayfinding import signs
 
 
 def check(condition, detail):
@@ -63,7 +66,7 @@ def walk_graph(s):
     check(not missing, f"pawn sweep: {len(seen)} cells reachable, missing zones: {missing}")
 
 
-def test():
+def first_session():
     while live.session is None:
         yield
     s = live.session
@@ -72,7 +75,19 @@ def test():
     batches = u.GameplayStatics.get_all_actors_of_class(s.world, batch_class)
     count = sum(b.get_component_by_class(u.InstancedStaticMeshComponent).get_instance_count()
                 for b in batches)
-    check(count == sum(1 for _ in scene.structure()), f"reloaded {count} instances")
+    panels = signs()
+    check(count == sum(1 for _ in scene.furnished(panels)), f"reloaded {count} instances")
+    mounted = {}
+    for actor in u.GameplayStatics.get_all_actors_of_class(s.world, u.TextRenderActor):
+        pos = actor.get_actor_location()
+        label = actor.get_component_by_class(u.TextRenderComponent).get_editor_property("text")
+        mounted[round(pos.x/100,1),round(pos.y/100,1),str(label)] = pos.z
+    for x,y,z,yaw,text,_ in panels:
+        angle = math.radians(yaw)
+        at = (round(x+.05*math.cos(angle),1),round(y+.05*math.sin(angle),1),text)
+        if abs(mounted.get(at,0)-z*100) > 1:
+            raise AssertionError(f"Missing transit legend {at} in {len(mounted)} labels")
+    check(len(panels) > 0, f"{len(panels)} transit legends loaded in position")
     check(all(s.hud.viewport.is_widget_added(panel) for panel,_ in s.hud.widgets), "HUD attached")
     check(len(list(scene.residents())) == 21, "roster complete")
     for row,x,y in scene.residents():
@@ -121,6 +136,20 @@ def test():
     check(abs(position().x+800) < 5, "safe room after fade")
     yield from tap("E")
     check("deposited" in s.message, "storage")
+    yield from tap("I")
+    check(s.terminal.mode == "locker", "open locker panel")
+    for _ in range(len(s.terminal.rows())):
+        if s.terminal.rows()[s.terminal.index].key == TICKET:
+            break
+        yield from tap("K")
+    yield from tap("Right")
+    yield from tap("E")
+    check("Withdrew" in s.message and "Tickets 2 " in s.run.status, "split stack to pack")
+    yield from tap("F")
+    yield from tap("Right")
+    yield from tap("E")
+    check("Stored" in s.message and "Tickets 0 " in s.run.status, "bank partial stack again")
+    yield from tap("I")
     place(-5,-66.6)
     yield from tap("E")
     check("Contributed" in s.message, "project board")
@@ -137,10 +166,40 @@ def test():
             yield from tap("E")
             check(not s.run.active and "Extracted" in s.message, "ticket booth with ticket")
         else:
+            trader = next(p for p in s.places if p.key == scene.TRADER)
+            place(trader.x-1,trader.y)
+            yield from tap("I")
+            check(s.terminal.mode == "trade", "Turnstile opens on site")
+            yield from tap("E")
+            check("Need" in s.message, "no unaffordable purchase")
+            balance = s.run._inventory.carried.quantity(TICKET)
+            yield from tap("F")
+            credit = s.terminal.rows()[0].price
+            yield from tap("E")
+            check("Sold" in s.message and s.run._inventory.carried.quantity(TICKET) == balance+credit, "sell scrap")
+            yield from tap("F")
+            yield from tap("K")
+            cost = s.terminal.rows()[s.terminal.index].price
+            yield from tap("E")
+            check("Bought" in s.message and any(row[0]==BATTERY for row in s.run.pack)
+                  and s.run._inventory.carried.quantity(TICKET) == balance+credit-cost, "buy battery")
+            place(0,0)
+            yield from tap("E")
+            check(s.terminal is None, "cancel when leaving trade range")
+            for zone in (*scene.WINGS,"fogged_storage_bay","utility_room_cluster"):
+                x,y = scene.ZONES[zone]
+                place(x-2,y-3.5)
+                yield from tap("E")
+                check("Looted" in s.message, "loot " + zone)
+                yield from tap("E")
+                check("already" in s.message, "no repeat " + zone)
+            yield from tap("I")
+            check(s.terminal.mode == "pack", "inspect field pack")
             place(*scene.ZONES[scene.FLICKER])
             while s.run.active:
                 yield
             check("died" in s.message and s.run.status == saved, "Stalker hard loss, safe state intact")
+            check(s.terminal is None, "death closed field pack")
         while s.return_at:
             yield
     for _ in range(4):
@@ -158,6 +217,28 @@ def test():
         yield from tap("E")
     check(s.run.lamp and ExpeditionRun(live.save_path).lamp, "Signal Lamp completed and saved")
     check(not s.actors["LD_Signal"].get_editor_property("hidden"), "lamp visible in world")
+    return contents(s.run)
+
+
+def test():
+    stored = yield from first_session()
+    check(bool(stored), "left supplies in the locker")
+    level.editor_request_end_play()
+    while level.is_in_play_in_editor() or live.session is not None:
+        yield
+    yield
+    level.editor_request_begin_play()
+    while live.session is None:
+        yield
+    s = live.session
+    check(not s.run.active and contents(s.run) == stored, "locker restored across PIE restart")
+    check(s.run.lamp and not s.actors["LD_Signal"].get_editor_property("hidden"),
+          "completed lamp restored across PIE restart")
+    place(-8,-72.3)
+    yield from tap("I")
+    check(s.terminal.mode=="locker" and s.terminal.rows(), "locker usable after restart")
+    yield from tap("E")
+    check("Withdrew" in s.message, "withdraw after restart")
     u.log("LD: EXPEDITION SMOKE PASSED")
 
 
@@ -187,7 +268,7 @@ if world.get_name() != "LD_ServiceHalls_Expedition":
 batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
-deadline = time.monotonic() + 60
+deadline = time.monotonic() + 90
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

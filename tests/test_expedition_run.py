@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from expedition_run import BOARD, SCRAP, TICKET, WATER, ExpeditionRun
+from expedition_run import BATTERY, BOARD, SCRAP, TICKET, TURNSTILE, WATER, ExpeditionRun
 from inventory_model import InventoryContainer, InventoryError
 from item_registry import load_registry
 from persistence_model import load_profile, new_local_profile, save_profile
@@ -191,6 +191,122 @@ class ExpeditionTests(unittest.TestCase):
         with self.assertRaises(InventoryError):
             pack.add_item(self.registry, WATER)
         self.assertEqual(pack.quantity(WATER), 2)
+
+    def test_turnstile_hud_snapshots_use_seed_order_and_aggregate_stacks(self):
+        run = self.run
+        offers = self.registry.traders[TURNSTILE]["stock"]
+        expected = [
+            (row["item_id"], self.registry.item(row["item_id"])["display_name"],
+             row["price_tickets"], row["max_quantity"])
+            for row in offers
+        ]
+        self.assertEqual(run.stock, expected)
+        run.stock.clear()
+        self.assertEqual(run.stock, expected)
+        self.assertEqual(run.pack, [])
+        run.deploy()
+        run._inventory.carried.add_item(self.registry, TICKET, 105)
+        run.pack.clear()
+        self.assertEqual([row for row in run.pack if row[0] == TICKET],
+                         [(TICKET, self.registry.item(TICKET)["display_name"], 105)])
+        self.assertTrue(run.buy(WATER, qty=2).startswith("Bought "))
+        self.assertIn((WATER, "Almond Water", 25, 3), run.stock)
+        run.extract(False)
+        restored = ExpeditionRun(self.path)
+        self.assertEqual({key: n for key, _, n in restored.pack}, {TICKET: 55, WATER: 2})
+
+    def test_turnstile_only_trades_carried_items_on_active_runs(self):
+        run = self.run
+        run.deploy()
+        run.loot("arrival")
+        run.extract(False)
+        before = run.pack, run.stock
+        self.assertFalse(run.buy("item_chalk_bundle").startswith("Bought "))
+        self.assertFalse(run.sell(SCRAP).startswith("Sold "))
+        self.assertEqual((run.pack, run.stock), before)
+        run.deposit()
+        run.deploy()
+        before = run.pack, run.stock
+        self.assertFalse(run.buy("item_chalk_bundle").startswith("Bought "))
+        self.assertFalse(run.sell(SCRAP).startswith("Sold "))
+        self.assertEqual((run.pack, run.stock), before)
+        run.die()
+        self.assertEqual(self.profile().personal.quantity(TICKET), 5)
+        self.assertEqual(self.profile().personal.quantity(SCRAP), 1)
+
+    def test_turnstile_sell_rates_and_stock_only_reset_on_new_run(self):
+        run = self.run
+        initial = run.stock
+        run.deploy()
+        run.loot("arrival")
+        self.assertTrue(run.sell(SCRAP).startswith("Sold "))
+        self.assertIn("Tickets 8 ", run.status)
+        self.assertTrue(run.buy(BATTERY).startswith("Bought "))
+        self.assertIn("Tickets 0 ", run.status)
+        self.assertIn("Ticket", run.extract(True))
+        self.assertTrue(run.sell(BATTERY).startswith("Sold "))
+        self.assertIn("Tickets 8 ", run.status)
+        run._inventory.carried.add_item(self.registry, TICKET, 72)
+        self.assertFalse(run.buy(BATTERY, 10).startswith("Bought "))
+        self.assertTrue(run.buy(BATTERY, 9).startswith("Bought "))
+        self.assertTrue(run.sell(BATTERY, 9).startswith("Sold "))
+        run.deploy()
+        self.assertIn((BATTERY, "Battery Pack", 8, 0), run.stock)
+        self.assertFalse(run.buy(BATTERY).startswith("Bought "))
+        self.assertIn("Tickets 80 ", run.status)
+        run.die()
+        self.assertEqual(run.pack, [])
+        run.deploy()
+        self.assertEqual(run.stock, initial)
+
+    def test_bad_trades_never_change_stock_or_pack(self):
+        run = self.run
+        run.deploy()
+        run.loot("arrival")
+        before = run.pack, run.stock
+        for qty in (0, -1, True, 0.5, "1", None):
+            with self.subTest(qty=qty):
+                self.assertTrue(run.buy("item_chalk_bundle", qty))
+                self.assertTrue(run.sell(SCRAP, qty))
+        for item_id in (TICKET, WATER, "item_flashlight", "tool_meg_entity_scanner",
+                        "relic_golden_admit_one_ticket", "unknown"):
+            self.assertFalse(run.sell(item_id).startswith("Sold "))
+        self.assertFalse(run.sell(SCRAP, 2).startswith("Sold "))
+        self.assertFalse(run.buy("unknown").startswith("Bought "))
+        self.assertFalse(run.buy(WATER).startswith("Bought "))
+        self.assertEqual((run.pack, run.stock), before)
+
+    def test_purchase_is_atomic_for_slot_and_weight_limits(self):
+        run = self.run
+        run.deploy()
+        pack = run._inventory.carried
+        pack.add_item(self.registry, TICKET, 10)
+        pack.max_slots = len(pack.stacks)
+        before = run.pack, run.stock
+        run.buy("item_chalk_bundle")
+        self.assertEqual((run.pack, run.stock), before)
+        pack.max_slots += 1
+        pack.max_weight = pack.total_weight(self.registry)
+        run.buy(BATTERY)
+        self.assertEqual((run.pack, run.stock), before)
+        pack.max_slots -= 1
+        pack.max_weight = None
+        # Spending the last tickets frees a slot for the purchase.
+        self.assertTrue(run.buy("item_chalk_bundle", 2).startswith("Bought "))
+        self.assertIn("Tickets 0 ", run.status)
+
+    def test_sale_is_atomic_when_payment_needs_another_stack(self):
+        run = self.run
+        run.deploy()
+        pack = run._inventory.carried
+        pack.add_item(self.registry, TICKET, 100)
+        pack.add_item(self.registry, SCRAP, 2)
+        pack.max_slots = len(pack.stacks)
+        before = run.pack, run.stock
+        self.assertFalse(run.sell(SCRAP).startswith("Sold "))
+        self.assertEqual((run.pack, run.stock), before)
+        self.assertTrue(run.sell(SCRAP, 2).startswith("Sold "))
+        self.assertIn("Tickets 106  Scrap 0", run.status)
 
 
 if __name__ == "__main__":

@@ -7,9 +7,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 if __package__:
-    from .service_halls_plan import CELL, Point, build_plan
+    from .service_halls_plan import CELL, WINGS, Point, build_plan
 else:
-    from service_halls_plan import CELL, Point, build_plan
+    from service_halls_plan import CELL, WINGS, Point, build_plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +17,7 @@ OUTPUT = ROOT / "docs/design/SERVICE_HALLS_ATLAS.svg"
 GATE = "hub_arrival_gate"
 STEP = 10
 INK, PAPER, MUTED = "#0b141c", "#f0f4ed", "#a5bbc7"
-GOLD, MINT = "#ffce78", "#87e5c2"
+GOLD, MINT, CYAN = "#ffce78", "#87e5c2", "#8adce4"
 FACTIONS = {"meg": ("M.E.G.", "#88c4f6"), "bntg": ("B.N.T.G.", "#f1b883"),
             "clippers": ("Clippers", "#deb0da")}
 
@@ -33,11 +33,14 @@ LABELS = {
     "utility_room_cluster": (67, 0, "start"),
     "bntg_broken_trader_kiosk": (73, 0, "start"),
     "abandoned_theater_corner": (-95, 144, "end"),
-    "crawlspace_route": (70, -77, "start"),
+    "crawlspace_route": (25, -55, "start"),
     "clippers_route_wall": (76, 0, "start"),
     "stable_extraction": (-52, 0, "end"),
     "hidden_ticket_booth_exit": (90, 0, "start"),
     "hub": (0, 92, "middle"),
+    "Sump Gallery": (0, 145, "middle"),
+    "Lost Parcel Bay": (65, 87, "start"),
+    "Relay Choir": (60, 65, "start"),
 }
 
 
@@ -76,6 +79,7 @@ def floor_path(cells: set[Point]) -> str:
 def marker(kind, x, y, color):
     shape = {
         "zone": '<circle r="9"/>',
+        "wing": '<path d="M-13 0L-6.5 -11H6.5L13 0 6.5 11H-6.5Z"/>',
         "foothold": '<rect x="-11" y="-11" width="22" height="22" rx="2"/>',
         "exit": '<path d="M0 -15L15 0 0 15 -15 0Z"/>',
         "gate": '<circle r="13"/><circle r="7"/>',
@@ -91,16 +95,20 @@ def render() -> str:
     layout = next(row for row in layouts if row["level_id"] == "level1_service_halls")
     names = {z["zone_id"]: z["display_name"] for z in layout["zones"]}
     factions = {f["zone_id"]: f["faction_id"] for f in layout["faction_footholds"]}
-    if names.keys() != zones.keys() or set(LABELS) != set(zones) | {"hub"}:
+    if names.keys() != zones.keys() or set(LABELS) != set(zones) | set(WINGS) | {"hub"}:
         raise ValueError("Update atlas callouts for the current floor plan")
+    for name, center in WINGS.items():
+        if center not in cells:
+            raise ValueError(f"{name} is not on the expedition floor")
+        zones[name], names[name] = center, name
     gate = zones[GATE]
     x, y = gate
     while (x, y - 1) in cells:
         y -= 1
     if y == gate[1] or (x - 1, y) in cells or (x + 1, y) in cells:
         raise ValueError("Expected a terminal stem south of Hub Arrival Gate")
-    cells.update((x+i,y-j) for i in (-1,0,1) for j in (1,2,3))
-    zones["hub"], names["hub"] = (x,y-2), "Field Station"
+    cells.update((x + i, y - j) for i in (-1, 0, 1) for j in (1, 2, 3))
+    zones["hub"], names["hub"] = (x, y - 2), "Field Station"
     distances = walks(cells, gate)
 
     svg = [f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1660"
@@ -134,6 +142,14 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
 
     label(60, 48, "L I M I N A L   D O M I N I O N    /    EXPEDITION ATLAS", 18, GOLD, mono=True)
     label(56, 122, "Service Halls", 66)
+    add('<g id="navigation">')
+    for y, key, action in [(64, "N", "cycles destinations."),
+                           (113, "R", "guides you to Stable Extraction.")]:
+        add(f'<rect x="673" y="{y - 26}" width="36" height="36" rx="5"'
+            f' fill="none" stroke="{GOLD}" stroke-width="1.5"/>')
+        label(691, y, key, 23, GOLD, "middle", True)
+        label(726, y, action, 22)
+    add("</g>")
     label(1740, 65, "LEVEL   01", 34, GOLD, "end", True)
     label(1740, 117, "Shortest walks from Hub Arrival Gate", 25, PAPER, "end")
     label(1650, 236, "N", 28, PAPER, "middle")
@@ -147,8 +163,12 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
         dx, dy, anchor = LABELS[key]
         tx, ty = px + dx, py + dy
         kind, color = "zone", PAPER
+        marker_id = key
         detail = f"{distances[center]:,.0f} m"
-        if key in factions:
+        if key in WINGS:
+            kind, color = "wing", CYAN
+            marker_id = "wing_" + key.lower().replace(" ", "_")
+        elif key in factions:
             kind, color = "foothold", FACTIONS[factions[key]][1]
         elif key in ("stable_extraction", "hidden_ticket_booth_exit"):
             kind, color = "exit", MINT
@@ -156,10 +176,11 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
         elif key in (GATE, "hub"):
             kind, color = ("gate" if key == GATE else "hub"), GOLD
 
-        add(f'<g id="{key}" data-metres="{distances[center]:g}">')
+        add(f'<g id="{marker_id}" data-kind="{kind}" data-metres="{distances[center]:g}">')
         add(f'<title>{escape(names[key])} | {detail}</title>')
         end = tx - 12 if dx > 0 else tx + 12 if dx < 0 else tx
-        leader = f"M{px} {py}L{end} {ty - 24 if dx == 0 else ty}"
+        end_y = ty if dx else ty - 30
+        leader = f"M{px} {py}L{end} {end_y}"
         line(leader, INK, 5)
         line(leader, color, 1.6)
         add(marker(kind, px, py, color))
@@ -168,15 +189,17 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
         add("</g>")
 
     # Use empty margins for the key and distances between the three footholds.
-    line("M76 1172H355M1344 1182H1724", "#58717e")
+    line("M76 1172H355M1344 1122H1724", "#58717e")
     label(76, 1213, "MAP KEY", 22, GOLD, mono=True)
-    add('<rect x="82" y="1247" width="28" height="10" fill="#a1b7c1"/>')
-    label(134, 1260, "Walkable floor", 22)
+    add('<rect x="82" y="1240" width="28" height="10" fill="#a1b7c1"/>')
+    label(134, 1253, "Walkable floor", 22)
     for i, (kind, color, title) in enumerate([
-        ("zone", PAPER, "Named zone"), ("foothold", MUTED, "Faction foothold"),
+        ("zone", PAPER, "Named zone"), ("wing", CYAN, "Optional wing"),
+        ("foothold", MUTED, "Faction foothold"),
         ("exit", MINT, "Extraction"), ("gate", GOLD, "Distance origin"),
+        ("hub", GOLD, "Field station"),
     ]):
-        y = 1300 + i * 48
+        y = 1281 + i * 36
         add(marker(kind, 96, y, color))
         label(134, y + 8, title, 22)
     bar = STEP * 10
@@ -186,9 +209,9 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
     for i in range(4):
         label(76 + i * bar, 1540, f"{i * 10 * CELL:g}", 18, MUTED, "middle", True)
     label(397, 1540, "m", 18, MUTED, mono=True)
-    label(1344, 1224, "BETWEEN FOOTHOLDS", 22, GOLD, mono=True)
+    label(1344, 1164, "BETWEEN FOOTHOLDS", 22, GOLD, mono=True)
     for i, (a, b) in enumerate(combinations(factions, 2)):
-        y = 1274 + i * 49
+        y = 1214 + i * 49
         for zone, x in ((a, 1344), (b, 1474)):
             name, color = FACTIONS[factions[zone]]
             label(x, y, name, 21, color)

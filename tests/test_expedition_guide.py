@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_guide import Guide
-from service_halls_plan import CELL, build_plan
+from service_halls_plan import CELL, WINGS, build_plan
 
 
 GATE = "hub_arrival_gate"
@@ -17,6 +17,7 @@ class ExpeditionGuideTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.floor, cls.zones = build_plan()
+        cls.zones.update(WINGS)
 
     def setUp(self):
         self.guide = Guide()

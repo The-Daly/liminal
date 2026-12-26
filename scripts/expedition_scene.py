@@ -4,8 +4,9 @@ from dataclasses import dataclass
 
 from expedition_dressing import scenery
 from expedition_posts import scenery as post
+from expedition_wings import scenery as wing
 from foothold_cast import cast
-from service_halls_plan import CELL, build_plan
+from service_halls_plan import CELL, WINGS, build_plan
 
 
 HUB = (0, -72)
@@ -13,12 +14,14 @@ START = (0, -74)
 DOOR_Y = -60
 EYE = 1.58
 ZONES = {name: (x*CELL, y*CELL) for name, (x, y) in build_plan()[1].items()}
+ZONES.update({name: (x*CELL, y*CELL) for name, (x, y) in WINGS.items()})
 ZONES["hub"] = HUB
 GATE = "hub_arrival_gate"
 STABLE = "stable_extraction"
 BOOTH = "hidden_ticket_booth_exit"
 FLICKER = "flicker_corridor"
 EXIT_OFFSET = 5
+TRADER = "npc_roster_the_turnstile"
 
 LABELS = {
     GATE: "01 / RECEIVING",
@@ -35,6 +38,7 @@ LABELS = {
     STABLE: "12 / SERVICE RETURN",
     BOOTH: "13 / TICKET BOOTH",
     "hub": "M.E.G.   /   FIELD STATION",
+    **{name: "BAY / " + name.upper() for name in WINGS},
 }
 
 
@@ -56,7 +60,11 @@ def stations():
         if zone in (STABLE, BOOTH):
             yield Station("extract", zone, x+EXIT_OFFSET, y+7, "Return / Movie Ticket" if zone == BOOTH else "Stable return")
         elif zone not in ("hub", FLICKER):
-            yield Station("loot", "arrival" if zone == GATE else zone, x-2, y-2, "Search cache")
+            prompt = {
+                "fogged_storage_bay": "Search storage cabinet",
+                "utility_room_cluster": "Search security locker",
+            }.get(zone, "Search cache")
+            yield Station("loot", "arrival" if zone == GATE else zone, x-2, y-2, prompt)
     # Basic supplies along the long return corridor, away from room entrances.
     for index, (x, y) in enumerate([(-21, -26), (-30, -6), (-11, 17), (12, 30), (74, -8), (45, -28)]):
         yield Station("loot", f"side_{index}", x*CELL+2, y*CELL+2, "Search side locker")
@@ -139,7 +147,8 @@ def structure():
             yield x,y,3.3,6,.16,.75,"ink"
             for dx in (-2.6,2.6):
                 yield x+dx,y,4,.06,.06,.8,"metal"
-        for dx,dy,z,w,d,h,color in post(zone) + scenery(zone):
+        decor = wing(zone) if zone in WINGS else post(zone) + scenery(zone)
+        for dx,dy,z,w,d,h,color in decor:
             yield x+dx,y+dy,z,w,d,h,color
         if zone in (STABLE, BOOTH):
             x += EXIT_OFFSET
@@ -156,6 +165,15 @@ def structure():
     for obj in stations():
         if obj.action == "loot":
             x,y = obj.x,obj.y
+            if obj.key in ("fogged_storage_bay", "utility_room_cluster"):
+                yield x,y,1.03,1.4,.7,2.06,"metal"
+                for side in (-.34,.34):
+                    yield x+side,y-.38,1.04,.62,.09,1.96,"blue"
+                    for z in (1.55,1.64,1.73):
+                        yield x+side,y-.44,z,.43,.035,.04,"ink"
+                    yield x+side,y-.47,.98,.14,.09,.21,"ochre"
+                yield x,y,2.13,1.42,.73,.13,"amber"
+                continue
             yield x,y,.44,1.5,.9,.88,"olive"
             yield x,y,.91,1.58,.96,.12,"ochre"
             for offset in (-.5,.5):
@@ -164,3 +182,11 @@ def structure():
     for row,x,y in residents():
         for dx,dy,z,w,d,h,color in row["parts"]:
             yield x+dx,y+dy,z,w,d,h,color
+
+
+def furnished(signs):
+    yield from structure()
+    for x,y,z,yaw,_,color in signs:
+        w,d = (.045,4) if yaw % 180 == 0 else (4,.045)
+        yield x,y,z+.12,w,d,.65,"ink"
+        yield x,y,z-.19,w,d,.055,color

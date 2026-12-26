@@ -8,12 +8,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from service_halls_plan import CELL, build_plan
+from service_halls_plan import CELL, WINGS, _base_plan, build_plan
+
+
+CARDINAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 def distances(cells, start, *, allow_corner_cuts=False):
     """Flood every shared edge, without relying on the authored route graph."""
-    moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    moves = list(CARDINAL)
     if allow_corner_cuts:
         # Stress test: even a diagonal past a blocked corner costs just one step.
         moves.extend(product((-1, 1), repeat=2))
@@ -40,6 +43,8 @@ class ServiceHallsTests(unittest.TestCase):
         layouts = json.loads((ROOT / "data/seed/level_layouts.seed.json").read_text(encoding="utf-8"))
         cls.layout = next(row for row in layouts if row["level_id"] == "level1_service_halls")
         cls.cells, cls.zones = build_plan()
+        cls.base, _ = _base_plan()
+        cls.added = cls.cells - cls.base
 
     def test_seed_rooms_and_floor(self):
         self.assertEqual(CELL, 8.0)
@@ -50,8 +55,56 @@ class ServiceHallsTests(unittest.TestCase):
         for zone in self.layout["zones"]:
             center = self.zones[zone["zone_id"]]
             self.assertTrue(room(center) <= self.cells, zone["zone_id"])
-            for coordinate, axis in zip(center, ("x", "y")):
-                self.assertLessEqual(abs(coordinate * CELL - zone["center_meters"][axis]), CELL / 2)
+            self.assertEqual(center, tuple(round(zone["center_meters"][axis] / CELL) for axis in "xy"))
+
+    def test_wing_rooms_and_spacing(self):
+        self.assertEqual(len(self.base), 1307)
+        self.assertTrue(self.base <= self.cells)
+        self.assertTrue(100 <= len(self.added) <= 200)
+        self.assertIn(len(WINGS), (3, 4))
+        self.assertTrue(WINGS.keys().isdisjoint(self.zones))
+        reachable = distances(self.cells, self.zones["hub_arrival_gate"])
+        for name, center in WINGS.items():
+            with self.subTest(wing=name):
+                self.assertTrue(0 < len(name.strip()) <= 18)
+                self.assertTrue(room(center) <= self.added)
+                self.assertIn(center, reachable)
+                x, y = center
+                self.assertGreaterEqual(min(abs(x - u) + abs(y - v) for u, v in self.base), 12)
+        for (x, y), (u, v) in combinations(WINGS.values(), 2):
+            self.assertGreaterEqual(abs(x - u) + abs(y - v), 30)
+
+    def test_wings_are_independent_two_arm_detours(self):
+        # Flood new floor only: each component must have two doors on one
+        # short stretch of old corridor, with no incidental shared edges.
+        covered = set()
+        for name, center in WINGS.items():
+            with self.subTest(wing=name):
+                steps = distances(self.added, center)
+                self.assertTrue(covered.isdisjoint(steps))
+                covered.update(steps)
+                doors = []
+                for x, y in steps:
+                    for dx, dy in CARDINAL:
+                        old = x + dx, y + dy
+                        if old in self.base:
+                            doors.append(((x, y), old))
+                self.assertEqual(len(doors), 2)
+                (first, start), (last, end) = doors
+                self.assertTrue(3 <= distances(self.base, start)[end] <= 8)
+                self.assertGreaterEqual(min(steps[first], steps[last]) + 1, 20)
+                # Both arms go all the way to the room, not to a shared stem.
+                self.assertNotIn(last, distances(self.added - room(center), first))
+        self.assertEqual(covered, self.added)
+
+    def test_wings_do_not_shorten_seed_routes(self):
+        for cuts in (False, True):
+            for name, start in self.zones.items():
+                with self.subTest(start=name, corner_cuts=cuts):
+                    before = distances(self.base, start, allow_corner_cuts=cuts)
+                    after = distances(self.cells, start, allow_corner_cuts=cuts)
+                    for end in self.zones.values():
+                        self.assertEqual(before[end], after[end], end)
 
     def test_seed_routes_do_not_require_other_rooms(self):
         for route in self.layout["routes"]:

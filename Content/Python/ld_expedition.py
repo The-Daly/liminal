@@ -7,6 +7,7 @@ import unreal as u
 
 import expedition_scene as scene
 from expedition_guide import Guide
+from expedition_panel import Terminal
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
 from ld_expedition_hud import FieldHUD
@@ -18,7 +19,7 @@ def key(name):
     return result
 
 
-KEYS = {name: key(name) for name in ("E", "Q", "N", "R")}
+KEYS = {name: key(name) for name in ("E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -34,6 +35,7 @@ class Session:
         self.target = scene.GATE
         self.places = tuple(scene.stations())
         self.held = set()
+        self.terminal = None
         self.time = self.refresh = self.return_at = 0.0
         self.hunter = Stalker()
         self.actors = {str(tag): obj for obj in u.GameplayStatics.get_all_actors_of_class(world, u.Actor)
@@ -103,6 +105,31 @@ class Session:
         camera = u.GameplayStatics.get_player_camera_manager(self.world, 0)
         camera.start_camera_fade(start, end, .48, u.LinearColor(0,0,0,1), False, end == 1)
 
+    def terminal_mode(self, place):
+        if place and place.key == scene.TRADER and self.run.active:
+            return "trade"
+        if place and place.action == "deposit" and not self.run.active:
+            return "locker"
+        return "pack"
+
+    def panel_input(self, place, pressed):
+        mode = self.terminal_mode(place)
+        if self.terminal and self.terminal.mode != mode:
+            self.terminal = None
+            self.hud.show_terminal(None)
+            self.notify("Station closed. Move closer and press I to reopen.")
+            return True
+        if "I" in pressed:
+            self.terminal = None if self.terminal else Terminal(self.run, mode)
+            self.hud.show_terminal(self.terminal)
+            return True
+        if self.terminal and pressed:
+            result = self.terminal.handle(pressed)
+            if result:
+                self.notify(result)
+            self.hud.show_terminal(self.terminal)
+        return self.terminal is not None
+
     def return_home(self):
         self.move.stop_movement_immediately()
         self.pawn.set_actor_location(u.Vector(-800,-7230,scene.EYE*100),False,True)
@@ -135,10 +162,16 @@ class Session:
             title = "LIMINAL   /   M.E.G.   /   FIELD STATION     01"
             guide = "Storage in side room   /   Signal Lamp board by gate   /   Deploy under amber lights"
             alert = ""
-        self.hud.set(self.hud.header, title)
+        self.hud.set(self.hud.header, title + "    [I] Pack")
         self.hud.set(self.hud.inventory, self.run.status)
         self.hud.set(self.hud.guide, guide)
-        self.hud.set(self.hud.prompt, "[E]  " + place.prompt if place else "")
+        prompt = "[E] " + place.prompt if place else ""
+        mode = self.terminal_mode(place)
+        if mode == "trade":
+            prompt = "[E] Talk    /    [I] Trade"
+        elif mode == "locker":
+            prompt = "[E] Deposit all    /    [I] Locker"
+        self.hud.set(self.hud.prompt, "" if self.terminal else prompt)
         self.hud.set(self.hud.info, self.message if self.time < self.until else "")
         self.hud.set(self.hud.alert, alert)
 
@@ -155,16 +188,17 @@ class Session:
         x, y = pos.x/100, pos.y/100
         place = self.nearby(x,y)
         active = self.run.active
-        if "E" in pressed:
+        panel = self.panel_input(place, pressed)
+        if not panel and "E" in pressed:
             self.notify(self.interact(place))
         if self.run.active:
             if self.open and y > scene.DOOR_Y + 1.2:
                 self.door(False)
-            if "Q" in pressed:
+            if not panel and "Q" in pressed:
                 self.notify(self.run.drink())
-            if "N" in pressed:
+            if not panel and "N" in pressed:
                 self.target = self.guide.next_target(self.target)
-            if "R" in pressed:
+            if not panel and "R" in pressed:
                 self.target = scene.STABLE
             result = self.run.tick(dt)
             if result:
@@ -172,6 +206,8 @@ class Session:
             if self.run.active:
                 self.threat(dt,x,y)
         if active and not self.run.active:
+            self.terminal = None
+            self.hud.show_terminal(None)
             self.fade(0,1)
             self.return_at = self.time + .52
         if self.time >= self.refresh or pressed:

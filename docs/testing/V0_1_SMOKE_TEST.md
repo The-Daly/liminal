@@ -13,6 +13,23 @@ Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected View
 
 The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes. Stopping during an active expedition abandons the pack. Deposited goods and progress persist. Extracted but undeposited items remain in hand and are at risk next deployment. Keep the repo's scripts and seed files with the project.
 
+### New wings and field terminals
+
+Use N to select each optional wing. Follow the HUD to a center, search the yellow cache once, then follow the second arm back out. Mint wall strips indicate a direction toward Stable. Amber signs mark detours. Arrows are relative to a player **facing the plate**. No sign gives away the booth.
+
+| Wing | Recognition | Walk from Receiving | Via wing to Stable |
+| --- | --- | ---: | ---: |
+| Sump Gallery | Green pumps and sumps | 856 m | 11:28 |
+| Lost Parcel Bay | Hoist, parcels and trolleys | 1,824 m | 29:49 |
+| Relay Choir | Horn banks and relay desks | 1,624 m | 23:06 |
+
+Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded walk times. They exclude the deployment corridor, looting and combat. Take water for the longer circuits. Fogged Storage Bay has a blue survival cabinet; Utility Room Cluster has a blue security locker. Each rolls its own seeded table once per run. Generic caches remain on the basic table.
+
+1. **Pack:** Press I away from stations. J/K move up/down through carried items. Inspect weight and value. Press I again to close. Time, sanity and pursuit continue.
+2. **Personal locker:** Press I at the field-station locker. F toggles Withdraw / Store. Select with J/K, change quantity with Left/Right, confirm with E. Check the quantities on both tabs. With the panel closed, E still deposits all. Withdrawn items are at risk on the next deployment.
+3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Buying equipment does not implement firing or armor mechanics.
+4. **Range:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.
+
 ### Repeatable verification
 
 Close Unreal first. From the repository root in PowerShell:
@@ -23,7 +40,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unre
 
 This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting `-Unreal` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
 
-The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, deposits and lamp completion. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
+The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
+
+Expansion checkpoint: 121 Python tests and 70 PIE checks passed. The pawn sweep connected 1,482 cell centers including every named destination. The map check reported zero errors and zero warnings. A separate rendered PIE pass inspected the first fork, all three wings and the Turnstile panel.
 
 ### Rebuild only after editing geometry
 

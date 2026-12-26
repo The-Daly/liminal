@@ -2,17 +2,19 @@
 
 import json
 import math
+from collections import Counter
 from copy import deepcopy
 from dataclasses import asdict, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
 from inventory_model import InventoryError, build_player_inventory
 from item_registry import load_registry
 from loot_model import roll_loot
-from persistence_model import new_local_profile, profile_from_dict, profile_to_dict
+from persistence_model import inventory_records, new_local_profile, profile_from_dict, profile_to_dict
 from playable_loop_model import LoopOutcome, move_all_carried_to_personal
 from project_board_model import contribute_all_possible, contribution_statuses, is_upgrade_complete
 from survival_model import SanityState
@@ -20,7 +22,9 @@ from survival_model import SanityState
 
 RUN = "run_level1_service_halls_v0"
 BOARD = "hub_project_board_signal_lamp_v0"
-TICKET = "currency_old_movie_ticket"
+TURNSTILE = "trader_the_turnstile_v0"
+TICKET = CURRENCY_ITEM_ID
+BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
 ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
@@ -31,6 +35,11 @@ class ExpeditionRun:
         self._path = Path(save_path)
         self._registry = load_registry()
         self._run = self._registry.run_states[RUN]
+        # Tool-gated crates are not generic caches. Only bind the open containers.
+        self._zone_tables = {
+            c["zone_id"]: c["loot_table_id"] for c in self._registry.containers.values()
+            if not c["required_tool_item_id"] and c["level_id"] == self._run["level_id"]
+        }
         if self._path.exists():
             data = json.loads(self._path.read_text(encoding="utf-8"))
             self._profile = profile_from_dict(self._registry, data)
@@ -43,6 +52,8 @@ class ExpeditionRun:
         for stack in data.get("returned_loot", []):
             self._inventory.carried.add_item(self._registry, stack["item_id"], stack["quantity"])
         self._kit = resolve_starting_loadout(self._registry, self._profile.faction_id)
+        self._offers = {row["item_id"]: row for row in self._registry.traders[TURNSTILE]["stock"]}
+        self._bought: Counter[str] = Counter()
         self._active = False
         self._sanity = self._new_sanity()
         self._opened: set[str] = set()
@@ -81,6 +92,71 @@ class ExpeditionRun:
         return is_upgrade_complete(self._registry, self._profile.hub_progress, BOARD)
 
     @property
+    def pack(self) -> list[tuple[str, str, int]]:
+        return [
+            (row["item_id"], self._registry.item(row["item_id"])["display_name"], row["quantity"])
+            for row in inventory_records(self._inventory.carried)
+        ]
+
+    @property
+    def stock(self) -> list[tuple[str, str, int, int]]:
+        return [
+            (item_id, self._registry.item(item_id)["display_name"], offer["price_tickets"],
+             offer["max_quantity"] - self._bought[item_id])
+            for item_id, offer in self._offers.items()
+        ]
+
+    def _trade_guard(self, qty: int) -> str:
+        # The interaction adapter owns proximity to the B.N.T.G. kiosk.
+        if not self.active:
+            return "Visit the B.N.T.G. Turnstile during an expedition."
+        if type(qty) is not int or qty <= 0:
+            return "Choose a positive whole quantity."
+        return ""
+
+    def buy(self, item_id: str, qty: int = 1) -> str:
+        if reason := self._trade_guard(qty):
+            return reason
+        offer = self._offers.get(item_id) if isinstance(item_id, str) else None
+        if not offer:
+            return "The Turnstile does not stock that item."
+        remaining = offer["max_quantity"] - self._bought[item_id]
+        if qty > remaining:
+            return f"Not enough stock. Remaining: {remaining}."
+        cost = offer["price_tickets"] * qty
+        if self._inventory.carried.quantity(TICKET) < cost:
+            return f"Need {cost} Movie Tickets in your pack."
+
+        # buy_item debits before checking capacity. Commit both changes or neither.
+        pack = deepcopy(self._inventory.carried)
+        try:
+            buy_item(self._registry, TURNSTILE, item_id, qty, pack)
+        except InventoryError:
+            return "Backpack full or overweight. No tickets spent."
+        self._inventory.carried = pack
+        self._bought[item_id] += qty
+        return f"Bought {qty}x {self._registry.item(item_id)['display_name']} for {cost} tickets."
+
+    def sell(self, item_id: str, qty: int = 1) -> str:
+        if reason := self._trade_guard(qty):
+            return reason
+        if item_id not in (SCRAP, BATTERY) or item_id in self._kit.item_ids:
+            return "The Turnstile only buys scrap and batteries."
+        if self._inventory.carried.quantity(item_id) < qty:
+            return "Not enough in your pack."
+        payment = sell_preview(self._registry, item_id, qty)
+        if payment <= 0:
+            return "No sell price for that item."
+        pack = deepcopy(self._inventory.carried)
+        pack.remove_item(item_id, qty)
+        try:
+            pack.add_item(self._registry, TICKET, payment)
+        except InventoryError:
+            return "No room for the tickets. Nothing sold."
+        self._inventory.carried = pack
+        return f"Sold {qty}x {self._registry.item(item_id)['display_name']} for {payment} tickets."
+
+    @property
     def status(self) -> str:
         count = self._inventory.carried.quantity
         stored = sum(s.quantity for s in self._profile.personal.stacks)
@@ -103,6 +179,7 @@ class ExpeditionRun:
         except InventoryError:
             return "Deposit loot to make room for your kit."
         self._inventory.carried = pack
+        self._bought.clear()
         self._opened.clear()
         self._cache_rolls.clear()
         self._looted.clear()
@@ -122,7 +199,8 @@ class ExpeditionRun:
         items = ARRIVAL
         if cache_id != "arrival":
             if cache_id not in self._cache_rolls:
-                self._cache_rolls[cache_id] = roll_loot(self._registry, self._run["loot_table_id"])
+                table = self._zone_tables.get(cache_id, self._run["loot_table_id"])
+                self._cache_rolls[cache_id] = roll_loot(self._registry, table)
             items = {self._cache_rolls[cache_id]: 1}
         pack = deepcopy(self._inventory.carried)
         try:

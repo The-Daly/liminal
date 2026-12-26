@@ -4,6 +4,10 @@
 Play `LD_ServiceHalls_Expedition` in **Selected Viewport**. Approach the amber gate and press **E**.
 This is an editor-only M.E.G. field station build. It bypasses the old menu.
 
+Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your pack.
+Near the personal locker or The Turnstile, **I** opens that station instead.
+Look for the new Sump Gallery, Lost Parcel Bay and Relay Choir detours.
+
 [Controls and test](docs/testing/V0_1_SMOKE_TEST.md) | [Floor atlas](docs/design/SERVICE_HALLS_ATLAS.svg) | [Game vocabulary](docs/design/GAME_VOCABULARY.md) | [Current handoff](docs/handoff/CURRENT_STATUS.md)
 
 Codex should use `AGENTS.md` as the persistent project instruction file, then work from the current handoff pack in `docs/handoff/`.

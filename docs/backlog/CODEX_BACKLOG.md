@@ -4,6 +4,7 @@
 
 - [x] Build and reload one continuous Service Halls map with distant faction footholds.
 - [x] Exercise HUD, input, entry, caches, sanity, Stalker, exits, deposits, Signal Lamp and local persistence in UE 5.7 PIE.
+- [x] Add three two-arm detours, transit signs, seeded cabinet and locker loot, pack inspection, partial locker transfers and field trading.
 - [ ] Time full walks with a human tester. Check long-route water supply, signs and return guidance.
 - [ ] Replace editor-only interactions with package-safe Blueprint behavior and rerun the same tests.
 
