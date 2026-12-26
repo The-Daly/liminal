@@ -16,6 +16,7 @@ WINGS: dict[str, Point] = {
     "Sump Gallery": (-49, -10),
     "Lost Parcel Bay": (61, -47),
     "Relay Choir": (89, 30),
+    "Condensate Court": (53, 10),
 }
 
 # Intermediate corners only. Each route starts and ends at its seed centers.
@@ -89,6 +90,11 @@ _WING_LOOPS = (
     # Flicker to utilities: a stepped outer run around a shorter return aisle.
     ((74, 31), (79, 31), (79, 36), (88, 36), (88, 34), (93, 34), (93, 30),
      WINGS["Relay Choir"], (84, 30), (84, 23), (80, 23), (80, 26), (74, 26)),
+    # Off the spine-to-theater hall: stagger the approaches so the north
+    # intake and east return meet at right angles inside the court.
+    ((34, 7), (40, 7), (40, 13), (46, 13), (46, 18), (53, 18),
+     WINGS["Condensate Court"], (60, 10), (60, 5), (53, 5), (53, 2),
+     (46, 2), (46, -5), (39, -5), (39, 1), (34, 1)),
 )
 
 # Half-extents, in cells, for the less compact rooms and intermediate bays.

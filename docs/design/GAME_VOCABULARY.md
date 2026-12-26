@@ -40,6 +40,8 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 
 **Locked scope:** Level 1 Service Halls (`level1_service_halls`) is a subsection, not the entire setting. **Hub Deployment Gate** is the base threshold; **Hub Arrival Gate** is its far side. Coordinates are provisional meters (100 Unreal units/m).
 
+**Condensate Court**: two winding approaches to a heat-exchanger bay off the Spine, 744 m from Receiving by the shortest grid route. An optional wing, not a faction foothold or a new extraction.
+
 **Training annex** is a local detour, not a new seed zone. From Receiving: 24 m east, then 36 m north to the loan counter. Press T for the approach, E to borrow. The [range drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire) is separate from progression. Visual and audio references: [Level 1 research and sources](../research/LEVEL1_ART_AUDIO.md).
 
 | Slice landmark | Center x, y | Meaning | Zone key |
@@ -136,7 +138,7 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 - **Craft Crude 9mm Rounds**: Basic ammo crafting recipe for the V0.1 economy framework.
 - **Craft Crude Shells**: Workshop-gated shell recipe for later hub progression.
 
-Planned: Service Pistol uses crude 9mm; Pipe Shotgun uses shells. Crowbar is a quiet ToolWeapon. Acquisition means world loot, forced opening, NPC drops, trader stock, crafting or quest reward, not working gunplay.
+**PIE:** Service Pistol uses Crude 9mm. Hold right mouse to aim down sights (ADS); release for point firing. See the [weapon breakdown](WEAPON_PRESENTATION.md) for ergonomics, recoil, ballistic and mounting terminology. Pipe Shotgun and crowbar combat remain planned. Acquisition tags do not guarantee a working gameplay path.
 
 ## People and services
 

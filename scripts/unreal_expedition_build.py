@@ -127,11 +127,49 @@ def atmosphere():
     fog.set_fog_inscattering_color(u.LinearColor(.25,.30,.28,1))
 
 
+def model_actor(label, name, x, y, z, yaw=0, mobile=False):
+    model = assets.load_asset(ROOT+"/Models/SM_LD_"+name)
+    if not model:
+        raise RuntimeError("Missing expedition mesh " + name)
+    actor = spawn(u.StaticMeshActor,label,x,y,z,yaw)
+    actor.tags = [label]
+    comp = actor.get_component_by_class(u.StaticMeshComponent)
+    comp.set_mobility(u.ComponentMobility.MOVABLE if mobile else u.ComponentMobility.STATIC)
+    comp.set_static_mesh(model)
+    comp.set_collision_profile_name("NoCollision")
+    actor.set_actor_enable_collision(False)
+    if mobile:
+        comp.set_cast_shadow(False)
+    else:
+        comp.set_cull_distance(5500)
+    return actor
+
+
+def crew(row,x,y):
+    actor = model_actor("LD_Crew_"+row["id"],row["model"],x,y,0,row["yaw"])
+    comp = actor.get_component_by_class(u.StaticMeshComponent)
+    actor.set_actor_scale3d(u.Vector(row["width"],row["width"],row["height"]))
+    for slot, finish in (("fabric",row["team"]),("trim",row["team"]+"_trim"),("patch",row["patch"])):
+        mat = assets.load_asset(ROOT+"/Models/M_Field_"+finish)
+        index = comp.get_material_index(slot)
+        if not mat or index < 0:
+            raise RuntimeError(f"{row['name']} missing {slot}/{finish}")
+        comp.set_material(index, mat)
+    # A simple collision proxy keeps bodies solid without tracing every pocket.
+    blocker = spawn(u.StaticMeshActor,"Crew collision / "+row["name"],x,y,.83)
+    proxy = blocker.get_component_by_class(u.StaticMeshComponent)
+    proxy.set_static_mesh(u.load_asset("/Engine/BasicShapes/Cylinder"))
+    blocker.set_actor_scale3d(u.Vector(.49,.49,1.66))
+    proxy.set_collision_profile_name("BlockAll")
+    proxy.set_cast_shadow(False)
+    proxy.set_visibility(False)
+    blocker.set_actor_hidden_in_game(True)
+
+
 def build():
     from collections import defaultdict
     import expedition_scene as scene
     import expedition_range as annex
-    import expedition_viewmodel as gun
     from unreal_expedition_media import FINISH
     from expedition_threat import PARTS
     from expedition_wayfinding import signs
@@ -168,10 +206,11 @@ def build():
     for i, (x,y,z) in enumerate(annex.TARGETS):
         for j,(dx,dy,dz,w,d,h,key) in enumerate(annex.PLATE):
             movable(f"LD_Plate_{i}_{j}",x+dx,y+dy,z+dz,w,d,h,key)
-    for i, (_,_,_,w,d,h,key) in enumerate(gun.PARTS + [(*gun.MUZZLE,.09,.065,.065,"amber")]):
-        part = movable(f"LD_Gun_{i}",0,0,-5,w,d,h,key)
-        part.get_component_by_class(u.StaticMeshComponent).set_cast_shadow(False)
+    for key in ("ServicePistol","FieldGlove"):
+        part = model_actor("LD_"+key,key,0,0,-5,mobile=True)
         part.set_actor_hidden_in_game(True)
+    burst = movable("LD_Burst",0,0,-5,.085,.032,.032,"amber")
+    burst.set_actor_hidden_in_game(True)
     flash = light(0,0,"LD_Flash",(1,.52,.14),0)
     flash.get_component_by_class(u.PointLightComponent).set_editor_property("attenuation_radius",300)
     light(*annex.BENCH)
@@ -184,8 +223,11 @@ def build():
     movable("LD_Bulkhead", 0,scene.DOOR_Y,1.55,3.2,.35,3.1,"blue",True)
     movable("LD_Signal", 2.65,scene.DOOR_Y-.35,2.75,.66,.2,.45,"mint").set_actor_hidden_in_game(True)
     fx,fy = scene.ZONES[scene.FLICKER]
+    model_actor("LD_FlickerModel","Flicker",fx,fy,0,mobile=True)
     for index, (x,y,z,w,d,h,key) in enumerate(PARTS):
-        movable(f"LD_Stalker_{index}", fx+x,fy+y,z,w,d,h,key)
+        hit = movable(f"LD_Stalker_{index}", fx+x,fy+y,z,w,d,h,key)
+        hit.get_component_by_class(u.StaticMeshComponent).set_visibility(False)
+        hit.set_actor_hidden_in_game(True)
     light(fx,fy,"LD_Flicker",(.9,1,.94),5800)
     for i,j in sorted(scene.floor()):
         if (i+j)%3 == 0 or (-10 <= j <= -7 and -1 <= i <= 1):
@@ -200,8 +242,12 @@ def build():
                 "Sump Gallery": (.18,.84,.75),
                 "Lost Parcel Bay": (1,.56,.18),
                 "Relay Choir": (.36,.65,1),
+                "Condensate Court": (.46,.84,1),
             }.get(zone, (.68,.84,1))
             light(x,y,color=tint)
+            if zone == "Condensate Court":
+                for dx,dy in ((6,3),(-3,6),(-6,-3),(3,-6)):
+                    light(x+dx,y+dy,color=(.72,.91,1),intensity=720)
         if zone not in ("hub", "crawlspace_route"):
             sign(scene.LABELS[zone], x,y+.10,3.12,90,34)
             sign(scene.LABELS[zone], x,y-.10,3.12,-90,34)
@@ -214,6 +260,7 @@ def build():
         x,y = scene.ZONES[exit_id]
         sign("RETURN   [ E ]",x+scene.EXIT_OFFSET,y+4.76,3.76)
     for row,x,y in scene.residents():
+        crew(row,x,y)
         sign(row["name"],x,y,2.04,180,16)
         if row["id"] == scene.TRADER:
             sign("[I]   TRADE",x,y,2.32,180,17)

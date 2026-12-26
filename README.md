@@ -6,11 +6,12 @@ This is an editor-only M.E.G. field station build. It bypasses the old menu.
 
 Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your pack.
 Near the personal locker or The Turnstile, **I** opens that station instead.
-Look for the new Sump Gallery, Lost Parcel Bay and Relay Choir detours.
+Explore Sump Gallery, Lost Parcel Bay, Relay Choir and the new Condensate Court.
 
 **Try shooting:** after deployment press **T** to find the training annex. Press **E** at
-the blue loan counter, turn toward the three lanes, **L** to load and **left click** to fire.
+the blue loan counter, turn toward the three lanes, **L** to load, hold **right click** to aim and **left click** to fire.
 Practice gear stays in the annex. Field use requires a Service Pistol and Crude 9mm.
+[Weapon handling](docs/design/WEAPON_PRESENTATION.md) | [Model sources](docs/technical/EXPEDITION_MODELS.md)
 
 [Controls and test](docs/testing/V0_1_SMOKE_TEST.md) | [Floor atlas](docs/design/SERVICE_HALLS_ATLAS.svg) | [Game vocabulary](docs/design/GAME_VOCABULARY.md) | [Current handoff](docs/handoff/CURRENT_STATUS.md)
 

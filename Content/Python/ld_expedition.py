@@ -21,7 +21,8 @@ def key(name):
 
 
 KEYS = {name: key(name) for name in (
-    "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "LeftMouseButton")}
+    "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L",
+    "LeftMouseButton", "RightMouseButton")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -151,6 +152,8 @@ class Session:
             self.notify(self.run.die())
             return
         self.light.set_intensity(120 if stalker.flicker else 5800)
+        self.actors["LD_FlickerModel"].set_actor_location(
+            u.Vector((fx+stalker.x)*100,(fy+stalker.y)*100,0),False,True)
         for obj,(dx,dy,z,*_) in zip(self.parts, PARTS):
             obj.set_actor_location(u.Vector((fx+stalker.x+dx)*100,(fy+stalker.y+dy)*100,z*100),False,True)
 

@@ -16,7 +16,7 @@ The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes
 ### Training and field fire
 
 1. After deploying, press **T**. At Receiving go east along the Spine approach for 24 m, then turn north. Walk to the cases under **RANGE / LOANS**. Face the counter and press **E**. The loan has two magazines' worth of practice rounds, not items in the pack.
-2. Turn right from the desk and step between the blue lane dividers. Click once with an empty pistol, then press **L**, wait one second and expect **8 | 8**. Aim with the center cross and **left click** once per shot. The matching plate should disappear and reset. Cover blocks shots. Open **I** and check that firing is blocked. Walk back out: the loan and remaining rounds disappear.
+2. Turn right from the desk and step between the blue lane dividers. Click once with an empty pistol, then press **L**, wait one second and expect **8 | 8**. Point fire with the center cross or hold **right mouse** to aim down sights. Left click once per shot. Confirm the front marker replaces the cross during ADS. The matching plate should disappear and reset. Cover blocks shots. Open **I** and check that firing is blocked. Walk back out: the loan and remaining rounds disappear.
 3. Field kit: the Utilities security locker has a rare Service Pistol roll. Check the Stores cabinet or Utilities locker for Crude 9mm. The Turnstile also sells a pistol (260 tickets) and ammunition (3 each). Carry both, press **L** after deployment and confirm shots debit real rounds. **R** still guides home. A hit on the Stalker buys a short escape window, not a kill. Extract and bank the remaining equipment. Death clears the carried kit.
 4. Check worn walls, floor reflections, twin fluorescent tubes and bloom without losing the target centers or mint signs. Listen for the looping ballast hum, steps, reload, dry click, report and plate impact. Near Flicker the hum dips during the failing lights. Verify that silent play still gives a visible strike warning.
 
@@ -29,6 +29,7 @@ Use N to select each optional wing. Follow the HUD to a center, search the yello
 | Sump Gallery | Green pumps and sumps | 856 m | 11:28 |
 | Lost Parcel Bay | Hoist, parcels and trolleys | 1,824 m | 29:49 |
 | Relay Choir | Horn banks and relay desks | 1,624 m | 23:06 |
+| Condensate Court | Teal receivers, sight gauges and plate exchangers | 744 m | 16:22 |
 
 Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded walk times. They exclude the deployment corridor, looting and combat. Take water for the longer circuits. Fogged Storage Bay has a blue survival cabinet; Utility Room Cluster has a blue security locker. Each rolls its own seeded table once per run. Generic caches remain on the basic table.
 
@@ -47,11 +48,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unre
 
 This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting `-Unreal` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
 
-The default test uses null rendering. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
+Append `-Rendered` to exercise offscreen 3D rendering. The default test uses null rendering. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
 
 The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
 
-Range checkpoint: 150 Python tests and 95 audio-enabled PIE checks passed. The pawn sweep connected 1,499 cell centers including all named destinations. The test walked from Receiving to the counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected at Receiving, Sump Gallery, the counter, firing line and station. No packaged build, listening test or human pacing pass is implied.
+Model checkpoint: 151 Python tests and 104 audio-enabled PIE checks passed. The pawn sweep connected 1,596 cell centers including all named destinations. The test walked from Receiving to the loan counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected for each resident kit, the Stalker, point firing, ADS and Condensate Court. See [asset rebuild notes](../technical/EXPEDITION_MODELS.md). No packaged build, listening test or human pacing pass is implied.
 
 ### Rebuild only after editing geometry
 

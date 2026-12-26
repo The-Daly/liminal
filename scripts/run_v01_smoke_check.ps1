@@ -1,6 +1,7 @@
 param(
     [switch]$Unreal,
     [switch]$WithAudio,
+    [switch]$Rendered,
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
 )
 $ErrorActionPreference = "Stop"
@@ -36,9 +37,10 @@ if ($Unreal) {
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
     $audio = if ($WithAudio) { '-AudioMixer -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=0.0' } else { '-nosound' }
     $commands = if ($WithAudio) { 't.MaxFPS 30,au.MasterVolume 0.0001' } else { 't.MaxFPS 30' }
+    $graphics = if ($Rendered) { '-RenderOffscreen -noraytracing -NoVSync -ResX=1280 -ResY=720 -Windowed' } else { '-nullrhi' }
     $arguments = @(
         ('"' + $project + '"'), ('-ExecutePythonScript="' + $smoke + '"'),
-        '-unattended', '-nop4', '-nosplash', '-nullrhi', $audio, '-NoLoadingScreen',
+        '-unattended', '-nop4', '-nosplash', $graphics, $audio, '-NoLoadingScreen',
         '-NoLiveCoding', '-NoCrashDialog', '-NoAnalytics', '-NoFocus', '-NoRestoreOpenAssetTabs',
         '-NoAutoReimport', '-NoSourceControl', '-NoPluginChanges', ('-ExecCmds="' + $commands + '"'), "-log=$filename"
     )
@@ -61,7 +63,7 @@ Write-Host "Next Unreal manual test:"
 Write-Host "1. Open LiminalDominion.uproject"
 Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
 Write-Host "3. Walk to the amber gate. E deploys and interacts. Q drinks, N cycles, R guides home."
-Write-Host "4. T guides to the training annex. E borrows a pistol, L loads, left click fires."
+Write-Host "4. T guides to training. E borrows a pistol, L loads, hold right click to aim, left click fires."
 Write-Host ""
 Write-Host "Checklist doc:"
 Write-Host "docs/testing/V0_1_SMOKE_TEST.md"

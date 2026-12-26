@@ -186,9 +186,6 @@ def structure():
             for offset in (-.5,.5):
                 yield x+offset,y,.5,.1,1,1,"metal"
             yield x,y,.99,.51,.22,.05,"amber"
-    for row,x,y in residents():
-        for dx,dy,z,w,d,h,color in row["parts"]:
-            yield x+dx,y+dy,z,w,d,h,color
 
 
 def furnished(signs):

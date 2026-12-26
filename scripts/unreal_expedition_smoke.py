@@ -85,6 +85,16 @@ def walk_to(s, yaw, x, y):
     s.move.stop_movement_immediately()
 
 
+def check_model(actor, name, hidden=False):
+    component = actor.get_component_by_class(u.StaticMeshComponent)
+    mesh = component.get_editor_property("static_mesh")
+    assert mesh and mesh.get_name() == "SM_LD_" + name, name
+    assert actor.get_editor_property("hidden") == hidden, name
+    assert component.get_num_materials() >= 4 and all(
+        mat and mat.get_name().startswith("M_Field_") for mat in component.get_materials()), name
+    return component
+
+
 def range_drill(s):
     c = s.combat
     before = s.run.pack
@@ -96,6 +106,9 @@ def range_drill(s):
     check(s.nearby(*annex.BENCH).action == "practice", "walked from Receiving to the loan counter")
     yield from tap("E")
     check(c.loan and c.visible and c.loan.reserve == 16, "loan issued, pistol visible")
+    check_model(c.gun[0],"ServicePistol")
+    check_model(c.gun[1],"FieldGlove")
+    check(not any(tag.startswith("LD_Gun_") for tag in s.actors), "original pistol and glove meshes, no box rig")
     x,y = annex.FIRING_LINE
     place(x,y)
     s.pc.set_control_rotation(u.Rotator(yaw=0))
@@ -106,7 +119,15 @@ def range_drill(s):
     while c.loan.reloading:
         yield
     check(c.loan.loaded == 8 and c.loan.reserve == 8, "magazine loaded")
+    command("Input.+key RightMouseButton 1")
+    start = s.time
+    while s.time - start < .46:
+        yield
+    check(c.aim == 1 and c.trace() in c.plates[1], "iron sights align with the center plate")
+    command("Input.-key RightMouseButton")
     yield from tap("I")
+    check(c.aim == 0 and all(obj.get_editor_property("hidden") for obj in c.gun),
+          "inventory clears ADS and hides both meshes")
     yield from tap("LeftMouseButton")
     check(not c.visible and c.loan.loaded == 8, "inventory blocks shooting")
     yield from tap("I")
@@ -121,6 +142,18 @@ def range_drill(s):
     place(x,y)
     for i, (px,py,_) in enumerate(annex.TARGETS):
         s.pc.set_control_rotation(u.Rotator(yaw=math.degrees(math.atan2(py-y,px-x))))
+        if i == 1:
+            command("Input.+key RightMouseButton 1")
+            start = s.time
+            while s.time - start < .38:
+                yield
+            check(c.aim == 1, "hold RMB to aim after reopening")
+        elif i == 2:
+            command("Input.-key RightMouseButton")
+            start = s.time
+            while s.time - start < .38:
+                yield
+            check(c.aim == 0, "release RMB restores point firing")
         yield
         yield
         yield from tap("LeftMouseButton")
@@ -169,6 +202,12 @@ def first_session():
     check(len(panels) > 0, f"{len(panels)} transit legends loaded in position")
     check(all(s.hud.viewport.is_widget_added(panel) for panel,_ in s.hud.widgets), "HUD attached")
     check(len(list(scene.residents())) == 21, "roster complete")
+    check_model(s.actors["LD_FlickerModel"],"Flicker")
+    check(all(obj.get_editor_property("hidden") for obj in s.parts), "Stalker mesh with invisible hit zones")
+    for row,x,y in scene.residents():
+        comp = check_model(s.actors["LD_Crew_"+row["id"]],row["model"])
+        assert comp.get_material(comp.get_material_index("fabric")).get_name() == "M_Field_"+row["team"]
+    check(len([a for a in s.actors if a.startswith("LD_Crew_")]) == 21, "21 fitted, faction-tinted crew")
     for row,x,y in scene.residents():
         place(x-1,y)
         yield from tap("E")

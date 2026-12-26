@@ -259,10 +259,99 @@ def _relay_choir():
     )
 
 
+def _return_line(top, paint):
+    # Insulated loop to a louvered service cabinet across the outer aisle.
+    # The two drops straddle the cell center, with 3.35 m under the collars.
+    parts = [
+        (5.9, 9.4, .16, 1.64, .96, .32, "concrete"),
+        (5.9, 9.4, 1.5, 1.36, .8, 2.36, "metal"),
+        (5.9, 8.95, 1.5, 1.18, .1, 2.12, paint),
+        (5.9, 8.86, 2.17, .84, .08, .24, "ink"),
+        (5.67, 8.8, 2.17, .22, .04, .1, "amber"),
+        (5.9, 9.4, 3.05, .36, .36, .74, "rust"),
+        (5.9, 7.7, 3.6, .36, 2.02, .36, "bone"),
+        (5.9, 6, (top + 3.42) / 2, .36, .36, 3.42 - top, "rust"),
+    ]
+    for z in (.75, .97, 1.19):
+        parts.append((5.9, 8.86, z, .84, .08, .09, "ink"))
+    for side in (-1, 1):
+        parts.append((5.9, 7.7 + side * 1.08, 3.6, .5, .14, .5, "metal"))
+        parts.append((5.9, 7.7 + side * 1.515, 3.6, .36, .73, .36, "bone"))
+    return parts
+
+
+def _receiver(paint, level):
+    # A stepped pressure vessel with crimp bands and a protected sight tube.
+    parts = _return_line(3.12, paint)
+    parts.extend([
+        (5.9, 6, .16, 2.54, 2.64, .32, "concrete"),
+        (5.9, 6, .45, 1.54, 1.54, .26, "metal"),
+        (5.9, 6, 2.78, 1.6, 1.6, .24, paint),
+        (5.9, 6, 3.01, .9, .9, .22, "metal"),
+    ])
+    for z, height, finish in ((.67, .18, "metal"), (1.62, 1.72, paint), (2.57, .18, "metal")):
+        lip = .04 if finish == "metal" else 0
+        parts.append((5.9, 6, z, 2 + 2 * lip, 1.12, height, finish))
+        for side in (-1, 1):
+            parts.extend([
+                (5.9, 6 + side * .68, z, 1.68 + 2 * lip, .24, height, finish),
+                (5.9, 6 + side * (.9 + lip / 2), z, 1.12, .2 + lip, height, finish),
+            ])
+    parts.extend([
+        (5.9, 4.93, 1.62, .46, .14, 1.66, "ink"),
+        (5.9, 4.82, 1 + level / 2, .16, .08, level, "teal"),
+        (5.9, 4.82, 1.03 + level, .2, .08, .06, "mint"),
+    ])
+    for z in (.94, 2.32):
+        parts.append((5.9, 4.77, z, .54, .18, .12, "metal"))
+    for i in range(5):
+        parts.append((6.06, 4.84, 1.18 + i * .22, .09, .04, .035, "white"))
+    return parts
+
+
+def _plate_exchanger(paint, plates):
+    # Compressed plate stack between two bolted cheeks, over a rusted drip pan.
+    parts = _return_line(2.64, paint)
+    parts.extend([
+        (5.9, 6, .16, 2.56, 2.62, .32, "concrete"),
+        (5.9, 6, .4, 2.4, 2.38, .16, "rust"),
+        (5.9, 6, .49, 1.68, 2.2, .02, "ink"),
+        (5.9, 6, 1.55, 1.72, 1.14, 1.52, "ink"),
+        (5.9, 6, 2.45, 1.72, .66, .28, "metal"),
+        (5.9, 6, 2.615, .6, .6, .05, "ochre"),
+    ])
+    for i in range(plates):
+        x = 5.04 + (i + .5) * 1.72 / plates
+        for side in (-1, 1):
+            parts.append((x, 6 + side * .695, 1.55, .09, .25, 1.52, "cement"))
+    for side in (-1, 1):
+        x = 5.9 + side
+        parts.extend([
+            (x, 6, 1.56, .28, 2.1, 2.16, paint),
+            (x + side * .19, 6, 1.55, .1, .84, .84, "metal"),
+            (x + side * .28, 6, 1.55, .08, .52, .52, "rust"),
+        ])
+        for z in (.89, 2.2):
+            parts.append((5.9, 6 + side * .92, z, 1.72, .12, .12, "metal"))
+            for end in (-1, 1):
+                parts.append((x + side * .19, 6 + end * .92, z, .1, .22, .22, "ochre"))
+    return parts
+
+
+def _condensate_court():
+    return _room(
+        _receiver("teal", 1.1),
+        _plate_exchanger("blue", 9),
+        _receiver("blue", .28),
+        _plate_exchanger("teal", 7),
+    )
+
+
 _BUILDERS = {
     "Sump Gallery": _sump_gallery,
     "Lost Parcel Bay": _parcel_bay,
     "Relay Choir": _relay_choir,
+    "Condensate Court": _condensate_court,
 }
 
 

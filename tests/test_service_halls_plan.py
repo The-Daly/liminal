@@ -54,7 +54,7 @@ class ServiceHallsTests(unittest.TestCase):
         rectangle = set(product(range(3, 8), range(3, 6)))
         self.assertEqual(self.annex, rectangle | {(3, 1), (3, 2)})
         original = self.cells - self.annex
-        self.assertEqual(len(original), 1497)
+        self.assertEqual(len(original), 1594)
         joins = [(x + dx, y + dy) for x, y in self.annex for dx, dy in CARDINAL
                  if (x + dx, y + dy) in original]
         self.assertEqual(joins, [(3, 0)])
@@ -75,7 +75,7 @@ class ServiceHallsTests(unittest.TestCase):
     def test_wing_rooms_and_spacing(self):
         self.assertEqual(len(self.base), 1307)
         self.assertTrue(self.base <= self.cells)
-        self.assertTrue(100 <= len(self.added) <= 200)
+        self.assertEqual(len(self.added), 287)
         self.assertIn(len(WINGS), (3, 4))
         self.assertTrue(WINGS.keys().isdisjoint(self.zones))
         reachable = distances(self.cells, self.zones["hub_arrival_gate"])
@@ -120,6 +120,19 @@ class ServiceHallsTests(unittest.TestCase):
                     after = distances(self.cells, start, allow_corner_cuts=cuts)
                     for end in self.zones.values():
                         self.assertEqual(before[end], after[end], end)
+
+    def test_condensate_court_approaches(self):
+        center = WINGS["Condensate Court"]
+        court = set(distances(self.added, center))
+        self.assertEqual(len(court), 97)
+        self.assertEqual(len(self.cells - court), 1514)
+        north, south = (34, 7), (34, 1)
+        steps = distances(court | {north, south}, center)
+        self.assertEqual((steps[north], steps[south]), (38, 54))
+        # Neither entrance should expose a long, straight view of the court.
+        for x, y in court:
+            for dx, dy in ((1, 0), (0, 1)):
+                self.assertFalse(all((x + i * dx, y + i * dy) in court for i in range(11)))
 
     def test_seed_routes_do_not_require_other_rooms(self):
         for route in self.layout["routes"]:

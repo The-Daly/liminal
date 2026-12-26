@@ -41,6 +41,7 @@ LABELS = {
     "Sump Gallery": (0, 145, "middle"),
     "Lost Parcel Bay": (65, 87, "start"),
     "Relay Choir": (60, 65, "start"),
+    "Condensate Court": (-106, -140, "start"),
 }
 
 

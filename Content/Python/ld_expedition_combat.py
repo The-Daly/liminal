@@ -60,7 +60,9 @@ class Combat:
         self.s = session
         self.camera = u.GameplayStatics.get_player_camera_manager(session.world, 0)
         self.sound = FieldSound(session.world)
-        self.gun = [session.actors[f"LD_Gun_{i}"] for i in range(len(model.PARTS)+1)]
+        self.gun = [session.actors["LD_ServicePistol"],session.actors["LD_FieldGlove"]]
+        self.burst = session.actors["LD_Burst"]
+        self.lower = 0
         self.flash = session.actors["LD_Flash"].get_component_by_class(u.PointLightComponent)
         self.plates = [[session.actors[f"LD_Plate_{i}_{j}"] for j in range(len(annex.PLATE))]
                        for i in range(len(annex.TARGETS))]
@@ -70,6 +72,7 @@ class Combat:
         self.reset()
 
     def reset(self):
+        self.aim = 0
         self.field = Firearm(self.s.run)
         self.loan = None
         self.kick = self.hit = 0
@@ -131,33 +134,42 @@ class Combat:
 
     def display(self, show):
         if show != self.visible:
-            for obj in self.gun[:-1]:
+            for obj in self.gun:
                 obj.set_actor_hidden_in_game(not show)
             self.visible = show
             if not show:
                 self.flash.set_intensity(0)
-                self.gun[-1].set_actor_hidden_in_game(True)
+                self.burst.set_actor_hidden_in_game(True)
                 self.s.hud.set(self.s.hud.reticle, "")
                 self.s.hud.set(self.s.hud.weapon, "")
         if not show:
             return
         gun = self.weapon
         name = "LOAN / RANGE ONLY" if self.loan else "SERVICE PISTOL"
-        action = "Loading..." if gun.reloading else "[L] Load    LMB Fire"
+        action = "Loading..." if gun.reloading else "L Load   RMB Aim   LMB Fire"
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}  |  {gun.reserve}      {action}")
-        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else "+")
+        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else "" if self.aim == 1 else "+")
         origin = self.camera.get_camera_location()
         rot = self.camera.get_camera_rotation()
         fwd = u.MathLibrary.get_forward_vector(rot)
-        right = u.MathLibrary.get_right_vector(rot)
         up = u.MathLibrary.get_up_vector(rot)
-        origin += up * (-9 if gun.reloading else self.kick*20) - fwd * (self.kick*25)
-        for obj,(x,y,z,*_) in zip(self.gun, (*model.PARTS, model.MUZZLE)):
-            loc = origin + fwd*(100*x) + right*(100*y) + up*(100*z)
-            obj.set_actor_location_and_rotation(loc, rot, False, True)
+        # Both meshes share a camera-local pivot. Aim remains on the reticle.
+        right = u.MathLibrary.get_right_vector(rot)
+        blend = self.aim*self.aim*(3-2*self.aim)
+        origin -= (right*model.SIGHT[1]+up*model.SIGHT[2]) * (100*blend)
+        origin += up * (-7*self.lower + self.kick*16) - fwd * (self.kick*20)
+        tilt = u.Rotator(pitch=self.kick*21-8*self.lower,yaw=self.kick*3,roll=-19*self.lower)
+        pose = u.MathLibrary.compose_rotators(tilt,rot)
+        for obj in self.gun:
+            obj.set_actor_location_and_rotation(origin,pose,False,True)
         lit = self.kick > .11
-        self.gun[-1].set_actor_hidden_in_game(not lit)
+        self.burst.set_actor_hidden_in_game(not lit)
         if lit:
+            x,y,z = model.MUZZLE
+            loc = (origin + u.MathLibrary.get_forward_vector(pose)*(100*x)
+                   + u.MathLibrary.get_right_vector(pose)*(100*y)
+                   + u.MathLibrary.get_up_vector(pose)*(100*z))
+            self.burst.set_actor_location_and_rotation(loc,pose,False,True)
             self.s.actors["LD_Flash"].set_actor_location(loc,False,True)
         self.flash.set_intensity(540 if lit else 0)
 
@@ -185,4 +197,7 @@ class Combat:
                     self.sound.play("reload")
             elif "LeftMouseButton" in pressed:
                 self.fire(x, y)
+        self.lower += (float(usable and self.weapon.reloading) - self.lower) * min(1,dt*12)
+        aim = "RightMouseButton" in self.s.held and not self.weapon.reloading
+        self.aim = model.aim_fraction(self.aim,aim,dt) if usable else 0
         self.display(usable)
