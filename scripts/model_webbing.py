@@ -320,7 +320,7 @@ def _pack(m, variant):
         m.box((.243, 0, top-.080), (.013, .019, .016), "rubber")
 
 
-def build(m, variant):
+def build(m, variant, *, pack=None):
     """Dress a patrol (0), worker (1) or scout (2) torso in local space."""
     if variant not in (0, 1, 2):
         raise ValueError("Expected patrol, worker or scout")
@@ -329,4 +329,4 @@ def build(m, variant):
     _radio(m)
     _clip(m, variant)
     _tools(m, variant)
-    _pack(m, variant)
+    _pack(pack if pack is not None else m, variant)

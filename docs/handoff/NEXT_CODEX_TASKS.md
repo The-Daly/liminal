@@ -6,6 +6,8 @@ Read [current status](CURRENT_STATUS.md) first. Preserve the tested editor route
 
 Start with the [training drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire). Add `-WithAudio -Rendered` for the mixer and 3D render path. Preserve [original model sources](../technical/EXPEDITION_MODELS.md), sight alignment and crew dialogue. Check both entrances to Condensate Court. Check actual loudness, reticle visibility, input latency and frame rate on the target Windows PC. Time the Sump Gallery detour first, then the Lost Parcel Bay supply budget and a B.N.T.G. trade followed by the conditional exit. Log landmarks against the vocabulary's 90-150 s target. Separate measured times from graph estimates and the automated route. See the [field terminal instructions](../testing/V0_1_SMOKE_TEST.md#new-wings-and-field-terminals).
 
+For [character work](../design/CHARACTER_PIPELINE.md), fit one relaxed A-pose outfit to the same skeleton, test elbow, shoulder and hip clearance through a walk and crouch, and review animated proxy alignment before considering any substitution on the live roster. Run `scripts/run_character_lab.ps1` separately. Do not wire the isolated health fixtures into live gameplay.
+
 Then tackle the production path below. Keep the working field station available until the replacement passes its regression. Proposals for remote capitals, puzzles and predictive loading are not approvals.
 
 ## Priority Order

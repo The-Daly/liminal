@@ -102,7 +102,7 @@ class Model:
         if len(rings) > 1:
             self._sweep(rings,n,color)
 
-    def export(self, name):
+    def to_object(self, name):
         bm = self.bm
         if any(not e.is_manifold for e in bm.edges) or any(f.calc_area() <= 0 for f in bm.faces):
             raise ValueError(f"{name}: invalid topology")
@@ -131,6 +131,10 @@ class Model:
         asset.update()
         obj = bpy.data.objects.new(name,asset)
         bpy.context.collection.objects.link(obj)
+        return obj
+
+    def export(self, name):
+        obj = self.to_object(name)
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
@@ -139,7 +143,7 @@ class Model:
                                  object_types={"MESH"}, axis_forward="-Y",axis_up="Z",
                                  apply_unit_scale=True,bake_anim=False,mesh_smooth_type="FACE",
                                  use_triangles=True)
-        print(name, len(asset.loop_triangles), "triangles", list(self.slots))
+        print(name, len(obj.data.loop_triangles), "triangles", list(self.slots))
 
 
 def main():

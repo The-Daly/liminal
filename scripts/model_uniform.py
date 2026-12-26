@@ -157,9 +157,9 @@ def _boot(m, s, ax, ay, toe):
             at(.078, .012, .217), at(.065, .012, .164)], .006, "canvas", n=7)
 
 
-def _leg(m, variant, s, pose):
+def _leg(m, variant, s, pose, foot=None):
     ax, ay, toe, kx = pose[:4]
-    _boot(m, s, ax, ay, toe)
+    _boot(foot if foot is not None else m, s, ax, ay, toe)
     ky = .094 + (ay - .094) * .57
     cloth = ("canvas", "khaki", "canvas")[variant]
 
@@ -264,7 +264,7 @@ def _glove(m, s, wrist, angle):
         m.loft(rings, "glove", axis="x" if angle > 45 else "z", n=9)
 
 
-def _sleeve(m, variant, s, pose):
+def _sleeve(m, variant, s, pose, hand=None):
     (ex, ey, ez), (wx, wy, wz), angle = pose[4:]
     # Horizontal sections round over the deltoid and narrow at the elbow.
     upper = [
@@ -334,17 +334,20 @@ def _sleeve(m, variant, s, pose):
     x, y, z = along(.075)
     m.box((x, y + s*.054, z), (.052, .009, .020), "leather",
           rot=(0, angle, 0))
-    _glove(m, s, (wx, s*wy, wz), angle)
+    _glove(hand if hand is not None else m, s, (wx, s*wy, wz), angle)
 
 
-def build(m, variant):
+def build(m, variant, *, layers=None):
     """Add the collar-down uniform: 0 patrol, 1 worker, 2 scout."""
     if variant not in (0, 1, 2):
         raise ValueError("Expected uniform variant 0, 1 or 2")
-    _coat(m, variant)
+    torso = layers["Torso"] if layers else m
+    legs = layers["Legs"] if layers else m
+    _coat(torso, variant)
     m.loft([(.006, 0, .786, .080, .109), (.019, 0, .817, .108, .158),
             (.018, 0, .866, .121, .183), (.010, 0, .900, .126, .181)],
            "khaki" if variant == 1 else "canvas", n=20)
     for side, pose in zip((-1, 1), _POSES[variant]):
-        _leg(m, variant, side, pose)
-        _sleeve(m, variant, side, pose)
+        _leg(legs, variant, side, pose, layers["Footwear"] if layers else None)
+        _sleeve(layers.get("Sleeves", torso) if layers else torso, variant, side, pose,
+                layers["Hands"] if layers else None)
