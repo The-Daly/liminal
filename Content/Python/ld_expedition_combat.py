@@ -5,7 +5,9 @@ import unreal as u
 
 import expedition_range as annex
 import expedition_scene as scene
+import threshold
 import expedition_viewmodel as model
+from expedition_dummy import Dummy
 from expedition_firearm import Firearm
 
 
@@ -13,8 +15,9 @@ class FieldSound:
     def __init__(self, world):
         self.world = world
         self.clips = {key: u.load_asset("/Game/Expedition/Audio/" + key)
-                      for key in ("hum", "shot", "dry", "reload", "hit", "step", "flicker", "bang", "cry")}
+                      for key in ("hum", "threshold_hum", "shot", "dry", "reload", "hit", "step", "flicker", "bang", "cry")}
         self.hum = u.GameplayStatics.spawn_sound2d(world, self.clips["hum"], .22)
+        self.office = u.GameplayStatics.spawn_sound2d(world,self.clips["threshold_hum"],.28)
         self.distance = 0
         self.last = None
         self.dark = False
@@ -23,19 +26,22 @@ class FieldSound:
     def play(self, key, gain=.55, pitch=1.0):
         u.GameplayStatics.play_sound2d(self.world, self.clips[key], gain, pitch)
 
-    def tick(self, x, y, hunter):
+    def tick(self, x, y, hunter, depth=0.):
+        mix = min(1.,max(0.,(threshold.EDGE+3-y)/6))*(1.-depth)
         if self.last:
             step = math.dist(self.last, (x,y))
             if step < 1:
                 self.distance += step
             if self.distance >= 1.25:
                 self.distance %= 1.25
-                self.play("step", .25)
+                self.play("step", .25-.16*mix,1.-.12*mix)
         self.last = (x,y)
         dark = hunter.flicker and math.dist((x,y), scene.ZONES[scene.FLICKER]) < 26
+        if self.hum:
+            self.hum.set_volume_multiplier(.03 if dark else .22*(1.-mix))
+        if self.office:
+            self.office.set_volume_multiplier(.28*mix)
         if dark != self.dark:
-            if self.hum:
-                self.hum.set_volume_multiplier(.03 if dark else .22)
             if dark:
                 self.play("flicker")
             self.dark = dark
@@ -77,6 +83,8 @@ class Combat:
         self.loan = None
         self.kick = self.hit = 0
         self.down = [0] * len(self.plates)
+        self.dummy = Dummy()
+        self.dress_dummy()
         for i in range(len(self.plates)):
             self.plate(i, False)
 
@@ -88,7 +96,11 @@ class Combat:
         if not self.s.run.active:
             return "Deploy first."
         self.loan = Firearm(self.s.run, practice=True)
-        return "Range only. Face the striped lanes. [L] Load  /  Left click to shoot. Loan returns on exit."
+        return "Loan returns on exit. [L] Load. Armor dummy beside the lockers. [V] Cycle protection."
+
+    def dress_dummy(self):
+        for part, key in (("Hard","front"),("Soft","soft_front")):
+            self.s.actors["LD_Calibration"+part].set_actor_hidden_in_game(key not in self.dummy.equipped)
 
     def plate(self, index, down):
         for part in self.plates[index]:
@@ -96,13 +108,20 @@ class Combat:
             part.set_actor_enable_collision(not down)
         self.down[index] = 1.35 if down else 0
 
-    def trace(self):
+    def sightline(self):
         origin = self.camera.get_camera_location()
         direction = u.MathLibrary.get_forward_vector(self.camera.get_camera_rotation())
         hit = u.SystemLibrary.line_trace_single(
             self.s.world, origin, origin + direction * 12500,
-            u.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [self.s.pawn], u.DrawDebugTrace.NONE, True)
-        return hit.to_tuple()[9] if hit else None
+            u.TraceTypeQuery.TRACE_TYPE_QUERY1, False,
+            [self.s.pawn, self.s.actors["LD_CalibrationStand"]], u.DrawDebugTrace.NONE, True)
+        if hit:
+            values = hit.to_tuple()
+            return values[9],origin,values[5]
+        return None,origin,origin + direction * 12500
+
+    def trace(self):
+        return self.sightline()[0]
 
     def fire(self, x, y):
         weapon = self.weapon
@@ -112,7 +131,17 @@ class Combat:
             return
         self.sound.play("shot")
         self.kick = .17
-        obj = self.trace()
+        obj,start,end = self.sightline()
+        if annex.inside(x,y):
+            # Clip at the first solid surface. Only the dedicated form accepts damage.
+            transform = self.s.actors["LD_Calibration"].get_actor_transform()
+            segment = [u.MathLibrary.inverse_transform_location(transform,p) for p in (start,end)]
+            feedback = self.dummy.strike(*((p.x/100,p.y/100,p.z/100) for p in segment))
+            if feedback:
+                self.hit = .2
+                self.sound.play("hit")
+                self.s.notify(feedback)
+                return
         for i, parts in enumerate(self.plates):
             if obj in parts:
                 self.plate(i, True)
@@ -174,7 +203,7 @@ class Combat:
         self.flash.set_intensity(540 if lit else 0)
 
     def tick(self, dt, x, y, pressed, panel):
-        self.sound.tick(x,y,self.s.hunter)
+        self.sound.tick(x,y,self.s.hunter,float(self.s.run.active))
         self.kick = max(0, self.kick - dt)
         self.hit = max(0, self.hit - dt)
         for i, pending in enumerate(self.down):
@@ -191,6 +220,9 @@ class Combat:
             self.loan.tick(dt)
         usable = self.s.run.active and not panel and self.weapon.owned
         if usable:
+            if "V" in pressed and annex.inside(x,y):
+                self.s.notify("Armor dummy reset: " + self.dummy.reset())
+                self.dress_dummy()
             if "L" in pressed:
                 self.s.notify(self.weapon.reload())
                 if self.weapon.reloading:
@@ -199,5 +231,6 @@ class Combat:
                 self.fire(x, y)
         self.lower += (float(usable and self.weapon.reloading) - self.lower) * min(1,dt*12)
         aim = "RightMouseButton" in self.s.held and not self.weapon.reloading
-        self.aim = model.aim_fraction(self.aim,aim,dt) if usable else 0
+        handling = 1 - self.s.run.injuries.health.handling_penalty
+        self.aim = model.aim_fraction(self.aim,aim,dt*handling if aim else dt) if usable else 0
         self.display(usable)

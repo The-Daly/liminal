@@ -130,6 +130,14 @@ def _room(cells: set[Point], center: Point, rx: int, ry: int) -> None:
                  for j in range(y - ry, y + ry + 1))
 
 
+# Two parallel throats north of Receiving rejoin on the same side of the
+# expedition. Preserve all existing journeys rather than linking distant hubs.
+DECK = frozenset((x,y) for x in range(-3,20) for y in range(10,17))
+APRON = frozenset((x,y) for x in range(1,14) for y in range(17,25))
+INTAKES = frozenset((x,y) for x in (-3,-1) for y in range(1,10)) - {(-1,1)}
+GALLERY = DECK | APRON | INTAKES
+
+
 def _base_plan() -> tuple[set[Point], dict[str, Point]]:
     """Build the original corridors and hub stem independently of optional wings."""
     layouts = json.loads(_SEED.read_text(encoding="utf-8"))
@@ -157,6 +165,9 @@ def _base_plan() -> tuple[set[Point], dict[str, Point]]:
     # The hub owns the space south of this isolated six-cell stem.
     x, y = zones["hub_arrival_gate"]
     _hall(cells, (x, y), (x, y - 7))
+    if cells & GALLERY:
+        raise ValueError("Receiving gallery overlaps the existing halls")
+    cells.update(GALLERY)
     return cells, zones
 
 

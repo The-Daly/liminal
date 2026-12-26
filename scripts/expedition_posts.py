@@ -228,11 +228,7 @@ def _route_wall():
         ])
     for y in (-8.33, -5.61):
         parts.append((8.02, y, .98, 1.52, .11, 1.96, "rust"))
-    # The break in the railing lines up with the ladder.
-    for y in (-3.76, -2.74):
-        parts.append((6.06, y, 1.63, .14, .12, 3.26, "amber"))
-    for i in range(8):
-        parts.append((6.03, -3.25, .245 + i * .275, .11, 1.01, .085, "metal"))
+    # The loft ladder in unreal_expedition_build uses the opening in the rail.
     parts.extend([
         (5.74, -4.23, 2.10, .17, .16, 4.20, "ink"),
         (5.94, -4.23, 2.13, .58, .26, .18, "teal"),

@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import expedition_atlas as atlas
 from expedition_guide import Guide
 from expedition_scene import HUB, floor
-from service_halls_plan import CELL, WINGS, build_plan
+from service_halls_plan import CELL, RANGE, WINGS, build_plan
 
 
 class ExpeditionAtlasTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class ExpeditionAtlasTests(unittest.TestCase):
     def test_markers_and_walks_match_guide(self):
         _, zones = build_plan()
         self.assertCountEqual([g.get("id") for g in self.groups if g not in self.wings],
-                              [*zones, "hub"])
+                              [*zones, "hub", "range"])
         self.assertCountEqual([g.find("{*}text").text for g in self.wings], WINGS.keys())
         guide = Guide()
         for group in self.groups:
@@ -53,6 +53,8 @@ class ExpeditionAtlasTests(unittest.TestCase):
             with self.subTest(name=name.text):
                 if group in self.wings:
                     center = WINGS[name.text]
+                elif key == "range":
+                    center = RANGE[0]-2,RANGE[1]
                 elif key == "hub":
                     center = tuple(round(axis / CELL) for axis in HUB)
                 else:
@@ -64,6 +66,22 @@ class ExpeditionAtlasTests(unittest.TestCase):
                 if key not in ("hub", atlas.GATE):
                     hint = guide.hint(center[0] * CELL, center[1] * CELL, 0, atlas.GATE)
                     self.assertTrue(hint.endswith(f"| {meters} m"), hint)
+
+    def test_route_overlays_match_cell_paths_and_distances(self):
+        cells = set(floor())
+        for group in self.groups:
+            dest = tuple(map(int, group.get("data-cell").split(",")))
+            route = atlas.route_path(cells, (0,0), dest)
+            coords = [tuple(map(int,p.split())) for p in route[1:].split("L")]
+            self.assertEqual(coords[0], atlas.page((0,0)))
+            self.assertEqual(coords[-1], atlas.page(dest))
+            self.assertEqual((len(coords)-1)*CELL, int(group.get("data-metres")))
+            self.assertTrue(set(coords).issubset({atlas.page(p) for p in cells}))
+            for (x,y),(u,v) in zip(coords,coords[1:]):
+                self.assertEqual(abs(x-u)+abs(y-v),atlas.STEP)
+            if group.get("data-kind")=="exit":
+                overlay = self.root.find("./{*}path[@id='route-"+group.get("id")+"']")
+                self.assertEqual(overlay.get("d"), route)
 
     def test_wing_labels_have_clear_space(self):
         # Reserve a two-line text box with room for fallback font metrics.

@@ -1,26 +1,40 @@
 """Torso-mounted field kit for the -X facing crew. Dimensions in metres."""
 
+from math import dist, sqrt
+
+
+def _stitch(m, path, thread):
+    """Short, recessed running stitches along a curved panel edge."""
+    for a, b in zip(path, path[1:]):
+        count = max(1, round(dist(a, b) / .008))
+        for i in range(count):
+            ends = [tuple(x + (y-x)*(i+t)/count for x, y in zip(a, b))
+                    for t in (.16, .84)]
+            m.rod(*ends, .0008, thread, n=5)
+
 
 def _harness(m, variant):
     # The front risers flare over the ribs, narrow at the collarbones and
     # overlap the padded shoulder saddles before continuing down the back.
     web = ("trim", "khaki", "leather")[variant]
-    width = (.034, .032, .024)[variant]
+    width = (.029, .025, .021)[variant]
     for s in (-1, 1):
         m.loft([
-            (-.078, s*.143, 1.017, .014, .019),
-            (-.103, s*.134, 1.091, .016, width),
-            (-.129, s*.120, 1.210, .015, width),
-            (-.138, s*.110, 1.307, .017, width),
-            (-.127, s*.109, 1.366, .015, width),
-            (-.099, s*.119, 1.418, .017, width),
-        ], web, n=12)
+            (-.082, s*.142, 1.017, .010, .017),
+            (-.105, s*.131, 1.091, .012, width),
+            (-.126, s*.121, 1.210, .012, width),
+            (-.137, s*.110, 1.307, .013, width),
+            (-.133, s*.108, 1.341, .012, width-.002),
+            (-.127, s*.109, 1.366, .012, width),
+            (-.116, s*.113, 1.397, .013, width),
+            (-.099, s*.119, 1.418, .013, width),
+        ], web, n=16)
         m.loft([
             (-.110, s*.117, 1.400, width, .013),
-            (-.088, s*.120, 1.432, width+.002, .016),
-            (-.048, s*.126, 1.453, width+.005, .016),
-            ( .004, s*.130, 1.462, width+.005, .015),
-            ( .058, s*.124, 1.449, width+.003, .014),
+            (-.088, s*.120, 1.430, width+.002, .013),
+            (-.048, s*.126, 1.447, width+.005, .013),
+            ( .004, s*.130, 1.455, width+.005, .012),
+            ( .058, s*.124, 1.446, width+.003, .012),
             ( .094, s*.112, 1.416, width, .016),
             ( .124, s*.104, 1.364, width, .015),
         ], web, axis="x", n=12)
@@ -31,37 +45,43 @@ def _harness(m, variant):
             (.113, s*.108, 1.393, .014, width),
         ], web, n=12)
         # Overlocked edge, followed by a sloped ladder lock and keeper.
-        m.tube([(-.136, s*(.110+width*.80), 1.308),
+        m.tube([(-.144, s*(.110+width*.80), 1.308),
+                (-.140, s*(.108+width*.76), 1.341),
                 (-.134, s*(.109+width*.80), 1.366),
-                (-.103, s*(.119+width*.80), 1.419),
-                (-.067, s*(.124+width*.80), 1.450),
-                (-.012, s*(.129+width*.80), 1.468),
-                ( .051, s*(.124+width*.80), 1.459),
-                ( .101, s*(.110+width*.80), 1.411)], .0024, "trim", n=6)
-        m.box((-.137, s*.110, 1.379), (.014, 2*width+.004, .031),
-              "gunmetal", rot=(0, 26, 0))
-        m.box((-.144, s*.110, 1.382), (.005, 2*width-.009, .016),
+                (-.123, s*(.113+width*.80), 1.397),
+                (-.105, s*(.119+width*.80), 1.419),
+                (-.088, s*(.120+width*.80), 1.438),
+                (-.048, s*(.126+width*.80), 1.456),
+                ( .004, s*(.130+width*.80), 1.464),
+                ( .058, s*(.124+width*.80), 1.455),
+                ( .094, s*(.112+width*.80), 1.425)], .0019, "trim", n=7)
+        m.box((-.135, s*.110, 1.379), (.012, 2*width+.004, .027),
+              "gunmetal", bevel=.004, rot=(0, 26, 0))
+        m.box((-.141, s*.110, 1.382), (.005, 2*width-.009, .016),
               web, rot=(0, 26, 0))
-        m.rod((-.147, s*.110-width, 1.382), (-.147, s*.110+width, 1.382),
-              .0032, "steel", n=8)
+        m.rod((-.144, s*.110-width, 1.382), (-.144, s*.110+width, 1.382),
+              .0022, "steel", n=8)
         if variant == 1:
             # Narrow reflective insets, with canvas still visible either side.
-            m.loft([(-.148, s*.110, 1.316, .009, .019),
-                    (-.142, s*.109, 1.362, .007, .019)], "reflect", n=10)
-            m.loft([(.138, s*.108, 1.274, .008, .018),
-                    (.143, s*.103, 1.322, .006, .018),
-                    (.131, s*.106, 1.369, .007, .018)], "reflect", n=10)
+            m.loft([(-.148, s*.110, 1.316, .004, .009),
+                    (-.144, s*.108, 1.341, .004, .009),
+                    (-.139, s*.109, 1.362, .004, .008)], "reflect", n=10)
+            m.loft([(.138, s*.108, 1.274, .005, .009),
+                    (.143, s*.103, 1.322, .004, .009),
+                    (.132, s*.106, 1.369, .005, .008)], "reflect", n=10)
 
     # Load belt, bound edges and a center-release clasp.
-    m.loft([(0, 0, z, rx, ry) for z, rx, ry in (
-        (.986, .142, .178), (.992, .149, .184),
-        (1.034, .150, .186), (1.041, .143, .180))], web, n=32)
-    for z in (.996, 1.031):
-        m.loft([(0, 0, z, .151, .187), (0, 0, z+.003, .151, .187)], "trim", n=32)
+    m.loft([(.004, .003, .991, .150, .182),
+            (.004, .003, .995, .155, .185),
+            (.002, .004, 1.010, .154, .182),
+            (.003, .000, 1.031, .151, .178),
+            (.003, .000, 1.035, .145, .174)], web, n=40)
+    for x, y, z, rx, ry in ((.004, .003, .996, .156, .186), (.003, 0, 1.028, .152, .180)):
+        m.loft([(x, y, z, rx, ry), (x, y, z+.0025, rx, ry)], "trim", n=40)
     m.loft([(-.151, y, 1.013, rx, rz) for y, rx, rz in (
         (-.042, .008, .015), (-.036, .012, .021), (.036, .012, .021),
         (.042, .008, .015))], "rubber", axis="y", n=12)
-    m.box((-.164, 0, 1.013), (.008, .046, .031), "gunmetal")
+    m.box((-.163, 0, 1.013), (.008, .046, .031), "gunmetal", bevel=.003)
     for s in (-1, 1):
         m.box((-.169, s*.016, 1.013), (.005, .006, .021), "steel")
         m.box((-.134, s*.085, 1.014), (.015, .018, .055),
@@ -72,61 +92,71 @@ def _bib(m, variant):
     # Thin, wrapped lower panel; cut the top back for arm movement.
     top = (1.376, 1.295, 1.262)[variant]
     face = ("canvas", "leather", "fabric")[variant]
-    m.loft([
-        (-.093, 0, 1.049, .047, .111),
-        (-.094, 0, 1.065, .061, .149),
-        (-.093, 0, 1.107, .068, .164),
-        (-.098, 0, 1.194, .070, .161),
-        (-.104, 0, top-.044, .066, .139),
-        (-.105, 0, top-.009, .056, .094),
-        (-.105, 0, top, .045, .079),
-    ], "trim", n=24)
-    m.loft([
-        (-.129, 0, 1.059, .018, .094),
-        (-.126, 0, 1.080, .040, .139),
-        (-.123, 0, 1.177, .052, .152),
-        (-.127, 0, top-.057, .052, .134),
-        (-.136, 0, top-.023, .037, .092),
-        (-.137, 0, top-.010, .023, .072),
-    ], face, n=24)
+    # Ease at the lower ribs, then scoop the armholes. Keep the face on
+    # the same cross sections as its backing, including the short Scout cut.
+    cut = [
+        (-.112,  .000, 1.053, .034, .090),
+        (-.116,  .001, 1.066, .039, .121),
+        (-.116,  .003, 1.093, .043, .137),
+        (-.118,  .002, 1.132, .047, .146),
+        (-.119, -.001, 1.172, .050, .148),
+        (-.120, -.002, 1.191, .048, .144),
+        (-.122,  .000, top-.058, .050, .129),
+        (-.125,  .001, top-.039, .047, .112),
+        (-.130,  .000, top-.021, .038, .093),
+        (-.134,  .000, top-.009, .027, .071),
+    ]
+    m.loft([(x+.027, y, z, rx+.021, ry+.010) for x,y,z,rx,ry in cut],
+           "trim", n=32)
+    m.loft(cut, face, n=32)
     for s in (-1, 1):
-        m.tube([(-.126, s*.131, 1.068), (-.128, s*.151, 1.151),
-                (-.136, s*.134, top-.052), (-.150, s*.085, top-.012),
-                (-.157, 0, top-.009)], .0035, "trim", n=7)
+        def seam(fraction):
+            return [(x-rx*sqrt(1-fraction**2), y+s*ry*fraction, z)
+                    for x,y,z,rx,ry in cut]
+
+        m.tube(seam(.92), .0026, "trim", n=7)
+        _stitch(m, seam(.85)[2:], "canvas" if variant else "khaki")
+    m.tube([(-.141, -.066, top-.009), (-.157, -.037, top-.009),
+            (-.161, 0, top-.009), (-.157, .037, top-.009),
+            (-.141, .066, top-.009)], .0022, "trim", n=8)
     if variant == 0:
         # Slightly bowed rows with vertical bartacks, not a flat chest grid.
-        for z in (1.203, 1.237, 1.271):
-            m.loft([(x, y, z, .006, .012) for x, y in (
-                (-.140, -.137), (-.163, -.101), (-.177, -.054), (-.181, 0),
-                (-.177, .054), (-.163, .101), (-.140, .137))], "trim", axis="y", n=8)
+        for z in (1.205, 1.237, 1.269):
+            m.loft([(x, y, z-.004*(y/.124)**2, .004, .010) for x, y in (
+                (-.141, -.124), (-.157, -.093), (-.168, -.052), (-.173, 0),
+                (-.168, .052), (-.157, .093), (-.141, .124))], "trim", axis="y", n=10)
             for s in (-1, 1):
-                for x, y, angle in ((-.185, .024, 5), (-.177, .071, 15)):
-                    m.box((x, s*y, z), (.005, .004, .023), "khaki", rot=(0, 0, -s*angle))
+                for x, y in ((-.174, .024), (-.166, .071)):
+                    m.rod((x, s*y, z-.010), (x, s*y, z+.008), .0015, "canvas", n=6)
     elif variant == 1:
-        m.loft([(x, y, 1.203, .006, .013) for x, y in (
-            (-.135, -.141), (-.165, -.085), (-.180, 0),
-            (-.165, .085), (-.135, .141))], "reflect", axis="y", n=10)
+        m.loft([(x, y, 1.199, .0035, .006) for x, y in (
+            (-.139, -.131), (-.161, -.085), (-.170, -.027),
+            (-.171, .017), (-.161, .085), (-.139, .131))], "reflect", axis="y", n=10)
     else:
         m.tube([(-.148, -.105, 1.331), (-.164, -.075, 1.295),
                 (-.181, -.045, 1.238), (-.192, -.051, 1.185)], .005, "leather", n=8)
         m.tube([(-.148, .105, 1.331), (-.160, .090, 1.269),
                 (-.170, .083, 1.228), (-.182, .090, 1.185)], .005, "leather", n=8)
 
-    # Bound faction tab with a raised door glyph and three short issue bars.
+    # Curved woven badge. Keep the door readable without a luminous barcode.
     z = top - .052
-    m.box((-.177, 0, z), (.013, .129, .055), "trim")
-    m.box((-.185, 0, z), (.005, .116, .044), "patch")
-    m.tube([(-.189, -.046, z-.013), (-.189, -.046, z+.013),
-            (-.189, -.026, z+.013), (-.189, -.026, z-.013)], .0024, "reflect", n=6)
-    m.box((-.189, -.034, z), (.003, .004, .004), "reflect")
-    for i, length in enumerate((.050, .036, .021)):
-        m.box((-.189, -.006+length/2, z+.009-i*.009), (.003, length, .004), "reflect")
+    for x, height, width, shade in ((-.173, .021, .055, "trim"),
+                                    (-.177, .018, .052, "patch")):
+        m.loft([(x+.006*t*t, width*t, z, .004, height*h)
+                for t,h in ((-1,.56),(-.94,.89),(-.83,1),(-.4,1),(0,1),
+                            (.4,1),(.83,1),(.94,.89),(1,.56))], shade, axis="y", n=12)
+    m.tube([(-.178, -.037, z-.011), (-.178, -.037, z+.011),
+            (-.180, -.020, z+.011), (-.180, -.020, z-.011)], .0016, "reflect", n=7)
+    for i in range(variant+1):
+        y = .007 + i*.011
+        x = -.181 + .006*(y/.052)**2
+        m.rod((x, y, z-.008), (x, y+.003, z+.008), .002, "khaki", n=6)
 
 
 def _radio(m):
     # Rubberized receiver in a harness sleeve, with a flexible whip and
     # the remote speaker lead disappearing over the outside of the shoulder.
-    m.box((-.153, -.117, 1.288), (.043, .048, .112), "rubber")
+    m.box((-.153, -.117, 1.288), (.043, .048, .112), "rubber", bevel=.008)
     for y in (-.141, -.093):
         m.loft([(-.153, y, 1.232, .016, .008),
                 (-.153, y, 1.238, .022, .012),
@@ -137,15 +167,15 @@ def _radio(m):
             (-.152, -.117, 1.266, .032, .042),
             (-.152, -.117, 1.273, .030, .040)], "trim", n=16)
     m.rod((-.153, -.151, 1.277), (-.153, -.151, 1.304), .005, "red", n=8)
-    m.box((-.180, -.117, 1.323), (.011, .049, .023), "gunmetal")
-    m.box((-.187, -.117, 1.323), (.004, .039, .014), "glass")
+    m.box((-.178, -.117, 1.323), (.011, .046, .022), "gunmetal", bevel=.004)
+    m.box((-.184, -.117, 1.323), (.004, .035, .012), "glass", bevel=.0015)
     for i in range(5):
         z = 1.281 + i*.006
         m.rod((-.176, -.136, z), (-.176, -.098, z), .0018, "gunmetal", n=6)
     for y in (-.132, -.103):
         m.rod((-.154, y, 1.341), (-.154, y, 1.355), .008, "gunmetal", n=10)
     m.rod((-.154, -.132, 1.353), (-.132, -.146, 1.454), .0044, "rubber", r2=.0026, n=8)
-    m.rod((-.154, -.103, 1.354), (-.154, -.103, 1.358), .006, "amber", n=10)
+    m.rod((-.154, -.103, 1.354), (-.154, -.103, 1.357), .003, "amber", n=10)
     m.rod((-.186, -.117, 1.249), (-.181, -.117, 1.249), .006, "steel", n=10)
     m.tube([(-.146, -.146, 1.312), (-.146, -.161, 1.318),
             (-.124, -.172, 1.352), (-.099, -.170, 1.395),
@@ -155,27 +185,31 @@ def _radio(m):
 def _pouch(m, x, y, z, w, h, cloth):
     # w is half-width. The folded cap overlaps the gusset and the snap strap.
     m.loft([(x, y, z+fraction*h, depth, w*scale) for fraction, depth, scale in (
-        (-.50, .016, .72), (-.42, .027, .94), (-.24, .030, 1),
-        (.24, .029, .98), (.45, .022, .85))], cloth, n=14)
-    m.loft([(x-.011, y, z+fraction*h, depth, w*scale) for fraction, depth, scale in (
-        (.02, .022, .66), (.11, .025, 1), (.40, .025, 1.02),
-        (.51, .018, .83))], "trim", n=14)
-    m.box((x-.035, y, z+.07*h), (.009, .020, h*.55), "leather")
-    m.rod((x-.043, y, z-.09*h), (x-.038, y, z-.09*h), .006, "brass", n=10)
-    m.tube([(x-.021, y-w*.89, z+.10*h), (x-.033, y-w*.55, z+.04*h),
-            (x-.034, y, z+.02*h), (x-.033, y+w*.55, z+.04*h),
-            (x-.021, y+w*.89, z+.10*h)], .002, "khaki", n=6)
+        (-.50, .012, .64), (-.46, .021, .88), (-.32, .025, .97),
+        (-.18, .024, 1), (-.09, .022, .96), (.18, .024, 1),
+        (.43, .016, .86))], cloth, n=18)
+    m.loft([(x-.008, y, z+fraction*h, depth, w*scale) for fraction, depth, scale in (
+        (.02, .019, .55), (.08, .021, .90), (.16, .021, 1.01),
+        (.38, .020, .99), (.47, .017, .91), (.50, .011, .72))], "trim", n=18)
+    m.loft([(x-offset, y, z+f*h, .003, width) for f,offset,width in (
+        (-.22,.026,.005), (-.18,.026,.009), (-.07,.025,.009),
+        (.05,.029,.008), (.22,.030,.008), (.34,.028,.009))], "leather", n=10)
+    m.rod((x-.031, y, z-.12*h), (x-.027, y, z-.12*h), .004, "brass", n=10)
+    for s in (-1, 1):
+        _stitch(m, [(x-.029, y+s*w*.23, z+.092*h),
+                    (x-.026, y+s*w*.49, z+.115*h),
+                    (x-.022, y+s*w*.72, z+.151*h)], "khaki")
 
 
 def _tools(m, variant):
     if variant == 0:
-        for s in (-1, 0, 1):
-            _pouch(m, -.181+.020*abs(s), s*.097, 1.122, .046, .129,
-                   "fabric" if s else "canvas")
+        _pouch(m, -.155, -.094, 1.118, .041, .111, "fabric")
+        _pouch(m, -.174, -.006, 1.121, .044, .123, "canvas")
+        _pouch(m, -.159, .086, 1.124, .042, .115, "fabric")
     elif variant == 1:
         _pouch(m, -.167, -.079, 1.120, .067, .121, "khaki")
         # Riveted split pocket with a capped marker and a driver handle.
-        for i, (y, top, shade) in enumerate(((.030, 1.230, "amber"), (.064, 1.216, "red"),
+        for i, (y, top, shade) in enumerate(((.030, 1.224, "leather"), (.064, 1.216, "red"),
                                               (.101, 1.250, "rubber"))):
             x = -.182 + i*.010
             m.rod((x, y, 1.109), (x, y, top), .010, shade, r2=.013, n=10)
@@ -190,7 +224,7 @@ def _tools(m, variant):
     else:
         # Sling-mounted compact survey camera, with an inset lens and finder.
         _pouch(m, -.151, -.113, 1.117, .037, .116, "leather")
-        m.box((-.189, .020, 1.120), (.056, .133, .096), "rubber")
+        m.box((-.189, .020, 1.120), (.056, .133, .096), "rubber", bevel=.013)
         for y in (-.046, .086):
             m.loft([(-.189, y, 1.072, .027, .012),
                     (-.189, y, 1.080, .030, .020),

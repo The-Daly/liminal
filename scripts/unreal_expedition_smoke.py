@@ -10,7 +10,10 @@ import unreal as u
 import ld_expedition as live
 import expedition_scene as scene
 import expedition_range as annex
+import threshold
+import threshold_stack as stack
 from expedition_locker import contents
+from expedition_injury import VEST
 from expedition_run import ExpeditionRun, BATTERY, TICKET
 from expedition_wayfinding import signs
 
@@ -65,6 +68,8 @@ def walk_graph(s):
     missing = [zone for zone,(x,y) in scene.ZONES.items()
                if (x/scene.CELL,y/scene.CELL) not in seen]
     check(not missing, f"pawn sweep: {len(seen)} cells reachable, missing zones: {missing}")
+    from service_halls_plan import GALLERY
+    check(GALLERY<=seen, "entire concrete gallery reachable")
     check(annex.RANGE in seen and (3,4) in seen and (4,4) in seen, "walkable loan counter and firing line")
 
 
@@ -83,6 +88,106 @@ def walk_to(s, yaw, x, y):
     command("Input.-key W")
     yield
     s.move.stop_movement_immediately()
+
+
+def drop_drill(s):
+    position = s.pawn.get_actor_location
+    check_model(s.actors["LD_Loft"],"LoftLadder")
+    for i in range(len(threshold.SHAFTS)):
+        check_model(s.actors[f"LD_Ladder_{i}"],"ServiceLadder",hidden=True)
+    veil = s.actors["LD_Void"]
+    comp = veil.get_component_by_class(u.InstancedStaticMeshComponent)
+    check(not veil.get_editor_property("hidden") and not veil.get_actor_enable_collision()
+          and comp.get_material(0).get_name()=="M_Threshold_Depth"
+          and comp.get_instance_count()==5*len(threshold.OPENINGS),"opaque visual-only shafts")
+    check(True,"steel ladder models and material slots")
+    place(26,threshold.BRIDGE_Y)
+    yield from walk_to(s,0,39.5,threshold.BRIDGE_Y)
+    check(not s.below and not s.transit, "walked the narrow bridge end to end")
+    grade = s.actors["LD_PitGrade"]
+    check(grade.get_editor_property("blend_weight")==1., "shaft exposure active on bridge")
+    for w,e,south,north in threshold.PITS+threshold.SMALL:
+        x,y = (w+e)/2,(south+north)/2
+        weak = threshold.weak_floor(x,y,0)
+        if weak:
+            leaves = [s.actors[p[0]] for p in threshold.panel_parts(0,0)]
+            check(all(p.get_actor_enable_collision() and not p.get_editor_property("hidden")
+                      for p in leaves),"intact carpet over center pit")
+        if (w,e,south,north) in threshold.PITS:
+            place(x,threshold.BRIDGE_Y)
+            s.pc.set_control_rotation(u.Rotator(yaw=90 if y>threshold.BRIDGE_Y else -90))
+            yield
+            command("Input.+key W 1")
+            start = s.time
+            while not s.transit and s.time-start<2:
+                yield
+            command("Input.-key W")
+        else:
+            place(x,y)
+            yield
+        if weak:
+            start = s.time
+            while s.time-start<.5:
+                yield
+            check(s.collapsing and all(not p.get_actor_enable_collision() and
+                  abs(p.get_actor_rotation().pitch)>12 and p.get_actor_location().z<-15
+                  for p in leaves),"carpet halves tip into opening before landing")
+        start = s.time
+        while (s.transit or not s.below) and s.time-start<2:
+            yield
+        p = position()
+        check(s.below and veil.get_editor_property("hidden") and
+              grade.get_editor_property("blend_weight")==0. and
+              not s.actors["LD_Ladder_0"].get_editor_property("hidden") and
+              w<p.x/100<e and south<p.y/100<north and
+              abs(p.z-(scene.EYE-threshold.DEPTH)*100)<1, f"landed from opening {x},{y}")
+        # Reset at the ladder for the next case. Exercise traversal separately below.
+        a,b = threshold.center(threshold.SHAFTS[0])
+        s.pawn.set_actor_location(u.Vector(a*100,b*100,p.z),False,True)
+        yield from tap("E")
+        start = s.time
+        while s.transit and s.time-start<4:
+            yield
+        check(not s.below and not s.transit and not veil.get_editor_property("hidden") and
+              s.actors["LD_Ladder_0"].get_editor_property("hidden"), "returned and concealed gallery")
+        if weak:
+            check(s.broken_floors=={0} and all(p.get_editor_property("hidden")
+                  and not p.get_actor_enable_collision() for p in leaves)
+                  and all(s.actors[p[0]].get_actor_enable_collision()
+                          for lower in (1,2) for p in threshold.panel_parts(lower,0)),
+                  "broken floor stays open after climbing; lower panels independent")
+    for cell in threshold.SHAFTS:
+        x,y = threshold.center(cell)
+        place(x-2.35,y)
+        s.pc.set_control_rotation(u.Rotator(yaw=0))
+        yield
+        command("Input.+key W 1")
+        start = s.time
+        while not s.transit and s.time-start < 3:
+            yield
+        command("Input.-key W")
+        while s.transit and s.time-start < 5:
+            yield
+        z = (scene.EYE-threshold.DEPTH)*100
+        check(s.below and abs(position().z-z)<1 and not s.run.active, f"walked into shaft {cell}")
+        # Follow the same L-shaped aisle in reverse on the way back. Both
+        # ladders face east; moving west from the landing would hit the rungs.
+        other = next(p for p in threshold.SHAFTS if p!=cell)
+        tx,ty = threshold.center(other)
+        for a,b in ((x,y),(max(x,tx),max(y,ty)),(tx,ty)):
+            goal = u.Vector(a*100,b*100,z)
+            s.pawn.set_actor_location(goal,True,True)
+            yield
+            check((position()-goal).length()<1,f"lower gallery clear to {a},{b}")
+        yield from tap("E")
+        start = s.time
+        while s.transit and s.time-start < 4:
+            yield
+        yield
+        check(not s.below and abs(position().z-scene.EYE*100)<1 and
+              abs(position().x-(tx-2.2)*100)<1 and not s.pc.is_move_input_ignored(),
+              f"climbed shaft {other} onto solid carpet")
+    s.pc.set_control_rotation(u.Rotator(yaw=90))
 
 
 def check_model(actor, name, hidden=False):
@@ -161,10 +266,99 @@ def range_drill(s):
     while any(c.down):
         yield
     check(not any(p[0].get_editor_property("hidden") for p in c.plates), "plates reset")
+    dx,dy = annex.DUMMY
+    place(dx-2,dy)
+    s.pc.set_control_rotation(u.Rotator(yaw=0,pitch=math.degrees(math.atan2(1.29-scene.EYE,2))))
+    yield
+    yield
+    for index,(hard,soft,remaining) in enumerate(((True,True,100),(False,True,96),(False,False,80))):
+        if index:
+            yield from tap("V")
+        for tag,present in (("Hard",hard),("Soft",soft)):
+            assert s.actors["LD_Calibration"+tag].get_editor_property("hidden") != present
+        yield from tap("LeftMouseButton")
+        check(c.dummy.health.hp["thorax"] == remaining and "Thorax" in s.message,
+              f"dummy {c.dummy.label}: {s.message}")
+    check(c.loan.loaded == 1 and not s.run.injuries.health.bleeding, "dummy isolated; one round per shot")
+    place(dx,32)
+    s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=math.degrees(math.atan2(1.29-scene.EYE,dy-32))))
+    yield
+    yield
+    before_hp = c.dummy.health.hp.copy()
+    yield from tap("LeftMouseButton")
+    check(not c.loan.loaded and c.dummy.health.hp == before_hp, "partition blocks shot at exposed dummy")
     place(0,0)
     yield
     yield
     check(c.loan is None and s.run.pack == before and not c.visible, "loan returned without changing pack")
+
+
+def animated_crew(s):
+    rigs = {}
+    for row,x,y in scene.residents():
+        role = row["model"]
+        actor = s.actors["LD_Crew_"+row["id"]]
+        comp = actor.get_component_by_class(u.SkeletalMeshComponent)
+        assert comp and comp.get_skeletal_mesh_asset().get_name() == "SK_LD_"+role
+        if role not in rigs:
+            morphs = comp.get_skeletal_mesh_asset().get_all_morph_target_names()
+            check(len(morphs)>=20, f"{role}: {len(morphs)} corrective and facial morphs")
+        assert comp.get_num_bones() == 39 and comp.get_bone_index("lid_down") >= 0
+        clip = comp.get_editor_property("animation_data").get_editor_property("anim_to_play")
+        assert clip and clip.get_name() == "A_LD_"+role+"_Idle"
+        assert comp.get_material(comp.get_material_index("fabric")).get_name() == "M_LD_Weave_"+row["team"]
+        assert comp.get_material(comp.get_material_index("Iris")).get_name() == "M_LD_Iris"
+        assert any(mat and mat.get_name().startswith("M_LD_Face") for mat in comp.get_materials())
+        rigs.setdefault(role,(x,y,comp,clip))
+    check(len([a for a in s.actors if a.startswith("LD_Crew_")]) == 21, "21 fitted, faction-tinted crew")
+    original = s.pawn.get_actor_location()
+    rot = s.pc.get_control_rotation()
+    for role,(x,y,comp,clip) in rigs.items():
+        place(x-2,y)
+        s.pc.set_control_rotation(u.Rotator(yaw=0,pitch=-10))
+        if "-nullrhi" in u.SystemLibrary.get_command_line().lower():
+            comp.set_editor_property("visibility_based_anim_tick_option",
+                                     u.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+        for _ in range(6):
+            yield
+        start = s.time
+        pos = comp.get_position()
+        wrist = comp.get_socket_location("hand_r")
+        head = comp.get_socket_location("head")
+        # Head turns alone cannot change the distance between these pivots.
+        gaps = []
+        while s.time - start < clip.get_play_length()*.62:
+            yield
+            gaps.append((comp.get_socket_location("lid_down")-comp.get_socket_location("head")).length())
+        blink = max(gaps)-min(gaps)
+        check(blink > .42,f"{role} eyelid travel {blink:.3f} cm")
+        travel = (comp.get_socket_location("hand_r")-wrist).length()
+        check(comp.is_playing() and abs(comp.get_position()-pos) > .5 and travel > .01
+              and 135 < head.z < 175, f"{role} animation, wrist travel {travel:.3f} cm, head Z {head.z:.2f}")
+    s.pawn.set_actor_location(original,False,True)
+    s.pc.set_control_rotation(rot)
+
+
+def fitting(s):
+    origin = s.pawn.get_actor_location()
+    manager = u.GameplayStatics.get_player_camera_manager(s.world,0)
+    view = s.operator
+    yield from tap("O")
+    check(view.active and (manager.get_camera_location()-view.camera.get_actor_location()).length()<1,
+          "operator inspection camera active")
+    yield from tap("Q")
+    check(view.close and abs(manager.get_camera_location().z-154)<1, "portrait view")
+    for role in scene.PRESETS:
+        visible = [m for m in view.models if not m.get_editor_property("hidden")]
+        check(len(visible)==1 and visible[0] == s.actors["LD_Operator_"+role], role+" preview")
+        yield from tap("E")
+    yield from tap("Right")
+    yield from tap("W")
+    check(view.angle>0 and (s.pawn.get_actor_location()-origin).length()<1 and not s.run.active,
+          "operator rotates; no movement or deployment")
+    yield from tap("O")
+    check(not view.active and all(m.get_editor_property("hidden") for m in view.models)
+          and (manager.get_camera_location()-origin).length()<1, "returned to first person")
 
 
 def first_session():
@@ -172,23 +366,26 @@ def first_session():
         yield
     s = live.session
     position = s.pawn.get_actor_location
-    check(abs(position().y - scene.START[1]*100) < 5, "spawned at field station")
+    check(abs(position().y - threshold.START[1]*100) < 5, "spawned on Level 0")
     batches = u.GameplayStatics.get_all_actors_of_class(s.world, batch_class)
     count = sum(b.get_component_by_class(u.InstancedStaticMeshComponent).get_instance_count()
                 for b in batches)
     panels = signs()
-    check(count == sum(1 for _ in scene.furnished(panels)), f"reloaded {count} instances")
+    expected = (sum(1 for _ in scene.furnished(panels)) + 3*sum(1 for _ in threshold.darkness())
+                + sum(1 for _ in stack.ramp_parts()))
+    check(count == expected, f"reloaded {count} instances")
     surfaces = {b.get_component_by_class(u.InstancedStaticMeshComponent).get_material(0).get_name()
                 for b in batches}
-    check(len([name for name in surfaces if name.startswith("M_Halls_")]) == 9, "nine textured finishes")
+    check(all("M_Halls_"+key in surfaces for key in ("acoustic","wallpaper","carpet","concrete")),
+          "Level 0 and 1 finishes")
     grade = s.actors["LD_Grade"].get_editor_property("settings")
     check(grade.get_editor_property("override_bloom_intensity") and
           grade.get_editor_property("bloom_intensity") > 1, "bloom override survived reload")
     clips = s.combat.sound.clips
-    check(len(clips) == 9 and all(w.get_editor_property("duration") > 0 for w in clips.values())
+    check(len(clips) == 10 and all(w.get_editor_property("duration") > 0 for w in clips.values())
           and clips["hum"].get_editor_property("looping"), "sound assets and looping hum")
     if "-AudioMixer" in u.SystemLibrary.get_command_line():
-        check(s.combat.sound.hum and s.combat.sound.hum.is_playing(), "audio mixer playing hum")
+        check(s.combat.sound.office and s.combat.sound.office.is_playing(), "audio mixer playing hum")
     mounted = {}
     for actor in u.GameplayStatics.get_all_actors_of_class(s.world, u.TextRenderActor):
         pos = actor.get_actor_location()
@@ -204,10 +401,36 @@ def first_session():
     check(len(list(scene.residents())) == 21, "roster complete")
     check_model(s.actors["LD_FlickerModel"],"Flicker")
     check(all(obj.get_editor_property("hidden") for obj in s.parts), "Stalker mesh with invisible hit zones")
-    for row,x,y in scene.residents():
-        comp = check_model(s.actors["LD_Crew_"+row["id"]],row["model"])
-        assert comp.get_material(comp.get_material_index("fabric")).get_name() == "M_Field_"+row["team"]
-    check(len([a for a in s.actors if a.startswith("LD_Crew_")]) == 21, "21 fitted, faction-tinted crew")
+    props = list(scene.service_props())
+    for key,model,x,y,yaw in props:
+        component = s.actors["LD_Prop_"+key].get_component_by_class(u.StaticMeshComponent)
+        assert component.get_editor_property("static_mesh").get_name() == "SM_LD_"+model
+        assert any(mat.get_name().startswith("M_Halls_") for mat in component.get_materials())
+    check(bool(props), f"{len(props)} service props, wood and painted metal")
+    yield from tap("R")
+    check(s.guided and not s.run.active,"Level 0 station guidance")
+    yield from fitting(s)
+    for a,b in zip(threshold.HOME,threshold.HOME[1:]):
+        x,y = threshold.center(a)
+        gx,gy = threshold.center(b)
+        yield from walk_to(s,math.degrees(math.atan2(gy-y,gx-x)),gx,gy)
+    yield from walk_to(s,90,0,-79)
+    check(position().y > threshold.EDGE*100 and not s.run.active,"walked Level 0 to station without travel")
+    for cell,neighbors in threshold.layout().items():
+        for dest in neighbors:
+            if dest<=cell:
+                continue
+            place(*threshold.center(cell))
+            x,y = threshold.center(dest)
+            goal = u.Vector(x*100,y*100,scene.EYE*100)
+            s.pawn.set_actor_location(goal,True,True)
+            if (position()-goal).length() > 1:
+                raise AssertionError(f"Office path blocked at {cell} to {dest}")
+    check(True,"swept every Level 0 doorway")
+    yield from drop_drill(s)
+    place(0,-79)
+    yield
+    yield from animated_crew(s)
     for row,x,y in scene.residents():
         place(x-1,y)
         yield from tap("E")
@@ -222,6 +445,8 @@ def first_session():
     check(-6100 < position().y < -6000, "walk input and solid gate")
     yield from tap("E")
     check(s.run.active and s.open, "deployed by E")
+    yield from tap("O")
+    check(not s.operator.active, "no fitting during deployment")
     walk_graph(s)
     place(0,scene.DOOR_Y-.65)
     command("Input.+key W 1")
@@ -246,6 +471,13 @@ def first_session():
     check(s.target != scene.STABLE, "navigation input")
     yield from tap("R")
     check(s.target == scene.STABLE, "return guidance")
+    x,y = scene.ZONES[scene.FLICKER]
+    place(x-1,y)
+    s.pc.set_control_rotation(u.Rotator(yaw=0))
+    while s.run.active and not s.run.injuries.health.bleeding:
+        yield
+    check(s.run.active and not s.run.vest and s.run.injuries.health.hp["thorax"] == 48,
+          "first unarmored strike wounds; can escape and extract")
     x,y = scene.ZONES[scene.STABLE]
     place(x+scene.EXIT_OFFSET,y+6)
     yield from tap("E")
@@ -303,7 +535,7 @@ def first_session():
             check("Bought" in s.message and any(row[0]==BATTERY for row in s.run.pack)
                   and s.run._inventory.carried.quantity(TICKET) == balance+credit-cost, "buy battery")
             # Fund the test profile only. Use the actual trader UI and prices for gear.
-            purchases = {"weapon_service_pistol":1, "ammo_9mm_crude":8}
+            purchases = {VEST:1,"weapon_service_pistol":1, "ammo_9mm_crude":8}
             budget = sum(r.price * purchases.get(r.key,0) for r in s.terminal.rows())
             pack = s.run._inventory.carried
             initial = pack.quantity(TICKET)
@@ -319,6 +551,7 @@ def first_session():
                 check("Bought" in s.message and s.run._inventory.carried.quantity(item) == qty,
                       "buy via terminal " + item)
             check(s.run._inventory.carried.quantity(TICKET) == initial, "pistol kit debited at seed prices")
+            check(s.run.vest, "traded vest worn")
             place(0,0)
             yield from tap("E")
             check(s.terminal is None, "cancel when leaving trade range")
@@ -347,6 +580,12 @@ def first_session():
             yield from tap("I")
             check(s.terminal.mode == "pack", "inspect field pack")
             place(x,y)
+            while s.run.active and not s.run.injuries.health.bleeding:
+                yield
+            check(s.run.active and s.run.injuries.health.hp["thorax"] == 61, "vest reduced first strike")
+            while s.run.active and s.run.injuries.health.hp["thorax"] == 61:
+                yield
+            check(s.run.active and s.run.injuries.health.hp["thorax"] == 22, "vest buys another warning")
             while s.run.active:
                 yield
             check("died" in s.message and s.run.status == saved, "Stalker hard loss, safe state intact")
@@ -356,6 +595,7 @@ def first_session():
     for _ in range(4):
         place(0,scene.DOOR_Y-1)
         yield from tap("E")
+        assert not s.run.vest and not s.run.injuries.health.bleeding
         place(-2,-3.5)
         yield from tap("E")
         x,y = scene.ZONES[scene.STABLE]
@@ -390,6 +630,35 @@ def test():
     check(s.terminal.mode=="locker" and s.terminal.rows(), "locker usable after restart")
     yield from tap("E")
     check("Withdrew" in s.message, "withdraw after restart")
+    yield from tap("I")
+    for i,y in enumerate(stack.RAMPS):
+        s.place_depth(56,y,i)
+        s.pc.set_control_rotation(u.Rotator(yaw=0))
+        yield
+        command("Input.+key W 1")
+        start = s.time
+        while s.pawn.get_actor_location().x<6600 and s.time-start<7:
+            yield
+        command("Input.-key W")
+        yield
+        s.move.stop_movement_immediately()
+        check(s.layer==i+1 and s.pawn.get_actor_location().x>6500,f"walked ramp to layer {i+2}")
+        initial = s.run.sanity
+        x,y = stack.CACHE[0]
+        s.place_depth(x,y-1,i+1)
+        yield from tap("E")
+        check("Looted" in s.message and s.run.sanity<initial,f"office loot and sanity {i+2}")
+        yield from tap("E")
+        check("already" in s.message, "office cache cannot repeat")
+        s.place_depth(0,-226,i+1)
+        goal = u.Vector(0,-23700,(scene.EYE-threshold.DEPTH*(i+1))*100)
+        s.pawn.set_actor_location(goal,True,True)
+        yield
+        check((s.pawn.get_actor_location()-goal).length()<1,f"entered office maze {i+2}")
+    x,y = stack.GATES[-1]
+    s.place_depth(x+1,y,3)
+    yield from tap("E")
+    check(s.layer==0 and s.run.active and s.pawn.get_actor_location().y>-6000,"deep service entry")
     u.log("LD: EXPEDITION SMOKE PASSED")
 
 
@@ -419,7 +688,7 @@ if world.get_name() != "LD_ServiceHalls_Expedition":
 batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
-deadline = time.monotonic() + 145
+deadline = time.monotonic() + 270
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

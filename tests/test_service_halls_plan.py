@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from service_halls_plan import CELL, RANGE, WINGS, _base_plan, build_plan
+from service_halls_plan import CELL, DECK, GALLERY, RANGE, WINGS, _base_plan, build_plan
 
 
 CARDINAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -54,12 +54,24 @@ class ServiceHallsTests(unittest.TestCase):
         rectangle = set(product(range(3, 8), range(3, 6)))
         self.assertEqual(self.annex, rectangle | {(3, 1), (3, 2)})
         original = self.cells - self.annex
-        self.assertEqual(len(original), 1594)
+        self.assertEqual(len(original-GALLERY), 1594)
         joins = [(x + dx, y + dy) for x, y in self.annex for dx, dy in CARDINAL
                  if (x + dx, y + dy) in original]
         self.assertEqual(joins, [(3, 0)])
         steps = distances(self.cells, self.zones["hub_arrival_gate"])
         self.assertLessEqual(max(steps[p] for p in rectangle) * CELL, 120)
+
+    def test_deck_extent_access_and_preserved_walks(self):
+        self.assertEqual(len(GALLERY),282)
+        self.assertTrue(GALLERY <= self.cells)
+        self.assertEqual(len(DECK),23*7)
+        entrances = {(x+i,y+j) for x,y in GALLERY for i,j in CARDINAL
+                     if (x+i,y+j) in self.cells-GALLERY}
+        self.assertEqual(entrances,{(-1,1),(-3,0)})
+        for origin in self.zones.values():
+            old = distances(self.cells-GALLERY,origin)
+            new = distances(self.cells,origin)
+            self.assertTrue(all(old[z]==new[z] for z in self.zones.values()))
 
     def test_seed_rooms_and_floor(self):
         self.assertEqual(CELL, 8.0)
@@ -73,7 +85,7 @@ class ServiceHallsTests(unittest.TestCase):
             self.assertEqual(center, tuple(round(zone["center_meters"][axis] / CELL) for axis in "xy"))
 
     def test_wing_rooms_and_spacing(self):
-        self.assertEqual(len(self.base), 1307)
+        self.assertEqual(len(self.base-GALLERY), 1307)
         self.assertTrue(self.base <= self.cells)
         self.assertEqual(len(self.added), 287)
         self.assertIn(len(WINGS), (3, 4))
@@ -125,7 +137,7 @@ class ServiceHallsTests(unittest.TestCase):
         center = WINGS["Condensate Court"]
         court = set(distances(self.added, center))
         self.assertEqual(len(court), 97)
-        self.assertEqual(len(self.cells - court), 1514)
+        self.assertEqual(len(self.cells - court - GALLERY), 1514)
         north, south = (34, 7), (34, 1)
         steps = distances(court | {north, south}, center)
         self.assertEqual((steps[north], steps[south]), (38, 54))

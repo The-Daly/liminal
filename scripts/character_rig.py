@@ -1,4 +1,5 @@
-"""Build a layered Patrol fitting file and a separate skinned UE import sample."""
+"""Build the Patrol fitting proof, or all three animated crew exports with --crew."""
+import argparse
 from math import cos, radians, sin
 
 from expedition_mesh import Model, OUT, Vector, bpy, bmesh
@@ -8,8 +9,8 @@ import model_webbing
 from character_coverage import VOLUMES
 
 NAME = "SK_LD_PatrolProof"
+CREW = ("SK_LD_Patrol", "SK_LD_Worker", "SK_LD_Scout")
 SIDES = ((-1, "_r"), (1, "_l"))
-POSES = model_uniform._POSES[0]
 
 
 def dcc(point):
@@ -17,7 +18,7 @@ def dcc(point):
     return Vector((100*x, -100*y, 100*z))
 
 
-def rig():
+def rig(variant=0, *, proof=False):
     data = bpy.data.armatures.new("Patrol")
     obj = bpy.data.objects.new("Armature", data)
     bpy.context.collection.objects.link(obj)
@@ -40,14 +41,16 @@ def rig():
         bone(name, parent, (0,0,start), (0,0,end))
         parent = name
     bone("jaw", "head", (.02,0,1.61), (-.09,0,1.55))
-    for (s, suffix), (ax, ay, toe, kx, elbow, wrist, angle) in zip(SIDES, POSES):
+    poses = model_uniform._POSES[variant]
+    for (s, suffix), (ax, ay, toe, kx, elbow, wrist, angle) in zip(SIDES, poses):
         shoulder = (0,s*.206,1.38)
         hip = (0,s*.094,.89)
         knee = (kx,s*(.094+(ay-.094)*.57),.50)
         ankle = (ax,s*ay,.14)
         e = (elbow[0],s*elbow[1],elbow[2])
         w = (wrist[0],s*wrist[1],wrist[2])
-        bone("eye"+suffix, "head", (-.065,s*.034,1.646), (-.10,s*.034,1.646))
+        center = (-.065,s*.034,1.646) if proof else (-.065,s*.030,1.652)
+        bone("eye"+suffix, "head", center, (-.10,center[1],center[2]))
         bone("clavicle"+suffix, "spine_03", (0,s*.035,1.415), shoulder)
         for segment, prev, a, b in (
                 ("upperarm","clavicle"+suffix,shoulder,e),
@@ -63,17 +66,36 @@ def rig():
                                 ("visor","head",-.115,1.66), ("rig","spine_03",-.155,1.29),
                                 ("pack","spine_03",.17,1.29)):
         bone("attach_"+label, parent, (x,0,z), (x,0,z+.035))
+    if not proof:
+        for i, name in enumerate(("lid_down", "lid_roll")):
+            bone(name, "head", (-.081,0,1.655+i*.005), (-.091,0,1.655+i*.005))
     bpy.ops.object.mode_set(mode="OBJECT")
     return obj
 
 
-def weights(part, x, y, z):
+def weights(part, x, y, z, variant=0):
     suffix = "_l" if y > 0 else "_r"
 
     def blend(a, b, t):
         t = max(0.,min(1.,t))
         return {a: 1-t, b: t}
 
+    if part == "Body":
+        a = abs(y)
+        e,w = model_uniform._POSES[variant][int(y > 0)][4:6]
+        if z > 1.45:
+            part = "Head"
+        elif a > .183 or (a > .132 and x < -.13 and z > .75):
+            along = (Vector((x,a,z))-Vector(w)).dot((Vector(w)-Vector(e)).normalized())
+            part = "Hands" if along >= 0 else "Sleeves"
+        elif z < .14:
+            part = "Footwear"
+        elif z < .91:
+            part = "Legs"
+        else:
+            part = "Torso"
+    if part == "Iris":
+        return {"eye"+suffix: 1.}
     if part == "Legs":
         if z > .77:
             return blend("thigh"+suffix,"pelvis",(z-.77)/.14)
@@ -81,7 +103,7 @@ def weights(part, x, y, z):
     if part == "Sleeves":
         if z > 1.31:
             return blend("upperarm"+suffix,"clavicle"+suffix,(z-1.31)/.14)
-        e, w = POSES[int(y > 0)][4:6]
+        e, w = model_uniform._POSES[variant][int(y > 0)][4:6]
         axis = (Vector(w)-Vector(e)).normalized() + Vector((0,.18,-.98)).normalized()
         t = (Vector((x,abs(y),z))-Vector(e)).dot(axis.normalized())
         return blend("upperarm"+suffix,"lowerarm"+suffix,(t+.055)/.11)
@@ -99,19 +121,38 @@ def weights(part, x, y, z):
     return {rigid[part]: 1.}
 
 
-def skin(arm, part, model):
+def skin(arm, part, model, variant=0):
     bmesh.ops.triangulate(model.bm, faces=list(model.bm.faces))
     obj = model.to_object(part)
+    return bind(arm,part,obj,variant)
+
+
+def bind(arm,part,obj,variant):
     groups = {}
+    lids = {g.index for g in obj.vertex_groups if g.name.startswith("lid_")}
     for v in obj.data.vertices:
         v.co *= 100
         x,y,z = v.co / 100
-        for name, weight in weights(part,x,-y,z).items():
+        base = 1. - sum(g.weight for g in v.groups if g.group in lids)
+        if base < 0:
+            raise ValueError("Excessive eyelid influence")
+        for name, weight in weights(part,x,-y,z,variant).items():
+            weight *= base
             if weight > 0:
                 if name not in groups:
                     if name not in arm.data.bones:
                         raise ValueError(name)
                     groups[name] = obj.vertex_groups.new(name=name)
+                if part in ("Body","Legs","Sleeves") and name.startswith(("upperarm_", "lowerarm_", "thigh_", "calf_")):
+                    segment = arm.data.bones[name]
+                    t = (v.co-segment.head_local).dot(segment.vector)/segment.vector.length_squared
+                    twist = name[:-2]+"_twist_01"+name[-2:]
+                    portion = weight*.55*max(0.,min(1.,(t-.2)/.7))
+                    if portion > 0:
+                        if twist not in groups:
+                            groups[twist] = obj.vertex_groups.new(name=twist)
+                        groups[twist].add([v.index],portion,"REPLACE")
+                        weight -= portion
                 groups[name].add([v.index],weight,"REPLACE")
     obj.parent = arm
     obj.modifiers.new("Skin","ARMATURE").object = arm
@@ -149,27 +190,34 @@ def add_guides(arm):
 
 
 def check_pose(arm, glove):
-    i = min(glove.data.vertices, key=lambda v:v.co.z).index
-
-    def vertex():
+    def vertex(index):
         graph = bpy.context.evaluated_depsgraph_get()
-        return glove.evaluated_get(graph).data.vertices[i].co.copy()
+        return glove.evaluated_get(graph).data.vertices[index].co.copy()
 
-    start = vertex()
-    forearm = arm.pose.bones["lowerarm_r"]
-    forearm.rotation_mode = "XYZ"
-    forearm.rotation_euler.x = .45
-    travel = (vertex()-start).length
-    forearm.rotation_euler.x = 0
-    if travel < 5 or (vertex()-start).length > .001:
-        raise ValueError("Glove did not follow forearm and return to bind pose")
-    print(f"Pose test: glove travel {travel:.2f} cm")
+    # The lowest glove is not always on the same side (notably the Scout).
+    for _, suffix in SIDES:
+        group = glove.vertex_groups["hand"+suffix].index
+        hand = (v for v in glove.data.vertices if any(g.group == group for g in v.groups))
+        index = min(hand, key=lambda v: v.co.z).index
+        start = vertex(index)
+        forearm = arm.pose.bones["lowerarm"+suffix]
+        mode = forearm.rotation_mode
+        forearm.rotation_mode = "XYZ"
+        forearm.rotation_euler.x = .45
+        travel = (vertex(index)-start).length
+        forearm.rotation_euler.x = 0
+        forearm.rotation_mode = mode
+        if travel < 5 or (vertex(index)-start).length > .001:
+            raise ValueError(f"Glove{suffix} did not follow forearm and return to bind pose")
+        print(f"Pose test: glove{suffix} travel {travel:.2f} cm")
 
 
-def outfit(parts):
-    """The removable relay case, storm roll, gorget and apron belong to the lab only."""
+def outfit(parts, variant=0):
+    """Bind each role's own pack separately; only Patrol wears the heavy extras."""
     pack = parts["FieldPack"]
-    model_webbing.build(parts["Webbing"],0,pack=pack)
+    model_webbing.build(parts["Webbing"],variant,pack=pack)
+    if variant != 0:
+        return
     # Fit an equipment frame to the existing back pad.
     pack.box((.237,0,1.362),(.18,.344,.266),"canvas",.034)
     pack.box((.326,0,1.372),(.025,.289,.205),"trim",.012)
@@ -210,32 +258,70 @@ def outfit(parts):
         apron.box((-.166,s*.072,.968),(.019,.025,.084),"leather",.006)
 
 
-def main():
+def build(variant=0, *, proof=False):
+    """Export one unanimated skeletal FBX and return its live armature."""
+    if variant not in range(len(CREW)):
+        raise ValueError(f"Unknown crew variant: {variant}")
+    if proof and variant != 0:
+        raise ValueError("Only Patrol has a layered fitting proof")
+    name = NAME if proof else CREW[variant]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     OUT.mkdir(exist_ok=True, parents=True)
     units = bpy.context.scene.unit_settings
     units.system, units.scale_length = "METRIC", .01
-    arm = rig()
-    parts = {p:Model() for p in ("Foundation","Head","Torso","Sleeves","Hands","Legs","Footwear",
-                                 "Webbing","FieldPack","Collar","Apron")}
-    model_uniform.build(parts["Foundation"],0,layers=parts)
-    model_respirator.build(parts["Head"],0)
-    outfit(parts)
-    layers = {p:skin(arm,p,m) for p,m in parts.items()}
+    arm = rig(variant,proof=proof)
+    parts = {p:Model() for p in ("Foundation","Head","Torso","Sleeves","Hands","Legs",
+                                 "Footwear","Webbing","FieldPack")}
+    if variant == 0:
+        parts.update(Collar=Model(), Apron=Model())
+    model_uniform.build(parts["Foundation"],variant,layers=parts)
+    if proof:
+        model_respirator.build(parts["Head"],variant)
+    elif variant == 0:
+        model_respirator._headset(parts["Head"])
+        for v in parts["Head"].bm.verts:
+            if v.co.x < -.04 and v.co.z < 1.63:
+                t = min(1.,(-v.co.x-.04)/.08)
+                v.co.y -= .018*t
+                v.co.z -= .012*t
+                v.co.x += .017*t
+    elif variant == 2:
+        model_respirator._cap(parts["Head"])
+        for vertex in parts["Head"].bm.verts:
+            vertex.co.x = vertex.co.x*1.07+.012
+            vertex.co.z += .005
+    else:
+        del parts["Head"]
+    outfit(parts,variant)
+    if not proof and variant == 0:
+        for vertex in parts["Collar"].bm.verts:
+            vertex.co.z = 1.42+(vertex.co.z-1.42)*.64
+    layers = {p:skin(arm,p,m,variant) for p,m in parts.items()}
+    if not proof:
+        from crew_faces import heads
+        for obj in heads(variant):
+            part = "Body" if obj.name.startswith("Face") else "Iris" if obj.name=="Iris" else "Head"
+            layers[obj.name] = bind(arm,part,obj,variant)
     check_pose(arm,layers["Hands"])
-    add_guides(arm)
+    if proof:
+        add_guides(arm)
     bpy.ops.object.select_all(action="DESELECT")
     for layer in layers.values():
         layer.select_set(True)
     bpy.context.view_layer.objects.active = layers["Sleeves"]
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "LD_Patrol.blend"))
+    if proof:
+        bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "LD_Patrol.blend"))
 
-    # Keep the source modular. Collapse only the export copy for one UE preview.
+    # Keep the source modular. Collapse only the export copy.
     bpy.ops.object.join()
     mesh = bpy.context.object
-    mesh.name = NAME
+    mesh.name = name
     mesh.shape_key_add(name="Basis")
-    flex = mesh.shape_key_add(name="elbow_fold_r")
+    if not proof:
+        from crew_expressions import apply_expressions
+        apply_expressions(mesh)
+    flex = mesh.shape_key_add(name="elbow_fold_r",from_mix=False)
+    flex.value = 0.
     elbow = arm.data.bones["lowerarm_r"].head_local
     forearm = mesh.vertex_groups["lowerarm_r"].index
     moved = 0
@@ -248,13 +334,33 @@ def main():
             moved += 1
     if not moved:
         raise ValueError("No vertices for elbow corrective")
+    if not proof:
+        from crew_correctives import correctives
+        print("Fitted morphs",correctives(mesh,arm))
     arm.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=str(OUT / (NAME+".fbx")),use_selection=True,
+    result = bpy.ops.export_scene.fbx(filepath=str(OUT / (name+".fbx")),use_selection=True,
         object_types={"MESH","ARMATURE"},axis_forward="-Y",axis_up="Z",
         apply_unit_scale=True,bake_anim=False,use_mesh_modifiers=False,
         add_leaf_bones=False,mesh_smooth_type="FACE")
-    print(NAME,len(arm.data.bones),"bones,",len(mesh.data.polygons),"triangles,",moved,"corrected vertices")
+    if "FINISHED" not in result:
+        raise RuntimeError(f"Failed to export {name}")
+    print(name,len(arm.data.bones),"bones,",len(mesh.data.polygons),"triangles,",moved,"corrected vertices")
+    return arm
+
+
+def main(crew=False):
+    if not crew:
+        build(0, proof=True)
+        return
+
+    for variant in range(len(CREW)):
+        arm = build(variant)
+        # Animate before the next character resets the Blender scene.
+        from character_motion import animate
+        animate(arm, variant)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--crew", action="store_true", help="Export all crew meshes and animations")
+    main(crew=parser.parse_args().crew)

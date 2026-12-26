@@ -10,6 +10,7 @@ else:
 _X, _Y = RANGE[0] * CELL, RANGE[1] * CELL
 BENCH = (_X - 16, _Y + 4)
 FIRING_LINE = (_X - 8, _Y)
+DUMMY = (_X - 7, _Y + 6.5)
 TARGETS = [(_X + 15, _Y + offset, 1.58) for offset in (-2.5, 0, 2.5)]
 PLATE = [
     (0, 0, 0, .10, 1.12, 1.52, "white"),
@@ -103,20 +104,10 @@ def _backstop():
 
 
 def _ready_area():
-    # Steel kit lockers opposite a slatted waiting bench. One empty locker
-    # has its door missing, leaving a bare shelf and a single return tag.
+    # The bank opposite the waiting bench is now fitted in service_props().
     x, y = FIRING_LINE
-    for i in range(6):
-        cx = x + i * 1.04
-        yield cx, y + 10, 1.12, 1, 1.2, 2.24, "ink"
-        if i == 2:
-            yield cx, y + 9.1, 1.68, 1, .6, .08, "metal"
-            yield cx, y + 8.76, 1.54, .18, .08, .28, "red"
-            continue
-        yield cx, y + 9.32, 1.12, .94, .16, 2.12, "olive"
-        yield cx - .32, y + 9.18, 1, .08, .12, .4, "metal"
-        for height in (1.7, 1.84):
-            yield cx, y + 9.21, height, .58, .06, .08, "ink"
+    yield *DUMMY, .01, .93, .95, .02, "ochre"
+    yield DUMMY[0]-2, DUMMY[1], .01, .14, .96, .02, "white"
     for dx in (-1, 2.5, 6):
         yield x + dx, y - 9.5, .22, .32, 1, .44, "metal"
     for dy in (-.36, 0, .36):

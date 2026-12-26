@@ -77,6 +77,12 @@ class Stalker:
         self.warning = "Stalker staggered!"
         return self.warning
 
+    def rearm(self):
+        """A survived contact must earn a fresh warning before the next strike."""
+        if self._windup == 0:
+            self._windup = None
+            self.warning = ""
+
     def hear(self, player_x: float, player_y: float) -> None:
         """Investigate the last EntityApproach sound, not the shooter's live position."""
         self._noise_target = _clamp_to_corridor(player_x, player_y)

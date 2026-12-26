@@ -1,0 +1,114 @@
+"""Level 0 landings, office supplies, service entries and descending returns."""
+import math
+import threshold as t
+import threshold_furniture
+import threshold_maze
+
+# Each descending corridor exits the east side, drops 5 m over 8 m, then
+# doubles back on the deeper layer through the next opening to the north.
+RAMPS = (-153.,-171.,-189.)
+PITCH = -math.degrees(math.atan2(t.DEPTH,8))
+LENGTH = math.hypot(8,t.DEPTH)
+CACHE = ((8,-126),(-42,-161),(41,-204))
+GATES = ((-50,-120),(47,-182),(-38,-219))
+
+
+def fixtures(layer):
+    if not layer:
+        return
+    for i,(x,y) in enumerate(CACHE):
+        yield "case", f"zero-{layer}-{i}", x,y
+    for j in range(4):
+        for i in range(4):
+            x,y = threshold_maze.center((3+i*8,3+j*8))
+            yield "case", f"annex-{layer}-{i}-{j}", x,y
+    for i,(x,y) in enumerate(GATES[:layer]):
+        yield "gate", str(i), x,y
+
+
+def ramp_parts():
+    # Pitch in Unreal: positive local X points up for a positive pitch.
+    for layer,y in enumerate(RAMPS):
+        base = -layer*t.DEPTH
+        mid = base-t.DEPTH/2
+        for z,key in ((-.11,"carpet"),(2.95,"acoustic")):
+            yield 61,y,mid+z,LENGTH+.15,3.4,.18,key,PITCH
+        for k in (-1,1):
+            yield 61,y+k*1.6,mid+1.4,LENGTH+2,.16,2.65,"wallpaper",PITCH
+            yield 61,y+k*1.51,mid+.065,LENGTH,.055,.1,"skirting",PITCH
+        for i in (-1,0,1):
+            yield 61+i*2.45,y,mid+2.78-i*2.45*t.DEPTH/8,.52,1.2,.04,"ballast_dim",PITCH
+
+
+def landing(layer):
+    base = -layer*t.DEPTH
+    up = RAMPS[layer-1]
+    down = RAMPS[layer] if layer<len(RAMPS) else None
+    # Open-plan landing with a clear line between ladders and to the annex.
+    for x in range(-54,55,6):
+        for y in range(-87,-228,-6):
+            shifted = x-t.OFFSETS[layer] if down else x
+            cell = int(shifted/6),int((-87-y)/6)
+            if down and t.cuts(cell):
+                for a,b,z,w,d,h,key in t.slab(cell,-.095,.19,"carpet"):
+                    yield a+t.OFFSETS[layer],b,base+z,w,d,h,key
+            else:
+                yield x,y,base-.095,6,6,.19,"carpet"
+            above = int((x-t.OFFSETS[layer-1])/6),cell[1]
+            if t.cuts(above):
+                for a,b,z,w,d,h,key in t.slab(above,2.85,.14,"acoustic"):
+                    yield a+t.OFFSETS[layer-1],b,base+z,w,d,h,key
+                continue
+            yield x,y,base+2.85,6,6,.14,"acoustic"
+            yield x,y,base+2.75,1.21,.59,.06,"ballast_dim" if (x-y+layer)%5==1 else "ballast"
+            yield x,y,base+2.77,.017,6,.018,"trim_zero"
+            yield x,y,base+2.77,6,.017,.018,"trim_zero"
+    if down:
+        for x,y,z,w,d,h,key in t.undercroft():
+            yield x+t.OFFSETS[layer],y,base+z,w,d,h,key
+    for x,y in t.ladders(layer):
+        for k in (-1,1):
+            yield x,y+k*1.16,base+.007,2.6,.05,.014,"amber"
+    for k in (-1,1):
+        yield k*29.5,-228,base+1.39,55,.19,2.78,"wallpaper"
+    yield 0,-84,base+1.39,114,.19,2.78,"wallpaper"
+    yield -57,-156,base+1.39,.19,144,2.78,"wallpaper"
+    for y in range(-87,-228,-6):
+        if y in (up+6,down):
+            continue
+        yield 57,y,base+1.39,.18,6,2.78,"wallpaper"
+    # The open 6 m side wall bays narrow into 3 m portals.
+    for y in (up+6,down):
+        if y is not None:
+            for side in (-1,1):
+                yield 57,y+side*2.25,base+1.39,.2,1.5,2.78,"wallpaper"
+    for x in range(-48,49,12):
+        for y in (-93,-105,-147,-159,-177,-195,-213):
+            if x==0 or y==-147 and x>36:
+                continue
+            width = (2,5,8)[(x//12+y+layer)%3]
+            yield x,y,base+1.39,width,.55,2.78,"wallpaper"
+            yield x,y,base+.06,width+.03,.58,.12,"skirting"
+    for x,y,z,w,d,h,key in threshold_furniture.scenery():
+        yield x,y-113,base+z,w,d,h,key
+    # Level landing, return corridor and outside walls of the switchback.
+    for z,key in ((-.1,"carpet"),(2.9,"acoustic")):
+        yield 67,up+3,base+z,4,9.2,.2,key
+        yield 61,up+6,base+z,8,3.2,.2,key
+    for x,y,w,d in ((69,up+3,.18,9.3),(67,up-1.6,4,.18),(63,up+7.6,12,.18),
+                    (61,up+4.4,8,.18),(65,up+3,.18,2.82)):
+        yield x,y,base+1.4,w,d,2.8,"wallpaper"
+    yield 67,up+3,base+2.74,1.2,.62,.04,"ballast"
+    for kind,key,x,y in fixtures(layer):
+        if kind=="gate":
+            yield x,y,base+1.23,.21,2.1,2.46,"metal"
+            yield x+.12,y,base+1.12,.06,1.65,2.24,"blue"
+            yield x+.16,y,base+2.18,.04,1.55,.052,"amber"
+
+
+def ramp_at(x,y,layer):
+    if not 57<=x<=65:
+        return None
+    for index,mid in enumerate(RAMPS):
+        if abs(y-mid)<1.6 and layer in (index,index+1):
+            return index+(x-57)/8

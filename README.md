@@ -1,8 +1,10 @@
 # Liminal Dominion
 
-**Play the Level 1 prototype:** open `LiminalDominion.uproject` with UE 5.7 on Windows.
-Play `LD_ServiceHalls_Expedition` in **Selected Viewport**. Approach the amber gate and press **E**.
-This is an editor-only M.E.G. field station build. It bypasses the old menu.
+**Play from Level 0:** open `LiminalDominion.uproject` with UE 5.7 on Windows.
+Play `LD_ServiceHalls_Expedition` in **Selected Viewport**, one player, default Player Start.
+You start in the yellow offices, not the old menu. **R** shows the way to M.E.G.; **E** at
+the amber gate deploys into Level 1. Turn left at spawn to explore the drops instead.
+[Level 0 guide](docs/technical/THRESHOLD.md) | [Approach map](docs/design/THRESHOLD.svg)
 
 Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your pack.
 Near the personal locker or The Turnstile, **I** opens that station instead.

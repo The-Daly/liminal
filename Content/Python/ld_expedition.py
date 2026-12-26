@@ -6,12 +6,15 @@ from pathlib import Path
 import unreal as u
 
 import expedition_scene as scene
+import threshold
+import threshold_stack as stack
 from expedition_guide import Guide
 from expedition_panel import Terminal
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
 from ld_expedition_hud import FieldHUD
 from ld_expedition_combat import Combat
+from ld_operator_view import OperatorView
 
 
 def key(name):
@@ -22,7 +25,7 @@ def key(name):
 
 KEYS = {name: key(name) for name in (
     "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L",
-    "LeftMouseButton", "RightMouseButton")}
+    "LeftMouseButton", "RightMouseButton", "V", "O")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -55,7 +58,16 @@ class Session:
         self.move.snap_updated_component_to_plane()
         self.hud = FieldHUD(pc)
         self.combat = Combat(self)
-        self.notify("Follow the amber floor marks. Approach the north bulkhead and press E.")
+        self.operator = OperatorView(self)
+        self.guided = False
+        self.layer = 0
+        self.pool_cell = None
+        self.ramp = None
+        self.offices = {i:tuple(stack.fixtures(i)) for i in (1,2,3)}
+        self.transit = None
+        self.broken_floors = set()
+        self.collapsing = False
+        self.notify("WASD   Move       R   Find field station       O   Operator")
 
     def door(self, opened):
         self.open = opened
@@ -149,7 +161,9 @@ class Session:
             return
         stalker = self.hunter
         if stalker.tick(dt,x-fx,y-fy,self.run.sanity):
-            self.notify(self.run.die())
+            bearing = math.degrees(math.atan2(fy+stalker.y-y,fx+stalker.x-x))
+            self.notify(self.run.strike(bearing-self.pc.get_control_rotation().yaw))
+            stalker.rearm()
             return
         self.light.set_intensity(120 if stalker.flicker else 5800)
         self.actors["LD_FlickerModel"].set_actor_location(
@@ -158,25 +172,34 @@ class Session:
             obj.set_actor_location(u.Vector((fx+stalker.x+dx)*100,(fy+stalker.y+dy)*100,z*100),False,True)
 
     def show(self, x, y, place):
+        if not self.run.active and y < threshold.EDGE:
+            for index in (self.hud.header,self.hud.inventory,self.hud.guide,self.hud.health,
+                          self.hud.alert,self.hud.prompt):
+                self.hud.set(index,"")
+            heading = threshold.heading(x,y,self.pc.get_control_rotation().yaw)
+            self.hud.set(self.hud.info, ("00    /    THRESHOLD       Field station: "+heading+"     [R] Hide")
+                         if self.guided else self.message if self.time<self.until else "")
+            return
         if self.run.active:
             title = f"01   SERVICE HALLS    /    SANITY {self.run.sanity:.1f}    [Q] Water"
             route = self.guide.hint(x,y,self.pc.get_control_rotation().yaw,self.target)
             guide = f"{scene.LABELS[self.target]}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
-            if self.target == "range":
-                if self.combat.loan:
-                    guide = "Training   /   Three lanes by the lockers   /   Leave to return loan   /   [R] Stable"
-                elif route == "On site":
+            if self.combat.loan:
+                guide = f"Armor dummy   /   {self.combat.dummy.label}   /   [V] Reset + cycle kit"
+            elif self.target == "range":
+                if route == "On site":
                     guide = "Training   /   Borrow at blue counter [E]   /   [L] Load   /   Left click to fire"
             if self.target in (scene.BOOTH, scene.STABLE) and route == "On site":
                 guide = "Find the lit return arch [E] in the northeast corner."
             alert = self.hunter.warning
         else:
-            title = "LIMINAL   /   M.E.G.   /   FIELD STATION     01"
+            title = "M.E.G.   /   FIELD STATION     01    [O] Operator"
             guide = "Storage in side room   /   Signal Lamp board by gate   /   Deploy under amber lights"
             alert = ""
         self.hud.set(self.hud.header, title + "    [I] Pack")
         self.hud.set(self.hud.inventory, self.run.status)
         self.hud.set(self.hud.guide, guide)
+        self.hud.set(self.hud.health, self.run.injuries.summary(self.run.vest) if self.run.active else "")
         prompt = "[E] " + place.prompt if place else ""
         mode = self.terminal_mode(place)
         if mode == "trade":
@@ -186,6 +209,165 @@ class Session:
         self.hud.set(self.hud.prompt, "" if self.terminal else prompt)
         self.hud.set(self.hud.info, self.message if self.time < self.until else "")
         self.hud.set(self.hud.alert, alert)
+
+    @property
+    def below(self):
+        return self.layer>0
+
+    def level(self, layer):
+        self.layer = layer
+        for i in range(3):
+            suffix = str(i) if i else ""
+            self.actors["LD_Void"+suffix].set_actor_hidden_in_game(layer>i)
+            for j in range(len(threshold.SHAFTS)):
+                name = f"LD_Ladder{i+1}_{j}" if i else f"LD_Ladder_{j}"
+                self.actors[name].set_actor_hidden_in_game(layer!=i+1)
+        self.refresh = self.until = 0
+        self.hud.set(self.hud.header,"")
+        self.hud.set(self.hud.info,"")
+
+    def lighting(self,x,y):
+        # A sliding pool of nine lights keeps the annex cost independent of size.
+        cell = (round(x/9),round(y/9),self.layer) if (self.below or y<-223 or x>55) else None
+        if cell==self.pool_cell:
+            return
+        self.pool_cell = cell
+        for i in range(9):
+            lamp = self.actors[f"LD_OfficePool_{i}"]
+            comp = lamp.get_component_by_class(u.PointLightComponent)
+            if cell:
+                a,b,layer = cell
+                lamp.set_actor_location(u.Vector((a+i%3-1)*900,(b+i//3-1)*900,
+                                        239-layer*threshold.DEPTH*100),False,True)
+            comp.set_intensity((820-65*self.layer) if cell else 0.)
+
+    def place_depth(self,x,y,depth):
+        pos = u.Vector(x*100,y*100,(scene.EYE-depth*threshold.DEPTH)*100)
+        self.move.set_plane_constraint_origin(pos)
+        self.pawn.set_actor_location(pos,False,True)
+
+    def lower_office(self,x,y,pressed,dt):
+        self.combat.sound.tick(x,y,self.hunter)
+        result = self.run.office_tick(dt,self.layer)
+        if result:
+            self.notify(result)
+            if result.startswith("You died"):
+                self.level(0)
+                self.move.stop_movement_immediately()
+                self.place_depth(*threshold.START,0)
+                self.notify(result)
+                return
+        if "Q" in pressed:
+            self.notify(self.run.office_drink())
+        action,key,a,b = min(self.offices[self.layer],key=lambda p: math.dist(p[2:],(x,y)))
+        hint = "Find amber stripes to climb"
+        if math.dist((a,b),(x,y))<2.1:
+            hint = "[E] Search case" if action=="case" else "[E] Deploy to 01 / Service Halls"
+            if "E" in pressed:
+                if action=="case":
+                    self.notify(self.run.search_office(self.layer,key))
+                else:
+                    msg = self.interact(self.nearby(0,scene.DOOR_Y-1.6))
+                    if self.run.active:
+                        self.level(0)
+                        self.move.stop_movement_immediately()
+                        self.place_depth(0,scene.DOOR_Y+2,0)
+                        self.pc.set_control_rotation(u.Rotator(yaw=90))
+                    self.notify(msg)
+                    return
+        if self.time>=self.refresh:
+            self.hud.set(self.hud.header,f"00    /    LAYER {self.layer+1}     SANITY {self.run.sanity:.1f}    [Q] Water")
+            self.hud.set(self.hud.info,self.message if self.time<self.until else hint)
+            self.refresh = self.time+.1
+
+    def collapse(self,upper,elapsed):
+        for tag,x,y,z,_,_,_,pitch in threshold.panel_parts(upper,elapsed):
+            panel = self.actors[tag]
+            if elapsed==0.:
+                panel.set_actor_enable_collision(False)
+            if elapsed>=threshold.COLLAPSE_TIME:
+                panel.set_actor_hidden_in_game(True)
+            else:
+                panel.set_actor_location_and_rotation(
+                    u.Vector(x*100,y*100,z*100),u.Rotator(pitch=pitch),False,True)
+
+    def vertical_travel(self,x,y,pressed,dt):
+        if not self.transit:
+            self.lighting(x,y)
+            ramp = stack.ramp_at(x,y,self.layer)
+            if ramp is not None:
+                self.ramp = ramp
+                self.place_depth(x,y,ramp)
+                self.hud.set(self.hud.info,"")
+                return True
+            if self.ramp is not None:
+                self.level(round(self.ramp))
+                self.place_depth(x,y,self.layer)
+                self.ramp = None
+            climb = False
+            if self.below:
+                a,b = min(threshold.ladders(self.layer),key=lambda p:math.dist(p,(x,y)))
+                climb = a-1.1<x<a+1.35 and abs(y-b)<1.12
+                if climb and "E" not in pressed:
+                    self.lower_office(x,y,pressed,dt)
+                    if self.below:
+                        self.hud.set(self.hud.info,"[E] Climb to the carpet")
+                    return True
+            if not climb:
+                target = None
+                if self.layer<3:
+                    offset = threshold.OFFSETS[self.layer]
+                    target = threshold.fall_target(x-offset,y)
+                if not target:
+                    if self.below:
+                        self.lower_office(x,y,pressed,dt)
+                        return True
+                    return False
+                a,b = target[0]+offset,target[1]
+            self.terminal = None
+            self.hud.show_terminal(None)
+            self.move.stop_movement_immediately()
+            self.pc.set_ignore_move_input(True)
+            self.transit = (self.time,x,y,a,b,climb,self.layer-int(climb))
+            self.collapsing = (not climb and self.layer not in self.broken_floors
+                               and threshold.weak_floor(x,y,self.layer))
+            if self.collapsing:
+                self.broken_floors.add(self.layer)
+                self.combat.sound.play("step",.75,.62)
+            self.hud.set(self.hud.info,"")
+
+        start,x0,y0,a,b,climb,upper = self.transit
+        elapsed = self.time-start
+        if climb:
+            align = min(1.,elapsed/.42)
+            step = min(1.,max(0.,(elapsed-2.22)/.55))
+            x = x0+(a-.65-x0)*align-1.55*step
+            y = y0+(b-y0)*align
+            depth = 1.-min(1.,max(0.,(elapsed-.42)/1.8))
+            done = step>=1.
+        else:
+            delay = threshold.RELEASE_TIME if self.collapsing else 0.
+            if self.collapsing:
+                self.collapse(upper,elapsed)
+            sag = .047*min(1.,elapsed/delay)**2 if delay else 0.
+            depth = sag+(1.-sag)*min(1.,max(0.,elapsed-delay)/1.01)**2
+            drift = min(1.,elapsed/.28)
+            x,y = x0+(a-x0)*drift,y0+(b-y0)*drift
+            done = depth>=1.
+        camera = u.GameplayStatics.get_player_camera_manager(self.world,0)
+        blackout = max(0.,min(1.,(depth-.18)/.16,(.88-depth)/.27))
+        camera.set_manual_camera_fade(blackout,u.LinearColor(0,0,0,1),False)
+        if self.layer!=upper+int(depth>.46):
+            self.level(upper+int(depth>.46))
+            self.lighting(x,y)
+        self.place_depth(x,y,upper+depth)
+        if done:
+            camera.stop_camera_fade()
+            self.pc.set_ignore_move_input(False)
+            self.transit = None
+            self.collapsing = False
+            self.combat.sound.play("step",.46,.78)
+        return True
 
     def tick(self, dt):
         self.time += dt
@@ -200,8 +382,23 @@ class Session:
                 self.return_home()
             return
         pos = self.pawn.get_actor_location()
+        weight = threshold.pit_exposure(pos.x/100,pos.y/100,self.layer)
+        if weight!=getattr(self,"pit_weight",0.):
+            self.actors["LD_PitGrade"].set_editor_property("blend_weight",weight)
+            self.pit_weight = weight
+        if not self.operator.active and not self.run.active:
+            if pos.y < threshold.EDGE*100 and self.vertical_travel(pos.x/100,pos.y/100,pressed,dt):
+                return
+        closing = self.operator.active
+        if self.operator.handle(self,pressed,held,dt):
+            return
+        if closing:
+            pressed = set()
+        pos = self.pawn.get_actor_location()
         x, y = pos.x/100, pos.y/100
         place = self.nearby(x,y)
+        if not self.run.active and y < threshold.EDGE and "R" in pressed:
+            self.guided = not self.guided
         active = self.run.active
         panel = self.panel_input(place, pressed)
         if not panel and "E" in pressed:

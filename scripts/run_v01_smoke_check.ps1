@@ -46,9 +46,9 @@ if ($Unreal) {
     )
     Write-Host "Running Play In Editor with a disposable profile. Log: $log"
     $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
-    if (-not $process.WaitForExit(240000)) {
+    if (-not $process.WaitForExit(325000)) {
         $process.Kill()
-        throw "Unattended editor exceeded 240 seconds. See $log"
+        throw "Unattended editor exceeded 325 seconds. See $log"
     }
     $result = Get-Content -LiteralPath $log
     $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION"
@@ -62,7 +62,8 @@ Write-Host ""
 Write-Host "Next Unreal manual test:"
 Write-Host "1. Open LiminalDominion.uproject"
 Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
-Write-Host "3. Walk to the amber gate. E deploys and interacts. Q drinks, N cycles, R guides home."
+Write-Host "3. R guides from Level 0 to the station. Optional: left from spawn, walk into an opening, E at a ladder below."
+Write-Host "   E deploys at the amber gate and interacts. Q drinks, N cycles, R guides to stable extraction."
 Write-Host "4. T guides to training. E borrows a pistol, L loads, hold right click to aim, left click fires."
 Write-Host ""
 Write-Host "Checklist doc:"

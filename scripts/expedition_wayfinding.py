@@ -3,7 +3,7 @@
 from collections import defaultdict, deque
 
 import expedition_scene as scene
-from service_halls_plan import CELL, WINGS, build_plan
+from service_halls_plan import CELL, GALLERY, WINGS, build_plan
 
 
 _NAMES = {
@@ -101,7 +101,7 @@ def signs() -> list[tuple]:
     first = (0, 1)
     faces = defaultdict(list)
     for point, normal, xy in _walls(cells):
-        if point in wide and point != first:
+        if point in wide and point != first and point not in GALLERY:
             continue
         if point[0] == 0 and point[1] <= -6:
             continue  # No plates beside the resealing deployment bulkhead.

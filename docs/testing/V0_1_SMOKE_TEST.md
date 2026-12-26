@@ -4,7 +4,7 @@
 
 Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected Viewport**, one player, **Default Player Start**. Do not use Simulate, Standalone or a packaged executable. If Unreal restored an old map, double-click **Content > Maps > LD_ServiceHalls_Expedition** first. Click the playing viewport for mouse control. F11 toggles immersive view. Esc ends PIE.
 
-1. Check for the M.E.G. field station HUD. Move with WASD and look with the mouse. Talk to a crew member with E. Approach the amber gate directly ahead. Press E and walk through; the bulkhead closes behind you.
+1. Start on yellow carpet. Use WASD and mouse. Press R and follow the turns to the M.E.G. field station. Talk to a crew member with E. At the amber gate press E and walk through; the bulkhead closes behind you.
 2. Follow the passage to Receiving. Approach the yellow-lid cache and press E. Expect five Old Movie Tickets, one scrap and one Almond Water. E again must not duplicate the contents. Watch sanity decline and use Q to drink.
 3. Use N to cycle test destinations, R to guide toward Stable. The route display gives a relative turn and walking distance, not a straight-line range. See [the atlas](../design/SERVICE_HALLS_ATLAS.svg). The short return takes about nine minutes from Receiving, without stops.
 4. For the dangerous route, select Flicker. Watch for pursuit and the strike warning. There is a bypass. Death loses everything carried, never personal storage. Sanity also drains to zero in 25 minutes without water. Loot supplies before long trips.
@@ -12,6 +12,12 @@ Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected View
 6. After the fade, press E at the personal locker. Leave the alcove, find the black project board to the right of the gate when facing it and press E. The board uses banked items. Deliver 25 tickets and five scrap across runs and confirm the green gate lamp appears. Stop and restart PIE; storage and progress must survive.
 
 The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes. Stopping during an active expedition abandons the pack. Deposited goods and progress persist. Extracted but undeposited items remain in hand and are at risk next deployment. Keep the repo's scripts and seed files with the project.
+
+### Threshold lighting and traversal
+
+Restart PIE. Turn left, walk toward the first opening, skirt it, then line up with the narrow bridge. Check the yellow sidewalls fade progressively to black from both sides, with no visible landing or bright seam. Inspect the grid to the right. Eight holes should be open and the center covered. Stand on the center panel, watch both halves tip inward and fall with it: the blackout should clear on another yellow floor. Walk between the amber marks under a ladder and press E to climb. Check that the center remains open, the other floors still have their own panels and restarting PIE restores the original floor.
+
+Check all three sloped corridors in both directions using the [Level 0 guide](../technical/THRESHOLD.md). Search a supply twice, drink with Q, verify the pack, and use a blue service door. Confirm the HUD and actual position both change to Level 1.
 
 ### Training and field fire
 
@@ -52,7 +58,7 @@ Append `-Rendered` to exercise offscreen 3D rendering. The default test uses nul
 
 The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
 
-Model checkpoint: 151 Python tests and 104 audio-enabled PIE checks passed. The pawn sweep connected 1,596 cell centers including all named destinations. The test walked from Receiving to the loan counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected for each resident kit, the Stalker, point firing, ADS and Condensate Court. See [asset rebuild notes](../technical/EXPEDITION_MODELS.md). No packaged build, listening test or human pacing pass is implied.
+The regression checks a real pawn sweep to every named destination and all 282 cells of the added gallery. It also walks from Receiving to the loan counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected for each resident kit, the Stalker, point firing, ADS and Condensate Court. See [asset rebuild notes](../technical/EXPEDITION_MODELS.md). No packaged build, listening test or human pacing pass is implied.
 
 ### Rebuild only after editing geometry
 

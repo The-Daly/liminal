@@ -10,6 +10,7 @@ class FieldHUD:
         self.header = self.line(pc, 32, 32, 905, 49, 19, (.91,.76,.38))
         self.inventory = self.line(pc, 32, 81, 905, 43, 16, (.78,.87,.82))
         self.guide = self.line(pc, 32, 124, 905, 43, 16, (.71,.81,.87))
+        self.health = self.line(pc, 32, 167, 905, 43, 15, (.90,.79,.62))
         self.info = self.line(pc, 32, -93, 1280, 55, 17, (1,.88,.56), (0,1))
         self.prompt = self.line(pc, -268, 114, 536, 53, 19, (1,.91,.57), (.5,.5))
         self.alert = self.line(pc, -268, 177, 536, 53, 19, (1,.38,.21), (.5,.5))

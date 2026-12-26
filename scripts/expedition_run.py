@@ -9,9 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
+from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
-from inventory_model import InventoryError, build_player_inventory
+from inventory_model import InventoryContainer, InventoryError, build_player_inventory
 from item_registry import load_registry
 from loot_model import roll_loot
 from persistence_model import inventory_records, new_local_profile, profile_from_dict, profile_to_dict
@@ -28,6 +29,12 @@ BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
 ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
+# Layer -> (seed sanity drain multiplier, guaranteed cache contents).
+OFFICE_LAYERS = {
+    1: (1.5, {TICKET: 2, WATER: 1}),
+    2: (2.0, {TICKET: 4, WATER: 1, BATTERY: 1}),
+    3: (3.0, {TICKET: 7, WATER: 1, BATTERY: 2, SCRAP: 2}),
+}
 
 
 class ExpeditionRun:
@@ -55,7 +62,9 @@ class ExpeditionRun:
         self._offers = {row["item_id"]: row for row in self._registry.traders[TURNSTILE]["stock"]}
         self._bought: Counter[str] = Counter()
         self._active = False
+        self.injuries = Injuries()
         self._sanity = self._new_sanity()
+        self._office_opened = set(data.get("office_opened", []))
         self._opened: set[str] = set()
         self._cache_rolls: dict[str, str] = {}
         self._looted: list[str] = []
@@ -73,6 +82,7 @@ class ExpeditionRun:
         data["personal_storage"] = [asdict(s) for s in self._profile.personal.stacks]
         if not self.active:
             data["returned_loot"] = [asdict(s) for s in self._inventory.carried.stacks]
+            data["office_opened"] = sorted(self._office_opened)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=self._path.parent) as directory:
             temp = Path(directory) / "profile.json"
@@ -82,6 +92,16 @@ class ExpeditionRun:
     @property
     def active(self) -> bool:
         return self._active
+
+    @property
+    def vest(self) -> bool:
+        return self.active and self._inventory.carried.quantity(VEST) > 0
+
+    def strike(self, bearing: float) -> str:
+        if not self.active:
+            return ""
+        result = self.injuries.strike(bearing,self.vest)
+        return self.die() + " " + result if self.injuries.fatal else result
 
     @property
     def sanity(self) -> float:
@@ -178,15 +198,44 @@ class ExpeditionRun:
                 pack.add_item(self._registry, item_id)
         except InventoryError:
             return "Deposit loot to make room for your kit."
+        # Only retire office claims once the at-risk snapshot is on disk.
+        self._active = True
+        try:
+            self._save()
+        except OSError:
+            self._active = False
+            return "Could not save. Deployment cancelled."
+        self._office_opened.clear()
         self._inventory.carried = pack
         self._bought.clear()
         self._opened.clear()
         self._cache_rolls.clear()
         self._looted.clear()
         self._sanity = self._new_sanity()
-        self._active = True
-        self._save()  # Previously unbanked loot is now at risk.
+        self.injuries = Injuries()
         return "Deployed to Service Halls."
+
+    def _commit_office(self, pack: InventoryContainer, sanity: SanityState, opened: set[str]) -> bool:
+        previous = self._inventory.carried, self._sanity, self._office_opened
+        self._inventory.carried, self._sanity, self._office_opened = pack, sanity, opened
+        try:
+            self._save()
+        except OSError:
+            self._inventory.carried, self._sanity, self._office_opened = previous
+            return False
+        return True
+
+    def search_office(self, layer: int, cache_id: str) -> str:
+        if self.active:
+            return "Extract first."
+        if type(layer) is not int or layer not in OFFICE_LAYERS:
+            return "Unknown office layer."
+        if not isinstance(cache_id, str) or not cache_id.strip():
+            return "Missing cache ID."
+        cache_id = cache_id.strip()
+        if cache_id in self._office_opened:
+            return "Cache already looted."
+        return self._collect(cache_id, OFFICE_LAYERS[layer][1])
 
     def loot(self, cache_id: str) -> str:
         if not self.active:
@@ -202,15 +251,21 @@ class ExpeditionRun:
                 table = self._zone_tables.get(cache_id, self._run["loot_table_id"])
                 self._cache_rolls[cache_id] = roll_loot(self._registry, table)
             items = {self._cache_rolls[cache_id]: 1}
+        return self._collect(cache_id, items)
+
+    def _collect(self, cache_id: str, items: dict[str, int]) -> str:
         pack = deepcopy(self._inventory.carried)
         try:
             for item_id, count in items.items():
                 pack.add_item(self._registry, item_id, count)
         except InventoryError:
             return "Backpack full."
-        self._inventory.carried = pack
-        self._opened.add(cache_id)
-        self._looted.extend(items)
+        if self.active:
+            self._inventory.carried = pack
+            self._opened.add(cache_id)
+            self._looted.extend(items)
+        elif not self._commit_office(pack, self._sanity, self._office_opened | {cache_id}):
+            return "Could not save. Cache untouched."
         return "Looted " + ", ".join(
             f"{n}x {self._registry.item(item)['display_name']}" for item, n in items.items()
         )
@@ -218,29 +273,69 @@ class ExpeditionRun:
     def drink(self) -> str:
         if not self.active:
             return "Deploy first."
+        return self._drink_water()
+
+    def office_drink(self) -> str:
+        if self.active:
+            return "Extract first."
+        return self._drink_water()
+
+    def _drink_water(self) -> str:
         if not self._inventory.carried.quantity(WATER):
             return "No Almond Water."
         if self.sanity >= self._sanity.maximum:
             return "Sanity already full."
-        self._inventory.carried.remove_item(WATER)
-        self._sanity.consume_almond_water()
+        if self.active:
+            self._inventory.carried.remove_item(WATER)
+            self._sanity.consume_almond_water()
+        else:
+            pack = deepcopy(self._inventory.carried)
+            pack.remove_item(WATER)
+            sanity = replace(self._sanity)
+            sanity.consume_almond_water()
+            if not self._commit_office(pack, sanity, self._office_opened):
+                return "Could not save. Water not used."
         return f"Drank Almond Water. Sanity {self.sanity:.0f}."
+
+    def office_tick(self, seconds: float, layer: int) -> str:
+        if self.active or type(layer) is not int or layer not in OFFICE_LAYERS:
+            return ""
+        if type(seconds) not in (int, float) or seconds <= 0 or not math.isfinite(seconds):
+            return ""
+        # A finished field run can leave the HUD at zero until the next outing.
+        if self.sanity <= self._sanity.minimum:
+            self._sanity = self._new_sanity()
+        was_low = self._sanity.is_low
+        before = self.sanity
+        self._drain(seconds * OFFICE_LAYERS[layer][0])
+        if self.sanity <= self._sanity.minimum:
+            empty = replace(self._inventory.carried, stacks=[])
+            if not self._commit_office(empty, self._new_sanity(), self._office_opened):
+                self._sanity.current = before
+                return "Could not save. Office death not recorded."
+            return "You died. Carried inventory lost."
+        if self._sanity.is_low and not was_low:
+            return "Low sanity. Drink Almond Water or return upstairs."
+        return ""
 
     def tick(self, seconds: float) -> str:
         if not self.active or seconds <= 0 or not math.isfinite(seconds):
             return ""
         was_low = self._sanity.is_low
+        self._drain(seconds)
+        if self.sanity <= self._sanity.minimum:
+            return self.die()
+        if self._sanity.is_low and not was_low:
+            return "Low sanity. Drink Almond Water or extract."
+        return ""
+
+    def _drain(self, seconds: float) -> None:
         self._sanity.drain_seconds(seconds)
         # Frame-sized drains can leave a tiny positive residue at a threshold.
         for threshold in (self._sanity.minimum, self._sanity.low_threshold):
             if math.isclose(self.sanity, threshold, rel_tol=0, abs_tol=1e-8):
                 self._sanity.current = float(threshold)
                 break
-        if self.sanity <= self._sanity.minimum:
-            return self.die()
-        if self._sanity.is_low and not was_low:
-            return "Low sanity. Drink Almond Water or extract."
-        return ""
 
     def _finish(self, exit_id: str | None) -> None:
         self._active = False
@@ -284,8 +379,9 @@ class ExpeditionRun:
         if not moved:
             return "Storage full. Loot still carried."
         history = self._profile.run_history
-        last = history[-1]
-        history[-1] = replace(last, deposited_item_ids=last.deposited_item_ids + tuple(moved))
+        if history:
+            last = history[-1]
+            history[-1] = replace(last, deposited_item_ids=last.deposited_item_ids + tuple(moved))
         self._save()
         if self._inventory.carried.stacks:
             return "Partial deposit. Overflow still carried."

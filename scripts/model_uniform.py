@@ -1,6 +1,6 @@
 """Standing Service Halls uniforms. Local meters, -X forward, +Z up."""
 
-from math import cos, radians, sin
+from math import ceil, cos, dist, exp, radians, sin, tau
 
 
 # Per side (-Y, +Y): ankle X, stance half-width, toe-out, knee X,
@@ -19,6 +19,51 @@ _POSES = (
         (.110, .124, 12, .016, (.079, .260, 1.116), (-.009, .264, .866), 16),
     ),
 )
+
+
+def _cloth(m, rings, color, side, variant, folds, frame=None, n=28):
+    """Sweep a cut with shallow longitudinal flutes and localized compression.
+
+    Folds are (station, azimuth from the front, bias, relief) in metres/degrees.
+    Upright cuts use Z; sleeves use distance along the forearm from the cuff.
+    """
+    u, v = frame or ((1, 0, 0), (0, 1, 0))
+    rows = [rings[0]]
+    for a, b in zip(rings, rings[1:]):
+        steps = max(1, ceil(dist(a[:3], b[:3]) / .009))
+        for i in range(1, steps + 1):
+            rows.append(tuple(x + (y-x)*i/steps for x, y in zip(a, b)))
+
+    points, faces = [], []
+    phase = side*.72 + variant*.94
+    for i, row in enumerate(rows):
+        h = dist(row[:3], rows[0][:3]) if frame else row[2]
+        fade = min(1, i/3, (len(rows)-1-i)/3)
+        for j in range(n):
+            a = tau*j/n
+            # Mirror the cut, but vary the gathering on opposite limbs.
+            theta = side*(a - tau/2)
+            dr = .0016*sin(5*theta + h*9 + phase) + .0011*sin(8*theta - 13*h)
+            for station, angle, bias, depth in folds:
+                if abs(h-station) > abs(bias)+.052:
+                    continue
+                arc = theta - radians(angle)
+                d = h - station - bias*sin(arc) - .004*sin(phase+2*arc)
+                # A long shoulder rolling into a shorter shadowed valley.
+                dr += depth * ((1+cos(arc))*.5)**3 * (
+                    exp(-(d/.013)**2) - .63*exp(-((d-.015)/.009)**2))
+            du, dv = (row[3]+dr*fade)*cos(a), (row[4]+dr*fade)*sin(a)
+            points.append(tuple(row[k]+u[k]*du+v[k]*dv for k in range(3)))
+            if i:
+                p, q = (i-1)*n+j, (i-1)*n+(j+1)%n
+                faces.append((p, q, q+n, p+n))
+    faces.extend((tuple(reversed(range(n))), tuple(range(len(points)-n, len(points)))))
+    if hasattr(m, "_surface"):
+        m._surface(color, points, faces)
+    else:
+        # The source-only model probe implements just the primitive API.
+        m.loft(rings, color, n=n)
+    return points[n//4 if side > 0 else 3*n//4::n]
 
 
 def _coat(m, variant):
@@ -49,7 +94,16 @@ def _coat(m, variant):
         (.002, 0, 1.449, .089, .115),
         (0, 0, 1.457, .081, .085),
     ]
-    m.loft(shell, "fabric", n=28)
+    shell = [(x, y, z, rx, ry*(1-.065*exp(-((z-1.064)/.135)**2)))
+             for x, y, z, rx, ry in shell]
+    _cloth(m, shell, "fabric", 1, variant, (
+        (.928, 34, -.041, .006), (.956, -39, .049, .006),
+        (.997, 22, .047, .005), (1.040, -27, -.035, .006),
+        (1.085, 45, -.043, .005), (1.115, -37, .029, .005),
+        (1.022, 150, -.052, .006), (1.088, 212, .052, .006),
+        (1.239, 66, -.064, .005), (1.268, -62, .071, .005),
+        (1.339, 138, -.048, .004), (1.354, -129, .056, .004),
+    ), n=40)
     m.loft([(.010, 0, hem - .002, .154, .203),
             (.010, 0, hem + .005, .160, .208),
             (.010, 0, hem + .014, .161, .210)], "trim", n=28)
@@ -89,18 +143,6 @@ def _coat(m, variant):
                .004, "black", n=6)
         m.box((-.132, s*.090, 1.003), (.009, .013, .026), "trim",
               rot=(s*29, 0, -s*24))
-        # Short ridges follow the pull from the pocket and waist drawcord.
-        for x, y, z, length, tilt, yaw in (
-            (-.133, .072, .938, .058, -13, -19),
-            (-.130, .062, .980, .054, 17, -18),
-            (-.122, .062, 1.063, .057, 12, -21),
-            (-.119, .080, 1.122, .073, -18, -26),
-            (.137, .058, 1.036, .078, -12, 18),
-            (.130, .077, 1.093, .066, 19, 25),
-            (.123, .094, .966, .070, 22, 26),
-        ):
-            m.ell((x, s*y, z + s*.009), (.011, length, .012), "fabric",
-                  rot=(s*tilt + 5, 0, s*yaw), n=10)
 
 
 def _boot(m, s, ax, ay, toe):
@@ -172,60 +214,63 @@ def _leg(m, variant, s, pose, foot=None):
 
     # Blousing at the boot, calf belly, bent knee, quadriceps and seat.
     cut = [
-        (.185, .000, .074, .066), (.202, .000, .078, .069),
-        (.219, -.003, .086, .073), (.240, .004, .078, .070),
-        (.262, .006, .082, .072), (.287, .010, .078, .072),
-        (.334, .016, .081, .073), (.392, .012, .083, .075),
-        (.423, .004, .078, .071), (.446, .000, .082, .076),
-        (.468, -.006, .079, .073), (.492, -.008, .087, .075),
-        (.516, -.008, .088, .076), (.542, -.003, .085, .074),
-        (.560, .002, .089, .079), (.582, .004, .085, .077),
-        (.613, .004, .091, .082), (.689, .000, .101, .089),
-        (.766, .000, .110, .093), (.823, .009, .118, .098),
-        (.880, .013, .120, .100), (.934, .015, .113, .092),
+        (.185, .000, .066, .058), (.202, .000, .067, .060),
+        (.219, -.003, .072, .063), (.240, .002, .063, .055),
+        (.262, .006, .061, .054), (.287, .010, .062, .055),
+        (.334, .017, .068, .059), (.372, .017, .071, .062),
+        (.405, .012, .068, .060), (.434, .006, .064, .056),
+        (.462, .001, .062, .055), (.492, -.004, .068, .059),
+        (.516, -.006, .070, .060), (.542, -.004, .068, .059),
+        (.560, -.002, .070, .062), (.582, .000, .072, .064),
+        (.613, -.002, .078, .068), (.689, -.006, .088, .075),
+        (.766, -.005, .095, .080), (.823, .005, .102, .086),
+        (.880, .013, .110, .091), (.934, .015, .109, .089),
     ]
-    m.loft([(center(z)[0] + dx, center(z)[1], z, rx, ry)
-            for z, dx, rx, ry in cut], cloth, n=18)
-    m.tube([(center(z)[0] + dx, center(z)[1] + s*ry, z)
-            for z, dx, _, ry in cut[:17]], .0028, "leather", n=6)
-    for z, dx, angle in ((.223, -.066, 14), (.246, -.067, -19),
-                         (.447, -.071, 22), (.564, -.078, -16), (.602, -.077, -22)):
-        x, y = center(z)
-        m.ell((x + dx, y + .012*s, z), (.014, .055, .014), cloth,
-              rot=(s*angle, 0, -s*10), n=10)
+    rings = [(center(z)[0]+dx, center(z)[1], z, rx, ry) for z, dx, rx, ry in cut]
+    seam = _cloth(m, rings, cloth, s, variant, (
+        (.222, 28, .023, .008), (.240, 196, -.021, .007),
+        (.251, -20, -.028, .006), (.280, 115, .035, .005),
+        (.303, 16, .043, .004), (.399, 51, -.046, .004),
+        (.438, 6, .024, .006), (.455, 180, -.020, .007),
+        (.486, 150, .027, .006), (.519, 212, -.029, .007),
+        (.554, 108, .035, .005), (.574, -35, .026, .007),
+        (.601, 16, -.032, .006), (.666, -29, .057, .004),
+        (.753, 171, -.047, .005), (.798, -44, -.054, .006),
+    ))
+    m.tube([p for p in seam if .207 < p[2] < .617], .002, "leather", n=6)
 
     # Shaped reinforcement with a flexible interruption below the kneecap.
     knee = "rubber" if variant == 0 else "leather"
     m.loft([(center(z)[0] - dx, center(z)[1], z, depth, width)
             for z, dx, depth, width in (
-                (.437, .061, .016, .044), (.460, .065, .027, .061),
-                (.481, .066, .030, .066), (.489, .067, .027, .066),
-                (.510, .071, .034, .068), (.536, .067, .031, .065),
-                (.565, .061, .024, .055), (.573, .060, .020, .041))],
-           knee, n=14)
+                (.437, .050, .013, .032), (.460, .056, .019, .047),
+                (.481, .059, .020, .051), (.489, .060, .018, .051),
+                (.510, .063, .023, .054), (.536, .061, .021, .052),
+                (.565, .058, .017, .046), (.573, .055, .014, .034))],
+           knee, n=20)
     if variant == 0:
-        m.ell((kx - .094, s*ky, .510), (.016, .049, .048), "patch", n=12)
+        m.ell((kx - .080, s*ky, .510), (.009, .037, .036), "patch", n=16)
     if variant == 1:
         for z, color in ((.310, "trim"), (.329, "reflect")):
-            m.loft([(center(h)[0] + .014, center(h)[1], h, .083, .075)
-                    for h in (z, z + .016)], color, n=16)
+            m.loft([(center(h)[0] + .016, center(h)[1], h, .070, .062)
+                    for h in (z, z + .016)], color, n=24)
 
     # A bellows pocket and overhanging flap follow the outer thigh.
     def pocket(z, offset, width, depth):
         x, y = center(z)
         return x - .010, y + s*offset, z, width, depth
 
-    m.loft([pocket(.610, .078, .054, .014), pocket(.623, .085, .070, .024),
-            pocket(.659, .086, .073, .030), pocket(.722, .089, .073, .026),
-            pocket(.767, .090, .071, .022)], cloth, n=14)
-    m.loft([pocket(.722, .102, .061, .019), pocket(.730, .102, .077, .022),
-            pocket(.771, .091, .077, .022), pocket(.782, .087, .064, .017)],
-           "patch", n=14)
+    m.loft([pocket(.610, .060, .044, .010), pocket(.623, .064, .059, .017),
+            pocket(.659, .068, .062, .018), pocket(.722, .072, .063, .017),
+            pocket(.767, .073, .059, .013)], cloth, n=18)
+    m.loft([pocket(.722, .082, .051, .010), pocket(.730, .080, .064, .013),
+            pocket(.771, .076, .064, .012), pocket(.782, .073, .053, .009)],
+           "patch", n=18)
     x, y = center(.725)
-    m.box((x - .010, y + s*.121, .722), (.023, .008, .043), "leather",
-          rot=(s*8, 0, 0))
-    m.rod((x - .010, y + s*.121, .728), (x - .010, y + s*.128, .728),
-          .006, "gunmetal", n=8)
+    m.box((x - .010, y + s*.091, .722), (.018, .006, .038), "leather",
+          bevel=.002, rot=(s*5, 0, 0))
+    m.rod((x - .010, y + s*.091, .728), (x - .010, y + s*.096, .728),
+          .005, "gunmetal", n=8)
 
 
 def _glove(m, s, wrist, angle):
@@ -268,40 +313,41 @@ def _sleeve(m, variant, s, pose, hand=None):
     (ex, ey, ez), (wx, wy, wz), angle = pose[4:]
     # Horizontal sections round over the deltoid and narrow at the elbow.
     upper = [
-        (ex, ey, ez - .054, .047, .040),
-        (ex, ey, ez - .031, .067, .063),
-        (ex, ey, ez, .073, .067),
-        (ex - .004, ey, ez + .025, .077, .068),
-        (ex - .007, ey - .003, ez + .046, .070, .064),
-        (ex - .009, ey - .004, ez + .063, .076, .069),
-        (ex*.65, .244, 1.221, .077, .070),
-        (ex*.43, .235, 1.277, .085, .076),
-        (ex*.24, .224, 1.325, .088, .081),
-        (.006, .214, 1.370, .091, .079),
-        (.002, .205, 1.397, .084, .072),
-        (.001, .192, 1.420, .065, .058),
-        (.002, .172, 1.432, .047, .041),
+        (ex, ey, ez - .047, .030, .028),
+        (ex, ey, ez - .031, .048, .043),
+        (ex, ey, ez, .056, .048),
+        (ex - .004, ey, ez + .025, .055, .047),
+        (ex - .007, ey - .003, ez + .046, .052, .045),
+        (ex - .009, ey - .004, ez + .063, .055, .047),
+        (ex*.65, .244, 1.221, .062, .052),
+        (ex*.43, .235, 1.277, .065, .054),
+        (ex*.24, .224, 1.325, .071, .059),
+        (.006, .210, 1.370, .076, .065),
+        (.002, .200, 1.397, .070, .059),
+        (.001, .186, 1.420, .054, .048),
+        (.002, .172, 1.432, .039, .035),
         (.002, .154, 1.439, .022, .025),
     ]
-    m.loft([(x, s*y, z, rx, ry) for x, y, z, rx, ry in upper], "fabric", n=18)
-    m.ell((ex + .048, s*ey, ez + .015), (.036, .063, .086), "trim",
-          rot=(0, -12, 0), n=14)
-    for height, tilt in ((.020, 26), (.059, -18), (.095, 21)):
-        m.ell((ex*.81 - .065, s*(ey + .009), ez + height), (.015, .050, .014),
-              "fabric", rot=(s*tilt, -8, -s*18), n=10)
+    _cloth(m, [(x, s*y, z, rx, ry) for x, y, z, rx, ry in upper], "fabric", s,
+           variant, ((ez+.012, 64, .018, .006), (ez+.032, -20, -.022, .007),
+                     (ez+.061, 19, .028, .007), (ez+.079, 168, -.023, .005),
+                     (ez+.103, -15, -.039, .005), (1.275, 175, .045, .004),
+                     (1.323, 2, -.042, .004), (1.358, -49, -.046, .005)))
+    m.ell((ex + .041, s*ey, ez + .015), (.021, .043, .067), "trim",
+          rot=(0, -12, 0), n=18)
 
     # Bound sleeve badge, reflective inset and top seam rather than a
     # free-floating flat decal on the curved arm.
-    m.loft([(x, s*(y + ry - .009), z, rx*.66, .016)
-            for x, y, z, rx, ry in upper[6:10]], "trim", n=12)
-    m.ell((ex*.38, s*.315, 1.298), (.043, .010, .054), "patch",
-          rot=(s*9, -9, 0), n=14)
+    m.loft([(x, s*(y + ry - .007), z, rx*.64, .012)
+            for x, y, z, rx, ry in upper[6:10]], "trim", n=16)
+    m.ell((ex*.38, s*.293, 1.298), (.034, .007, .045), "patch",
+          rot=(s*8, -9, 0), n=16)
     for i in range((2, 1, 3)[variant]):
-        m.box((ex*.38, s*(.324 - i*.002), 1.304 + i*.010), (.051, .004, .006),
+        m.box((ex*.38, s*(.299 - i*.002), 1.304 + i*.009), (.039, .003, .005),
               "reflect" if i == 0 else "trim", rot=(s*8, 0, 0))
     if variant == 1:
-        m.loft([(ex*.67, s*.244, 1.214, .079, .072),
-                (ex*.57, s*.241, 1.241, .083, .075)], "reflect", n=18)
+        m.loft([(ex*.67, s*.244, 1.214, .064, .055),
+                (ex*.57, s*.241, 1.241, .066, .056)], "reflect", n=24)
 
     dx, dy, dz = ex - wx, ey - wy, ez - wz
     length = (dx*dx + dy*dy + dz*dz)**.5
@@ -309,31 +355,31 @@ def _sleeve(m, variant, s, pose, hand=None):
     def along(f):
         return wx + f*dx, s*(wy + f*dy), wz + f*dz
 
-    # Cut across the dominant axis of the forearm. Extend the section in
-    # the plane of flexion so bent arms retain the same cloth thickness.
-    axis = "x" if dx > dz else "z"
-    stretch = length / max(dx, dz)
+    # True cross-sections perpendicular to each bent forearm keep the cuff
+    # concentric with the glove even on the scout's nearly horizontal arm.
+    span = (dx*dx + dz*dz)**.5
+    frame = ((dz/span, 0, -dx/span),
+             (-s*dy*dx/(span*length), span/length, -s*dy*dz/(span*length)))
     profile = [
-        (.055, .048), (.10, .052), (.16, .058), (.19, .055),
-        (.24, .064), (.31, .060), (.40, .064), (.60, .071),
-        (.72, .073), (.78, .070), (.84, .075), (.91, .068),
-        (.99, .065), (1.08, .054),
+        (.055, .040, .037), (.11, .043, .039), (.16, .045, .041),
+        (.22, .047, .042), (.30, .045, .040), (.43, .048, .042),
+        (.56, .052, .046), (.68, .055, .049), (.78, .056, .050),
+        (.87, .052, .048), (.96, .050, .046), (1.03, .048, .043),
+        (1.10, .038, .035),
     ]
-    rings = []
-    for f, radius in profile:
-        radii = (radius*.96, radius*stretch) if axis == "x" else (radius*stretch, radius*.96)
-        rings.append((*along(f), *radii))
-    m.loft(rings, "fabric", axis=axis, n=16)
-    seam = []
-    for f, r in profile[2:-1]:
-        x, y, z = along(f)
-        seam.append((x, y + s*r*.955, z))
-    m.tube(seam, .0026, "trim", n=6)
-    m.rod(along(-.008), along(.155), .048, "trim", r2=.058, n=18)
-    m.rod(along(.023), along(.098), .052, "rubber", r2=.056, n=18)
+    rings = [(*along(f), rx, ry) for f, rx, ry in profile]
+    seam = _cloth(m, rings, "fabric", s, variant, (
+        (.035, 12, -.021, .006), (.047, 191, .024, .006),
+        (.067, 70, .031, .005), (.104, -12, -.036, .004),
+        (.144, 168, -.046, .004), (length*.70, 34, .027, .005),
+        (length*.82, -10, -.021, .006), (length*.88, 114, -.020, .004),
+    ), frame=frame)
+    m.tube(seam[3:-3], .0019, "trim", n=6)
+    m.rod(along(-.008), along(.155), .041, "trim", r2=.047, n=22)
+    m.rod(along(.023), along(.098), .044, "rubber", r2=.046, n=22)
     x, y, z = along(.075)
-    m.box((x, y + s*.054, z), (.052, .009, .020), "leather",
-          rot=(0, angle, 0))
+    m.box((x, y + s*.044, z), (.040, .007, .017), "leather",
+          bevel=.002, rot=(0, angle, 0))
     _glove(hand if hand is not None else m, s, (wx, s*wy, wz), angle)
 
 

@@ -1,4 +1,8 @@
-"""Standalone Patrol fitting bench. No live NPC, weapon or save integration."""
+"""Shared contact resolver for the Patrol bench, range dummy and warned Stalker strikes.
+
+Callers supply independent health and coverage. The CLI comparison uses fresh
+fixtures, not player saves or crew targets.
+"""
 from math import isfinite
 from typing import NamedTuple
 

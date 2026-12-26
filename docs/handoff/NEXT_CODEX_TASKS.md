@@ -2,11 +2,13 @@
 
 ## Expedition checkpoint
 
+Begin in [Level 0](../technical/THRESHOLD.md). Compare the grid, bridge and ladder lip against the linked PIE captures, especially during movement and when looking down. Play through each switchback both ways, test ladder return on each floor, and profile the large maze wings before adding more. Check that deployment restores Service Halls exposure. The other-level exits are not built; all live entries lead to Level 1.
+
 Read [current status](CURRENT_STATUS.md) first. Preserve the tested editor route, local saves and the older maps. Run `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal` with the editor closed. Perform a manual pacing pass via the [atlas](../design/SERVICE_HALLS_ATLAS.svg). Verify cue readability at the first split, hunt escape, both return arches, and storage after closing and reopening PIE. Log measured times separately from graph estimates.
 
 Start with the [training drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire). Add `-WithAudio -Rendered` for the mixer and 3D render path. Preserve [original model sources](../technical/EXPEDITION_MODELS.md), sight alignment and crew dialogue. Check both entrances to Condensate Court. Check actual loudness, reticle visibility, input latency and frame rate on the target Windows PC. Time the Sump Gallery detour first, then the Lost Parcel Bay supply budget and a B.N.T.G. trade followed by the conditional exit. Log landmarks against the vocabulary's 90-150 s target. Separate measured times from graph estimates and the automated route. See the [field terminal instructions](../testing/V0_1_SMOKE_TEST.md#new-wings-and-field-terminals).
 
-For [character work](../design/CHARACTER_PIPELINE.md), fit one relaxed A-pose outfit to the same skeleton, test elbow, shoulder and hip clearance through a walk and crouch, and review animated proxy alignment before considering any substitution on the live roster. Run `scripts/run_character_lab.ps1` separately. Do not wire the isolated health fixtures into live gameplay.
+Check the operator view (O, E, Q, Left/Right, O) in the station at normal and ultrawide aspect ratios. Inspect lids, headwear and jacket clearance on all three animated presets. Budget the 21 residents for LODs before expanding face variety. Next, test walking and crouching on a separate [fitting sample](../design/CHARACTER_PIPELINE.md). Keep the mannequin and player health separate, crew immune and cosmetics independent of vest ownership.
 
 Then tackle the production path below. Keep the working field station available until the replacement passes its regression. Proposals for remote capitals, puzzles and predictive loading are not approvals.
 

@@ -1,10 +1,9 @@
 # Character art pipeline | Service Halls character lab
 
-**Design brief, not a delivery report.** These are proposed art targets for an isolated
-UE5 lab. No sculpt, garment, rig, animation, armor behavior or performance result is
-claimed. The [expedition models](../technical/EXPEDITION_MODELS.md) remain static
-crew kits; the [live vest](WEAPON_PRESENTATION.md) is inventory only. Do not replace
-the expedition map, meshes, saves, viewmodel, roster or gameplay data with lab work.
+**Production brief, not a delivery report.** The [expedition models](../technical/EXPEDITION_MODELS.md)
+now include three animated, clothed presets with fitted heads. The [live vest](WEAPON_PRESENTATION.md)
+affects the player during warned Stalker contacts. The lab remains separate. Do not
+replace the expedition map, meshes, saves, viewmodel, roster or gameplay data with lab work.
 
 **First approval unit:** one adult operator who still looks like the same person
 with every layer removed. Build one fitted garment set, one detachable heavy kit,

@@ -1,6 +1,6 @@
 # Expedition models | Windows UE 5.7
 
-Play uses the six static meshes and their materials in `Content/Expedition/Models`. No Blender, plugin download or import is required to play. These original procedural assets replace the visible box actors, not the collision rules. They are not rigged characters, scanned actors, or a complete animation set.
+Play uses the checked-in assets under `Content/Expedition`. No Blender or download is needed to play. In Selected Viewport at the M.E.G. station, press **O** for the full-size operator fitting view. E cycles presets, Q swaps portrait and full length, Left/Right rotate, O restores first person. This is a session-only visual preview, not a new playable pawn, loadout or save format.
 
 ## Asset ownership
 
@@ -8,10 +8,24 @@ Play uses the six static meshes and their materials in `Content/Expedition/Model
 |---|---|---|
 | SM_LD_ServicePistol | model_pistol.py | Camera-local Service Pistol exterior and fixed iron sights |
 | SM_LD_FieldGlove | model_glove.py | Separate gloved hand, sleeve and field watch on the same pivot |
-| SM_LD_Patrol, SM_LD_Worker, SM_LD_Scout | model_uniform.py + model_respirator.py + model_webbing.py | Three protective kits, reused across 21 crew. Per-person stature, stance, team fabric and trim from foothold_cast.py and the roster. Static poses with a simple blocking proxy. |
+| SK_LD_Patrol, SK_LD_Worker, SK_LD_Scout | character_rig.py, crew_faces.py, crew_foundation.py, model_uniform.py, model_respirator.py, model_webbing.py | Three fitted, clothed rigs shared by 21 animated residents and the operator preview. Role-specific faces, posture, patches and faction colors. Separate collision proxies. |
+| A_LD_*_Idle | character_motion.py | 30 Hz, 8/10/9 s respectively. Staggered starting phases and rates. Planted feet, weight shift, breathing, arm adjustments, gaze leads and blinks. |
+| SM_LD_Locker, SM_LD_Crate, SM_LD_SupplyBox | model_service_props.py | 41 placements. A crate and adjacent case share a single cache. |
+| SM_LD_Calibration, SM_LD_CalibrationHard, SM_LD_CalibrationSoft | model_range_form.py | Range mannequin with switchable layers. V resets its health and cycles protection. The shared resolver tests authored coverage shapes, not mesh triangles. |
+| SM_LD_ServiceLadder, SM_LD_LoftLadder | model_ladders.py | 5.00 m service ladders at the gallery shafts and a 3.26 m loft ladder at the Clippers Route Wall. Each has a separate collision proxy. |
 | SM_LD_Flicker | model_stalker.py | One moving silhouette over the 14 hidden attack-trace shapes. The threat model still controls its movement. |
 
 [Weapon presentation and terms](../design/WEAPON_PRESENTATION.md). The local UVs on moving gear sample the existing CC0 [surface library](../research/LEVEL1_ART_AUDIO.md). Slot names are an import contract. The builder fails if an assigned slot or model is missing.
+
+## Crew and surface credits
+
+The live crew use adapted [MakeHuman HM08 data](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) and [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) (CC0). The builder fits the full HM08 body to each uniform's rest pose, preserving the fitted face and neck. It fits eyes, brows and hair, subdivides the skin and maps eyelid closure to two weighted bones. The uniforms, fitting stage, controls and motion are project-authored. Each role has one face, not an individual scan per NPC.
+
+Each live rig has **39 bones and 20 FBX morph targets** for expressions and correctives. The idle clips animate the skeleton, including blinks. Importing targets does not establish automatic corrective playback, dialogue lip sync, locomotion or cloth simulation. The [Patrol fitting proof](../design/CHARACTER_PIPELINE.md) is a separate asset.
+
+The crew skin materials use the `SSP_LD_Skin` subsurface profile. [crew_skin.py](../../scripts/crew_skin.py) generates shared 4096 x 4096 normal and roughness maps (`T_LD_Pores_N`, `T_LD_Pores_R`), tiled eight times per UV axis. This is procedural microdetail, not a unique 4K skin bake per resident.
+
+[Poly Haven CC0](https://polyhaven.com/license): [Denim Fabric](https://polyhaven.com/a/denim_fabric), [Plywood](https://polyhaven.com/a/plywood), [Metal Plate 02](https://polyhaven.com/a/metal_plate_02). Imported at 1K with color, DirectX normal and roughness maps. The project applies tinted finishes. [Level 1 prop research](../research/LEVEL1_PROP_SURFACES.md).
 
 ## Rebuild only for source changes
 
@@ -19,12 +33,25 @@ Use Windows PowerShell at the repo root with Unreal closed. These commands repla
 
 ```powershell
 py -3.13 -m pip install --target Saved/ModelTools bpy==5.1.2
+powershell -ExecutionPolicy Bypass -File scripts/fetch_field_sources.ps1
 py -3.13 scripts/expedition_mesh.py
+py -3.13 scripts/crew_skin.py
+py -3.13 scripts/character_rig.py --crew
+py -3.13 scripts/model_service_props.py
+py -3.13 scripts/model_range_form.py
+py -3.13 scripts/model_ladders.py
 $ue = 'C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 & $ue "$PWD\LiminalDominion.uproject" "-ExecutePythonScript=$PWD\scripts\unreal_expedition_models.py" -unattended -nop4 -nosplash -nullrhi "-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False" "-ExecCmds=Interchange.FeatureFlags.Import.FBX 0" -log=ld_models.log
+& $ue "$PWD\LiminalDominion.uproject" "-ExecutePythonScript=$PWD\scripts\unreal_expedition_cast.py" -unattended -nop4 -nosplash -nullrhi "-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False" "-ExecCmds=Interchange.FeatureFlags.Import.FBX 0" -log=ld_cast.log
 ```
 
-The FBX flag is process-local: the script uses the static FBX factory rather than Interchange. Verify `LD: MODELS READY` and no Python error in `Saved/Logs/ld_models.log`. Then [rebuild the generated expedition map](../testing/V0_1_SMOKE_TEST.md#rebuild-only-after-editing-geometry) if placement, pivots, role mappings or material slots changed. Never track Saved, Blender dependencies or the intermediate FBX files.
+The FBX flag is process-local: both imports use the FBX factory rather than Interchange. On an existing checkout with field materials in place, skip the original static model generation/import for a cast-only update. Append one switch to the `unreal_expedition_cast.py` command as needed:
+
+- `-CrewOnly` imports the three rigs and clips and rebuilds the skin materials. Run `crew_skin.py` when the detail PNGs are needed. Existing textures are reused; reimport the two textures explicitly if their pixels changed.
+- `-LaddersOnly` imports both ladder FBXs generated by `model_ladders.py`.
+- `-PropsOnly` imports the ladders **and** the service props and calibration meshes. Have all those FBXs available in `Saved/Models`.
+
+Check for `LD: FIELD ASSETS READY` in `Saved/Logs/ld_cast.log` and, if the static import ran, `LD: MODELS READY` in `Saved/Logs/ld_models.log`. Check for Python errors. Then [rebuild the generated expedition map](../testing/V0_1_SMOKE_TEST.md#rebuild-only-after-editing-geometry) if placement, pivots, role mappings or material slots changed. Never track Saved, Blender dependencies or the intermediate FBX files.
 
 ## Verification
 
@@ -32,4 +59,4 @@ The FBX flag is process-local: the script uses the static FBX factory rather tha
 powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unreal -WithAudio -Rendered
 ```
 
-Inspect the field station at talking distance, the trader and scout, the pistol at the three lanes, and the Stalker during pursuit. Confirm the sights center on the middle plate and both meshes disappear when opening the pack. Check both approaches and the cache at Condensate Court. The smoke test uses a disposable profile; it does not validate final performance, a packaged build or character animation.
+Inspect the field station at talking distance, the trader and scout, the pistol at the three lanes, and the Stalker during pursuit. Confirm the sights center on the middle plate and both meshes disappear when opening the pack. Check both approaches and the cache at Condensate Court. The disposable-profile smoke test checks the 21 crew actors, 39 bones, at least 20 imported morphs per role, clip playback, wrist and eyelid movement, and both ladder models. It does not validate final performance, a packaged build or deformation quality.

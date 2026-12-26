@@ -8,10 +8,11 @@ import expedition_range as annex
 from expedition_wings import scenery as wing
 from foothold_cast import cast
 from service_halls_plan import CELL, WINGS, build_plan
+import threshold
 
 
 HUB = (0, -72)
-START = (0, -74)
+START = threshold.START
 DOOR_Y = -60
 EYE = 1.58
 ZONES = {name: (x*CELL, y*CELL) for name, (x, y) in build_plan()[1].items()}
@@ -112,6 +113,8 @@ def shell():
         if pattern % 3 == 0:
             yield x,y+3.78,4.10, 8,.34,.58, "concrete"
         for a,b in ((1,0),(-1,0),(0,-1),(0,1)):
+            if (i,j,a,b)==(0,-10,0,-1):
+                continue  # Level 0 supplies the partition around the connecting door.
             if (i+a,j+b) in cells:
                 continue
             def panel(depth,z,width,thick,height,color):
@@ -131,7 +134,32 @@ def shell():
             yield x+4,y+4,1.21,.7,.7,.16,"ochre"
 
 
+# Sealed inspection bay beyond the playable hub, never a walkable destination.
+FITTING = (318, -252)
+PRESETS = ("Patrol","Worker","Scout")
+
+
+def fitting_bay():
+    x,y = FITTING
+    yield x-2,y,-.1,10,8,.2,"concrete"
+    yield x-2,y,3.4,10,8,.2,"roof"
+    yield x-7,y,1.7,.2,8,3.5,"ink"
+    yield x+1.7,y,1.7,.2,8,3.5,"cement"
+    yield x+1.56,y,.53,.08,8,1.06,"olive"
+    yield x+1.5,y,1.06,.04,8,.04,"ochre"
+    yield x+1.5,y,.08,.05,8,.16,"ink"
+    for side in (-1,1):
+        yield x-2,y+side*4,1.7,10,.2,3.5,"metal"
+        yield x+1.4,y+side*1.72,1.57,.24,.26,3.24,"metal"
+        yield x+1.27,y+side*1.72,1.5,.03,.052,1.86,"glow"
+        yield x,y+side*.64,.004,1.32,.026,.008,"ochre"
+        yield x+side*.64,y,.004,.026,1.32,.008,"ochre"
+    for i in range(21):
+        yield x+1.45,y-.92,i*.1+.01,.026,.14 if i%5==0 else .07,.011,"bone"
+
+
 def structure():
+    yield from fitting_bay()
     yield from shell()
     yield from annex.scenery()
     # A sealed deployment throat and a separate storage alcove.
@@ -142,10 +170,6 @@ def structure():
     yield 0,DOOR_Y,3.75,3.2,.6,1.3,"ink"
     yield -4,-81,2.2,.2,6,4.4,"blue"
     yield -4,-71,2.2,.2,3,4.4,"blue"
-    yield -8,-75,1,2.6,.82,2,"metal"
-    for n in (-1,0,1):
-        yield -8+n*.83,-75.43,1,.77,.08,1.92,"teal"
-        yield -8+n*.83,-75.49,1.6,.51,.05,.12,"white"
     yield -5,-65,1.45,3,.38,2.9,"ink"
     for n in range(5):
         yield -6+n*.49,-65.22,1.5,.4,.05,.76 if n%2 else 1.2,"bone"
@@ -171,24 +195,33 @@ def structure():
             yield x,y,2.51,1.1,.28,.08,"amber"
     for obj in stations():
         if obj.action == "loot":
-            x,y = obj.x,obj.y
-            if obj.key in ("fogged_storage_bay", "utility_room_cluster"):
-                yield x,y,1.03,1.4,.7,2.06,"metal"
-                for side in (-.34,.34):
-                    yield x+side,y-.38,1.04,.62,.09,1.96,"blue"
-                    for z in (1.55,1.64,1.73):
-                        yield x+side,y-.44,z,.43,.035,.04,"ink"
-                    yield x+side,y-.47,.98,.14,.09,.21,"ochre"
-                yield x,y,2.13,1.42,.73,.13,"amber"
-                continue
-            yield x,y,.44,1.5,.9,.88,"olive"
-            yield x,y,.91,1.58,.96,.12,"ochre"
-            for offset in (-.5,.5):
-                yield x+offset,y,.5,.1,1,1,"metal"
-            yield x,y,.99,.51,.22,.05,"amber"
+            height = 1.94 if cabinet(obj.key) else .84
+            yield obj.x,obj.y,height,.53,.18,.05,"amber"
+
+
+def cabinet(key):
+    return key in ("fogged_storage_bay","utility_room_cluster") or key.startswith("side_")
+
+
+def service_props():
+    """Name, model, floor position, yaw. Multiple pieces can share one inventory."""
+    for i in range(6):
+        yield f"range_{i}","Locker",annex.FIRING_LINE[0]+i*.82,42,90
+    for obj in stations():
+        x,y = obj.x,obj.y
+        if obj.action == "deposit":
+            for i in (-1,0,1):
+                yield f"storage_{i}","Locker",x+i*.82,y,-90
+        elif obj.action == "loot":
+            if cabinet(obj.key):
+                yield obj.key,"Locker",x,y,90
+            else:
+                yield obj.key,"Crate",x,y,90
+                yield obj.key+"_case","SupplyBox",x+.78,y-.12,90
 
 
 def furnished(signs):
+    yield from threshold.scenery()
     yield from structure()
     for x,y,z,yaw,_,color in signs:
         w,d = (.045,4) if yaw % 180 == 0 else (4,.045)
