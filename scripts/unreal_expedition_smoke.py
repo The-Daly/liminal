@@ -73,14 +73,14 @@ def walk_graph(s):
     check(annex.RANGE in seen and (3,4) in seen and (4,4) in seen, "walkable loan counter and firing line")
 
 
-def walk_to(s, yaw, x, y):
+def walk_to(s, yaw, x, y, tolerance=24):
     s.pc.set_control_rotation(u.Rotator(yaw=yaw))
     yield
     yield
     command("Input.+key W 1")
     start = s.time
     goal = u.Vector(x*100,y*100,scene.EYE*100)
-    while (s.pawn.get_actor_location()-goal).length() > 24:
+    while (s.pawn.get_actor_location()-goal).length() > tolerance:
         if s.time-start > 18:
             command("Input.-key W")
             raise AssertionError(f"Walk to {goal} blocked at {s.pawn.get_actor_location()}")
@@ -101,18 +101,18 @@ def drop_drill(s):
           and comp.get_material(0).get_name()=="M_Threshold_Depth"
           and comp.get_instance_count()==5*len(threshold.OPENINGS),"opaque visual-only shafts")
     check(True,"steel ladder models and material slots")
+    check(not any(k.startswith("LD_Collapse") for k in s.actors),"no folding panels in shafts")
     place(26,threshold.BRIDGE_Y)
     yield from walk_to(s,0,39.5,threshold.BRIDGE_Y)
     check(not s.below and not s.transit, "walked the narrow bridge end to end")
     grade = s.actors["LD_PitGrade"]
     check(grade.get_editor_property("blend_weight")==1., "shaft exposure active on bridge")
+    place(19,-131)
+    for yaw,x,y in ((-90,19,-136),(0,23,-136),(-90,23,-145)):
+        yield from walk_to(s,yaw,x,y,tolerance=14)
+        check(not s.below and not s.transit,f"crossed grid to {x},{y} on carpet strips")
     for w,e,south,north in threshold.PITS+threshold.SMALL:
         x,y = (w+e)/2,(south+north)/2
-        weak = threshold.weak_floor(x,y,0)
-        if weak:
-            leaves = [s.actors[p[0]] for p in threshold.panel_parts(0,0)]
-            check(all(p.get_actor_enable_collision() and not p.get_editor_property("hidden")
-                      for p in leaves),"intact carpet over center pit")
         if (w,e,south,north) in threshold.PITS:
             place(x,threshold.BRIDGE_Y)
             s.pc.set_control_rotation(u.Rotator(yaw=90 if y>threshold.BRIDGE_Y else -90))
@@ -125,13 +125,6 @@ def drop_drill(s):
         else:
             place(x,y)
             yield
-        if weak:
-            start = s.time
-            while s.time-start<.5:
-                yield
-            check(s.collapsing and all(not p.get_actor_enable_collision() and
-                  abs(p.get_actor_rotation().pitch)>12 and p.get_actor_location().z<-15
-                  for p in leaves),"carpet halves tip into opening before landing")
         start = s.time
         while (s.transit or not s.below) and s.time-start<2:
             yield
@@ -150,12 +143,6 @@ def drop_drill(s):
             yield
         check(not s.below and not s.transit and not veil.get_editor_property("hidden") and
               s.actors["LD_Ladder_0"].get_editor_property("hidden"), "returned and concealed gallery")
-        if weak:
-            check(s.broken_floors=={0} and all(p.get_editor_property("hidden")
-                  and not p.get_actor_enable_collision() for p in leaves)
-                  and all(s.actors[p[0]].get_actor_enable_collision()
-                          for lower in (1,2) for p in threshold.panel_parts(lower,0)),
-                  "broken floor stays open after climbing; lower panels independent")
     for cell in threshold.SHAFTS:
         x,y = threshold.center(cell)
         place(x-2.35,y)
@@ -378,6 +365,32 @@ def first_session():
                 for b in batches}
     check(all("M_Halls_"+key in surfaces for key in ("acoustic","wallpaper","carpet","concrete")),
           "Level 0 and 1 finishes")
+    carpet = u.load_asset("/Game/Expedition/Surfaces/M_Halls_carpet")
+    textures = {tex.get_name(): tex for tex in u.MaterialEditingLibrary.get_used_textures(carpet)}
+    for channel, compression in (("diff","TC_DEFAULT"), ("nor_dx","TC_NORMALMAP"),
+                                 ("mask","TC_MASKS"), ("wear","TC_MASKS")):
+        tex = textures.get(f"ld_weave_{channel}_1k")
+        check(tex and tex.get_editor_property("srgb") == (channel=="diff")
+              and tex.get_editor_property("compression_settings") ==
+              getattr(u.TextureCompressionSettings,compression),
+              f"carpet uses {channel} with correct color space and compression")
+    from threshold_fluorescence import BANKS
+    fixtures = {}
+    for actor in batches:
+        component = actor.get_component_by_class(u.InstancedStaticMeshComponent)
+        asset = component.get_editor_property("static_mesh")
+        if asset.get_name().startswith("SM_LD_Troffer_"):
+            fixtures[asset.get_name().split("_")[-1]] = component
+    for state,banks in BANKS.items():
+        lamp = fixtures[state]
+        finishes = tuple(lamp.get_material(lamp.get_material_index(slot)).get_name()
+                         for slot in ("bank_a","bank_b"))
+        check(lamp.get_instance_count()>0 and finishes==tuple("M_Troffer_"+b for b in banks),
+              f"{state} fixture with independent lens banks")
+    for suffix in ("","1","2"):
+        lining = u.load_asset("/Game/Expedition/M_Threshold_Depth"+suffix)
+        check({tex.get_name() for tex in u.MaterialEditingLibrary.get_used_textures(lining)}
+              ==set(textures),"same carpet maps on shaft returns "+(suffix or "0"))
     grade = s.actors["LD_Grade"].get_editor_property("settings")
     check(grade.get_editor_property("override_bloom_intensity") and
           grade.get_editor_property("bloom_intensity") > 1, "bloom override survived reload")

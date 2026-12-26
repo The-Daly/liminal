@@ -6,7 +6,6 @@ and piers sit outside the walk line between cell centers.
 """
 from collections import deque
 from functools import lru_cache
-import math
 from random import Random
 
 STEP = 6.
@@ -18,7 +17,7 @@ CELLS = frozenset((x,j) for j in ROWS for x in COLUMNS)
 LANDING = (0,0)
 ORIGIN = (0,6)
 HEIGHT = 2.78
-SHAFTS = ((4,6),(7,8))
+SHAFTS = ((3,5),(8,8))
 HALF_X, HALF_Y = 1.3, 1.55
 DEPTH = 5.
 FADE_DEPTH = 3.75
@@ -28,12 +27,31 @@ BRIDGE_WIDTH = .60
 # these exact outlines. Only the two original shafts have return ladders.
 PITS = ((27.65,38.35,-131.1,BRIDGE_Y-BRIDGE_WIDTH/2),
         (27.65,38.35,BRIDGE_Y+BRIDGE_WIDTH/2,-114.9))
-SMALL = tuple((x-.94,x+.94,y-.94,y+.94)
-              for x in (18.65,21.,23.35) for y in (-139.15,-136.8,-134.45))
-BREAKAWAY = SMALL[len(SMALL)//2]
-YIELD_TIME = .30
-RELEASE_TIME = .40
-COLLAPSE_TIME = .82
+GRID_STRIP = .47
+
+
+def grid_gaps(start):
+    # Cut the room all the way to each wall. Only two crossing strips survive.
+    half = GRID_STRIP / 2
+    return ((start,start+4-half), (start+4+half,start+8-half), (start+8+half,start+12))
+
+
+SMALL = tuple((w,e,s,n) for w,e in grid_gaps(15.) for s,n in grid_gaps(-144.))
+# Inclusive cell rectangles and the only traversable edges of each pit room.
+ROOMS = (
+    (3,5,3,5,(((3,5),(3,6)),)),
+    (8,8,8,8,(((8,8),(8,7)),)),
+    (5,5,6,7,(((5,6),(4,6)),((6,6),(7,6)))),
+    (3,8,4,9,(((3,8),(3,7)),((4,9),(4,10)))),
+)
+
+
+def room(cell):
+    i,j = cell
+    return next((r for r in ROOMS if r[0]<=i<=r[2] and r[1]<=j<=r[3]),None)
+
+
+DOORS = {frozenset(edge) for *_,doors in ROOMS for edge in doors}
 # The legible path from spawn bends out of sight before meeting the station.
 HOME = (ORIGIN,(0,5),(0,4),(1,4),(1,3),(1,2),(0,2),(0,1),LANDING)
 
@@ -83,6 +101,8 @@ def layout():
         for q in ((i+1,j),(i,j+1)):
             if q not in graph or frozenset((p,q)) in forced:
                 continue
+            if room(p)!=room(q) and frozenset((p,q)) not in DOORS:
+                continue
             pairs.append((p,q))
             a,b = patch(*p),patch(*q)
             rate = {"pillars":1., "basin":.89, "long":.89, "tangle":.26, "suites":.45}[a]
@@ -91,8 +111,11 @@ def layout():
 
     for a,b in zip(HOME,HOME[1:]):
         link(a,b)
-    for i in range(4):
+    for i in range(7):
         link((i,6),(i+1,6))
+    for *_,doors in ROOMS:
+        for a,b in doors:
+            link(a,b)
     # Long interrupted sightlines, with one clear east/west traverse.
     for i in range(-9,9):
         link((i,12),(i+1,12))
@@ -172,6 +195,8 @@ def walls():
         if i==-9:
             yield from partition(x-3,y,.16,6.16)
         for a,b in ((1,0),(0,1)):
+            if room((i,j)) or room((i+a,j+b)):
+                continue  # The room perimeter owns both sides of the wall.
             if (i,j,a)==(9,11,1) or (i,j,b)==(0,23,1):
                 continue
             if (i+a,j+b) not in neighbors:
@@ -181,6 +206,8 @@ def walls():
                 span = rng.choice((1.2,1.72,2.03))
                 yield from partition(x+3*a+k*b*(3-span*.5),y-3*b+k*a*(3-span*.5),
                                      .21 if a else span,span if a else .21)
+        if room((i,j)):
+            continue
         if patch(i,j)=="pillars" or (patch(i,j)!="long" and rng.random()<.29):
             width = .72 if patch(i,j)=="pillars" else rng.choice((.44,1.12,1.65))
             if not cuts((i,j)):
@@ -188,6 +215,31 @@ def walls():
         if patch(i,j)=="basin" or rng.random()<.11:
             yield x,y,2.59,6,.44,.38,"wallpaper"
             yield x,y,2.395,6,.46,.018,"trim_zero"
+    yield from pit_walls()
+
+
+def pit_walls():
+    for i,j in sorted(CELLS):
+        if not room((i,j)):
+            continue
+        x,y = center((i,j))
+        for a,b in ((1,0),(-1,0),(0,1),(0,-1)):
+            other = i+a,j+b
+            if room(other)==room((i,j)) or (room(other) and other<(i,j)):
+                continue
+            door = frozenset(((i,j),other)) in DOORS
+            if door and room((i,j))==ROOMS[3]:
+                # Centre the two thresholds on different strips, so the player
+                # must turn inside the grid. Keep the cell-centre sweep clear.
+                delta = 1 if i==3 else -1
+                edges = ((-3,delta-1.55),(delta+1.55,3))
+            else:
+                edges = ((-3,-1.08),(1.08,3)) if door else ((-3,3),)
+            for low,high in edges:
+                shift = (low+high)/2 * (b if b else a)
+                span = high-low
+                yield from partition(x+3*a+shift*b,y-3*b+shift*a,
+                                     .16 if a else span,span if a else .16)
 
 
 def fall_target(x,y):
@@ -227,10 +279,12 @@ def darkness():
         x,y = (w+e)/2,(s+n)/2
         bottom = FADE_DEPTH+.12
         yield x,y,-bottom,e-w+.02,n-s+.02,.04
-        for a in (w,e):
-            yield a,y,-bottom/2-.004,.032,n-s+.01,bottom
-        for b in (s,n):
-            yield x,b,-bottom/2-.004,e-w+.01,.032,bottom
+        # Inner wall faces project 1 mm past the slab's cut, never on its top.
+        # The outer half of each panel is buried in the surrounding floor.
+        for a in (w-.009,e+.009):
+            yield a,y,-bottom/2,.020,n-s,bottom
+        for b in (s-.009,n+.009):
+            yield x,b,-bottom/2,e-w,.020,bottom
 
 
 def pit_exposure(x,y,layer):
@@ -238,34 +292,12 @@ def pit_exposure(x,y,layer):
     if layer >= len(OFFSETS):
         return 0.
     x -= OFFSETS[layer]
-    distance = max(0.,15-x,x-46,-143-y,y+111)
+    distance = max(0.,15-x,x-51,-143-y,y+111)
     return max(0.,1.-distance/8)
 
 
 OFFSETS = (0.,-60.,0.)
 LAYERS = range(4)
-
-
-def weak_floor(x,y,layer):
-    if layer not in range(len(OFFSETS)):
-        return False
-    w,e,s,n = BREAKAWAY
-    return w<x-OFFSETS[layer]<e and s<y<n
-
-
-def panel_parts(layer,elapsed):
-    """Carpet splits along the centre, hinges at the walls, then tears free."""
-    w,e,s,n = BREAKAWAY
-    width = (e-w)/2-.022
-    bend = min(1.,elapsed/YIELD_TIME)
-    drop = min(1.,max(0.,elapsed-YIELD_TIME)/(COLLAPSE_TIME-YIELD_TIME))
-    for side in (-1,1):
-        swing = min(1.,drop*(1.38 if side<0 else 1.14))
-        pitch = 6*bend*bend + 77*swing*swing*(3-2*swing)
-        angle = math.radians(pitch)
-        x = (w+e)/2+OFFSETS[layer]+side*((e-w)/2-.018-width/2*math.cos(angle))
-        z = -DEPTH*layer-.04-width/2*math.sin(angle)-2.65*drop**3
-        yield f"LD_Collapse_{layer}_{side}",x,(s+n)/2,z,width,n-s-.04,.08,side*pitch
 
 
 def ladders(layer):
@@ -287,6 +319,7 @@ def scenery():
     for side in (-1,1):
         yield from partition(57,-153+side*2.25,.2,1.5)
     import threshold_maze
+    import threshold_ceiling
     from threshold_stack import landing
     for layer in LAYERS:
         for x,y,z,w,d,h,key in threshold_maze.scenery(layer):
@@ -296,25 +329,12 @@ def scenery():
     for i,j in sorted(CELLS):
         x,y = center((i,j))
         yield from slab((i,j),-.095,.19,"carpet")
-        yield x,y,HEIGHT+.07,6,6,.14,"acoustic"
-        # Recessed fluorescent troffers in a 600 x 1200 mm suspended grid.
-        for n in range(10):
-            yield x-3+n*.6,y,HEIGHT-.009,.019,6,.018,"trim_zero"
-        for n in range(5):
-            yield x,y-3+n*1.2,HEIGHT-.01,6,.021,.021,"trim_zero"
-        for k in (-1,1):
-            u,v = x+.9*k,y+1.2*k
-            n = (i*83+j*29+k*19)%31
-            color = "acoustic" if n==3 else "ballast_dim" if n in (2,7,8) else "ballast"
-            yield u,v,2.747,.61,1.202,.04,"trim_zero"
-            yield u,v,2.724,.559,1.153,.012,color
-            yield u,v,2.715,.008,1.152,.007,"trim_zero"
+        yield from threshold_ceiling.fixtures(i,j,x,y)
 
 
 def lights():
+    from threshold_fluorescence import bulb
     for i,j in sorted(CELLS):
         x,y = center((i,j))
-        strength = (285,355,420,460,335)[(i*3+j*7)%5]
-        if patch(i,j)=="basin":
-            strength *= .53
-        yield x,y,2.48,strength
+        # Shadowless fill above the tile plane keeps the hot spot off its underside.
+        yield x,y,HEIGHT+.10,*bulb(i,j,patch(i,j))

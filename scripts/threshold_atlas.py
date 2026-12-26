@@ -42,15 +42,14 @@ def render():
     path = "M"+"L".join(f"{x} {y}" for x,y in coords)
     add(f'<path d="{path}" stroke="#ffb334" stroke-width="6" fill="none" stroke-linejoin="round"/>')
     add('<path d="M612 153L626 172H598Z" fill="#ffb334"/>')
-    for i,node in enumerate((level.ORIGIN,(-5,7),(5,5),(1,12),(-4,18)),1):
+    for i,node in enumerate((level.ORIGIN,(-5,7),(4,6),(1,12),(-4,18)),1):
         x,y = point(*level.center(node))
         fill = "#ffb334" if i==1 else "#eeeacb"
         add(f'<circle cx="{x}" cy="{y}" r="19" fill="#101913" stroke="{fill}" stroke-width="3"/>')
         text(x-6,y+8,str(i),22,"hot" if i==1 else "")
     for w,e,s,n in level.OPENINGS:
         x,y = point(w,n)
-        fill = "#ffb334" if (w,e,s,n)==level.BREAKAWAY else "#091522"
-        add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{(e-w)*9:.1f}" height="{(n-s)*9:.1f}" fill="{fill}" stroke="#75dadb" stroke-width="1.5"/>')
+        add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{(e-w)*9:.1f}" height="{(n-s)*9:.1f}" fill="#091522" stroke="#75dadb" stroke-width="1.5"/>')
     for cell in level.SHAFTS:
         x,y = point(*level.center(cell))
         text(x-6,y+6,"H",18,"hot")
@@ -62,7 +61,7 @@ def render():
     for i,(title,line,extra) in enumerate((
             ("Home","Start on the carpet.","No active expedition."),
             ("Partitions","Short turns break","the line of sight."),
-            ("Pillar room","A 36 x 42 m grid","of papered columns."),
+            ("Pit rooms","Separate grid, bridge","and two side shafts."),
             ("Long aisle","A continuous 114 m","east-west traverse."),
             ("Dim offices","Lower ceiling bands","and weaker lights.")),1):
         y = 286+i*169
@@ -72,7 +71,6 @@ def render():
     add('<rect x="1195" y="1244" width="22" height="25" fill="#091522" stroke="#75dadb" stroke-width="3"/>')
     text(1235,1265,"Lower gallery  /  -5 m",23)
     text(1194,1300,"H   /   Return ladder [E]",18,"small")
-    text(1194,1322,"Amber square: weak floor",18,"hot")
     text(1194,1344,"East: sloped descent",20,"small")
     text(1194,1374,"South: 558 m maze wing",20,"small")
     add('<path d="M612 1497L599 1478H625Z M1149 798L1130 785V811Z" fill="#75dadb"/>')

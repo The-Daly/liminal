@@ -36,8 +36,17 @@ def ramp_parts():
         for k in (-1,1):
             yield 61,y+k*1.6,mid+1.4,LENGTH+2,.16,2.65,"wallpaper",PITCH
             yield 61,y+k*1.51,mid+.065,LENGTH,.055,.1,"skirting",PITCH
-        for i in (-1,0,1):
-            yield 61+i*2.45,y,mid+2.78-i*2.45*t.DEPTH/8,.52,1.2,.04,"ballast_dim",PITCH
+        # All the cross-tees follow the slope. Measure the reveal normal to
+        # the ceiling, not along world Z, to keep the lenses flush.
+        tile = LENGTH / 16
+        face = mid + 2.95 - .09*LENGTH/8
+        for i in range(-7,8):
+            yield 61+i*.5,y,face-i*t.DEPTH/16-.004,.012,3.04,.006,"trim_zero",PITCH
+        for k in (-2,-1,1,2):
+            yield 61,y+k*.60,face-.010,LENGTH,.012,.005,"trim_zero",PITCH
+        for i in (-4.5,.5,4.5):
+            yield (61+i*.5,y,face-i*t.DEPTH/16-.004,tile-.012,1.188,.005,
+                   "ballast_dim" if i==.5 else "ballast",PITCH)
 
 
 def landing(layer):
@@ -65,6 +74,8 @@ def landing(layer):
             yield x,y,base+2.77,6,.017,.018,"trim_zero"
     if down:
         for x,y,z,w,d,h,key in t.undercroft():
+            yield x+t.OFFSETS[layer],y,base+z,w,d,h,key
+        for x,y,z,w,d,h,key in t.pit_walls():
             yield x+t.OFFSETS[layer],y,base+z,w,d,h,key
     for x,y in t.ladders(layer):
         for k in (-1,1):

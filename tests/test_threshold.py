@@ -57,27 +57,28 @@ class ThresholdTest(unittest.TestCase):
         voids = sum((e-w)*(n-s) for w,e,s,n in floor.OPENINGS)
         self.assertAlmostEqual(area+voids,len(floor.CELLS)*36)
 
-    def test_breakaway_is_local_to_each_grid(self):
-        for layer,offset in enumerate(floor.OFFSETS):
-            for bounds in floor.SMALL:
-                w,e,s,n = bounds
-                self.assertEqual(floor.weak_floor(offset+(w+e)/2,(s+n)/2,layer),
-                                 bounds==floor.BREAKAWAY)
-            self.assertFalse(floor.weak_floor(offset+21,-135.56,layer))
-            w,e,s,n = floor.BREAKAWAY
-            before = list(floor.panel_parts(layer,0))
-            self.assertEqual(len(before),2)
-            self.assertTrue(all(abs(z+h/2+layer*floor.DEPTH)<1e-6
-                                for _,x,y,z,a,b,h,pitch in before))
-            for frame in range(1,83):
-                now = list(floor.panel_parts(layer,frame/100))
-                for old,(tag,x,y,z,a,b,h,pitch) in zip(before,now):
-                    self.assertLessEqual(z,old[3])
-                    self.assertGreaterEqual(abs(pitch),abs(old[-1]))
-                    self.assertLess(abs(x-offset-21),.94)
-                before = now
-            self.assertTrue(all(leaf[3]<-layer*floor.DEPTH-3 for leaf in before))
-        self.assertFalse(floor.weak_floor(21,-136.8,3))
+    def test_rooms_only_open_at_their_own_doors(self):
+        for p,neighbors in floor.layout().items():
+            for q in neighbors:
+                if floor.room(p)!=floor.room(q):
+                    self.assertIn(frozenset((p,q)),floor.DOORS)
+        self.assertEqual(len(floor.ROOMS),4)
+        self.assertEqual(len(floor.DOORS),6)
+        self.assertEqual(len(set(map(floor.room,floor.SHAFTS))),2)
+
+    def test_grid_has_no_walkable_perimeter(self):
+        # Probe at 5 cm spacing, including the two doorways. A safe point
+        # must be on one of the four strips, even when hugging a wall.
+        self.assertEqual(len(floor.SMALL),9)
+        for i in range(240):
+            x = 15.025 + i*.05
+            for j in range(240):
+                y = -143.975 + j*.05
+                on_path = min(abs(x-19),abs(x-23),abs(y+136),abs(y+140)) < .235
+                self.assertEqual(floor.fall_target(x,y) is None,on_path,(x,y))
+        for x,y in ((19,-132.01),(23,-143.99)):
+            self.assertIsNone(floor.fall_target(x,y))
+            self.assertTrue(floor.fall_target(x+.24,y))
 
     def test_shaft_occlusion_and_exposure(self):
         shells = list(floor.darkness())

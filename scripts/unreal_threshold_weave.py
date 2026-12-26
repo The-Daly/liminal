@@ -1,0 +1,141 @@
+"""Build a world-aligned carpet with short pile, directional wear and grazing sheen."""
+from unreal_expedition_media import ASSETS, LIB, ROOT, SAVED, TOOLS, imported, u
+
+
+def build():
+    maps = {}
+    for name in ("diff","mask","nor_dx","wear"):
+        path = SAVED/"LevelSurfaces"/f"ld_weave_{name}_1k.png"
+        tex = imported("Surfaces",path)
+        c = u.TextureCompressionSettings
+        tex.set_editor_properties(dict(srgb=name=="diff",compression_settings={
+            "nor_dx":c.TC_NORMALMAP,"diff":c.TC_DEFAULT}.get(name,c.TC_MASKS)))
+        if not ASSETS.save_loaded_asset(tex,False):
+            raise RuntimeError(str(path))
+        maps[name] = tex
+    return weave(maps, ROOT+"/Surfaces", "M_Halls_carpet")
+
+
+def build_return(layer):
+    maps = {name:ASSETS.load_asset(ROOT+"/Surfaces/ld_weave_"+name+"_1k")
+            for name in ("diff","mask","nor_dx","wear")}
+    if not all(maps.values()):
+        raise RuntimeError("Import the Level 0 carpet before building the map")
+    return weave(maps, ROOT, "M_Threshold_Depth"+(str(layer) if layer else ""), layer)
+
+
+def weave(maps, folder, name, layer=None):
+    ref = folder+"/"+name
+    if ASSETS.does_asset_exist(ref):
+        mat = ASSETS.load_asset(ref)
+        LIB.delete_all_material_expressions(mat)
+    else:
+        mat = TOOLS.create_asset(name,folder,u.Material,u.MaterialFactoryNew())
+    mat.set_editor_property("shading_model",u.MaterialShadingModel.MSM_DEFAULT_LIT)
+    LIB.set_material_usage(mat,u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
+
+    def node(cls,x,y,**props):
+        expr = LIB.create_material_expression(mat,cls,x,y)
+        if props:
+            expr.set_editor_properties(props)
+        return expr
+
+    def link(src,dst,pin):
+        if not LIB.connect_material_expressions(src,"",dst,pin):
+            raise RuntimeError(f"Missing carpet input {dst.get_name()}:{pin}")
+
+    def output(src,property_name):
+        if not LIB.connect_material_property(src,"",getattr(u.MaterialProperty,"MP_"+property_name)):
+            raise RuntimeError(property_name)
+
+    def channel(src,mask,x,y):
+        expr = node(u.MaterialExpressionComponentMask,x,y,r="r" in mask,g="g" in mask,b="b" in mask,a=False)
+        link(src,expr,"")
+        return expr
+
+    def combine(a,b,x,y,cls=u.MaterialExpressionMultiply):
+        op = node(cls,x,y)
+        link(a,op,"A")
+        if isinstance(b,float):
+            op.set_editor_property("const_b",b)
+        else:
+            link(b,op,"B")
+        return op
+
+    def sample(name,uv,x,y):
+        sampler = u.MaterialSamplerType
+        tex = node(u.MaterialExpressionTextureSample,x,y,texture=maps[name],
+                   sampler_type={"nor_dx":sampler.SAMPLERTYPE_NORMAL,
+                                 "diff":sampler.SAMPLERTYPE_COLOR}.get(name,sampler.SAMPLERTYPE_MASKS))
+        link(uv,tex,"UVs")
+        return tex
+
+    pos = node(u.MaterialExpressionWorldPosition,-2350,0)
+    xy = channel(pos,"rg",-2150,0)
+    fade = None
+    if layer is not None:
+        import threshold
+        # Bend the same world projection into the opening along its inward
+        # face normal. At the rim depth=0, so both yarn and wear UVs coincide.
+        z = channel(pos,"b",-2150,-370)
+        local_z = combine(z,layer*threshold.DEPTH*100,-1940,-410,u.MaterialExpressionAdd)
+        axis = node(u.MaterialExpressionTransform,-2450,-800)
+        link(node(u.MaterialExpressionConstant3Vector,-2700,-800,
+                  constant=u.LinearColor(0,0,1,1)),axis,"")
+        inward = channel(axis,"rg",-2240,-740)
+        turn = combine(inward,local_z,-1960,-685)
+        xy = combine(xy,turn,-1720,-615,u.MaterialExpressionSubtract)
+        depth = combine(local_z,1./(100*threshold.FADE_DEPTH),-1740,-990)
+        ramp = node(u.MaterialExpressionSaturate,-1310,-1000)
+        link(combine(depth,1.,-1510,-990,u.MaterialExpressionAdd),ramp,"")
+        fade = combine(ramp,ramp,-1050,-1050)
+    uv = combine(xy,1./48,-1970,0)
+    macro_uv = combine(xy,1./640,-1970,450)
+    wear = sample("wear",macro_uv,-1650,520)
+    base = sample("mask",uv,-1750,-360)
+    pile = channel(base,"b",-1460,-380)
+    # Single offset, not a ray march. The 2.4 mm relief cannot move the pit silhouette.
+    shift = node(u.MaterialExpressionBumpOffset,-1250,-210,height_ratio=.005,reference_plane=.5)
+    link(uv,shift,"Coordinate")
+    link(pile,shift,"Height")
+    normal = sample("nor_dx",shift,-950,-760)
+    albedo = sample("diff",shift,-950,-430)
+    details = sample("mask",shift,-950,-80)
+    stain = channel(wear,"r",-1240,490)
+    flat = channel(wear,"g",-1240,690)
+    brush = channel(wear,"b",-1240,890)
+    output(channel(details,"r",-540,-15),"AMBIENT_OCCLUSION")
+    rough = channel(details,"g",-560,160)
+    crushed = node(u.MaterialExpressionLinearInterpolate,-310,260,const_b=.81)
+    link(rough,crushed,"A")
+    link(flat,crushed,"Alpha")
+    output(crushed,"ROUGHNESS")
+    bent = node(u.MaterialExpressionLinearInterpolate,-610,-720)
+    link(normal,bent,"A")
+    link(node(u.MaterialExpressionConstant3Vector,-870,-960,constant=u.LinearColor(0,0,1,1)),bent,"B")
+    link(combine(flat,.62,-1050,860),bent,"Alpha")
+    output(bent,"NORMAL")
+    # Opposing nap changes the brightness slightly as the camera turns.
+    view = channel(node(u.MaterialExpressionCameraVectorWS,-1390,1110),"g",-1190,1110)
+    signed = combine(brush,-.5,-995,1040,u.MaterialExpressionAdd)
+    direction = combine(view,signed,-805,1060)
+    response = combine(combine(direction,.24,-620,1060),.9,-420,1060,u.MaterialExpressionAdd)
+    tinted = combine(albedo,stain,-600,-445)
+    fibers = combine(tinted,response,-280,-440)
+    if fade is not None:
+        fibers = combine(fibers,fade,0,-410)
+    output(fibers,"BASE_COLOR")
+    spec = node(u.MaterialExpressionConstant,-185,680,r=.2)
+    output(combine(spec,fade,0,680) if fade is not None else spec,"SPECULAR")
+    rim = node(u.MaterialExpressionFresnel,-750,580)
+    lift = combine(combine(rim,.13,-480,580),.028,-280,570,u.MaterialExpressionAdd)
+    output(combine(fibers,lift,220,480),"EMISSIVE_COLOR")
+    LIB.recompile_material(mat)
+    if not ASSETS.save_loaded_asset(mat,False):
+        raise RuntimeError(ref)
+    u.log("LD: CARPET READY "+ref)
+    return mat
+
+
+if __name__=="__main__":
+    build()

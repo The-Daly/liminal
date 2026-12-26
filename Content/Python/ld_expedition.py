@@ -65,8 +65,6 @@ class Session:
         self.ramp = None
         self.offices = {i:tuple(stack.fixtures(i)) for i in (1,2,3)}
         self.transit = None
-        self.broken_floors = set()
-        self.collapsing = False
         self.notify("WASD   Move       R   Find field station       O   Operator")
 
     def door(self, opened):
@@ -280,17 +278,6 @@ class Session:
             self.hud.set(self.hud.info,self.message if self.time<self.until else hint)
             self.refresh = self.time+.1
 
-    def collapse(self,upper,elapsed):
-        for tag,x,y,z,_,_,_,pitch in threshold.panel_parts(upper,elapsed):
-            panel = self.actors[tag]
-            if elapsed==0.:
-                panel.set_actor_enable_collision(False)
-            if elapsed>=threshold.COLLAPSE_TIME:
-                panel.set_actor_hidden_in_game(True)
-            else:
-                panel.set_actor_location_and_rotation(
-                    u.Vector(x*100,y*100,z*100),u.Rotator(pitch=pitch),False,True)
-
     def vertical_travel(self,x,y,pressed,dt):
         if not self.transit:
             self.lighting(x,y)
@@ -329,11 +316,6 @@ class Session:
             self.move.stop_movement_immediately()
             self.pc.set_ignore_move_input(True)
             self.transit = (self.time,x,y,a,b,climb,self.layer-int(climb))
-            self.collapsing = (not climb and self.layer not in self.broken_floors
-                               and threshold.weak_floor(x,y,self.layer))
-            if self.collapsing:
-                self.broken_floors.add(self.layer)
-                self.combat.sound.play("step",.75,.62)
             self.hud.set(self.hud.info,"")
 
         start,x0,y0,a,b,climb,upper = self.transit
@@ -346,11 +328,7 @@ class Session:
             depth = 1.-min(1.,max(0.,(elapsed-.42)/1.8))
             done = step>=1.
         else:
-            delay = threshold.RELEASE_TIME if self.collapsing else 0.
-            if self.collapsing:
-                self.collapse(upper,elapsed)
-            sag = .047*min(1.,elapsed/delay)**2 if delay else 0.
-            depth = sag+(1.-sag)*min(1.,max(0.,elapsed-delay)/1.01)**2
+            depth = min(1.,elapsed/1.01)**2
             drift = min(1.,elapsed/.28)
             x,y = x0+(a-x0)*drift,y0+(b-y0)*drift
             done = depth>=1.
@@ -365,7 +343,6 @@ class Session:
             camera.stop_camera_fade()
             self.pc.set_ignore_move_input(False)
             self.transit = None
-            self.collapsing = False
             self.combat.sound.play("step",.46,.78)
         return True
 

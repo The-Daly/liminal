@@ -49,7 +49,6 @@ def batch(kind, mesh, mat, key, instances):
 
 PALETTE = {
     "trim_zero":(.42,.357,.195),"skirting":(.135,.102,.031),
-    "ballast":(1.,.95,.73),"ballast_dim":(.43,.42,.29),
     "ink": (.012,.016,.018), "metal": (.078,.1,.11), "rust": (.34,.096,.03),
     "concrete": (.21,.225,.20), "cement": (.39,.41,.35), "roof": (.19,.22,.20),
     "bone": (.58,.51,.32), "olive": (.135,.16,.094), "ochre": (.75,.39,.04),
@@ -73,7 +72,7 @@ def material(key):
         return mat
     mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, u.Material, u.MaterialFactoryNew())
     lib.set_material_usage(mat, usage)
-    energy = 4.2 if key=='ballast' else 1.15 if key=='ballast_dim' else 5.0 if key in ("glow","amber","alarm","mint") else .045
+    energy = 5.0 if key in ("glow","amber","alarm","mint") else .045
     for prop, factor, y in ((u.MaterialProperty.MP_BASE_COLOR, 1, 0),
                             (u.MaterialProperty.MP_EMISSIVE_COLOR, energy, 250)):
         rgb = lib.create_material_expression(mat, u.MaterialExpressionConstant3Vector, -350, y)
@@ -87,83 +86,8 @@ def material(key):
 
 
 def shaft_material(layer=0):
-    """Unlit, world-height falloff. Lower-floor lamps cannot light the void."""
-    lib = u.MaterialEditingLibrary
-    import threshold
-    name = "M_Threshold_Depth"+(str(layer) if layer else "")
-    mat = assets.load_asset(ROOT+"/"+name) if assets.does_asset_exist(ROOT+"/"+name) else None
-    if mat:
-        lib.delete_all_material_expressions(mat)
-    else:
-        mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name,ROOT,u.Material,u.MaterialFactoryNew())
-    mat.set_editor_property("shading_model",u.MaterialShadingModel.MSM_UNLIT)
-    lib.set_material_usage(mat,u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
-
-    def node(cls,x,y=0,**props):
-        expr = lib.create_material_expression(mat,cls,x,y)
-        if props:
-            expr.set_editor_properties(props)
-        return expr
-
-    def wire(src,dst,pin):
-        if not lib.connect_material_expressions(src,"",dst,pin):
-            raise RuntimeError(f"Depth material input {pin}")
-
-    position = node(u.MaterialExpressionWorldPosition,-1580)
-    z = node(u.MaterialExpressionComponentMask,-1350,r=False,g=False,b=True,a=False)
-    wire(position,z,"")
-    fade_cm = threshold.FADE_DEPTH*100
-    scale = node(u.MaterialExpressionMultiply,-1150,const_b=1./fade_cm)
-    wire(z,scale,"A")
-    bias = node(u.MaterialExpressionAdd,-970,const_b=1.+layer*threshold.DEPTH*100/fade_cm)
-    wire(scale,bias,"A")
-    ramp = node(u.MaterialExpressionSaturate,-775)
-    wire(bias,ramp,"")
-    curve = node(u.MaterialExpressionMultiply,-580)
-    wire(ramp,curve,"A")
-    wire(ramp,curve,"B")
-    # Model asymmetric fluorescent bounce, keeping each corner legible from above.
-    normal = node(u.MaterialExpressionPixelNormalWS,-1400,260)
-    direction = node(u.MaterialExpressionConstant3Vector,-1400,460,constant=u.LinearColor(.33,-.14,0,1))
-    facing = node(u.MaterialExpressionDotProduct,-1100,260)
-    wire(normal,facing,"A")
-    wire(direction,facing,"B")
-    fill = node(u.MaterialExpressionAdd,-895,260,const_b=.67)
-    wire(facing,fill,"A")
-    tint = node(u.MaterialExpressionConstant3Vector,-895,470,constant=u.LinearColor(3.25,2.83,1.08,1))
-    spill = node(u.MaterialExpressionMultiply,-580,260)
-    wire(fill,spill,"A")
-    wire(tint,spill,"B")
-    # Continue the carpet pile down the return, without letting the floor
-    # beneath illuminate it. Fold the X/Y projection at the edge of each lip.
-    texture = assets.load_asset(ROOT+"/Surfaces/ld_carpet_diff_1k")
-    if not texture:
-        raise RuntimeError("Missing carpet texture")
-    pattern = node(u.MaterialExpressionTextureSample,-820,860,texture=texture)
-    xy = node(u.MaterialExpressionComponentMask,-1340,710,r=True,g=True,b=False,a=False)
-    wire(position,xy,"")
-    folded = node(u.MaterialExpressionAdd,-1160,770)
-    wire(xy,folded,"A")
-    wire(z,folded,"B")
-    uv = node(u.MaterialExpressionMultiply,-1010,775,const_b=1./300)
-    wire(folded,uv,"A")
-    wire(uv,pattern,"UVs")
-    grain = node(u.MaterialExpressionComponentMask,-530,850,r=True,g=False,b=False,a=False)
-    wire(pattern,grain,"")
-    pile = node(u.MaterialExpressionAdd,-390,780,const_b=.73)
-    wire(grain,pile,"A")
-    falloff = node(u.MaterialExpressionMultiply,-320,450)
-    wire(spill,falloff,"A")
-    wire(pile,falloff,"B")
-    result = node(u.MaterialExpressionMultiply,-150)
-    wire(curve,result,"A")
-    wire(falloff,result,"B")
-    if not lib.connect_material_property(result,"",u.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError(name)
-    lib.recompile_material(mat)
-    if not assets.save_loaded_asset(mat,False):
-        raise RuntimeError(name)
-    return mat
+    from unreal_threshold_weave import build_return
+    return build_return(layer)
 
 
 def sign(text, x, y, z, yaw=-90, size=36):
@@ -299,6 +223,8 @@ def build():
     import expedition_scene as scene
     import threshold
     import threshold_stack as stack
+    from threshold_fluorescence import fixture_state
+    from unreal_threshold_troffers import FOLDER as lighting
     import expedition_range as annex
     from unreal_expedition_media import FINISH
     from expedition_threat import PARTS
@@ -312,12 +238,29 @@ def build():
     atmosphere()
     groups = defaultdict(list)
     panels = signs()
-    for x,y,z,w,d,h,key in scene.furnished(panels):
-        groups[key].append(u.Transform(location=[x*100,y*100,z*100], scale=[w,d,h]))
-    for x,y,z,w,d,h,key,pitch in stack.ramp_parts():
+
+    def instance(x,y,z,w,d,h,key,pitch=0.):
+        if key in ("ballast","ballast_dim"):
+            key = "SM_LD_Troffer_" + fixture_state(x,y,z,key)
+            z += h/2
+            w,d,h = w/1.188,d/.588,1.
         groups[key].append(u.Transform(location=[x*100,y*100,z*100],scale=[w,d,h],
                                        rotation=u.Rotator(pitch=pitch)))
+
+    for piece in scene.furnished(panels):
+        instance(*piece)
+    for piece in stack.ramp_parts():
+        instance(*piece)
     for key, items in groups.items():
+        if key.startswith("SM_LD_Troffer_"):
+            fixture = assets.load_asset(lighting+"/"+key)
+            if not fixture:
+                raise RuntimeError("Run unreal_threshold_troffers.py before building "+key)
+            component = batch(kind,fixture,None,key,items)
+            component.set_collision_profile_name("NoCollision")
+            component.set_cast_shadow(False)
+            u.log(f"LD: {key}: {len(items)} fixtures")
+            continue
         mat = assets.load_asset(ROOT + "/Surfaces/M_Halls_" + key) if key in FINISH or key in ("wallpaper","carpet","acoustic") else mats[key]
         if not mat:
             raise RuntimeError("Missing surface: " + key)
@@ -343,11 +286,6 @@ def build():
             comp.set_collision_profile_name("NoCollision")
             actor.set_actor_enable_collision(False)
         return actor
-
-    mats["carpet"] = assets.load_asset(ROOT+"/Surfaces/M_Halls_carpet")
-    for layer in range(len(threshold.OFFSETS)):
-        for tag,x,y,z,w,d,h,_ in threshold.panel_parts(layer,0):
-            movable(tag,x,y,z,w,d,h,"carpet",True)
 
     def ladder(tag,model,x,y,z,yaw,height):
         art = model_actor(tag,model,x,y,z,yaw)
@@ -484,11 +422,17 @@ def build():
     for x,y,z,yaw,text,_ in panels:
         angle = math.radians(yaw)
         sign(text, x+.05*math.cos(angle),y+.05*math.sin(angle),z,yaw,24)
-    for x,y,z,strength in threshold.lights():
-        lamp = light(x,y,"Office",(.94,1.,.71),strength)
+    for x,y,z,strength,tint,radius,reach in threshold.lights():
+        lamp = light(x,y,"Office",tint,strength)
         lamp.set_actor_location(u.Vector(x*100,y*100,z*100),False,True)
         lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
-            dict(attenuation_radius=640,source_radius=45,max_draw_distance=2900))
+            dict(attenuation_radius=reach,source_radius=radius,max_draw_distance=2900,specular_scale=0.))
+    for layer,y in enumerate(stack.RAMPS):
+        for x,h,power in ((59,1.67,185),(63,-.83,127),(67,-2.1,225)):
+            lamp = light(x,y,"Office",(.94,1.,.73),power)
+            lamp.set_actor_location(u.Vector(x*100,y*100,(h-layer*threshold.DEPTH)*100),False,True)
+            lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
+                dict(attenuation_radius=430,source_radius=34,max_draw_distance=2600,specular_scale=0.))
     sign("00    /    THRESHOLD",0,-83.84,2.64,90,23)
     spawn(u.PlayerStart,"Threshold",*scene.START,scene.EYE,90)
     u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(

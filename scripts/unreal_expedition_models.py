@@ -9,8 +9,8 @@ ASSETS = u.EditorAssetLibrary
 TOOLS = u.AssetToolsHelpers.get_asset_tools()
 
 
-def import_mesh(name, dest=FOLDER):
-    src = SOURCE / (name + ".fbx")
+def import_mesh(name, dest=FOLDER, source_name=None):
+    src = SOURCE / ((source_name or name) + ".fbx")
     if not src.is_file():
         raise FileNotFoundError(src)
     options = u.FbxImportUI()

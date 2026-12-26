@@ -15,7 +15,9 @@ The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes
 
 ### Threshold lighting and traversal
 
-Restart PIE. Turn left, walk toward the first opening, skirt it, then line up with the narrow bridge. Check the yellow sidewalls fade progressively to black from both sides, with no visible landing or bright seam. Inspect the grid to the right. Eight holes should be open and the center covered. Stand on the center panel, watch both halves tip inward and fall with it: the blackout should clear on another yellow floor. Walk between the amber marks under a ladder and press E to climb. Check that the center remains open, the other floors still have their own panels and restarting PIE restores the original floor.
+Restart PIE. Check for warm carpet, visible suspended tiles, pale fluorescent lenses and the steady hum. Turn left, walk 18 m to the junction and face the bridge. Its room should have two uninterrupted drops, one on either side of a 60 cm crossing. The single shaft to the left and the nine small holes to the right are in separate rooms. There should be no ledge along the walls. Enter at X=19, turn east at Y=-136 and south at X=23. Check the shafts have straight walls fading to black with no visible landing, hinged panels or funnel. Step into the center square. The blackout should clear on another yellow floor. Walk between the amber marks under a ladder and press E to climb. Verify the openings stay clear on return.
+
+Check carpet continuity where floor pieces meet around each hole, slight changes of nap with viewing direction and no sharp wet highlights. The automated test checks that all four weave textures are bound with the intended compression and color space; judge appearance in the rendered viewport.
 
 Check all three sloped corridors in both directions using the [Level 0 guide](../technical/THRESHOLD.md). Search a supply twice, drink with Q, verify the pack, and use a blue service door. Confirm the HUD and actual position both change to Level 1.
 
