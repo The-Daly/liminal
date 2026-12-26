@@ -7,9 +7,11 @@ import unreal as u
 
 import expedition_scene as scene
 import threshold
+from threshold_fluorescence import pool_light
 import threshold_stack as stack
 from expedition_guide import Guide
 from expedition_panel import Terminal
+from pack_layout import PackLayout
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
 from field_sites import DENS, ration_sites
@@ -17,6 +19,9 @@ from ld_field import Field
 from ld_expedition_hud import FieldHUD
 from ld_expedition_combat import Combat
 from ld_operator_view import OperatorView
+from ld_home import HomeView
+from ld_party import FieldParty
+from room_panel import RoomPanel
 
 
 def key(name):
@@ -26,8 +31,8 @@ def key(name):
 
 
 KEYS = {name: key(name) for name in (
-    "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L",
-    "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B")}
+    "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "C", "P",
+    "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B", "Up", "Down")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -44,6 +49,7 @@ class Session:
         self.places = (*scene.stations(), *ration_sites())
         self.held = set()
         self.terminal = None
+        self.pack_layout = PackLayout()
         self.time = self.refresh = self.return_at = 0.0
         self.hunter = Stalker()
         self.actors = {str(tag): obj for obj in u.GameplayStatics.get_all_actors_of_class(world, u.Actor)
@@ -68,7 +74,10 @@ class Session:
         self.offices = {i:tuple(stack.fixtures(i)) for i in (1,2,3)}
         self.field = Field(self)
         self.transit = None
-        self.notify("WASD   Move       R   Find field station       O   Operator")
+        self.home = HomeView(self)
+        self.party = FieldParty(self)
+        self.noise_until = 0.
+        self.notify("WASD   Move       R   Find field station       O   Operator       I   Pack")
 
     def door(self, opened):
         self.open = opened
@@ -101,6 +110,7 @@ class Session:
                 self.hunter = Stalker()
                 self.combat.reset()
                 self.field.reset()
+                self.party.start()
                 self.target = scene.GATE
             return result
         if action == "practice":
@@ -132,6 +142,29 @@ class Session:
         return "pack"
 
     def panel_input(self, place, pressed):
+        room = self.terminal and self.terminal.mode == "room"
+        if room or "C" in pressed:
+            p = self.pawn.get_actor_location()
+            inside = self.home.inside(p.x/100,p.y/100)
+            if room and ("C" in pressed or not inside):
+                self.terminal = None
+            elif inside and not self.terminal:
+                self.notify(self.run.bank())
+                self.terminal = RoomPanel(self.run)
+            elif room:
+                if not pressed:
+                    return True
+                if result := self.terminal.handle(pressed):
+                    self.notify(result)
+                    self.home.refresh()
+            else:
+                self.notify("Visit quarters C through the west door by storage.")
+                return True
+            self.hud.show_terminal(self.terminal)
+            return True
+        if "P" in pressed and not self.terminal:
+            self.notify(self.home.spray())
+            return True
         mode = self.terminal_mode(place)
         if self.terminal and self.terminal.mode != mode:
             self.terminal = None
@@ -139,10 +172,15 @@ class Session:
             self.notify("Station closed. Move closer and press I to reopen.")
             return True
         if "I" in pressed:
-            self.terminal = None if self.terminal else Terminal(self.run, mode)
+            self.terminal = None if self.terminal else Terminal(self.run, mode, self.pack_layout)
             self.hud.show_terminal(self.terminal)
             return True
         if self.terminal and pressed:
+            if "LeftMouseButton" in pressed and self.terminal.layout:
+                index = self.hud.pack_hit()
+                if index is not None:
+                    self.terminal.layout.select(index)
+                    pressed = pressed | {"E"}
             result = self.terminal.handle(pressed)
             if result:
                 self.notify(result)
@@ -185,7 +223,7 @@ class Session:
             return
         if self.run.active:
             lamp = "ON" if self.field.light_on else "OFF"
-            title = f"01   /   SANITY {self.run.sanity:.1f}   [Q] Water   [G] Light {lamp}   [H] Scan   [B] Supplies"
+            title = f"01 / SANITY {self.run.sanity:.1f}  [Q] Water  [G] Light {lamp}  [H] Scan  [B] Cases"
             route = self.guide.hint(x,y,self.pc.get_control_rotation().yaw,self.target)
             label = scene.LABELS.get(self.target, "TRACE / " + self.target.upper())
             guide = f"{label}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
@@ -196,10 +234,10 @@ class Session:
                     guide = "Training   /   Borrow at blue counter [E]   /   [L] Load   /   Left click to fire"
             if self.target in (scene.BOOTH, scene.STABLE) and route == "On site":
                 guide = "Find the lit return arch [E] in the northeast corner."
-            alert = self.field.warning or self.hunter.warning
+            alert = self.party.warning or self.field.warning or self.hunter.warning
         else:
             title = "M.E.G.   /   FIELD STATION     01    [O] Operator"
-            guide = "Storage in side room   /   Signal Lamp board by gate   /   Deploy under amber lights"
+            guide = "Quarters C west of storage   /   Signal Lamp board by gate   /   Deploy under amber lights"
             alert = ""
         self.hud.set(self.hud.header, title + "    [I] Pack")
         self.hud.set(self.hud.inventory, self.run.status)
@@ -214,6 +252,16 @@ class Session:
             prompt = "[E] Talk    /    [I] Trade"
         elif mode == "locker":
             prompt = "[E] Deposit all    /    [I] Locker"
+        if self.home.inside(x,y):
+            prompt = "[C] Quarters   /   Bank finds, craft and decorate"
+        elif self.party.nearby(x,y) is not None:
+            prompt = "[E] Search fallen surveyor"
+        if place and place.action == "deploy" and not self.run.pouch.get("paint") and self.run.home.stock["paint"]:
+            prompt = "[E] Deploy with 1 paint at risk"
+        if not self.terminal and not self.run.active and self.run.home.stock["paint"]:
+            self.hud.set(self.hud.health,"[P] Tag wall   /   Uses carried paint before room stock")
+        elif self.run.active and self.run.pouch.get("paint"):
+            self.hud.set(self.hud.inventory,self.run.status+"   [P] Paint "+str(self.run.pouch["paint"]))
         self.hud.set(self.hud.prompt, "" if self.terminal else prompt)
         self.hud.set(self.hud.info, self.message if self.time < self.until else "")
         self.hud.set(self.hud.alert, alert)
@@ -243,11 +291,14 @@ class Session:
         for i in range(9):
             lamp = self.actors[f"LD_OfficePool_{i}"]
             comp = lamp.get_component_by_class(u.PointLightComponent)
+            power = 0.
             if cell:
                 a,b,layer = cell
-                lamp.set_actor_location(u.Vector((a+i%3-1)*900,(b+i//3-1)*900,
-                                        239-layer*threshold.DEPTH*100),False,True)
-            comp.set_intensity((820-65*self.layer) if cell else 0.)
+                lx, ly = (a+i%3-1)*9, (b+i//3-1)*9
+                px,py,pz,power,rgb = pool_light(lx,ly,layer)
+                lamp.set_actor_location(u.Vector(px*100,py*100,pz*100),False,True)
+                comp.set_light_color(u.LinearColor(*rgb,1.))
+            comp.set_intensity(power)
 
     def place_depth(self,x,y,depth):
         pos = u.Vector(x*100,y*100,(scene.EYE-depth*threshold.DEPTH)*100)
@@ -260,11 +311,15 @@ class Session:
         if result:
             self.notify(result)
             if result.startswith("You died"):
+                self.terminal = None
+                self.hud.show_terminal(None)
                 self.level(0)
                 self.move.stop_movement_immediately()
                 self.place_depth(*threshold.START,0)
                 self.notify(result)
                 return
+        if self.panel_input(None, pressed):
+            return
         if "Q" in pressed:
             self.notify(self.run.office_drink())
         action,key,a,b = min(self.offices[self.layer],key=lambda p: math.dist(p[2:],(x,y)))
@@ -296,6 +351,9 @@ class Session:
             self.lighting(x,y)
             ramp = stack.ramp_at(x,y,self.layer)
             if ramp is not None:
+                if self.terminal:
+                    self.terminal = None
+                    self.hud.show_terminal(None)
                 self.ramp = ramp
                 self.place_depth(x,y,ramp)
                 self.hud.set(self.hud.info,"")
@@ -308,7 +366,7 @@ class Session:
             if self.below:
                 a,b = min(threshold.ladders(self.layer),key=lambda p:math.dist(p,(x,y)))
                 climb = a-1.1<x<a+1.35 and abs(y-b)<1.12
-                if climb and "E" not in pressed:
+                if climb and ("E" not in pressed or self.terminal):
                     self.lower_office(x,y,pressed,dt)
                     if self.below:
                         self.hud.set(self.hud.info,"[E] Climb to the carpet")
@@ -361,6 +419,7 @@ class Session:
 
     def tick(self, dt):
         self.time += dt
+        self.home.tick()
         held = {name for name,k in KEYS.items() if self.pc.is_input_key_down(k)}
         # Merge short clicks into the held state before detecting the rising edge.
         if self.pc.was_input_key_just_pressed(KEYS["LeftMouseButton"]):
@@ -381,6 +440,7 @@ class Session:
                 return
         closing = self.operator.active
         if self.operator.handle(self,pressed,held,dt):
+            self.home.tick()
             return
         if closing:
             pressed = set()
@@ -392,7 +452,8 @@ class Session:
         active = self.run.active
         panel = self.panel_input(place, pressed)
         if not panel and "E" in pressed:
-            self.notify(self.interact(place))
+            fallen = self.party.nearby(x,y)
+            self.notify(self.party.search(fallen) if fallen is not None else self.interact(place))
         if self.run.active:
             if self.open and y > scene.DOOR_Y + 1.2:
                 self.door(False)
@@ -416,7 +477,10 @@ class Session:
             self.threat(dt,x,y)
         if self.run.active:
             self.field.tick(dt, x, y, () if panel else pressed)
+        if self.run.active:
+            self.party.tick(dt,x,y,self.time < self.noise_until or self.pawn.get_velocity().length() > 90)
         if active and not self.run.active:
+            self.party.stop()
             self.field.reset()
             self.combat.display(False)
             self.terminal = None

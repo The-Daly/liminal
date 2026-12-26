@@ -1,6 +1,6 @@
 """Service Halls furnishings. Metres, floor pivots, front -X, up +Z.
 
-Run with py -3 scripts/model_service_props.py using Saved/ModelTools.
+Run with py -3.13 scripts/model_service_props.py using Saved/ModelTools.
 """
 
 import ast
@@ -25,6 +25,17 @@ def _number(m, digits, x, y, z, height, color):
 
 def _stud(m, x, y, z, radius=.005, color="steel"):
     m.rod((x+.002, y, z), (x-.003, y, z), radius, color, r2=radius*.84, n=8)
+
+
+def _barrel(m, x, y, z, width):
+    """Rolled hinge knuckles around a continuous pin with peened ends."""
+    m.rod((x,y-width,z), (x,y+width,z), .003, "steel", n=12)
+    for i in range(-2, 3):
+        cy = y + i*width*.39
+        m.rod((x,cy-width*.18,z), (x,cy+width*.18,z), .006,
+              "steel" if i%2 else "gunmetal", n=12)
+    for s in (-1, 1):
+        m.ell((x,y+s*width,z), (.004,.002,.004), "steel", n=10)
 
 
 def _door(m, y, side):
@@ -58,12 +69,14 @@ def _door(m, y, side):
     for z in (.235, .924, 1.707):
         edge = y+side*.177
         m.box((-.277, edge-side*.010, z), (.006, .038, .087), "gunmetal", .002)
+        m.rod((-.281,edge,z-.047), (-.281,edge,z+.047), .004, "steel", n=12)
         for i in (-1, 0, 1):
             h = z+i*.030
             m.rod((-.281, edge, h-.014), (-.281, edge, h+.014), .008,
                   "steel" if i == 0 else "gunmetal", n=10)
         for sign in (-1, 1):
             _stud(m, -.280, edge-side*.020, z+sign*.026, .004)
+            m.ell((-.281,edge,z+sign*.045), (.008,.008,.004), "gunmetal", n=12)
     pull = y - side*.103
     m.box((-.278, pull, .968), (.010, .081, .231), "gunmetal", .004)
     m.box((-.283, pull, .977), (.006, .064, .152), "black", .002)
@@ -71,6 +84,14 @@ def _door(m, y, side):
             (-.306, pull, 1.026), (-.301, pull, 1.034), (-.282, pull, 1.034)],
            .009, "steel", n=12)
     m.rod((-.306, pull, .941), (-.306, pull, 1.007), .010, "gunmetal", n=16)
+    for z in (.915, 1.034):
+        m.rod((-.283,pull,z), (-.293,pull,z), .017, "steel", r2=.010)
+    for z in (.939, .945, 1.003, 1.009):
+        m.rod((-.306,pull,z-.001), (-.306,pull,z+.001), .0099, "steel")
+    for z in (.854, 1.082):
+        m.box((-.284,pull,z), (.006,.072,.006), "steel", .002)
+    for sign in (-1, 1):
+        m.box((-.283,pull+sign*.037,.967), (.004,.004,.182), "steel", .001)
     _stud(m, -.284, pull, .879, .015)
     m.box((-.287, pull, .879), (.002, .003, .015), "black", rot=(side*16, 0, 0))
     for sign in (-1, 1):
@@ -82,6 +103,12 @@ def _door(m, y, side):
                 (-.298, pull+.016, .907), (-.298, pull+.016, .878)], .004, "steel")
         m.box((-.299, pull, .865), (.026, .052, .043), "brass", .004)
         m.box((-.312, pull, .857), (.002, .051, .008), "rust")
+        for sign in (-1, 1):
+            _stud(m, -.311, pull+sign*.017, .875, .0026)
+            m.rod((-.298,pull+sign*.016,.885), (-.298,pull+sign*.016,.890),
+                  .007, "gunmetal")
+        for i in range(3):
+            m.box((-.312, pull, .865+.002*i), (.002,.045,.0008), "steel")
 
     # Scratches collect around the lower hem and along the latch edge.
     for u, z, length, angle in ((.107, .122, .059, 4), (-.142, .153, .026, -64),
@@ -110,6 +137,12 @@ def build_locker(m):
                 m.rod((x, side*.388, z), (x, side*.395, z), .005, "steel", n=8)
     for i in range(-3, 4):
         m.box((-.251, i*.071, .043), (.003, .051, .016), "black")
+        m.box((-.253, i*.071, .051), (.008, .055, .005), "steel", .002, (0,25,0))
+    for side in (-1, 1):
+        for z in (.112, 1.826):
+            m.box((.014,side*.391,z), (.498,.009,.026), "neutral_trim", .004)
+            for x in (-.192, .221):
+                m.rod((x,side*.392,z), (x,side*.397,z), .005, "steel", r2=.004, n=8)
 
 
 def _arrows(m, x, y, z, color):
@@ -142,9 +175,28 @@ def _crate_face(m, side, bottom, diagonal, wood):
                 m.rod(at(.399, u*sign, h), at(.404, u*sign, h), .005,
                       "gunmetal" if sign < 0 else "rust", n=8)
     # Leave a clean bay for the waybill on the front.
-    if side != 0:
+    if side == 2:
         angle = diagonal * degrees(atan2(.168, .574))
         board(.388, 0, .168, (.023, hypot(.574, .168), .053), "khaki", tilt=angle)
+    elif side in (1, 3):
+        # Two cut battens flank the recessed stamped-steel carrying cup.
+        for s in (-1, 1):
+            board(.388, s*.212, .168+s*diagonal*.062, (.023,.157,.053),
+                  "khaki", tilt=diagonal*16)
+        board(.384, 0, .168, (.015,.282,.165), "gunmetal", bevel=.007)
+        board(.392, 0, .166, (.003,.212,.110), "leather", bevel=.001)
+        for s in (-1, 1):
+            board(.393, 0, .168+s*.072, (.007,.258,.008), "steel", bevel=.003)
+            for h in (.114,.222):
+                m.rod(at(.391,s*.124,h), at(.397,s*.124,h), .007, "steel", r2=.005, n=6)
+            board(.396, s*.095, .206, (.016,.033,.040), "gunmetal", bevel=.006)
+            m.rod(at(.399,s*.073,.206), at(.399,s*.112,.206), .007,"steel",n=12)
+        m.tube([at(.399,u,h) for u,h in ((-.090,.206),(-.090,.150),(-.086,.137),
+                (-.077,.130),(-.065,.128),(.065,.128),(.077,.130),(.086,.137),
+                (.090,.150),(.090,.206))], .0055, "steel", n=12)
+        m.rod(at(.398,-.058,.128), at(.398,.058,.128), .009, "gunmetal", n=16)
+        for u in (-.054,-.047,.011,.043,.052):
+            m.rod(at(.398,u,.128), at(.398,u+.002,.128), .0093, "steel", n=12)
     else:
         board(.379, .026, .162, (.005, .396, .124), "white", bevel=0)
         _arrows(m, -.382, -.104, bottom+.164, "leather")
@@ -187,6 +239,21 @@ def build_crate(m):
             m.box((sign*.410, y, z), (.009, .043, .062), "steel", .002)
             for delta in (-.014, .014):
                 m.box((sign*.415, y, z+delta), (.004, .030, .005), "gunmetal")
+            for h in (.16,.54,.765):
+                m.box((sign*.407,y-.009,h), (.002,.002,.023), "rust", rot=(11,0,0))
+        for h in (.398,.740):
+            m.box((.404,y*.60,h), (.009,.109,.050), "gunmetal", .003)
+            _barrel(m, .410, y*.60, h+.020, .054)
+            for u in (-.035, .035):
+                m.rod((.408,y*.60+u,h-.009), (.412,y*.60+u,h-.009), .005, "steel", n=6)
+    for level in (.094, .436):
+        for s in (-1, 1):
+            for h in (.035,.301):
+                for x in (-.350,.350):
+                    m.rod((x,s*.402,level+h), (x,s*.407,level+h), .006, "steel", n=6)
+    for s in (-1, 1):
+        for x in (-.183,.112):
+            m.box((x,s*.116,.777), (.084,.002,.002), "leather", rot=(0,0,4*s))
 
 
 def _clasp(m, y):
@@ -201,6 +268,10 @@ def _clasp(m, y):
     for s in (-1, 1):
         _stud(m, -.218, y+s*.030, .335, .004)
     _stud(m, -.235, y, .244, .006, "gunmetal")
+    for s in (-1, 1):
+        m.rod((-.232,y+s*.036,.267), (-.232,y+s*.042,.267), .006,"steel",r2=.004,n=12)
+        m.box((-.217,y+s*.038,.267), (.011,.007,.105),"steel",.003)
+        _stud(m,-.218,y+s*.032,.221,.004)
 
 
 def build_supply_box(m):
@@ -224,10 +295,23 @@ def build_supply_box(m):
             m.box((sign*.086, s*.290, .206), (.035, .037, .050), "gunmetal", .005)
             m.rod((sign*.062, s*.300, .207), (sign*.111, s*.300, .207),
                   .009, "steel", n=12)
-        m.tube([(-.080, s*.302, .207), (-.080, s*.309, .142),
-                (-.064, s*.310, .126), (.064, s*.310, .126),
-                (.080, s*.309, .142), (.080, s*.302, .207)], .008, "steel")
-        m.rod((-.057, s*.310, .126), (.057, s*.310, .126), .013, "rubber", n=14)
+        m.tube([(x,s*y,z) for x,y,z in ((-.080,.302,.207),(-.080,.309,.148),
+                (-.078,.310,.138),(-.070,.310,.130),(-.060,.310,.126),
+                (.060,.310,.126),(.070,.310,.130),(.078,.310,.138),
+                (.080,.309,.148),(.080,.302,.207))], .008, "steel", n=14)
+        m.rod((-.057, s*.310, .126), (.057, s*.310, .126), .012, "rubber", n=14)
+        for i in range(-6,7):
+            x = i*.008
+            m.rod((x-.001,s*.310,.126), (x+.001,s*.310,.126), .013,
+                  "steel" if abs(i)==6 else "rubber", n=14)
+        for sign in (-1,1):
+            m.box((0,s*.285,.170+sign*.060), (.223,.009,.010), "trim", .004)
+            for z in (.121,.225):
+                m.rod((sign*.109,s*.282,z), (sign*.109,s*.289,z), .005, "steel", n=6)
+            for z in (.239,.327):
+                m.rod((.224,s*.143+sign*.037,z), (.229,s*.143+sign*.037,z),
+                      .006, "steel", r2=.004, n=8)
+        _barrel(m, .226, s*.143, .310, .048)
         for sign in (-1, 1):
             x, y = sign*.178, s*.245
             m.box((x, y, .024), (.086, .091, .048), "rubber", .009)
@@ -245,6 +329,19 @@ def build_supply_box(m):
     for x in (-.045, 0, .045):
         m.box((x, .278, .334), (.026, .005, .019), "white")
         m.box((x, -.278, .334), (.026, .005, .019), "white")
+    # Laminated padlock through the left toggle, inside the clasp envelope.
+    y = -.143
+    m.box((-.223,y,.199), (.029,.010,.018), "gunmetal", .003)
+    m.tube([(-.229,y+u,z) for u,z in ((-.014,.173),(-.014,.194),(-.010,.202),
+            (0,.205),(.010,.202),(.014,.194),(.014,.173))], .0038, "steel", n=12)
+    m.box((-.229,y,.158), (.024,.049,.041), "gunmetal", .006)
+    for z in (.144,.149,.154,.169,.174):
+        m.box((-.229,y,z), (.025,.048,.002), "steel", .0008)
+    for s in (-1,1):
+        _stud(m, -.240,y+s*.016,.162,.003)
+        for x in (-.178,.178):
+            for z in (.071,.242,.340):
+                m.rod((x,s*.285,z),(x,s*.292,z),.006,"steel",r2=.005,n=6)
 
 
 ASSETS = (
@@ -254,7 +351,7 @@ ASSETS = (
 )
 
 
-def main():
+def export_assets(assets):
     from expedition_mesh import Model, bpy
 
     # Read the importer's slot contract without importing Unreal.
@@ -264,7 +361,7 @@ def main():
                     if isinstance(node, ast.Assign) and any(
                         isinstance(t, ast.Name) and t.id == "FINISHES" for t in node.targets))
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name, author, limits in ASSETS:
+    for name, author, limits in assets:
         model = Model()
         author(model)
         unknown = model.slots.keys() - finishes.keys()
@@ -278,6 +375,10 @@ def main():
             raise ValueError(f"{name}: invalid floor or height {bounds}")
         print(name, "dimensions (m)", tuple(round(hi-lo, 4) for lo, hi in bounds))
         model.export(name)
+
+
+def main():
+    export_assets(ASSETS)
 
 
 if __name__ == "__main__":

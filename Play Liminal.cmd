@@ -1,0 +1,18 @@
+@echo off
+setlocal
+set "root=%~dp0"
+if not defined UE_ROOT set "UE_ROOT=C:\Program Files\Epic Games\UE_5.7"
+set "editor=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor.exe"
+if not exist "%editor%" (
+    echo Unreal Editor 5.7 not found. Set UE_ROOT to its installation directory.
+    pause
+    exit /b 1
+)
+if not exist "%root%Content\Maps\LD_ServiceHalls_Expedition.umap" (
+    echo Run this launcher from the full Liminal Dominion checkout.
+    pause
+    exit /b 1
+)
+if not exist "%root%LiminalDominion.uproject" exit /b 1
+if /i "%~1"=="--check" exit /b 0
+start "Liminal Dominion" /D "%root%." "%editor%" "%root%LiminalDominion.uproject" /Game/Maps/LD_ServiceHalls_Expedition -immersive -NoRestoreOpenAssetTabs -NoLiveCoding

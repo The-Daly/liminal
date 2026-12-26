@@ -1,5 +1,6 @@
 """Service Halls PIE adapter: optional encounters and visible supply claims."""
 import math
+from dataclasses import dataclass
 
 import unreal as u
 
@@ -13,6 +14,46 @@ TELLS = {
     "Hound": ("bang", .63), "Clump": ("step", .69), "Duller": ("step", .45),
     "Smiler": ("flicker", .59), "Weaver": ("reload", .55), "Mimic": ("bang", 1.34),
 }
+
+# Breath rate (rad/s), phase offset, fractional height change, stride length (metres).
+_RHYTHM = {
+    "Hound": (3.6, .4, .013, 1.44), "Clump": (2.7, 1.7, .016, 1.05),
+    "Duller": (1.4, 3.1, .004, 1.85), "Smiler": (1.8, 4.4, .009, 0.),
+    "Weaver": (1.5, 2.2, .009, 0.), "Mimic": (2.1, 5.3, .005, 1.36),
+}
+
+
+@dataclass
+class _Motion:
+    """Presentation only. Never feed the eased facing back into gaze or damage."""
+    x: float = 0.
+    y: float = 0.
+    yaw: float = 0.
+    stride: float = 0.
+    moving: float = 0.
+    tension: float = 0.
+    active: bool = False
+
+    def advance(self, creature, dt, stride_length):
+        target = {"windup": 1., "stagger": -.75}.get(creature.phase, 0.)
+        self.active = dt is not None
+        if dt is None:
+            self.yaw, self.tension = creature.yaw, target
+            self.moving = self.stride = 0.
+        elif dt > 0:
+            delta = (creature.yaw - self.yaw + 180.) % 360. - 180.
+            # Turn at up to 360 degrees/s, then ease out. A frame may span both.
+            rate, decay = 360., 11.
+            cruise = min(dt, max(0., abs(delta) / rate - 1. / decay))
+            remaining = (abs(delta) - rate * cruise) * math.exp(-decay * (dt - cruise))
+            self.yaw += math.copysign(abs(delta) - remaining, delta)
+            if stride_length:
+                distance = math.hypot(creature.x - self.x, creature.y - self.y)
+                self.stride = (self.stride + math.tau * distance / stride_length) % math.tau
+                speed = min(1., distance / (2. * dt))
+                self.moving += (speed - self.moving) * (1. - math.exp(-12. * dt))
+            self.tension += (target - self.tension) * (1. - math.exp(-7. * dt))
+        self.x, self.y = creature.x, creature.y
 
 
 class Field:
@@ -32,6 +73,7 @@ class Field:
         self.noise_until = 0.
         self.warning = ""
         self.encounters = {k: Encounter(k) for k in DENS}
+        self._motion = {k: _Motion() for k in DENS}
         for creature in self.encounters.values():
             self.pose(creature)
         run = self.s.run
@@ -65,24 +107,40 @@ class Field:
                 return self.encounters[kind].hit()
         return ""
 
-    def pose(self, creature):
+    def pose(self, creature, dt=None):
         kind = creature.kind
         den = DENS[kind]
         x, y = den.xy
-        x += creature.x
-        y += creature.y
-        bob = 0.
-        if kind == "Smiler":
-            bob = .06 * math.sin(3 * self.s.time)
-        elif kind == "Weaver" and creature.phase == "windup":
-            bob = -.48
-        elif creature.phase in ("chase", "rush", "scrape", "lunge", "stalk"):
-            bob = abs(.05 * math.sin(13 * self.s.time))
-        lean = -8. if creature.phase == "windup" else 6. if creature.phase == "stagger" else 0.
-        rotation = u.Rotator(yaw=creature.yaw, pitch=lean if kind != "Weaver" else 0.)
-        for actor, z in ((self.bodies[kind], creature.z), (self.cores[kind], den.core[0])):
-            actor.set_actor_location_and_rotation(
-                u.Vector(x * 100, y * 100, (z + bob) * 100), rotation, False, True)
+        x, y = (x + creature.x) * 100, (y + creature.y) * 100
+        rate, offset, depth, stride_length = _RHYTHM[kind]
+        motion = self._motion[kind]
+        motion.advance(creature, dt, stride_length)
+        phase = rate * self.s.time + offset
+        breath = math.sin(phase) if dt is not None else 0.
+        scale = 1. + depth * breath
+        core_z = den.core[0]
+        if kind == "Weaver":
+            # The ceiling pads are at local Z=0. Stretch about them, keeping the
+            # original 48 cm warning drop at the core, not at the mesh pivot.
+            reach = creature.z - core_z
+            drop = max(0., motion.tension)
+            scale += drop * (.48 / reach - depth * breath)
+            core_z = creature.z - reach * scale
+            pitch = roll = 0.
+        else:
+            # Compress through the floor pivot instead of lifting the entire mesh.
+            step = motion.moving * math.sin(motion.stride)
+            scale -= .014 * step * step + .012 * motion.tension
+            pitch = -.22 * breath - .48 * motion.moving - 1.8 * motion.tension
+            roll = .15 * breath * math.cos(.5 * phase) + .48 * step
+        body = self.bodies[kind]
+        body.set_actor_scale3d(u.Vector(1., 1., scale))
+        body.set_actor_location_and_rotation(
+            u.Vector(x, y, creature.z * 100), u.Rotator(yaw=motion.yaw, pitch=pitch, roll=roll),
+            False, True)
+        # No cosmetic lean, stride or turn lag on the trace-only hit box.
+        self.cores[kind].set_actor_location_and_rotation(
+            u.Vector(x, y, core_z * 100), u.Rotator(yaw=creature.yaw), False, True)
 
     def tick(self, dt, x, y, pressed):
         s = self.s
@@ -101,12 +159,15 @@ class Field:
             a, b = DENS[kind].xy
             px, py = x - a, y - b
             # Avoid six actor updates each frame while walking the main circuit.
-            if max(abs(px), abs(py)) > 12 and creature.phase == "idle" and not (
+            distant = max(abs(px), abs(py)) > 12
+            if distant and creature.phase == "idle" and not (
                     creature.x or creature.y or creature.yaw):
+                if self._motion[kind].active:
+                    self.pose(creature)
                 continue
             before = creature.phase
             contact = creature.tick(dt, px, py, yaw, self.light_on, noisy)
-            self.pose(creature)
+            self.pose(creature, dt)
             if not creature.warning:
                 continue
             self.warning = creature.warning

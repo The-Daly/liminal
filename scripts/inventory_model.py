@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from item_registry import DataRegistry, RegistryError, load_registry
+from starter_packs import ISSUE, StarterPack
 
 
 class InventoryError(ValueError):
@@ -206,6 +207,7 @@ class InventoryContainer:
 class PlayerInventory:
     carried: InventoryContainer
     personal: InventoryContainer
+    backpack: StarterPack = ISSUE["meg"]
 
     def apply_death(self) -> None:
         self.carried.clear()
@@ -230,6 +232,7 @@ def build_player_inventory(registry: DataRegistry, player_state_id: str = "playe
     carried_def = registry.storage[player_state["carried_storage_id"]]
     personal_def = registry.storage[player_state["personal_storage_id"]]
     return PlayerInventory(
+        backpack=ISSUE[player_state["faction_id"]],
         carried=InventoryContainer(
             container_id=carried_def["storage_id"],
             max_slots=int(carried_def["caps"].get("slots", 12)),

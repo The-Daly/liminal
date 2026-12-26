@@ -37,6 +37,50 @@ VIEWS = [
 ]
 
 
+def player_views(s):
+    """Review the actual operator, HUD and inventory with a disposable pack."""
+    from expedition_panel import Terminal
+    from field_sites import DENS, ration_sites
+
+    s.operator.handle(s, {"O"}, set(), 0)
+    for index, role in enumerate(live.scene.PRESETS):
+        if index:
+            s.operator.handle(s, {"E"}, set(), 0)
+        for label, angle in (("FRONT", 18.), ("PACK", 157.)):
+            s.operator.angle = angle
+            yield role + "_" + label
+    s.operator.handle(s, {"O"}, set(), 0)
+    s.guided = True
+    s.pc.set_control_rotation(u.Rotator(yaw=90))
+    yield "OFFICE_HUD"
+    s.interact(next(p for p in s.places if p.action == "deploy"))
+    assert s.run.active
+    s.place_depth(-1.,-4.,0)
+    s.pc.set_control_rotation(u.Rotator(yaw=115, pitch=-16))
+    yield "RECEIVING"
+    s.interact(s.nearby(-1.,-4.))
+    site = next(ration_sites())
+    s.place_depth(site.x-.56, site.y+1.56,0)
+    s.pc.set_control_rotation(u.Rotator(yaw=-70, pitch=-17))
+    s.target = site.key
+    yield "RESUPPLY"
+    s.interact(site)
+    s.place_depth(site.x, site.y+6,0)
+    s.pc.set_control_rotation(u.Rotator(yaw=-90))
+    s.terminal = Terminal(s.run, "pack")
+    s.hud.show_terminal(s.terminal)
+    yield "INVENTORY"
+    s.terminal = None
+    s.hud.show_terminal(None)
+    # Only the disposable photo profile gets the pistol; rounds came from the case.
+    s.run._inventory.carried.add_item(s.run._registry, "weapon_service_pistol")
+    s.combat.field.reload()
+    s.target = "Hound"
+    s.place_depth(*DENS["Hound"].along(4.5),0)
+    s.pc.set_control_rotation(u.Rotator(yaw=-90,pitch=-10))
+    yield "FIRST_PERSON"
+
+
 def capture():
     while not live.session:
         yield
@@ -47,6 +91,24 @@ def capture():
     review = Path(mkdtemp(prefix="LightingReview-",dir=root))
     fault_test = "-LDLampTest" in u.SystemLibrary.get_command_line()
     views = VIEWS[-1:] if fault_test else VIEWS
+    if "-LDOfficeViews" in u.SystemLibrary.get_command_line():
+        views = [("Archive", 0, -.92, -123.17, 162, -25),
+                 ("Desk", 0, .13, -123.15, -151, -21),
+                 ("Filing", 1, -.8, -117, 85, -9),
+                 ("Approach", 0, -.31, -236.82, -3, -4),
+                 ("House", 0, 1.64, -237.58, 6, -5),
+                 ("Chairs", 1, 2.74, -116.55, 90, -4),
+                 ("Tape", 0, .3, -100., 101, -21),
+                 ("Locker", 0, -7.26, -72.8, -110, -17),
+                 ("Crate", 0, -1.35, -3.89, 98, -28),
+                 ("Door", 1, -3.49, -102.33, 173, -9),
+                 ("Dark", 0, 0, -265., -90, 0),
+                 ("Medical", 0, 7.88, -69.32, 5, -12),
+                 ("Shelves", 0, 76.57, 468.24, -27, -3),
+                 ("Cinema", 0, 150., -210., -80, -9),
+                 ("Power", 0, 630., 76., 79, 5),
+                 ("Cot", 0, 7.44, -67.94, 14, -16),
+                 ("ServiceDoor", 0, -7.22, -9.58, -110, -6)]
     if "-LDFieldViews" in u.SystemLibrary.get_command_line():
         from field_sites import DENS, ration_sites
         session.interact(next(p for p in session.places if p.action == "deploy"))
@@ -58,19 +120,28 @@ def capture():
             views.append((name, 0, *den.along(distance), -90 if den.axis[1] else 180, pitch))
         case = next(ration_sites())
         views.append(("Ration", 0, case.x-.56, case.y+1.56, -70, -17))
+    player = "-LDPlayerViews" in u.SystemLibrary.get_command_line()
+    if player:
+        views = ((name,0,0,0,0,0) for name in player_views(session))
+    if "-LDRoomViews" in u.SystemLibrary.get_command_line():
+        from unreal_room_smoke import views as drill
+        player = True
+        views = ((name,0,0,0,0,0) for name in drill(session))
     for name,layer,x,y,yaw,pitch in views:
         if name in live.DENS:
             session.target = name
         elif name == "Ration":
             session.target = case.key
-        session.level(layer)
-        session.ramp = None
-        session.place_depth(x,y,layer)
+        if not player:
+            session.level(layer)
+            session.ramp = None
+            session.place_depth(x,y,layer)
         if name == "CARPET":
             # Material inspection only: lower the same PIE camera to 28 cm.
             session.place_depth(x,y,(live.scene.EYE-.28)/threshold.DEPTH)
-        session.pc.set_control_rotation(u.Rotator(yaw=yaw,pitch=pitch))
-        for _ in range(38):
+        if not player:
+            session.pc.set_control_rotation(u.Rotator(yaw=yaw,pitch=pitch))
+        for _ in range(26 if name.startswith("PORTRAIT_") else 38):
             yield
         if session.layer != layer or session.transit:
             raise AssertionError("Camera no longer stands on solid ground: "+name)
@@ -79,7 +150,7 @@ def capture():
         frame = 0
         start = session.time
         while True:
-            command = "Shot ShowUI" if "-LDWithHUD" in u.SystemLibrary.get_command_line() else "Shot"
+            command = "Shot ShowUI" if player or "-LDWithHUD" in u.SystemLibrary.get_command_line() else "Shot"
             u.SystemLibrary.execute_console_command(session.world,command,session.pc)
             for _ in range(120):
                 yield
@@ -95,7 +166,8 @@ def capture():
             if not data.endswith(b"IEND\xaeB`\x82"):
                 raise RuntimeError("Incomplete screenshot: "+name)
             suffix = f"_{frame:03d}" if fault_test else ""
-            (review / ("THRESHOLD_"+name+suffix+".png")).write_bytes(data)
+            prefix = "PLAYER_" if player else "THRESHOLD_"
+            (review / (prefix+name+suffix+".png")).write_bytes(data)
             frame += 1
             if not fault_test or session.time-start>=7.2:
                 break
@@ -125,9 +197,11 @@ def step(dt):
 
 
 level = u.get_editor_subsystem(u.LevelEditorSubsystem)
-world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-if world.get_name()!="LD_ServiceHalls_Expedition":
-    assert level.load_level("/Game/Maps/LD_ServiceHalls_Expedition")
+immersive = "-immersive" in u.SystemLibrary.get_command_line()
+if not immersive:
+    world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
+    if world.get_name()!="LD_ServiceHalls_Expedition":
+        assert level.load_level("/Game/Maps/LD_ServiceHalls_Expedition")
 saved = live.DEFAULT_SAVE.parents[1]
 profile = TemporaryDirectory(dir=saved)
 live.save_path = Path(profile.name)/"review.json"
@@ -135,4 +209,5 @@ deadline = time.monotonic()+150
 frames = capture()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)
-level.editor_request_begin_play()
+if not immersive:
+    level.editor_request_begin_play()

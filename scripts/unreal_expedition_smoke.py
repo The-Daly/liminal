@@ -334,7 +334,12 @@ def fitting(s):
     check(view.active and (manager.get_camera_location()-view.camera.get_actor_location()).length()<1,
           "operator inspection camera active")
     yield from tap("Q")
-    check(view.close and abs(manager.get_camera_location().z-154)<1, "portrait view")
+    check(view.close and abs(manager.get_camera_location().z-159.5)<1, "portrait view")
+    yield from tap("K")
+    check(s.run.look.height == 71 and ExpeditionRun(live.save_path).look==s.run.look,
+          "saved fitting adjustment")
+    yield from tap("J")
+    check(s.run.look.height == 70,"fitting back to default")
     for role in scene.PRESETS:
         visible = [m for m in view.models if not m.get_editor_property("hidden")]
         check(len(visible)==1 and visible[0] == s.actors["LD_Operator_"+role], role+" preview")
@@ -348,6 +353,59 @@ def fitting(s):
           and (manager.get_camera_location()-origin).length()<1, "returned to first person")
 
 
+def pack_drill(s):
+    before = s.run.pack
+    yield from tap("I")
+    grid = s.terminal.layout
+    first, second = grid.cells[:2]
+    check(first and second and s.hud.pack_open and s.pc.show_mouse_cursor and
+          len(s.hud.icons) >= 3, "illustrated pack and cursor")
+    yield from tap("E")
+    yield from tap("Right")
+    yield from tap("E")
+    check(grid.cells[:2] == [second, first], "swapped stacks without trading")
+    yield from tap("E")
+    yield from tap("Down")
+    yield from tap("Down")
+    yield from tap("E")
+    check(grid.cells[9] == first and grid.cells[1] is None, "moved stack into free space")
+    yield from tap("I")
+    check(not s.pc.show_mouse_cursor and not s.hud.pack_open, "closed kit and released cursor")
+    yield from tap("I")
+    check(s.terminal.layout.cells[9] == first and s.run.pack == before,
+          "reopened with layout intact; no change to loot")
+    yield from tap("I")
+
+
+def check_sets(s):
+    from expedition_sets import SETS, placements
+    from threshold_furniture import offices, waymarks
+
+    def model(tag, name):
+        component = s.actors[tag].get_component_by_class(u.StaticMeshComponent)
+        mesh = component.get_editor_property("static_mesh")
+        assert mesh.get_name() == "SM_LD_" + name and all(component.get_materials()), tag
+
+    for zone in SETS:
+        for i,(name,*_) in enumerate(placements(zone)):
+            model(f"LD_Set_{SETS[zone]}_{i}",name)
+    check(True, "Blender room sets, archive, cinema, medical locker and switchgear")
+    for layer in threshold.LAYERS:
+        for i,(name,*_) in enumerate(offices(layer)):
+            model(f"LD_Office_{layer}_{i}_{name}", name)
+    for i,(name,*_) in enumerate(waymarks(scene.ZONES)):
+        model(f"LD_Waymark_{i}", name)
+    check(True, "modeled offices on four floors and local tape markers")
+    for family in ("hide","strand","shroud","shell"):
+        mat = u.load_asset("/Game/Expedition/Entities/M_Field_Entity_"+family)
+        used = {tex.get_name(): tex for tex in u.MaterialEditingLibrary.get_used_textures(mat)}
+        for suffix,codec in (("diff","TC_DEFAULT"),("nor_dx","TC_NORMALMAP"),("mask","TC_MASKS")):
+            tex = used[f"ld_{family}_{suffix}_2k"]
+            assert tex.get_editor_property("srgb") == (suffix=="diff")
+            assert tex.get_editor_property("compression_settings") == getattr(u.TextureCompressionSettings,codec)
+        check(True, family+" color, normal and packed mask bindings")
+
+
 def first_session():
     while live.session is None:
         yield
@@ -359,8 +417,9 @@ def first_session():
                 for b in batches)
     panels = signs()
     expected = (sum(1 for _ in scene.furnished(panels)) + 3*sum(1 for _ in threshold.darkness())
-                + sum(1 for _ in stack.ramp_parts()))
+                + sum(1 for _ in stack.ramp_parts()) + sum(1 for _ in scene.service_doors()))
     check(count == expected, f"reloaded {count} instances")
+    check_sets(s)
     surfaces = {b.get_component_by_class(u.InstancedStaticMeshComponent).get_material(0).get_name()
                 for b in batches}
     check(all("M_Halls_"+key in surfaces for key in ("acoustic","wallpaper","carpet","concrete")),
@@ -379,6 +438,9 @@ def first_session():
     for actor in batches:
         component = actor.get_component_by_class(u.InstancedStaticMeshComponent)
         asset = component.get_editor_property("static_mesh")
+        if asset.get_name() == "SM_LD_ServiceDoor":
+            check(component.get_instance_count() == sum(1 for _ in scene.service_doors())
+                  and all(component.get_materials()), "instanced steel corridor doors")
         if asset.get_name().startswith("SM_LD_Troffer_"):
             fixtures[asset.get_name().split("_")[-1]] = component
     for state,banks in BANKS.items():
@@ -478,6 +540,7 @@ def first_session():
     check("Tickets 5" in s.run.status and s.run.sanity < 100, "arrival loot and drain")
     yield from tap("E")
     check("already" in s.message, "one loot per cache")
+    yield from pack_drill(s)
     yield from tap("Q")
     check("Drank" in s.message, "Almond Water")
     yield from tap("N")
@@ -633,6 +696,11 @@ def unarmed_drill(s):
         place(x, y - 1.25 if kind == "Clump" else y + .85)
         s.pc.set_control_rotation(u.Rotator(yaw=90))
         if kind == "Smiler":
+            mesh = s.field.bodies[kind].get_component_by_class(u.StaticMeshComponent)
+            for slot in ("shroud","strand","glint"):
+                index = mesh.get_material_index(slot)
+                check(index >= 0 and mesh.get_material(index).get_name()=="M_Field_Entity_"+slot,
+                      "Smiler slot " + slot)
             yield from tap("G")
         if kind == "Clump":
             command("Input.+key W 1")
@@ -820,6 +888,10 @@ def test():
         check(s.actors[f"LD_Supply_zero-{i+1}-0"].get_editor_property("hidden"), "empty office case removed")
         yield from tap("E")
         check("already" in s.message, "office cache cannot repeat")
+        if i == 0:
+            yield from tap("I")
+            check(s.hud.pack_open and s.terminal.layout, "pack accessible below Level 0")
+            yield from tap("I")
         s.place_depth(0,-226,i+1)
         goal = u.Vector(0,-23700,(scene.EYE-threshold.DEPTH*(i+1))*100)
         s.pawn.set_actor_location(goal,True,True)

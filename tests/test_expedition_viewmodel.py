@@ -1,12 +1,15 @@
 """Check actual model sources without making Blender a runtime dependency."""
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
 from expedition_viewmodel import MUZZLE, SIGHT, aim_fraction
+from hall_encounters import KINDS
 import model_glove
 import model_pistol
 import model_respirator
@@ -24,6 +27,14 @@ class Probe:
         assert len(p)==3 and all(map(math.isfinite,p))
         self.colors.add(color)
         self.points.append(p)
+
+    def _surface(self, color, points, polygons, bevel=0, smooth=True):
+        assert points and polygons and bevel >= 0
+        for point in points:
+            self.record(point, color)
+        for face in polygons:
+            assert len(face) == len(set(face)) >= 3
+            assert all(0 <= index < len(points) for index in face)
 
     def box(self, center, size, color, bevel=0, rot=None):
         assert min(size)>0 and bevel>=0
@@ -50,6 +61,15 @@ class Probe:
 
 
 class ExpeditionModels(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Exercise the actual slot routing without loading the editor.
+        media = Mock(ROOT="/Game/Expedition")
+        media.ASSETS.load_asset.side_effect = lambda path: path
+        with patch.dict(sys.modules, unreal_expedition_media=media):
+            import unreal_entity_surfaces
+            cls.surfaces = unreal_entity_surfaces
+
     def test_aim_travel_independent_of_frame_rate(self):
         for hz in (30,60,120):
             pose = 0
@@ -68,10 +88,43 @@ class ExpeditionModels(unittest.TestCase):
 
     def verify(self, name, model):
         folder = ROOT/"Content/Expedition/Models"
-        self.assertGreater((folder/f"SM_LD_{name}.uasset").stat().st_size, 50000)
+        models = folder.parent/"Entities" if name == "Flicker" or name in KINDS else folder
+        self.assertGreater((models/f"SM_LD_{name}.uasset").stat().st_size, 50000)
         for key in model.colors:
-            self.assertTrue((folder/f"M_Field_{key}.uasset").is_file(), key)
+            if name == "Flicker" or name in KINDS:
+                ref = self.surfaces.finish(name, key)
+                material = ROOT/"Content"/(ref.removeprefix("/Game/") + ".uasset")
+            else:
+                material = folder/f"M_Field_{key}.uasset"
+            self.assertTrue(material.is_file(), material)
         self.assertGreater(len(model.points), 100)
+
+    def test_entity_material_paths_and_shared_slot_fallback(self):
+        for slot in self.surfaces.SKINS:
+            with self.subTest(slot=slot):
+                self.assertEqual(self.surfaces.finish("Flicker", slot),
+                                 f"/Game/Expedition/Entities/M_Field_Entity_{slot}")
+                material = ROOT/"Content/Expedition/Entities"/f"M_Field_Entity_{slot}.uasset"
+                self.assertTrue(material.is_file(), material)
+        self.assertEqual(self.surfaces.finish("Duller", "hide"),
+                         "/Game/Expedition/Entities/M_Field_Entity_ash")
+        self.assertEqual(self.surfaces.finish("Flicker", "mint"),
+                         "/Game/Expedition/Models/M_Field_mint")
+
+    def test_encounter_meshes_reference_entity_finishes(self):
+        for name in ("Flicker", *KINDS):
+            with self.subTest(name=name):
+                mesh = ROOT/"Content/Expedition/Entities"/f"SM_LD_{name}.uasset"
+                self.assertGreater(mesh.stat().st_size, 50000)
+                # Check package references, not the raw FBX slot names.
+                slots = {slot.decode("ascii") for slot in re.findall(
+                    rb"/Game/Expedition/Entities/M_Field_Entity_(\w+)", mesh.read_bytes()
+                )}
+                self.assertTrue(slots, name)
+                self.assertFalse(slots.difference(self.surfaces.SKINS), slots)
+                if name == "Duller":
+                    self.assertIn("ash", slots)
+                    self.assertNotIn("hide", slots)
 
     def test_service_pistol_and_hand(self):
         pistol, hand = Probe(), Probe()
@@ -102,7 +155,7 @@ class ExpeditionModels(unittest.TestCase):
         actor = Probe()
         model_stalker.build(actor)
         self.verify("Flicker",actor)
-        self.assertIn("mint",actor.colors)
+        self.assertTrue({"mint", "shroud", "strand", "shell", "tendon"} <= actor.colors)
         self.assertAlmostEqual(max(p[2] for p in actor.points),2.47,places=2)
 
 

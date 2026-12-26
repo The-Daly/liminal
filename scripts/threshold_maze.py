@@ -149,6 +149,12 @@ def _walls(layer, rng, graph, halls, pools):
 
 def _interior(layer, rng, cell, halls, pools):
     x, y = center(cell)
+    if layer == 0 and cell == ENTRY:
+        # The court reads through a domestic-sized opening before the reveal.
+        # The center route through the entry cell is to the west, not the east.
+        for s in (-1,1):
+            yield from _partition(1.25,y+s*4.9,.18,7.76)
+        yield 1.25,y,2.51,.18,2.04,.54,"wallpaper"
     if cell in halls:
         # Interrupted parallel walls frame a 216 m line of sight. At the
         # middle of each bay both lateral passages remain clear.

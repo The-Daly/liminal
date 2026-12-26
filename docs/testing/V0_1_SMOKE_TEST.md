@@ -13,6 +13,23 @@ Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected View
 
 The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes. Stopping during an active expedition abandons the pack. Deposited goods and progress persist. Extracted but undeposited items remain in hand and are at risk next deployment. Keep the repo's scripts and seed files with the project.
 
+### Operator, quarters and surveys
+
+1. Outside a run, press O. Use Q for portrait, E to cycle kits, Left/Right to rotate, Up/Down to choose a detail, J/K to adjust. Confirm 5 ft 5 to 6 ft 3 stops, close with O and reopen after restarting. The kit is a preview, not a faction switch.
+2. At the station walk west into Quarters C through the opening near the locker. Press C inside. This banks eligible finds. E confirms, Left/Right changes category, Up/Down selects, J/K pages, C closes. On a new save buy the first storage tier (+4), first cooker and a meal batch (two portions). Check furniture and persistence after reload. Check that a print found on office depth 2 or 3 must be banked before display.
+3. With paint available, face a nearby wall and press P. Confirm the mark uses one paint and expires after 35 minutes of session time. The automated check advances the session clock rather than waiting in real time.
+4. A field expedition may contain no patrol. If encountered, check same-faction protection, the rival weapon warning and cover. Search a fallen rival once with E. Verify the extraction route remains usable without meeting a patrol.
+
+**Repeatable rendered drill** (optional, from repo root, editor closed). This uses a disposable profile, simulated key actions and fixed seeds. The rendered expedition smoke command is separate. Inspect the log for 12 `LD: DRILL` lines, no Python errors and `LD: LIGHTING REVIEW READY` with the output folder. An editor exit code alone is not a pass.
+
+```powershell
+$ue = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.7' }
+$project = (Resolve-Path .\LiminalDominion.uproject).Path
+$capture = (Resolve-Path .\scripts\unreal_threshold_capture.py).Path
+& "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $project "-ExecutePythonScript=$capture" -unattended -RenderOffscreen -immersive -LDRoomViews -AudioMixer -NoLiveCoding -NoRestoreOpenAssetTabs -NoAutoReimport -NoSourceControl -NoPluginChanges -NoFocus -ResX=1600 -ResY=900 -Windowed -NoVSync -noraytracing '-ExecCmds=t.MaxFPS 20' -log=ld_drill.log
+Select-String -Path .\Saved\Logs\ld_drill.log -Pattern 'LD: DRILL|LogPython: Error|LD: LIGHTING REVIEW READY'
+```
+
 ### Threshold lighting and traversal
 
 Restart PIE. Check for warm carpet, visible suspended tiles, pale fluorescent lenses and the steady hum. Turn left, walk 18 m to the junction and face the bridge. Its room should have two uninterrupted drops, one on either side of a 60 cm crossing. The single shaft to the left and the nine small holes to the right are in separate rooms. There should be no ledge along the walls. Enter at X=19, turn east at Y=-136 and south at X=23. Check the shafts have straight walls fading to black with no visible landing, hinged panels or funnel. Step into the center square. The blackout should clear on another yellow floor. Walk between the amber marks under a ladder and press E to climb. Verify the openings stay clear on return.
@@ -43,7 +60,7 @@ Use N to select each optional wing. Follow the HUD to a center, search the yello
 
 Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded walk times. They exclude the deployment corridor, looting and combat. Take water for the longer circuits. Fogged Storage Bay has a blue survival cabinet; Utility Room Cluster has a blue security locker. Each rolls its own seeded table once per run. Generic caches remain on the basic table.
 
-1. **Pack:** Press I away from stations. J/K move up/down through carried items. Inspect weight and value. Press I again to close. Time, sanity and pursuit continue.
+1. **Pack:** Press I away from stations. Move with arrows. Use E to pick up a stack and E again to place or swap it. Q cancels. Check mouse selection, weight and value. Rearranging stacks does not grant extra capacity. I closes. Time, sanity and pursuit continue.
 2. **Personal locker:** Press I at the field-station locker. F toggles Withdraw / Store. Select with J/K, change quantity with Left/Right, confirm with E. Check the quantities on both tabs. With the panel closed, E still deposits all. Withdrawn items are at risk on the next deployment.
 3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Armor is still inventory only.
 4. **Proximity:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.

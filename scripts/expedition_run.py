@@ -1,10 +1,11 @@
-"""Local M.E.G. Service Halls run. Only safe-room state survives a restart."""
+"""Local Service Halls run. Only safe-room state survives a restart."""
 
 import json
 import math
 from collections import Counter
 from copy import deepcopy
 from dataclasses import asdict, replace
+from hashlib import blake2s
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,12 +13,15 @@ from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
 from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
-from inventory_model import InventoryContainer, InventoryError, build_player_inventory
+from inventory_model import InventoryError, build_player_inventory
 from item_registry import load_registry
 from loot_model import roll_loot
+from operator_appearance import Look
 from persistence_model import inventory_records, new_local_profile, profile_from_dict, profile_to_dict
 from playable_loop_model import LoopOutcome, move_all_carried_to_personal
 from project_board_model import contribute_all_possible, contribution_statuses, is_upgrade_complete
+from room_catalog import CATALOG, find
+from room_model import Home
 from survival_model import SanityState
 
 
@@ -29,6 +33,13 @@ BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
 AMMO = "ammo_9mm_crude"
+POUCH_CAP = 9
+FIND_CAP = 8
+MATERIALS = ("scrap", "wire", "cloth", "food", "paint")
+PRINTS = {
+    depth: sorted(k for k, item in CATALOG.items() if item.kind == "print" and item.depth == depth)
+    for depth in (2, 3)
+}
 ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
 # Emergency supplies are separate from the random cache in each optional wing.
 RESUPPLY = {
@@ -55,12 +66,30 @@ class ExpeditionRun:
             c["zone_id"]: c["loot_table_id"] for c in self._registry.containers.values()
             if not c["required_tool_item_id"] and c["level_id"] == self._run["level_id"]
         }
-        if self._path.exists():
-            data = json.loads(self._path.read_text(encoding="utf-8"))
-            self._profile = profile_from_dict(self._registry, data)
-        else:
-            data = {}
-            self._profile = new_local_profile(self._registry)
+        exists = self._path.exists()
+        data = json.loads(self._path.read_text(encoding="utf-8")) if exists else {}
+        self.home = Home.from_dict(data.get("home", {}))
+        self.look = Look.load(data.get("appearance"))
+        self._profile = (profile_from_dict(self._registry, data, extra_slots=self.home.bonus_slots)
+                         if exists else new_local_profile(self._registry))
+        cycle = data.get("cycle", 0)
+        self.cycle = max(0, cycle) if type(cycle) is int else 0
+        self._active = False
+        self.pouch: dict[str, int] = {}
+        self.finds: list[str] = []
+        pouch = data.get("pouch")
+        finds = data.get("finds")
+        if not data.get("active"):
+            if isinstance(pouch, dict):
+                self.pouch = {k: min(POUCH_CAP, n) for k, n in pouch.items()
+                              if k in self.home.stock and type(n) is int and n > 0}
+            if isinstance(finds, list):
+                for key in finds:
+                    if (isinstance(key, str) and key in CATALOG
+                            and key not in self.home.owned and key not in self.finds):
+                        self.finds.append(key)
+                        if len(self.finds) == FIND_CAP:
+                            break
 
         self._inventory = build_player_inventory(self._registry, self._profile.player_state_id)
         self._inventory.personal = self._profile.personal
@@ -69,7 +98,6 @@ class ExpeditionRun:
         self._kit = resolve_starting_loadout(self._registry, self._profile.faction_id)
         self._offers = {row["item_id"]: row for row in self._registry.traders[TURNSTILE]["stock"]}
         self._bought: Counter[str] = Counter()
-        self._active = False
         self.injuries = Injuries()
         self._sanity = self._new_sanity()
         self._office_opened = set(data.get("office_opened", []))
@@ -87,9 +115,14 @@ class ExpeditionRun:
 
     def _save(self) -> None:
         data = profile_to_dict(self._profile)
+        data["home"] = self.home.to_dict()
+        data["appearance"] = asdict(self.look)
+        data["cycle"] = self.cycle
         # Preserve individual stacks: two non-stackable relics cannot load as a pair.
         data["personal_storage"] = [asdict(s) for s in self._profile.personal.stacks]
         if not self.active:
+            data["pouch"] = self.pouch
+            data["finds"] = self.finds
             data["returned_loot"] = [asdict(s) for s in self._inventory.carried.stacks]
             data["office_opened"] = sorted(self._office_opened)
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,6 +130,23 @@ class ExpeditionRun:
             temp = Path(directory) / "profile.json"
             temp.write_text(json.dumps(data), encoding="utf-8")
             temp.replace(self._path)
+
+    def _commit(self, **changes) -> bool:
+        """Publish staged replacements together; callers leave the originals untouched."""
+        previous = {name: getattr(self, name) for name in changes}
+        for name, value in changes.items():
+            setattr(self, name, value)
+        try:
+            self._save()
+        except OSError:
+            for name, value in previous.items():
+                setattr(self, name, value)
+            return False
+        return True
+
+    @property
+    def team(self) -> str:
+        return self._profile.faction_id
 
     @property
     def active(self) -> bool:
@@ -201,6 +251,46 @@ class ExpeditionRun:
         return (f"Tickets {count(TICKET)}  Scrap {count(SCRAP)}  Water {count(WATER)}  9mm {count(AMMO)}"
                 f" | Storage {stored} | Lamp {board}")
 
+    def fit(self, key, delta):
+        return not self.active and self._commit(look=self.look.changed(key,delta))
+
+    def craft(self, key: str) -> str:
+        if self.active:
+            return "Extract first."
+        home = deepcopy(self.home)
+        result = home.craft(key)
+        if home == self.home:
+            return result
+        delta = home.bonus_slots - self.home.bonus_slots
+        personal = self._profile.personal
+        if delta:
+            personal = replace(personal, max_slots=personal.max_slots + delta)
+        sanity = self._sanity
+        if home.meals < self.home.meals:
+            sanity = replace(sanity, current=float(sanity.maximum))
+        if not self._commit(home=home, _sanity=sanity,
+                            _profile=replace(self._profile, personal=personal),
+                            _inventory=replace(self._inventory, personal=personal)):
+            return "Could not save. Craft cancelled."
+        return result
+
+    def spend_paint(self) -> bool:
+        pouch = self.pouch.copy()
+        home = self.home
+        if pouch.get("paint", 0):
+            pouch["paint"] -= 1
+            if not pouch["paint"]:
+                del pouch["paint"]
+        elif not self.active and home.stock["paint"]:
+            home = deepcopy(home)
+            home.stock["paint"] -= 1
+        else:
+            return False
+        if self.active:
+            self.pouch = pouch
+            return True
+        return self._commit(home=home, pouch=pouch)
+
     def deploy(self) -> str:
         if self.active:
             return "Already deployed."
@@ -211,12 +301,13 @@ class ExpeditionRun:
                 pack.add_item(self._registry, item_id)
         except InventoryError:
             return "Deposit loot to make room for your kit."
-        # Only retire office claims once the at-risk snapshot is on disk.
-        self._active = True
-        try:
-            self._save()
-        except OSError:
-            self._active = False
+        home, pouch = self.home, self.pouch
+        if home.stock["paint"] and not pouch.get("paint"):
+            home, pouch = deepcopy(home), pouch.copy()
+            home.stock["paint"] -= 1
+            pouch["paint"] = 1
+        # Retire safe claims and any loaded paint in the same save as the cycle.
+        if not self._commit(_active=True, cycle=self.cycle+1, home=home, pouch=pouch):
             return "Could not save. Deployment cancelled."
         self._office_opened.clear()
         self._inventory.carried = pack
@@ -228,16 +319,6 @@ class ExpeditionRun:
         self._sanity = self._new_sanity()
         self.injuries = Injuries()
         return "Deployed to Service Halls."
-
-    def _commit_office(self, pack: InventoryContainer, sanity: SanityState, opened: set[str]) -> bool:
-        previous = self._inventory.carried, self._sanity, self._office_opened
-        self._inventory.carried, self._sanity, self._office_opened = pack, sanity, opened
-        try:
-            self._save()
-        except OSError:
-            self._inventory.carried, self._sanity, self._office_opened = previous
-            return False
-        return True
 
     def office_searched(self, cache_id: str) -> bool:
         return isinstance(cache_id, str) and cache_id.strip() in self._office_opened
@@ -267,7 +348,20 @@ class ExpeditionRun:
         cache_id = cache_id.strip()
         if cache_id in self._office_opened:
             return "Cache already looted."
-        return self._collect(cache_id, OFFICE_LAYERS[layer][1])
+        return self._collect(cache_id, OFFICE_LAYERS[layer][1], depth=layer)
+
+    def search_party(self, i: int, member) -> str:
+        if not self.active:
+            return "Deploy first."
+        if member.alive:
+            return "Surveyor still alive."
+        marker = f"party:{i}"
+        if member.looted or marker in self._opened:
+            return "Surveyor already looted."
+        result = self._collect(marker, member.loot)
+        if marker in self._opened:
+            member.looted = True
+        return result
 
     def loot(self, cache_id: str) -> str:
         if not self.active:
@@ -285,19 +379,43 @@ class ExpeditionRun:
             items = {self._cache_rolls[cache_id]: 1}
         return self._collect(cache_id, items)
 
-    def _collect(self, cache_id: str, items: dict[str, int], *, resupply: bool = False) -> str:
+    def _salvage(self, token: str, depth: int) -> tuple[dict[str, int], list[str]]:
+        pouch, finds = self.pouch.copy(), self.finds.copy()
+        seed = f"{depth}:{self.cycle}:{token}".encode("utf-8")
+        roll = blake2s(seed, digest_size=8).digest()
+        for i in range(depth):
+            material = MATERIALS[roll[i] % len(MATERIALS)]
+            pouch[material] = min(POUCH_CAP, pouch.get(material, 0) + 1)
+        key = find(depth, token, self.cycle)
+        # Deeper offices also offer a print from that layer, even on a non-print roll.
+        candidates = [key]
+        if depth in PRINTS and CATALOG[key].kind != "print":
+            prints = PRINTS[depth]
+            candidates.insert(0, prints[roll[-1] % len(prints)])
+        for key in candidates:
+            if len(finds) < FIND_CAP and key not in self.home.owned and key not in finds:
+                finds.append(key)
+        return pouch, finds
+
+    def _collect(self, cache_id: str, items: dict[str, int], *, resupply: bool = False,
+                 depth: int = 1) -> str:
         pack = deepcopy(self._inventory.carried)
         try:
             for item_id, count in items.items():
                 pack.add_item(self._registry, item_id, count)
         except InventoryError:
             return "Backpack full."
+        token = f"resupply:{cache_id}" if resupply else cache_id
+        pouch, finds = self._salvage(token, depth)
         if self.active:
             self._inventory.carried = pack
+            self.pouch, self.finds = pouch, finds
             claims = self._resupplied if resupply else self._opened
             claims.add(cache_id)
             self._looted.extend(items)
-        elif not self._commit_office(pack, self._sanity, self._office_opened | {cache_id}):
+        elif not self._commit(_inventory=replace(self._inventory, carried=pack),
+                              _office_opened=self._office_opened | {cache_id},
+                              pouch=pouch, finds=finds):
             return "Could not save. Cache untouched."
         return "Looted " + ", ".join(
             f"{n}x {self._registry.item(item)['display_name']}" for item, n in items.items()
@@ -326,7 +444,7 @@ class ExpeditionRun:
             pack.remove_item(WATER)
             sanity = replace(self._sanity)
             sanity.consume_almond_water()
-            if not self._commit_office(pack, sanity, self._office_opened):
+            if not self._commit(_inventory=replace(self._inventory, carried=pack), _sanity=sanity):
                 return "Could not save. Water not used."
         return f"Drank Almond Water. Sanity {self.sanity:.0f}."
 
@@ -343,7 +461,8 @@ class ExpeditionRun:
         self._drain(seconds * OFFICE_LAYERS[layer][0])
         if self.sanity <= self._sanity.minimum:
             empty = replace(self._inventory.carried, stacks=[])
-            if not self._commit_office(empty, self._new_sanity(), self._office_opened):
+            if not self._commit(_inventory=replace(self._inventory, carried=empty),
+                                _sanity=self._new_sanity(), pouch={}, finds=[]):
                 self._sanity.current = before
                 return "Could not save. Office death not recorded."
             return "You died. Carried inventory lost."
@@ -370,9 +489,15 @@ class ExpeditionRun:
                 self._sanity.current = float(threshold)
                 break
 
-    def _finish(self, exit_id: str | None) -> None:
-        self._active = False
-        self._profile.append_run(LoopOutcome(
+    def _finish(self, exit_id: str | None) -> bool:
+        profile = replace(self._profile, run_history=self._profile.run_history.copy())
+        inventory = replace(self._inventory, carried=deepcopy(self._inventory.carried))
+        if exit_id is None:
+            inventory.apply_death()
+        else:
+            for item_id in self._kit.item_ids:
+                inventory.carried.remove_item(item_id)
+        profile.append_run(LoopOutcome(
             faction_id=self._profile.faction_id, run_state_id=RUN,
             extracted=exit_id is not None, died=exit_id is None,
             extraction_id=exit_id, destination_map=extract_destination(exit_id) if exit_id else None,
@@ -380,7 +505,8 @@ class ExpeditionRun:
             completed_upgrades=tuple(sorted(self._profile.hub_progress.completed_upgrades)),
             remaining_sanity=self.sanity,
         ))
-        self._save()
+        return self._commit(_active=False, _profile=profile, _inventory=inventory,
+                            pouch=self.pouch if exit_id else {}, finds=self.finds if exit_id else [])
 
     def extract(self, hidden: bool) -> str:
         if not self.active:
@@ -391,34 +517,56 @@ class ExpeditionRun:
         # The seed specifies possession, not payment.
         if not can_extract(self._registry, exit_id, self._inventory.carried):
             return "Hidden booth requires a Movie Ticket."
-        for item_id in self._kit.item_ids:
-            self._inventory.carried.remove_item(item_id)
-        self._finish(exit_id)
+        if not self._finish(exit_id):
+            return "Could not save. Extraction cancelled."
         return "Extracted. Deposit loot in your room."
 
     def die(self) -> str:
         if not self.active:
             return "No active expedition."
-        self._inventory.apply_death()
-        self._finish(None)
+        if not self._finish(None):
+            return "Could not save. Death not recorded."
         return "You died. Carried inventory lost."
 
     def deposit(self) -> str:
+        return self._bank(deposit=True)
+
+    def bank(self) -> str:
+        """Claim room rewards without moving the regular pack when opening the bench."""
+        return self._bank(deposit=False)
+
+    def _bank(self, *, deposit: bool) -> str:
         if self.active:
             return "Extract first."
-        if not self._inventory.carried.stacks:
-            return "Nothing to deposit."
-        moved = move_all_carried_to_personal(self._registry, self._inventory)
-        if not moved:
-            return "Storage full. Loot still carried."
-        history = self._profile.run_history
-        if history:
+        home = deepcopy(self.home)
+        pouch, remaining = home.claim(self.pouch, self.finds)
+        # Claim returns duplicates as leftovers. Already owned designs need no slot.
+        finds = [key for key in remaining if key not in home.owned]
+        inventory = self._inventory
+        history = self._profile.run_history.copy()
+        moved = []
+        if deposit and inventory.carried.stacks:
+            inventory = deepcopy(inventory)
+            moved = move_all_carried_to_personal(self._registry, inventory)
+        if moved and history:
             last = history[-1]
             history[-1] = replace(last, deposited_item_ids=last.deposited_item_ids + tuple(moved))
-        self._save()
-        if self._inventory.carried.stacks:
-            return "Partial deposit. Overflow still carried."
-        return "Loot deposited."
+        changed = pouch != self.pouch or finds != self.finds
+        if moved or changed:
+            profile = replace(self._profile, personal=inventory.personal, run_history=history)
+            if not self._commit(home=home, pouch=pouch, finds=finds,
+                                _profile=profile, _inventory=inventory):
+                return "Could not save. Deposit cancelled."
+        if deposit:
+            if inventory.carried.stacks:
+                return ("Partial deposit. Overflow still carried." if moved
+                        else "Storage full. Loot still carried.")
+            if moved or changed:
+                return "Loot deposited."
+            return "Nothing to deposit."
+        if pouch or finds:
+            return "Room stock full. Overflow still carried."
+        return "Room supplies banked." if changed else "Nothing to bank."
 
     def contribute(self) -> str:
         if self.active:

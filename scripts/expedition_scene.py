@@ -98,7 +98,24 @@ def strip_outage(i,j):
     return j == SMILER_CELL[1] and abs(i-SMILER_CELL[0]) <= 2
 
 
-def shell():
+def door_site(i, j, a, b):
+    return ((i*23 + j*43) % 19 + a - b) % 5 == 1
+
+
+OPENINGS = {(0,-10,0,-1), (-1,-9,-1,0)}  # Level 0 and private quarters
+
+
+def service_doors():
+    cells = floor()
+    for i, j in sorted(cells):
+        for a,b,yaw in ((1,0,180),(-1,0,0),(0,1,-90),(0,-1,90)):
+            if (i+a,j+b) in cells or (i,j,a,b) in OPENINGS:
+                continue
+            if door_site(i,j,a,b):
+                yield i*CELL + a*3.88, j*CELL + b*3.88, yaw
+
+
+def shell(*, collision_only=False):
     cells = floor()
     for i, j in sorted(cells):
         x, y = i*CELL, j*CELL
@@ -120,8 +137,8 @@ def shell():
         if pattern % 3 == 0:
             yield x,y+3.78,4.10, 8,.34,.58, "concrete"
         for a,b in ((1,0),(-1,0),(0,-1),(0,1)):
-            if (i,j,a,b)==(0,-10,0,-1):
-                continue  # Level 0 supplies the partition around the connecting door.
+            if (i,j,a,b) in OPENINGS:
+                continue  # The adjoining room supplies its own partition.
             if (i+a,j+b) in cells:
                 continue
             def panel(depth,z,width,thick,height,color):
@@ -130,11 +147,8 @@ def shell():
             yield panel(3.97,.54,8,.06,1.08,"olive")
             yield panel(3.935,1.15,8,.04,.09,"ochre")
             yield panel(3.93,.1,8,.09,.2,"ink")
-            if (pattern+a-b) % 5 == 1:
-                yield panel(3.87,1.29,1.9,.16,2.58,"metal")
-                yield panel(3.77,1.22,1.61,.08,2.44,"blue")
-                yield panel(3.71,1.75,1.13,.06,.32,"ink")
-                yield panel(3.83,2.87,.76,.18,.15,"amber")
+            if door_site(i,j,a,b):
+                yield panel(3.78,1.29,1.9,.20,2.58,"SetCollision" if collision_only else "metal")
         if all((i+a,j+b) in cells for a,b in ((1,0),(0,1),(1,1))):
             yield x+4,y+4,2.2,.62,.62,4.4,"cement"
             yield x+4,y+4,.54,.69,.69,1.08,"olive"
@@ -165,10 +179,13 @@ def fitting_bay():
         yield x+1.45,y-.92,i*.1+.01,.026,.14 if i%5==0 else .07,.011,"bone"
 
 
-def structure():
+def structure(*, collision_only=False):
+    import room_layout
+    yield from room_layout.shell()
     yield from fitting_bay()
-    yield from shell()
-    yield from annex.scenery()
+    yield from shell(collision_only=collision_only)
+    for x,y,z,w,d,h,key in annex.scenery():
+        yield x,y,z,w,d,h,"SetCollision" if collision_only else key
     # A sealed deployment throat and a separate storage alcove.
     for sign in (-1, 1):
         yield sign*2.8,DOOR_Y,2.2,2.4,.6,4.4,"metal"
@@ -187,7 +204,7 @@ def structure():
                 yield x+dx,y,4,.06,.06,.8,"metal"
         decor = wing(zone) if zone in WINGS else post(zone) + scenery(zone)
         for dx,dy,z,w,d,h,color in decor:
-            yield x+dx,y+dy,z,w,d,h,color
+            yield x+dx,y+dy,z,w,d,h,"SetCollision" if collision_only else color
         if zone in (STABLE, BOOTH):
             x += EXIT_OFFSET
             for side in (-1,1):
@@ -229,7 +246,7 @@ def service_props():
 
 def furnished(signs):
     yield from threshold.scenery()
-    yield from structure()
+    yield from structure(collision_only=True)
     for x,y,z,yaw,_,color in signs:
         w,d = (.045,4) if yaw % 180 == 0 else (4,.045)
         yield x,y,z+.12,w,d,.65,"ink"

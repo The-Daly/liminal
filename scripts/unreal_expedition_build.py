@@ -147,7 +147,9 @@ def atmosphere():
 
 
 def model_actor(label, name, x, y, z, yaw=0, mobile=False):
-    model = assets.load_asset(ROOT+"/Models/SM_LD_"+name)
+    from field_sites import DENS
+    folder = "/Entities/" if name in DENS or name == "Flicker" else "/Models/"
+    model = assets.load_asset(ROOT+folder+"SM_LD_"+name)
     if not model:
         raise RuntimeError("Missing expedition mesh " + name)
     actor = spawn(u.StaticMeshActor,label,x,y,z,yaw)
@@ -164,8 +166,8 @@ def model_actor(label, name, x, y, z, yaw=0, mobile=False):
     return actor
 
 
-def crew(row,x,y,ordinal,preview=False):
-    label = "LD_Operator_"+row["model"] if preview else "LD_Crew_"+row["id"]
+def crew(row,x,y,ordinal,preview=False,tag=None):
+    label = tag or ("LD_Operator_"+row["model"] if preview else "LD_Crew_"+row["id"])
     role = row["model"]
     mesh = assets.load_asset(ROOT+"/Crew/SK_LD_"+role)
     clip = assets.load_asset(ROOT+"/Crew/A_LD_"+role+"_Idle")
@@ -174,6 +176,8 @@ def crew(row,x,y,ordinal,preview=False):
     actor = spawn(u.SkeletalMeshActor,label,x,y,0,row["yaw"])
     actor.tags = [label]
     comp = actor.get_component_by_class(u.SkeletalMeshComponent)
+    if tag or preview:
+        comp.set_mobility(u.ComponentMobility.MOVABLE)
     comp.set_skeletal_mesh_asset(mesh)
     comp.set_collision_profile_name("NoCollision")
     actor.set_actor_enable_collision(False)
@@ -191,9 +195,9 @@ def crew(row,x,y,ordinal,preview=False):
         if not mat or index < 0:
             raise RuntimeError(f"{row['name']} missing {slot}/{finish}")
         comp.set_material(index, mat)
-    if preview:
+    if preview or tag:
         actor.set_actor_hidden_in_game(True)
-        return
+        return actor
     blocker = spawn(u.StaticMeshActor,"Crew collision / "+row["name"],x,y,.83)
     proxy = blocker.get_component_by_class(u.StaticMeshComponent)
     proxy.set_static_mesh(u.load_asset("/Engine/BasicShapes/Cylinder"))
@@ -216,6 +220,37 @@ def service_prop(label,model,x,y,yaw):
     comp.set_cast_shadow(False)
     comp.set_visibility(False)
     block.set_actor_hidden_in_game(True)
+
+
+def office_sites(scene):
+    from expedition_sets import SETS, placements
+    from service_halls_plan import RANGE, CELL
+    from threshold import DEPTH, LAYERS
+    from threshold_furniture import BLOCKS, offices, waymarks
+
+    for zone in SETS:
+        x,y = (RANGE[0]*CELL, RANGE[1]*CELL) if zone == "range" else scene.ZONES[zone]
+        for i,(name,dx,dy,yaw) in enumerate(placements(zone)):
+            model_actor(f"LD_Set_{SETS[zone]}_{i}", name, x+dx, y+dy, 0, yaw)
+    cube = u.load_asset("/Engine/BasicShapes/Cube")
+    for layer in LAYERS:
+        z = -layer * DEPTH
+        for i, (name, x, y, yaw) in enumerate(offices(layer)):
+            label = f"LD_Office_{layer}_{i}_{name}"
+            model_actor(label, name, x, y, z, yaw)
+            c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+            for dx, dy, w, d, h in BLOCKS[name]:
+                actor = spawn(u.StaticMeshActor, label + "_Collision",
+                              x + c*dx - s*dy, y + s*dx + c*dy, z + h/2, yaw)
+                comp = actor.get_component_by_class(u.StaticMeshComponent)
+                comp.set_static_mesh(cube)
+                actor.set_actor_scale3d(u.Vector(w, d, h))
+                comp.set_collision_profile_name("BlockAll")
+                comp.set_cast_shadow(False)
+                comp.set_visibility(False)
+                actor.set_actor_hidden_in_game(True)
+    for i, (name, x, y, z, yaw) in enumerate(waymarks(scene.ZONES)):
+        model_actor(f"LD_Waymark_{i}", name, x, y, z, yaw)
 
 
 def field_sites(scene, movable):
@@ -268,7 +303,7 @@ def build():
     import expedition_scene as scene
     import threshold
     import threshold_stack as stack
-    from threshold_fluorescence import fixture_state
+    from threshold_fluorescence import fixture_state, house_lighting
     from unreal_threshold_troffers import FOLDER as lighting
     import expedition_range as annex
     from unreal_expedition_media import FINISH
@@ -296,7 +331,24 @@ def build():
         instance(*piece)
     for piece in stack.ramp_parts():
         instance(*piece)
+    groups["ServiceDoor"] = [u.Transform(location=[x*100,y*100,0],rotation=u.Rotator(yaw=yaw))
+                             for x,y,yaw in scene.service_doors()]
     for key, items in groups.items():
+        if key == "ServiceDoor":
+            door = assets.load_asset(ROOT+"/Models/SM_LD_ServiceDoor")
+            if not door:
+                raise RuntimeError("Missing ServiceDoor")
+            doors = batch(kind,door,None,key,items)
+            doors.set_collision_profile_name("NoCollision")
+            doors.set_cull_distances(3400, 5200)
+            continue
+        if key == "SetCollision":
+            proxy = batch(kind,mesh,mats["ink"],key,items)
+            proxy.set_collision_profile_name("BlockAll")
+            proxy.set_visibility(False)
+            proxy.set_cast_shadow(False)
+            proxy.get_owner().set_actor_hidden_in_game(True)
+            continue
         if key.startswith("SM_LD_Troffer_"):
             fixture = assets.load_asset(lighting+"/"+key)
             if not fixture:
@@ -444,6 +496,11 @@ def build():
     for index,role in enumerate(scene.PRESETS):
         row = next(r for r,_,_ in scene.residents() if r["model"]==role)
         crew(dict(row,width=1.,height=1.,team="meg",yaw=0),ox,oy,index,preview=True)
+        for part in ("Hair","Mark"):
+            for n in range(1,4 if part=="Hair" else 3):
+                key = f"{part}{role}{n}"
+                accessory = model_actor("LD_Fit_"+key,key,ox,oy,0,mobile=True)
+                accessory.set_actor_hidden_in_game(True)
     camera = spawn(u.CameraActor,"LD_Fitting",ox-5.65,oy,.98)
     camera.tags = ["LD_Fitting"]
     lens = camera.get_component_by_class(u.CameraComponent)
@@ -451,9 +508,9 @@ def build():
     lens.set_editor_properties(dict(field_of_view=44.,constrain_aspect_ratio=False))
     sign("M.E.G.     /     KIT CONTROL",ox+1.44,oy-2.53,2.36,180,13)
     sign("01",ox+1.44,oy+2.48,1.28,180,61)
-    for dx,dy,z,color,power in ((-1.65,-1.05,2.26,(1,.83,.67),455),
-                                (-1.26,1.47,1.65,(.63,.78,.88),145),
-                                (.76,.49,2.44,(.61,1,.94),315)):
+    for dx,dy,z,color,power in ((-1.40,-1.32,2.38,(1,.86,.74),248),
+                                (-1.26,1.47,1.65,(.63,.78,.88),75),
+                                (.76,.49,2.44,(.61,1,.94),245)):
         lamp = light(ox+dx,oy+dy,color=color,intensity=power)
         lamp.set_actor_location(u.Vector((ox+dx)*100,(oy+dy)*100,z*100),False,True)
         bulb = lamp.get_component_by_class(u.PointLightComponent)
@@ -478,6 +535,10 @@ def build():
             lamp.set_actor_location(u.Vector(x*100,y*100,(h-layer*threshold.DEPTH)*100),False,True)
             lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
                 dict(attenuation_radius=430,source_radius=34,max_draw_distance=2600,specular_scale=0.))
+    from unreal_room_build import place
+    house_lighting(spawn)
+    place(model_actor,crew,light,sign,movable,scene)
+    office_sites(scene)
     field_sites(scene, movable)
     sign("00    /    THRESHOLD",0,-83.84,2.64,90,23)
     spawn(u.PlayerStart,"Threshold",*scene.START,scene.EYE,90)

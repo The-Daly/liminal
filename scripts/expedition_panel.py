@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from expedition_locker import contents, transfer
 from expedition_run import BATTERY, SCRAP, TICKET
+from pack_layout import PackLayout
 
 
 @dataclass(frozen=True)
@@ -17,15 +18,24 @@ class Terminal:
     MODES = {"pack": ("Inspect",), "locker": ("Withdraw", "Store"), "trade": ("Buy", "Sell")}
     PAGE = 7
 
-    def __init__(self, run, mode):
+    def __init__(self, run, mode, layout=None):
         self.run = run
         self.mode = mode
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
         self.index = 0
         self.quantity = 1
+        self.layout = None
+        if mode == "pack":
+            self.layout = layout or PackLayout()
+            self.layout.held = None
+            self.layout.sync(self.rows())
 
     def rows(self):
+        if self.mode == "pack":
+            # The trade summary combines identical IDs; the grid must not.
+            return [Row(s.item_id, self.run._registry.item(s.item_id)["display_name"], s.quantity)
+                    for s in self.run._inventory.carried.stacks]
         if self.action == "Buy":
             return [Row(key,name,count,price) for key,name,price,count in self.run.stock]
         if self.action == "Sell":
@@ -35,6 +45,15 @@ class Terminal:
         return [Row(*entry) for entry in source]
 
     def handle(self, pressed):
+        if self.layout:
+            rows = self.rows()
+            self.layout.sync(rows)
+            if ("J" in pressed or "K" in pressed) and rows:
+                self.index = (self.index + (1 if "K" in pressed else -1)) % len(rows)
+                occupied = [i for i,r in enumerate(self.layout.cells) if r]
+                self.layout.select(occupied[self.index])
+                return ""
+            return self.layout.handle(pressed)
         if "F" in pressed and len(self.actions) > 1:
             self.action = self.actions[(self.actions.index(self.action)+1) % len(self.actions)]
             self.index, self.quantity = 0, 1
@@ -66,6 +85,11 @@ class Terminal:
 
     def display(self):
         rows = self.rows()
+        if self.layout:
+            self.layout.sync(rows)
+            rows = [row for row in self.layout.cells if row]
+            focus = self.layout.cells[self.layout.cursor]
+            self.index = sum(r is not None for r in self.layout.cells[:self.layout.cursor]) if focus else 0
         registry = self.run._registry
         bag = self.run._inventory.carried
         self.index = min(self.index,max(0,len(rows)-1))
@@ -73,7 +97,14 @@ class Terminal:
         mode = {"trade": "B.N.T.G.   /   THE TURNSTILE", "locker": "M.E.G.   /   PERSONAL LOCKER",
                 "pack": "FIELD KIT   /   CARRIED ITEMS"}[self.mode]
         header = f"{mode}     +     {bag.quantity(TICKET)} TICKETS     /     {bag.total_weight(registry):.2f} KG"
+        if self.mode == "pack":
+            issue = self.run._inventory.backpack
+            header = (f"{issue.faction.upper()}   /   {issue.label.upper()}      "
+                      f"{len(bag.stacks)}/{bag.max_slots} SLOTS    "
+                      f"{bag.total_weight(registry):.2f}/{bag.max_weight:g} KG")
         prompt = "[J / K] Select       [I] Close"
+        if self.layout:
+            prompt = "Arrows   Navigate       Click / E   Move or swap       Q   Cancel       I   Close"
         if len(self.actions) > 1:
             prompt = "[J / K] Select     [F] Switch     [Left / Right] Qty     [E] Confirm     [I] Close"
         items = []
@@ -84,7 +115,9 @@ class Terminal:
             items.append((">  " if self.index == i else "    ") + label)
         title = "    /    ".join(f"[ {a.upper()} ]" if a == self.action else a.upper() for a in self.actions)
         title += f"       {self.index+1 if rows else 0} / {len(rows)}"
-        if not rows:
+        if self.layout and not focus:
+            details = ["Empty slot"]
+        elif not rows:
             empty = {"Sell": "No scrap or batteries.", "Withdraw": "No banked items."}
             details = [empty.get(self.action,"Your pack is empty.")]
         else:

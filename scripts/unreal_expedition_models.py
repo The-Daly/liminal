@@ -29,12 +29,17 @@ def import_mesh(name, dest=FOLDER, source_name=None):
     obj = ASSETS.load_asset(dest + "/" + name)
     if not isinstance(obj,u.StaticMesh):
         raise RuntimeError(name + " failed to import")
-    slots = [str(mat.get_editor_property("material_slot_name")) for mat in obj.get_editor_property("static_materials")]
+    # FBX reimport can retain the old display name when the authored slot changes.
+    slots = []
+    for mat in obj.get_editor_property("static_materials"):
+        key = str(mat.get_editor_property("imported_material_slot_name"))
+        slots.append(str(mat.get_editor_property("material_slot_name")) if key in ("None", "") else key)
     u.log(f"LD: {name}: {obj.get_bounds()} {slots}")
     return obj, slots
 
 # Linear base color, roughness, metallic. Cloth hues are overridden per resident.
 FINISHES = {
+    "hazard": ((1.,.76,.017),.56,0),
     "gunmetal": ((.059,.068,.077), .36, .76), "steel": ((.29,.32,.31),.32,.87),
     "black": ((.009,.011,.013), .52,.14), "rubber": ((.032,.033,.035),.67,0),
     "glove": ((.049,.047,.034),.78,0), "leather": ((.095,.059,.033),.54,0),
@@ -103,11 +108,12 @@ def finish(name):
 
 
 def prepare():
+    from unreal_entity_surfaces import FOLDER as entities, finish as entity_finish
     mats = {key:finish(key) for key in FINISHES}
     for name in ("ServicePistol","FieldGlove","Patrol","Worker","Scout","Flicker"):
-        mesh,slots = import_mesh("SM_LD_" + name)
+        mesh,slots = import_mesh("SM_LD_" + name, entities if name == "Flicker" else FOLDER)
         for i,key in enumerate(slots):
-            mesh.set_material(i,mats[key])
+            mesh.set_material(i,entity_finish(name,key) if name == "Flicker" else mats[key])
         if not ASSETS.save_loaded_asset(mesh, False):
             raise RuntimeError(name)
     u.log("LD: MODELS READY")

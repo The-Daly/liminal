@@ -130,6 +130,7 @@ class Combat:
             self.s.notify(reason)
             return
         self.sound.play("shot")
+        self.s.noise_until = self.s.time + .6
         self.kick = .17
         obj,start,end = self.sightline()
         if annex.inside(x,y):
@@ -151,7 +152,7 @@ class Combat:
                 break
         if self.loan:
             return
-        feedback = self.s.field.shot(obj)
+        feedback = self.s.party.shot(obj) or self.s.field.shot(obj)
         if feedback:
             self.hit = .2
             self.sound.play("hit")

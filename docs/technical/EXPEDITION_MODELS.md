@@ -1,6 +1,8 @@
 # Expedition models | Windows UE 5.7
 
-Play uses the checked-in assets under `Content/Expedition`. No Blender or download is needed to play. In Selected Viewport at the M.E.G. station, press **O** for the full-size operator fitting view. E cycles presets, Q swaps portrait and full length, Left/Right rotate, O restores first person. This is a session-only visual preview, not a new playable pawn, loadout or save format.
+Play uses the checked-in assets under `Content/Expedition`. No Blender or download is needed to play. Outside a run, close other panels and press **O** for fitting. E cycles kits, Q swaps portrait and full length, Left/Right rotate, Up/Down select a feature, J/K adjust it, O restores first person. Height, hair style and color, eye color and face marking are saved locally. The preview kit is not a playable pawn, loadout or faction selection.
+
+See [captures](../design/EXPEDITION_GALLERY.md#operator-fitting), [appearance data](../../scripts/operator_appearance.py) and [runtime assembly](../../Content/Python/ld_operator_view.py). The presentation references were [Black Desert](https://cert-www.console.playblackdesert.com/GameInfo/Feature) and [MetaHuman Creator](https://dev.epicgames.com/documentation/metahuman/navigating-metahuman-creator-in-unreal-engine). Neither supplies this project's meshes or rig. The fitted parts are original, with simple head-following geometry rather than simulated groom strands.
 
 ## Asset ownership
 

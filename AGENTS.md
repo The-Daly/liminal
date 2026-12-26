@@ -46,6 +46,15 @@ Build a graybox prototype proving this loop:
 
 ## Codex Work Rules
 
+Designate **one liminality reviewer** before splitting world work among agents.
+In this session that role belongs to Ampere. In a new session assign an
+available agent the role; thread IDs do not carry authority between sessions.
+Other contributors provide the change, location, frequency, lore source or
+original departure, and evidence. The reviewer alone keeps the decision log in
+`docs/design/LIMINALITY_REVIEW.md`. Return flagged work to its author; hold
+unresolved additions out of the shared world. A design review is not a PIE test.
+Keep the locked rules above and the user's explicit decisions authoritative.
+
 1. Start with data and tooling before gameplay logic.
 2. Keep constants data-driven.
 3. Prefer JSON/DataTable-ready structures.

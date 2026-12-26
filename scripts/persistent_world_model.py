@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from item_registry import DataRegistry, RegistryError, load_registry
+from starter_packs import ISSUE, StarterPack
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,10 @@ class CharacterProfile:
     created_at_utc: str
     last_login_utc: str
     locked_until_wipe: bool
+
+    @property
+    def backpack(self) -> StarterPack:
+        return ISSUE[self.faction_id]
 
 
 @dataclass(frozen=True)

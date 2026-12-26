@@ -1,10 +1,10 @@
 """Optional Service Halls shadows. Floor pivot, +X forward, dimensions in metres."""
-from math import cos, pi, sin, tau
+from math import cos, pi, sin, sqrt, tau
 
 from expedition_mesh import Model, Vector, bpy
 
 
-def _strand(m, sections, color="black", n=12, across=(0, 1, 0)):
+def _strand(m, sections, color, n=12, across=(0, 1, 0)):
     """Tapered, flattened sweeps; carry the cross section through changes of direction."""
     points = [Vector(s[:3]) for s in sections]
     a = Vector(across)
@@ -19,11 +19,11 @@ def _strand(m, sections, color="black", n=12, across=(0, 1, 0)):
 def _veil(m):
     # Twist the ridges out of phase so grazing light breaks up the opaque silhouette.
     points, faces = [], []
-    n, rows = 64, 43
+    n, rows = 48, 36
     for i in range(rows):
         t = i/(rows-1)
         z = 2*t
-        swell = (.092 + .16*t + .16*t**5) * (1-.985*t**15)**.55
+        swell = (.003 + .042*t + .57*t**5) * (1-.998*t**11)**.75
         x = -.081 + .064*sin(8*t+.6)
         y = .065*sin(10*t)*(1-t)
         for j in range(n):
@@ -35,73 +35,87 @@ def _veil(m):
                 k, h = i*n+j, i*n+(j+1)%n
                 faces.append((k-n, h-n, h, k))
     faces.extend((tuple(reversed(range(n))), tuple(range(len(points)-n, len(points)))))
-    m._surface("black", points, faces)
+    m._surface("shroud", points, faces)
 
-    # Scalloped wisps open slivers of negative space around a single dark core.
-    for j in range(13):
-        a = tau*j/13
+    # Strips tear away from the face and fray to individual filaments at the floor.
+    for j in range(32):
+        a = tau*j/32
         wisp = []
-        bottom = .025 + .32*(1+sin(4*a+.28)) + .19*(1+cos(3*a))
-        for k in range(23):
-            t = k/22
-            z = bottom + (1.88-bottom)*t
-            turn = a+.39*sin(7*t+2*a)+.5*(1-t)
-            spread = .13+.23*sin(pi*t)+.105*sin(8*t+a)*(1-t)
-            w = .002 + (.068+.017*sin(3*a))*sin(pi*t**1.55)**2 + .044*t
-            wisp.append((-.083+.64*spread*cos(turn), spread*sin(turn), z, w, .45*w))
-        _strand(m, wisp, "sole" if j%4 == 0 else "black", 12, (-sin(a), cos(a), 0))
+        bottom = .035+.69*(1+sin(17.3*j))+.08*cos(5*a)**2
+        for k in range(17):
+            t = k/16
+            z = bottom + (1.77+.085*sin(a*7)-bottom)*t
+            turn = a+.28*sin(8*t+a)+.52*(1-t)
+            spread = .075+.26*sin(pi*t*.9)+.052*sin(12*t+3*a)*(1-t)
+            w = .0007 + (.008 if j%3 else .041)*t**1.8*(1+.43*sin(13*t+4*a))
+            wisp.append((-.087+.53*spread*cos(turn), spread*sin(turn), z, w, .42*w))
+        _strand(m, wisp, "strand" if j%3 else "shroud", 7, (-sin(a), cos(a), 0))
+
+
+def _surface_x(y, z):
+    # Fit each arch to the curved void so the outer teeth still read in profile.
+    return .035+.198*sqrt(1-(y/.326)**2-((z-1.536)/.282)**2)
 
 
 def _eye(m, side):
-    # Arched apertures with uneven lids, a fine interruption and a pin of reflected light.
-    for socket in (True, False):
-        rings = []
-        for j in range(17):
-            u = (j-8)/8
-            y = side*.096 + u*(.078 if socket else .058)
-            z = 1.636 + side*.009 + .013*side*u + .011*(1-u*u)
-            x = (.188 if socket else .218) - .035*side*u - .013*u*u
-            size = (.002 + (1-u*u)**.72*(.043 if socket else .023))
-            rings.append((x, y, z, size*(.89 if socket else .53), size))
-        m.loft(rings, "black" if socket else "mint", axis="y", n=16)
-    x, y, z = .232, .09*side, 1.646+.009*side
-    m.ell((x, y, z), (.005, .006, .017), "black", rot=(side*9, 0, 0), n=16)
-    m.ell((x+.005, y-.002, z+.008), (.002, .0025, .003), "mint", n=10)
+    rings = []
+    for j in range(23):
+        u = side*(j-11)/11
+        y = side*(.108+(.051+.003*side)*u)
+        z = 1.636+.005*side+.014*u+.004*u*u
+        size = .0009+(.015+.002*side)*(1-u*u)**.68*(1-.35*u)
+        rings.append((_surface_x(y, z), y, z, .64*size, size))
+    m.loft(rings, "glint", axis="y", n=14)
+
+
+def _bite_line(u):
+    return 1.421+.092*u*u+.042*u**6+.012*u+.002*sin(18*u)
 
 
 def _grin(m):
     # Two offset dental arcs. Vary the crown width, tilt and contact line separately.
-    for row, count in ((1, 19), (-1, 18)):
+    for row, count in ((1, 41), (-1, 40)):
         for j in range(count):
             u = (2*j+1)/count-1
-            y = .215*u
-            x = .234-.073*u*u
-            z = 1.439+.103*u*u+.009*u+.003*sin(13*u)
-            height = (.035+.009*cos(j*2.7+row))*(1-.63*u*u)
-            width = .193/count*(1+.08*sin(3.1*j+row))
-            slope = .96*u+.04
+            y = .285*u
+            z = _bite_line(u)
+            height = (.025+.008*cos(j*2.7+row)+.004*sin(j*4.1))*(1-.81*u*u)
+            width = .26/count*(1+.12*sin(2.31*j+row))
+            slope = .5*u+.56*u**5+.085*sin(7*j+row)
             rings = []
-            for t, fraction in ((0, .36), (.13, .75), (.42, 1), (.82, .94), (1, .51)):
-                # Bend the root back into the shadow, leaving dark gaps between tips.
-                dz = row*(.003+t*height)
-                rings.append((x+.004-.018*t*t-.021*t**12, y-.52*slope*dz, z+dz,
-                              .012*fraction, width*fraction))
-            m.loft(rings[::row], "mint", n=12)
+            tip = .26+.22*sin(4.7*j)
+            for t, fraction in ((0, tip), (.26, .78), (.71, 1), (.93, .84), (1, .53)):
+                dz = row*(.0014+.001*sin(1.72*j)+t*height)
+                cy = y-.66*slope*dz
+                x = _surface_x(cy, z+dz)+.003-.006*t**6
+                rings.append((x, cy, z+dz, .005*fraction, width*fraction))
+            m.loft(rings[::row], "glint", n=9)
+
+    # The outer serrations narrow to a continuous needle-fine return on each side.
+    for side in (-1, 1):
+        corner = []
+        for j in range(18):
+            t = j/17
+            u = side*(.71+.31*t)
+            y, z = .285*u, _bite_line(u)
+            r = .00065+.0027*sin(pi*t)**.7
+            corner.append((_surface_x(y, z)+.001, y, z, r, r))
+        _strand(m, corner, "glint", 8, (1, 0, 0))
 
 
 def smiler(m):
     _veil(m)
-    m.ell((.035, 0, 1.536), (.198, .275, .282), "black", n=36)
+    m.ell((.035, 0, 1.536), (.198, .326, .282), "shroud", n=48)
     for side in (-1, 1):
-        _strand(m, [
-            (-.024, side*.04, 1.91, .055, .041),
-            (.049, side*.148, 1.842, .082, .047),
-            (.072, side*.239, 1.713, .078, .058),
-            (.055, side*.279, 1.555, .051, .049),
-            (.079, side*.245, 1.411, .034, .041),
-            (.072, side*.154, 1.275, .023, .015),
-            (.01, side*.123, 1.125, .003, .002),
-        ], "sole", 18, (1, 0, 0))
+        for j in range(9):
+            hair = []
+            for k in range(14):
+                t = k/13
+                z = 1.715-(.57+.29*cos(j*3.4))*t
+                y = side*(.171+.154*sin(pi*min(1, t*1.6))+.009*j+.013*sin(12*t+j))
+                r = .0006+.005*(1-t)**2
+                hair.append((.045+.038*sin(6*t+j), y, z, r, .56*r))
+            _strand(m, hair, "strand", 6, (1, 0, 0))
         _eye(m, side)
     _grin(m)
 
@@ -127,7 +141,7 @@ def _leg(m, s):
         (-.055-.029*s, s*.094, 1.027, .078, .071),
         (-.063-.021*s, s*.078, 1.093, .082, .067),
         (-.073, s*.063, 1.154, .07, .053),
-    ], "black", n=24)
+    ], "hide", n=24)
     _strand(m, [
         (heel+.029, s*.177, .161, .005, .006),
         (heel+.038, s*.173, .272, .011, .008),
@@ -136,13 +150,13 @@ def _leg(m, s):
         (knee+.046, s*.174, .622, .032, .012),
         (knee+.042, s*.166, .65, .025, .009),
         (knee+.015, s*.164, .686, .004, .005),
-    ], "sole")
+    ], "hide")
     m.loft([(heel+.051, s*.185, 0, .097, .042),
             (heel+.055, s*.185, .008, .108, .05),
             (heel+.049, s*.185, .035, .105, .054),
             (heel+.026, s*.18, .061, .083, .046),
             (heel+.003, s*.175, .093, .05, .037),
-            (heel, s*.176, .12, .03, .029)], "sole", n=20)
+            (heel, s*.176, .12, .03, .029)], "hide", n=20)
     for j in range(4):
         y = s*(.186+.022*(j-1.5))
         length = .222-.014*j
@@ -150,7 +164,11 @@ def _leg(m, s):
                     (heel+.142, y, .026, .014, .018),
                     (heel+length-.02, y+.005*s, .018, .011, .014),
                     (heel+length, y+.008*s, .011, .009, .01),
-                    (heel+length+.01, y+.009*s, .009, .003, .004)], "black")
+                    (heel+length+.01, y+.009*s, .009, .003, .004)], "hide")
+        _strand(m, [(heel+.025, s*.176, .103, .002, .002),
+                    (heel+.054, y, .079, .004, .004),
+                    (heel+.093, y, .058, .005, .004),
+                    (heel+.135, y, .04, .002, .002)], "hide", 8)
 
 
 def _hand(m, s, y, z):
@@ -163,26 +181,45 @@ def _hand(m, s, y, z):
                 p(.739, .006, .061, .053, .027),
                 p(.757, .009, .111, .07, .024),
                 p(.765, .012, .145, .069, .023),
-                p(.769, .011, .172, .05, .015)], "sole", 20)
+                p(.769, .011, .172, .05, .015)], "hide", 20)
     for i, length in enumerate((.208, .235, .212, .159)):
         root = (i-1.5)*.033+.011
         fan = (i-1.23)*.043
+        def spread(t):
+            return root+fan*t+.007*sin(t*tau+i)
+
         sections = []
         for t, x, r in ((0, .762, .017), (.12, .772, .016), (.33, .757, .011),
                         (.45, .754, .013), (.52, .761, .012), (.71, .78, .009),
                         (.79, .783, .011), (.92, .789, .011), (1, .793, .005)):
-            sections.append(p(x, root+fan*t+.007*sin(t*tau+i), .135+t*length, r, r*.86))
-        _strand(m, sections, "black", 12, (1, 0, 0))
+            sections.append(p(x, spread(t), .135+t*length, r, r*.86))
+        _strand(m, sections, "hide", 14, (1, 0, 0))
+        # Narrow wrinkles bunch where a finger bends away from the partition.
+        for joint, x, r in ((.45, .754, .013), (.79, .783, .011)):
+            for crease in (-1, 1):
+                ridge = []
+                for k in range(9):
+                    angle = (k-4)*.36
+                    ridge.append(p(x-r*.97*cos(angle),
+                                   spread(joint)+r*.88*sin(angle),
+                                   .135+joint*length+.003*crease+.001*sin(2*angle+i),
+                                   .00145, .00115))
+                _strand(m, ridge, "hide", 6, (0, 0, 1))
+        # Long, delaminating nail plates on the backs of the fingertips.
+        _strand(m, [p(.779, spread(.83), .135+.83*length, .002, .002),
+                    p(.778, spread(.89), .135+.89*length, .007, .0026),
+                    p(.782, spread(.96), .135+.96*length, .006, .0022),
+                    p(.788, spread(1), .142+length, .002, .001)], "strand", 10)
         _strand(m, [p(.693, root*.21, .042, .002, .002),
                     p(.719, root*.64, .087, .006, .005),
                     p(.741, root, .138, .007, .005),
-                    p(.762, root+.007*sin(i), .164, .003, .003)], "rubber", 8)
+                    p(.762, root+.007*sin(i), .164, .003, .003)], "hide", 8)
     _strand(m, [p(.738, -.028, .076, .023, .024),
                 p(.755, -.077, .108, .02, .018),
                 p(.756, -.114, .139, .013, .012),
                 p(.776, -.138, .168, .014, .012),
                 p(.791, -.143, .207, .009, .009),
-                p(.794, -.14, .217, .005, .005)], "black")
+                p(.794, -.14, .217, .005, .005)], "hide")
 
 
 def _arm(m, s):
@@ -204,13 +241,19 @@ def _arm(m, s):
         pt = elbow + fore*t
         pt.z -= s*.065*sin(pi*t)
         path.append((*pt, radius, radius*.83))
-    _strand(m, path, "black", 24, (0, 0, 1))
-    for i in (-1, 1):
+    _strand(m, path, "hide", 24, (0, 0, 1))
+    # Follow the changing forearm normal so the cords sit against the skin.
+    for i in (-2, -1, 0, 1, 2):
         cord = []
-        for x0, y0, z0, r, _ in path[9:]:
-            w = .22*r
-            cord.append((x0, y0+i*.65*r, z0+.53*r, w, w*.68))
-        _strand(m, cord, "sole", 10)
+        lateral = fore.normalized().cross(Vector((0, 0, 1))).normalized()
+        for j, (x0, y0, z0, r, _) in enumerate(path[9:]):
+            angle = i*.55+.22*sin(j*.85+s)
+            top = lateral.cross(fore).normalized()
+            normal = lateral*(.82*sin(angle))+top*cos(angle)
+            pt = Vector((x0, y0, z0)) + normal*r*(.69 if j in (0, 7) else .94)
+            w = r*(.11+.036*cos(i+j))
+            cord.append((*pt, w, w*.83))
+        _strand(m, cord, "hide", 10)
     _hand(m, s, y, z)
 
 
@@ -224,7 +267,7 @@ def duller(m):
             (-.027, 0, 1.71, .134, .229), (-.011, 0, 1.774, .126, .225),
             (.001, .016, 1.824, .109, .174), (.022, .024, 1.856, .09, .113),
             (.064, .03, 1.889, .082, .072), (.118, .038, 1.959, .072, .06),
-            (.147, .04, 2.011, .038, .042)], "black", n=36)
+            (.147, .04, 2.011, .038, .042)], "hide", n=36)
     for s in (-1, 1):
         _leg(m, s)
         _arm(m, s)
@@ -238,7 +281,7 @@ def duller(m):
                 (-.042-.014*i, s*.153, 1.812+.01*i, .013, .009),
                 (-.023, s*.071, 1.855, .012, .009),
                 (.101, .038+s*.065, 1.974+.014*i, .005, .004),
-            ], "sole", 12, (0, 0, 1))
+            ], "hide", 12, (0, 0, 1))
         for i in range(4):
             z = 1.67-.048*i
             _strand(m, [
@@ -247,20 +290,35 @@ def duller(m):
                 (-.001-.022*i, .014+s*(.185-.011*i), z+.036, .014, .008),
                 (-.101-.017*i, s*(.17-.014*i), z+.012, .01, .009),
                 (-.162-.011*i, s*.076, z-.029, .004, .003),
-            ], "sole", 10, (0, 0, 1))
-    # A smooth, featureless oval pinched into a single oblique fold, never a lit eye.
+            ], "hide", 10, (0, 0, 1))
+    # The blank front stays uninterrupted. Fine split fibres trail from the nape.
     m.loft([(.23, .015, 1.838, .025, .026), (.236, .018, 1.863, .053, .056),
             (.229, .023, 1.901, .073, .075), (.215, .029, 1.958, .107, .091),
             (.196, .035, 2.013, .129, .105), (.181, .042, 2.063, .126, .106),
             (.165, .049, 2.107, .102, .091), (.158, .051, 2.134, .067, .061),
             (.154, .052, 2.147, .038, .033), (.154, .052, 2.15, .015, .014)],
-           "rubber", n=36)
+           "hide", n=48)
     for s in (-1, 1):
-        _strand(m, [(.266, .014+s*.01, 1.857, .004, .002),
-                    (.302, .002+s*.013, 1.913, .011, .005),
-                    (.321, .016+s*.015, 1.967, .012, .005),
-                    (.323, .043+s*.013, 2.019, .008, .004),
-                    (.301, .07+s*.009, 2.066, .003, .002)], "sole", 10)
+        for i in range(13):
+            fibre = []
+            for k in range(12):
+                t = k/11
+                x = .154-.169*sin(2.03*t)-.004*i
+                y = .039+s*(.031+.004*i+.043*sin(pi*t)+.008*sin(8*t+i))
+                z = 2.039+.022*cos(i*2.7)-t*(.211+.086*sin(i*3.6+s))
+                r = .00055+.0034*(1-t)**1.7
+                fibre.append((x, y, z, r, .64*r))
+            _strand(m, fibre, "strand", 7)
+
+    # Uneven ash-like corrugations in bind space; keep the floor, crown and
+    # fingertip contact plane fixed. Coincident surfaces share the same warp.
+    for vertex in m.bm.verts:
+        p = vertex.co
+        x, y, z = p
+        fade = min(1., z*12, (2.15-z)*15, (.8-x)*10)
+        crease = sin(117*z+19*y+2*sin(41*x)) + .44*sin(273*z+47*x-18*y)
+        p.x += .0017*fade*crease
+        p.y += .0014*fade*sin(132*z+2*cos(23*y)+45*x)
 
 
 if __name__ == "__main__":

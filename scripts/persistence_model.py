@@ -156,7 +156,7 @@ def profile_to_dict(profile: LocalProfileState) -> dict:
     }
 
 
-def profile_from_dict(registry: DataRegistry, data: dict) -> LocalProfileState:
+def profile_from_dict(registry: DataRegistry, data: dict, *, extra_slots: int = 0) -> LocalProfileState:
     player_state_id = data.get("player_state_id")
     if not player_state_id:
         raise RegistryError("Profile data is missing player_state_id")
@@ -167,6 +167,9 @@ def profile_from_dict(registry: DataRegistry, data: dict) -> LocalProfileState:
             f"Profile faction {data.get('faction_id')} does not match player state faction {profile.faction_id}"
         )
 
+    if type(extra_slots) is not int or extra_slots < 0:
+        raise ValueError("extra_slots must be a non-negative integer")
+    profile.personal.max_slots += extra_slots
     for record in data.get("personal_storage", []):
         profile.personal.add_item(registry, str(record["item_id"]), int(record["quantity"]))
 

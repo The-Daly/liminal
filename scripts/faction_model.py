@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from inventory_model import PlayerInventory, build_player_inventory
 from item_registry import DataRegistry, RegistryError, load_registry
+from starter_packs import ISSUE
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class FactionLoadout:
         return len(self.items)
 
     def apply_to(self, registry: DataRegistry, inventory: PlayerInventory) -> None:
+        inventory.backpack = ISSUE[self.faction_id]
         for item_id in self.item_ids:
             inventory.carried.add_item(registry, item_id)
 

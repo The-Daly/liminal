@@ -1,5 +1,9 @@
 # Liminal Dominion
 
+**Quick start (Windows, Unreal Editor 5.7):** double-click [Play Liminal.cmd](Play%20Liminal.cmd) in the checkout. For a custom installation set `UE_ROOT` to your UE_5.7 directory. This launches immersive editor play, not a packaged game.
+
+[Game captures and maps](docs/design/EXPEDITION_GALLERY.md) | [Playtest instructions](docs/testing/V0_1_SMOKE_TEST.md) | [Reference logbook](docs/design/VIDEO_LOGBOOK.md)
+
 **Play from Level 0:** open `LiminalDominion.uproject` with UE 5.7 on Windows.
 Play `LD_ServiceHalls_Expedition` in **Selected Viewport**, one player, default Player Start.
 You start in the yellow offices, not the old menu. **R** shows the way to M.E.G.; **E** at

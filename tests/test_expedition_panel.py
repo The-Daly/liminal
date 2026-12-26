@@ -46,6 +46,28 @@ class PanelTests(unittest.TestCase):
         self.assertIn("Bought",panel.handle({"E"}))
         self.assertEqual(self.run._inventory.carried.quantity(TICKET),0)
 
+    def test_grid_tracks_individual_stacks_and_ignores_cancelled_moves(self):
+        panel = Terminal(self.run, "pack")
+        before = self.run.pack
+        first = panel.layout.cells[0]
+        self.assertIn("MILITARY RUCKSACK", panel.display()[0])
+        panel.handle({"E"})
+        panel.handle({"Down"})
+        panel.handle({"Down"})
+        panel.handle({"Q"})
+        self.assertEqual(panel.layout.cells[0], first)
+        panel.handle({"Up"})
+        panel.handle({"Up"})
+        panel.handle({"E"})
+        panel.handle({"Down"})
+        panel.handle({"Down"})
+        panel.handle({"E"})
+        reopened = Terminal(self.run, "pack", panel.layout)
+        self.assertEqual(reopened.layout.cells[8], first)
+        self.assertIsNone(reopened.layout.cells[0])
+        self.assertEqual(reopened.display()[3][0], first.name)
+        self.assertEqual(self.run.pack, before)
+
     def test_locker_clamps_selection_and_restores_quantity(self):
         self.run.extract(False)
         panel = Terminal(self.run,"locker")
