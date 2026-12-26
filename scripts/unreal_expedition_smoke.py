@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import unreal as u
 import ld_expedition as live
 import expedition_scene as scene
+import expedition_range as annex
 from expedition_locker import contents
 from expedition_run import ExpeditionRun, BATTERY, TICKET
 from expedition_wayfinding import signs
@@ -64,6 +65,73 @@ def walk_graph(s):
     missing = [zone for zone,(x,y) in scene.ZONES.items()
                if (x/scene.CELL,y/scene.CELL) not in seen]
     check(not missing, f"pawn sweep: {len(seen)} cells reachable, missing zones: {missing}")
+    check(annex.RANGE in seen and (3,4) in seen and (4,4) in seen, "walkable loan counter and firing line")
+
+
+def walk_to(s, yaw, x, y):
+    s.pc.set_control_rotation(u.Rotator(yaw=yaw))
+    yield
+    yield
+    command("Input.+key W 1")
+    start = s.time
+    goal = u.Vector(x*100,y*100,scene.EYE*100)
+    while (s.pawn.get_actor_location()-goal).length() > 24:
+        if s.time-start > 18:
+            command("Input.-key W")
+            raise AssertionError(f"Walk to {goal} blocked at {s.pawn.get_actor_location()}")
+        yield
+    command("Input.-key W")
+    yield
+    s.move.stop_movement_immediately()
+
+
+def range_drill(s):
+    c = s.combat
+    before = s.run.pack
+    yield from tap("T")
+    check(s.target == "range" and "m" in s.guide.hint(0,0,0,s.target), "range directions")
+    place(0,0)
+    yield from walk_to(s, 0, annex.BENCH[0], 0)
+    yield from walk_to(s, 90, *annex.BENCH)
+    check(s.nearby(*annex.BENCH).action == "practice", "walked from Receiving to the loan counter")
+    yield from tap("E")
+    check(c.loan and c.visible and c.loan.reserve == 16, "loan issued, pistol visible")
+    x,y = annex.FIRING_LINE
+    place(x,y)
+    s.pc.set_control_rotation(u.Rotator(yaw=0))
+    yield from tap("LeftMouseButton")
+    check("Reload required" in s.message, "dry click")
+    yield from tap("L")
+    check(c.loan.reloading, "reload input")
+    while c.loan.reloading:
+        yield
+    check(c.loan.loaded == 8 and c.loan.reserve == 8, "magazine loaded")
+    yield from tap("I")
+    yield from tap("LeftMouseButton")
+    check(not c.visible and c.loan.loaded == 8, "inventory blocks shooting")
+    yield from tap("I")
+    # A point inside the next lane sees a divider before the center plate.
+    place(x-2,y-1.46)
+    s.pc.set_control_rotation(u.Rotator(yaw=math.degrees(math.atan2(1.46,25))))
+    yield
+    yield
+    check(c.trace() not in c.plates[1] and c.trace() is not None, "solid cover in line of sight")
+    yield from tap("LeftMouseButton")
+    check(not any(c.down) and c.loan.loaded == 7, f"lane barrier stops a single shot, {c.loan.loaded} left")
+    place(x,y)
+    for i, (px,py,_) in enumerate(annex.TARGETS):
+        s.pc.set_control_rotation(u.Rotator(yaw=math.degrees(math.atan2(py-y,px-x))))
+        yield
+        yield
+        yield from tap("LeftMouseButton")
+        check(c.down[i] > 0 and c.plates[i][0].get_editor_property("hidden"), f"plate {i+1} hit")
+    while any(c.down):
+        yield
+    check(not any(p[0].get_editor_property("hidden") for p in c.plates), "plates reset")
+    place(0,0)
+    yield
+    yield
+    check(c.loan is None and s.run.pack == before and not c.visible, "loan returned without changing pack")
 
 
 def first_session():
@@ -77,6 +145,17 @@ def first_session():
                 for b in batches)
     panels = signs()
     check(count == sum(1 for _ in scene.furnished(panels)), f"reloaded {count} instances")
+    surfaces = {b.get_component_by_class(u.InstancedStaticMeshComponent).get_material(0).get_name()
+                for b in batches}
+    check(len([name for name in surfaces if name.startswith("M_Halls_")]) == 9, "nine textured finishes")
+    grade = s.actors["LD_Grade"].get_editor_property("settings")
+    check(grade.get_editor_property("override_bloom_intensity") and
+          grade.get_editor_property("bloom_intensity") > 1, "bloom override survived reload")
+    clips = s.combat.sound.clips
+    check(len(clips) == 9 and all(w.get_editor_property("duration") > 0 for w in clips.values())
+          and clips["hum"].get_editor_property("looping"), "sound assets and looping hum")
+    if "-AudioMixer" in u.SystemLibrary.get_command_line():
+        check(s.combat.sound.hum and s.combat.sound.hum.is_playing(), "audio mixer playing hum")
     mounted = {}
     for actor in u.GameplayStatics.get_all_actors_of_class(s.world, u.TextRenderActor):
         pos = actor.get_actor_location()
@@ -112,6 +191,7 @@ def first_session():
         yield
     command("Input.-key W")
     check(not s.open and position().y > -5880, "crossed and resealed")
+    yield from range_drill(s)
     x,y = scene.ZONES[scene.BOOTH]
     place(x+scene.EXIT_OFFSET,y+6)
     yield from tap("E")
@@ -183,6 +263,23 @@ def first_session():
             yield from tap("E")
             check("Bought" in s.message and any(row[0]==BATTERY for row in s.run.pack)
                   and s.run._inventory.carried.quantity(TICKET) == balance+credit-cost, "buy battery")
+            # Fund the test profile only. Use the actual trader UI and prices for gear.
+            purchases = {"weapon_service_pistol":1, "ammo_9mm_crude":8}
+            budget = sum(r.price * purchases.get(r.key,0) for r in s.terminal.rows())
+            pack = s.run._inventory.carried
+            initial = pack.quantity(TICKET)
+            pack.add_item(s.run._registry,TICKET,budget)
+            for item, qty in purchases.items():
+                for _ in s.terminal.rows():
+                    if s.terminal.rows()[s.terminal.index].key == item:
+                        break
+                    yield from tap("K")
+                for _ in range(qty - 1):
+                    yield from tap("Right")
+                yield from tap("E")
+                check("Bought" in s.message and s.run._inventory.carried.quantity(item) == qty,
+                      "buy via terminal " + item)
+            check(s.run._inventory.carried.quantity(TICKET) == initial, "pistol kit debited at seed prices")
             place(0,0)
             yield from tap("E")
             check(s.terminal is None, "cancel when leaving trade range")
@@ -193,9 +290,24 @@ def first_session():
                 check("Looted" in s.message, "loot " + zone)
                 yield from tap("E")
                 check("already" in s.message, "no repeat " + zone)
+            pack = s.run._inventory.carried
+            yield from tap("L")
+            while s.combat.field.reloading:
+                yield
+            check(s.combat.field.loaded == 8, "field weapon loaded from pack")
+            x,y = scene.ZONES[scene.FLICKER]
+            place(x-8,y)
+            s.pc.set_control_rotation(u.Rotator(yaw=0))
+            yield
+            yield
+            check(s.combat.trace() in s.parts, "Flicker Stalker in sight")
+            before = pack.quantity("ammo_9mm_crude")
+            yield from tap("LeftMouseButton")
+            check(s.hunter.staggered and pack.quantity("ammo_9mm_crude") == before-1,
+                  "live shot interrupts Stalker and consumes one round")
             yield from tap("I")
             check(s.terminal.mode == "pack", "inspect field pack")
-            place(*scene.ZONES[scene.FLICKER])
+            place(x,y)
             while s.run.active:
                 yield
             check("died" in s.message and s.run.status == saved, "Stalker hard loss, safe state intact")
@@ -268,7 +380,7 @@ if world.get_name() != "LD_ServiceHalls_Expedition":
 batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
-deadline = time.monotonic() + 90
+deadline = time.monotonic() + 145
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

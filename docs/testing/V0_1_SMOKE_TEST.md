@@ -13,6 +13,13 @@ Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected View
 
 The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes. Stopping during an active expedition abandons the pack. Deposited goods and progress persist. Extracted but undeposited items remain in hand and are at risk next deployment. Keep the repo's scripts and seed files with the project.
 
+### Training and field fire
+
+1. After deploying, press **T**. At Receiving go east along the Spine approach for 24 m, then turn north. Walk to the cases under **RANGE / LOANS**. Face the counter and press **E**. The loan has two magazines' worth of practice rounds, not items in the pack.
+2. Turn right from the desk and step between the blue lane dividers. Click once with an empty pistol, then press **L**, wait one second and expect **8 | 8**. Aim with the center cross and **left click** once per shot. The matching plate should disappear and reset. Cover blocks shots. Open **I** and check that firing is blocked. Walk back out: the loan and remaining rounds disappear.
+3. Field kit: the Utilities security locker has a rare Service Pistol roll. Check the Stores cabinet or Utilities locker for Crude 9mm. The Turnstile also sells a pistol (260 tickets) and ammunition (3 each). Carry both, press **L** after deployment and confirm shots debit real rounds. **R** still guides home. A hit on the Stalker buys a short escape window, not a kill. Extract and bank the remaining equipment. Death clears the carried kit.
+4. Check worn walls, floor reflections, twin fluorescent tubes and bloom without losing the target centers or mint signs. Listen for the looping ballast hum, steps, reload, dry click, report and plate impact. Near Flicker the hum dips during the failing lights. Verify that silent play still gives a visible strike warning.
+
 ### New wings and field terminals
 
 Use N to select each optional wing. Follow the HUD to a center, search the yellow cache once, then follow the second arm back out. Mint wall strips indicate a direction toward Stable. Amber signs mark detours. Arrows are relative to a player **facing the plate**. No sign gives away the booth.
@@ -27,22 +34,24 @@ Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded wal
 
 1. **Pack:** Press I away from stations. J/K move up/down through carried items. Inspect weight and value. Press I again to close. Time, sanity and pursuit continue.
 2. **Personal locker:** Press I at the field-station locker. F toggles Withdraw / Store. Select with J/K, change quantity with Left/Right, confirm with E. Check the quantities on both tabs. With the panel closed, E still deposits all. Withdrawn items are at risk on the next deployment.
-3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Buying equipment does not implement firing or armor mechanics.
-4. **Range:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.
+3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Armor is still inventory only.
+4. **Proximity:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.
 
 ### Repeatable verification
 
 Close Unreal first. From the repository root in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unreal
+powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unreal -WithAudio
 ```
 
 This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting `-Unreal` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
 
+The default test uses null rendering. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
+
 The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
 
-Expansion checkpoint: 121 Python tests and 70 PIE checks passed. The pawn sweep connected 1,482 cell centers including every named destination. The map check reported zero errors and zero warnings. A separate rendered PIE pass inspected the first fork, all three wings and the Turnstile panel.
+Range checkpoint: 150 Python tests and 95 audio-enabled PIE checks passed. The pawn sweep connected 1,499 cell centers including all named destinations. The test walked from Receiving to the counter using W. Map check reported zero errors and zero warnings. Rendered PIE screenshots were inspected at Receiving, Sump Gallery, the counter, firing line and station. No packaged build, listening test or human pacing pass is implied.
 
 ### Rebuild only after editing geometry
 

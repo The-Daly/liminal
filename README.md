@@ -8,6 +8,10 @@ Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your p
 Near the personal locker or The Turnstile, **I** opens that station instead.
 Look for the new Sump Gallery, Lost Parcel Bay and Relay Choir detours.
 
+**Try shooting:** after deployment press **T** to find the training annex. Press **E** at
+the blue loan counter, turn toward the three lanes, **L** to load and **left click** to fire.
+Practice gear stays in the annex. Field use requires a Service Pistol and Crude 9mm.
+
 [Controls and test](docs/testing/V0_1_SMOKE_TEST.md) | [Floor atlas](docs/design/SERVICE_HALLS_ATLAS.svg) | [Game vocabulary](docs/design/GAME_VOCABULARY.md) | [Current handoff](docs/handoff/CURRENT_STATUS.md)
 
 Codex should use `AGENTS.md` as the persistent project instruction file, then work from the current handoff pack in `docs/handoff/`.

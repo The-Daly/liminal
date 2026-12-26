@@ -8,6 +8,9 @@ CELL = 8.0
 _SEED = Path(__file__).resolve().parents[1] / "data/seed/level_layouts.seed.json"
 Point = tuple[int, int]
 
+# Security training annex, outside the seed and optional wing registries.
+RANGE: Point = (5, 4)
+
 # Optional landmarks for the atlas and dressing, not gameplay zone IDs.
 WINGS: dict[str, Point] = {
     "Sump Gallery": (-49, -10),
@@ -158,4 +161,10 @@ def build_plan() -> tuple[set[Point], dict[str, Point]]:
         _hall(cells, *loop)
     for name, center in WINGS.items():
         _room(cells, center, *_ROOMS.get(name, (1, 1)))
+
+    # One northbound entrance from Receiving's first eastbound straight.
+    # Enter behind the firing line, not across the practice lanes.
+    x, y = RANGE
+    _hall(cells, (x - 2, 0), (x - 2, y - 1))
+    _room(cells, RANGE, 2, 1)
     return cells, zones

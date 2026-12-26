@@ -13,6 +13,16 @@ class FieldHUD:
         self.info = self.line(pc, 32, -93, 1280, 55, 17, (1,.88,.56), (0,1))
         self.prompt = self.line(pc, -268, 114, 536, 53, 19, (1,.91,.57), (.5,.5))
         self.alert = self.line(pc, -268, 177, 536, 53, 19, (1,.38,.21), (.5,.5))
+        self.weapon = self.line(pc, -635, -154, 602, 52, 18, (1,.84,.52), (1,1))
+        self.reticle = self.line(pc, -24, -24, 48, 48, 17, (1,.86,.49), (.5,.5))
+        panel, _ = self.widgets[self.reticle]
+        self.widgets[self.reticle][1].set_shadow_color_and_opacity(u.LinearColor(0,0,0,1))
+        self.widgets[self.reticle][1].set_shadow_offset(u.Vector2D(1.5,1.5))
+        panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
+        panel.set_padding(u.Margin())
+        panel.set_brush_color(u.LinearColor(0,0,0,0))
+        self.set(self.weapon,"")
+        self.set(self.reticle,"")
         self.terminal = []
         for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
                         *[(-580,-158+i*51,580,51) for i in range(7)],

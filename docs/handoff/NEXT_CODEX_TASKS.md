@@ -4,7 +4,7 @@
 
 Read [current status](CURRENT_STATUS.md) first. Preserve the tested editor route, local saves and the older maps. Run `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal` with the editor closed. Perform a manual pacing pass via the [atlas](../design/SERVICE_HALLS_ATLAS.svg). Verify cue readability at the first split, hunt escape, both return arches, and storage after closing and reopening PIE. Log measured times separately from graph estimates.
 
-Time the Sump Gallery detour first. Then test the Lost Parcel Bay supply budget and a B.N.T.G. trade followed by the conditional exit. Check that signs can be read on approach, and that stopping to inspect a pack is safe only outside the hunt. See the [field terminal instructions](../testing/V0_1_SMOKE_TEST.md#new-wings-and-field-terminals).
+Start with the [training drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire). Add `-WithAudio` to test mixer playback. Check actual loudness, reticle visibility, input latency and frame rate on the target Windows PC. Time the Sump Gallery detour first, then the Lost Parcel Bay supply budget and a B.N.T.G. trade followed by the conditional exit. Log landmarks against the vocabulary's 90-150 s target. Separate measured times from graph estimates and the automated route. See the [field terminal instructions](../testing/V0_1_SMOKE_TEST.md#new-wings-and-field-terminals).
 
 Then tackle the production path below. Keep the working field station available until the replacement passes its regression. Proposals for remote capitals, puzzles and predictive loading are not approvals.
 

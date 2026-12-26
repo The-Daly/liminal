@@ -31,13 +31,16 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 - **Slice: Player State** (`player_state_v0_meg`) binds faction, storage and starting sanity. **Run State** (`run_level1_service_halls_v0`) binds level, loot, exits, entity and survival rules.
 - **Sanity**: 0-100 mental stability, starts at 100, drains 4/min; low threshold 30, false sightings possible. **Almond Water** restores 25. **Sanity collapse** at zero triggers death in the proximity bridge, not a locked universal outcome; Fresh overview leaves it open. At base drain alone 100 lasts 25 minutes.
 - **Flicker Stalker**: only slice entity. Patrol, perceive noise or player, chase, attack close, return after losing target. **Flicker event** raises detection. Hide, move quietly, read scanner/camera clues. Threaten North and Utility, never camp arrival or stable exit. Proximity drain alone is not that AI.
-- **Planned noise response**: Gunshot weights None 50 (echo only), DistantCreature 20 (scuff), Scream 12, Banging 10 (audio warnings), EntityApproach 8 (actual investigation). Explosion, ToolBreak and EntityLure are [schema sources](../../data/schemas/noise_response.schema.json), not guaranteed encounters.
+- **Field gunshot response (PIE)**: None 50 (echo only), DistantCreature 20, Scream 12, Banging 10 (audio cues), EntityApproach 8 (investigate the last noise within Flicker patrol bounds). Practice shots do not roll. Explosion, ToolBreak and EntityLure are [schema sources](../../data/schemas/noise_response.schema.json), not guaranteed encounters.
+- **Service Pistol (PIE)**: eight rounds loaded from the pack, one Crude 9mm per shot. Hits interrupt the Flicker Stalker for 1.5 s, not a kill. Repeated hits during stagger do not extend it. No faction damage.
 
 ## Level 1 atlas
 
 [Blockout](FIRST_LEVEL_BLOCKOUT.md) / [scale and topology](LEVEL1_SCALE_AND_FACTION_LAYOUT.md) / [level_layouts](../../data/seed/level_layouts.seed.json)
 
 **Locked scope:** Level 1 Service Halls (`level1_service_halls`) is a subsection, not the entire setting. **Hub Deployment Gate** is the base threshold; **Hub Arrival Gate** is its far side. Coordinates are provisional meters (100 Unreal units/m).
+
+**Training annex** is a local detour, not a new seed zone. From Receiving: 24 m east, then 36 m north to the loan counter. Press T for the approach, E to borrow. The [range drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire) is separate from progression. Visual and audio references: [Level 1 research and sources](../research/LEVEL1_ART_AUDIO.md).
 
 | Slice landmark | Center x, y | Meaning | Zone key |
 |---|---:|---|---|

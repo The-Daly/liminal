@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from service_halls_plan import CELL, WINGS, _base_plan, build_plan
+from service_halls_plan import CELL, RANGE, WINGS, _base_plan, build_plan
 
 
 CARDINAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -44,7 +44,22 @@ class ServiceHallsTests(unittest.TestCase):
         cls.layout = next(row for row in layouts if row["level_id"] == "level1_service_halls")
         cls.cells, cls.zones = build_plan()
         cls.base, _ = _base_plan()
-        cls.added = cls.cells - cls.base
+        cls.annex = set(distances(cls.cells - cls.base, RANGE))
+        cls.added = cls.cells - cls.base - cls.annex
+
+    def test_range_is_a_short_single_entry_annex(self):
+        self.assertNotIn(RANGE, self.zones.values())
+        self.assertNotIn(RANGE, WINGS.values())
+        self.assertEqual(RANGE, (5, 4))
+        rectangle = set(product(range(3, 8), range(3, 6)))
+        self.assertEqual(self.annex, rectangle | {(3, 1), (3, 2)})
+        original = self.cells - self.annex
+        self.assertEqual(len(original), 1497)
+        joins = [(x + dx, y + dy) for x, y in self.annex for dx, dy in CARDINAL
+                 if (x + dx, y + dy) in original]
+        self.assertEqual(joins, [(3, 0)])
+        steps = distances(self.cells, self.zones["hub_arrival_gate"])
+        self.assertLessEqual(max(steps[p] for p in rectangle) * CELL, 120)
 
     def test_seed_rooms_and_floor(self):
         self.assertEqual(CELL, 8.0)
@@ -97,7 +112,7 @@ class ServiceHallsTests(unittest.TestCase):
                 self.assertNotIn(last, distances(self.added - room(center), first))
         self.assertEqual(covered, self.added)
 
-    def test_wings_do_not_shorten_seed_routes(self):
+    def test_optional_areas_do_not_shorten_seed_routes(self):
         for cuts in (False, True):
             for name, start in self.zones.items():
                 with self.subTest(start=name, corner_cuts=cuts):

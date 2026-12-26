@@ -93,7 +93,7 @@ def sign(text, x, y, z, yaw=-90, size=36):
     comp.set_cull_distance(4800)
 
 
-def light(x, y, name="Strip", color=(.79,1,.84), intensity=2400):
+def light(x, y, name="Strip", color=(.79,1,.91), intensity=1400):
     obj = spawn(u.PointLight, name, x, y, 3.62)
     comp = obj.get_component_by_class(u.PointLightComponent)
     comp.set_mobility(u.ComponentMobility.MOVABLE)
@@ -107,9 +107,32 @@ def light(x, y, name="Strip", color=(.79,1,.84), intensity=2400):
     return obj
 
 
+def atmosphere():
+    volume = spawn(u.PostProcessVolume, "Service Halls / fluorescent spill")
+    volume.tags = ["LD_Grade"]
+    volume.set_editor_property("unbound", True)
+    settings = volume.get_editor_property("settings")
+    for name, value in {
+        "bloom_intensity": 1.48, "bloom_threshold": .58, "vignette_intensity": .41,
+        "auto_exposure_bias": -.7, "color_saturation": u.Vector4(1,1,1,.82),
+    }.items():
+        settings.set_editor_property("override_" + name, True)
+        settings.set_editor_property(name, value)
+    volume.set_editor_property("settings", settings)
+    haze = spawn(u.ExponentialHeightFog, "Service Halls / suspended dust")
+    fog = haze.get_component_by_class(u.ExponentialHeightFogComponent)
+    fog.set_fog_density(.046)
+    fog.set_start_distance(500)
+    fog.set_fog_max_opacity(.48)
+    fog.set_fog_inscattering_color(u.LinearColor(.25,.30,.28,1))
+
+
 def build():
     from collections import defaultdict
     import expedition_scene as scene
+    import expedition_range as annex
+    import expedition_viewmodel as gun
+    from unreal_expedition_media import FINISH
     from expedition_threat import PARTS
     from expedition_wayfinding import signs
 
@@ -118,12 +141,16 @@ def build():
     kind = batch_class()
     mesh = u.load_asset("/Engine/BasicShapes/Cube")
     mats = {key: material(key) for key in PALETTE}
+    atmosphere()
     groups = defaultdict(list)
     panels = signs()
     for x,y,z,w,d,h,key in scene.furnished(panels):
         groups[key].append(u.Transform(location=[x*100,y*100,z*100], scale=[w,d,h]))
     for key, items in groups.items():
-        batch(kind, mesh, mats[key], key, items)
+        mat = assets.load_asset(ROOT + "/Surfaces/M_Halls_" + key) if key in FINISH else mats[key]
+        if not mat:
+            raise RuntimeError("Missing surface: " + key)
+        batch(kind, mesh, mat, key, items)
 
     def movable(tag, x, y, z, w, d, h, color, solid=False):
         actor = spawn(u.StaticMeshActor, tag, x,y,z)
@@ -138,6 +165,22 @@ def build():
             actor.set_actor_enable_collision(False)
         return actor
 
+    for i, (x,y,z) in enumerate(annex.TARGETS):
+        for j,(dx,dy,dz,w,d,h,key) in enumerate(annex.PLATE):
+            movable(f"LD_Plate_{i}_{j}",x+dx,y+dy,z+dz,w,d,h,key)
+    for i, (_,_,_,w,d,h,key) in enumerate(gun.PARTS + [(*gun.MUZZLE,.09,.065,.065,"amber")]):
+        part = movable(f"LD_Gun_{i}",0,0,-5,w,d,h,key)
+        part.get_component_by_class(u.StaticMeshComponent).set_cast_shadow(False)
+        part.set_actor_hidden_in_game(True)
+    flash = light(0,0,"LD_Flash",(1,.52,.14),0)
+    flash.get_component_by_class(u.PointLightComponent).set_editor_property("attenuation_radius",300)
+    light(*annex.BENCH)
+    light(*annex.FIRING_LINE)
+    light(51,32,color=(1,.82,.62),intensity=680)
+    sign("RANGE    /    LOANS   [ E ]",24,41.30,2.64,-90,25)
+    sign("TRAINING    /    RANGE",24,20,3.25,-90,32)
+    sign("L    LOAD     /     LMB    FIRE",37.025,32,3.36,180,17)
+    sign("RANGE    /    LOANS    >",24,12,3.18,-90,25)
     movable("LD_Bulkhead", 0,scene.DOOR_Y,1.55,3.2,.35,3.1,"blue",True)
     movable("LD_Signal", 2.65,scene.DOOR_Y-.35,2.75,.66,.2,.45,"mint").set_actor_hidden_in_game(True)
     fx,fy = scene.ZONES[scene.FLICKER]
@@ -146,6 +189,8 @@ def build():
     light(fx,fy,"LD_Flicker",(.9,1,.94),5800)
     for i,j in sorted(scene.floor()):
         if (i+j)%3 == 0 or (-10 <= j <= -7 and -1 <= i <= 1):
+            if (i,j) == (3,4):
+                continue
             light(i*scene.CELL,j*scene.CELL)
     for zone,(x,y) in scene.ZONES.items():
         if zone not in ("hub",scene.FLICKER):

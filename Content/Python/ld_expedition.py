@@ -11,6 +11,7 @@ from expedition_panel import Terminal
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
 from ld_expedition_hud import FieldHUD
+from ld_expedition_combat import Combat
 
 
 def key(name):
@@ -19,7 +20,8 @@ def key(name):
     return result
 
 
-KEYS = {name: key(name) for name in ("E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right")}
+KEYS = {name: key(name) for name in (
+    "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "LeftMouseButton")}
 DEFAULT_SAVE = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "ServiceHalls/meg.json"
 save_path = DEFAULT_SAVE
 session = None
@@ -41,8 +43,6 @@ class Session:
         self.actors = {str(tag): obj for obj in u.GameplayStatics.get_all_actors_of_class(world, u.Actor)
                        for tag in obj.tags if str(tag).startswith("LD_")}
         self.parts = [self.actors[f"LD_Stalker_{i}"] for i in range(len(PARTS))]
-        for part in self.parts:
-            part.set_actor_enable_collision(False)
         self.light = self.actors["LD_Flicker"].get_component_by_class(u.PointLightComponent)
         self.actors["LD_Signal"].set_actor_hidden_in_game(not self.run.lamp)
         self.door(False)
@@ -53,6 +53,7 @@ class Session:
         self.move.set_plane_constraint_enabled(True)
         self.move.snap_updated_component_to_plane()
         self.hud = FieldHUD(pc)
+        self.combat = Combat(self)
         self.notify("Follow the amber floor marks. Approach the north bulkhead and press E.")
 
     def door(self, opened):
@@ -84,8 +85,11 @@ class Session:
             if self.run.active:
                 self.door(True)
                 self.hunter = Stalker()
+                self.combat.reset()
                 self.target = scene.GATE
             return result
+        if action == "practice":
+            return self.combat.borrow()
         if action == "loot":
             result = self.run.loot(place.key)
             if place.key == "arrival" and self.target == scene.GATE:
@@ -154,7 +158,12 @@ class Session:
         if self.run.active:
             title = f"01   SERVICE HALLS    /    SANITY {self.run.sanity:.1f}    [Q] Water"
             route = self.guide.hint(x,y,self.pc.get_control_rotation().yaw,self.target)
-            guide = f"{scene.LABELS[self.target]}    /    {route}    [N] Cycle    [R] Stable exit"
+            guide = f"{scene.LABELS[self.target]}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
+            if self.target == "range":
+                if self.combat.loan:
+                    guide = "Training   /   Three lanes by the lockers   /   Leave to return loan   /   [R] Stable"
+                elif route == "On site":
+                    guide = "Training   /   Borrow at blue counter [E]   /   [L] Load   /   Left click to fire"
             if self.target in (scene.BOOTH, scene.STABLE) and route == "On site":
                 guide = "Find the lit return arch [E] in the northeast corner."
             alert = self.hunter.warning
@@ -178,6 +187,9 @@ class Session:
     def tick(self, dt):
         self.time += dt
         held = {name for name,k in KEYS.items() if self.pc.is_input_key_down(k)}
+        # Merge short clicks into the held state before detecting the rising edge.
+        if self.pc.was_input_key_just_pressed(KEYS["LeftMouseButton"]):
+            held.add("LeftMouseButton")
         pressed = held - self.held
         self.held = held
         if self.return_at:
@@ -200,12 +212,16 @@ class Session:
                 self.target = self.guide.next_target(self.target)
             if not panel and "R" in pressed:
                 self.target = scene.STABLE
+            if not panel and "T" in pressed:
+                self.target = "range"
             result = self.run.tick(dt)
             if result:
                 self.notify(result)
-            if self.run.active:
-                self.threat(dt,x,y)
+        self.combat.tick(dt,x,y,pressed,panel)
+        if self.run.active:
+            self.threat(dt,x,y)
         if active and not self.run.active:
+            self.combat.display(False)
             self.terminal = None
             self.hud.show_terminal(None)
             self.fade(0,1)

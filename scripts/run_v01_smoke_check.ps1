@@ -1,5 +1,6 @@
 param(
     [switch]$Unreal,
+    [switch]$WithAudio,
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
 )
 $ErrorActionPreference = "Stop"
@@ -33,11 +34,13 @@ if ($Unreal) {
     $smoke = Join-Path $PSScriptRoot "unreal_expedition_smoke.py"
     $filename = "ExpeditionSmoke-$PID.log"
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
+    $audio = if ($WithAudio) { '-AudioMixer -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=0.0' } else { '-nosound' }
+    $commands = if ($WithAudio) { 't.MaxFPS 30,au.MasterVolume 0.0001' } else { 't.MaxFPS 30' }
     $arguments = @(
         ('"' + $project + '"'), ('-ExecutePythonScript="' + $smoke + '"'),
-        '-unattended', '-nop4', '-nosplash', '-nullrhi', '-nosound', '-NoLoadingScreen',
+        '-unattended', '-nop4', '-nosplash', '-nullrhi', $audio, '-NoLoadingScreen',
         '-NoLiveCoding', '-NoCrashDialog', '-NoAnalytics', '-NoFocus', '-NoRestoreOpenAssetTabs',
-        '-NoAutoReimport', '-NoSourceControl', '-NoPluginChanges', '-ExecCmds="t.MaxFPS 30"', "-log=$filename"
+        '-NoAutoReimport', '-NoSourceControl', '-NoPluginChanges', ('-ExecCmds="' + $commands + '"'), "-log=$filename"
     )
     Write-Host "Running Play In Editor with a disposable profile. Log: $log"
     $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
@@ -48,6 +51,7 @@ if ($Unreal) {
     $result = Get-Content -LiteralPath $log
     $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION"
     if ($process.ExitCode -ne 0 -or -not ($result -match "LD: EXPEDITION SMOKE PASSED") -or
+        ($WithAudio -and -not ($result -match "LD: PASS audio mixer playing hum")) -or
         ($result -match "LogPython: Error:|LD: EXPEDITION SMOKE FAILED|Fatal error:")) {
         throw "PIE regression failed. See $log"
     }
@@ -57,6 +61,7 @@ Write-Host "Next Unreal manual test:"
 Write-Host "1. Open LiminalDominion.uproject"
 Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
 Write-Host "3. Walk to the amber gate. E deploys and interacts. Q drinks, N cycles, R guides home."
+Write-Host "4. T guides to the training annex. E borrows a pistol, L loads, left click fires."
 Write-Host ""
 Write-Host "Checklist doc:"
 Write-Host "docs/testing/V0_1_SMOKE_TEST.md"

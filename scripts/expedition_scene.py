@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from expedition_dressing import scenery
 from expedition_posts import scenery as post
+import expedition_range as annex
 from expedition_wings import scenery as wing
 from foothold_cast import cast
 from service_halls_plan import CELL, WINGS, build_plan
@@ -24,6 +25,7 @@ EXIT_OFFSET = 5
 TRADER = "npc_roster_the_turnstile"
 
 LABELS = {
+    "range": "TRAINING / BLUE COUNTER",
     GATE: "01 / RECEIVING",
     "main_service_spine": "02 / MAIN SPINE",
     "service_hall_north": "03 / NORTH",
@@ -53,6 +55,7 @@ class Station:
 
 
 def stations():
+    yield Station("practice", "range", *annex.BENCH, "Borrow range pistol / 16 practice rounds")
     yield Station("deploy", "gate", 0, DOOR_Y, "Cycle bulkhead / deploy")
     yield Station("deposit", "locker", -8, -75, "Deposit carried items")
     yield Station("contribute", "board", -5, -65, "Fund Signal Lamp from storage")
@@ -100,7 +103,10 @@ def shell():
         yield x-3.98,y,.003, .04,CELL,.006, "metal"
         # Pools of light, drop beams and a continuous overhead cable tray.
         yield x,y,4.29, 2.6,.48,.19, "ink"
-        yield x,y,4.18, 2.4,.28,.04, "amber" if pattern == 5 else "glow"
+        for side in (-1, 1):
+            tube = "amber" if pattern == 5 else "glow"
+            yield x,y+.124*side,4.17, 2.4,.078,.06, "metal" if pattern == 7 and side < 0 else tube
+            yield x+1.24*side,y,4.16, .08,.46,.082,"metal"
         yield x+2.9,y,4.16, .22,8,.22, "rust"
         yield x+3.2,y,4.16, .13,8,.13, "metal"
         if pattern % 3 == 0:
@@ -127,6 +133,7 @@ def shell():
 
 def structure():
     yield from shell()
+    yield from annex.scenery()
     # A sealed deployment throat and a separate storage alcove.
     for sign in (-1, 1):
         yield sign*2.8,DOOR_Y,2.2,2.4,.6,4.4,"metal"

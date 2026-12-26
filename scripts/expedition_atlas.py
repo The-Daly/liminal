@@ -143,7 +143,7 @@ follow shared edges of {CELL:g} meter cells. The hub is at the south end of the 
     label(60, 48, "L I M I N A L   D O M I N I O N    /    EXPEDITION ATLAS", 18, GOLD, mono=True)
     label(56, 122, "Service Halls", 66)
     add('<g id="navigation">')
-    for y, key, action in [(64, "N", "cycles destinations."),
+    for y, key, action in [(64, "N", "cycles destinations.   [T] Training range."),
                            (113, "R", "guides you to Stable Extraction.")]:
         add(f'<rect x="673" y="{y - 26}" width="36" height="36" rx="5"'
             f' fill="none" stroke="{GOLD}" stroke-width="1.5"/>')

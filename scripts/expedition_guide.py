@@ -4,9 +4,9 @@ import math
 from collections import deque
 
 if __package__:
-    from .service_halls_plan import CELL, WINGS, Point, build_plan
+    from .service_halls_plan import CELL, RANGE, WINGS, Point, build_plan
 else:
-    from service_halls_plan import CELL, WINGS, Point, build_plan
+    from service_halls_plan import CELL, RANGE, WINGS, Point, build_plan
 
 
 # Follow the southern circuit, then the north halls back to the stable door.
@@ -29,13 +29,14 @@ class Guide:
         self._zones.update(WINGS)
         self._tour = [name for name in _TOUR if name in self._zones]
         self._tour.extend(name for name in self._zones if name not in _TOUR)
+        self._zones["range"] = (RANGE[0] - 2, RANGE[1])
         self._routes = {}
         self._last = None
         self._approach = None
 
     def next_target(self, target: str) -> str:
         """Start at arrival for an unset or obsolete marker."""
-        if target not in self._zones:
+        if target not in self._tour:
             return self._tour[0]
         return self._tour[(self._tour.index(target) + 1) % len(self._tour)]
 

@@ -89,6 +89,107 @@ class StalkerTests(unittest.TestCase):
         self.assertFalse(stalker.tick(1, stalker.x, stalker.y, 0))
         self.assertIs(stalker.tick(.25, stalker.x, stalker.y, 0), True)
 
+    def test_hit_interrupts_imminent_strike_and_requires_new_warning(self):
+        stalker = Stalker()
+        self.assertIs(stalker.staggered, False)
+        self.assertFalse(stalker.tick(.1, 1, 0, 100))
+        self.assertFalse(stalker.tick(1.2, 1, 0, 100))
+        strike_warning = stalker.warning
+        feedback = stalker.hit()
+        self.assertIn("stagger", feedback.lower())
+        self.assertNotEqual(stalker.warning, strike_warning)
+        self.assertIs(stalker.staggered, True)
+        # Keep the player in reach even as the creature recoils.
+        for _ in range(12):
+            self.assertIs(stalker.tick(.125, stalker.x + 1, 0, 100), False)
+        self.assertFalse(stalker.staggered)
+        self.assertFalse(stalker.tick(.1, stalker.x + 1, 0, 100))
+        self.assertEqual(stalker.warning, strike_warning)
+        self.assertFalse(stalker.tick(1, stalker.x + 1, 0, 100))
+        self.assertTrue(stalker.tick(.25, stalker.x + 1, 0, 100))
+
+    def test_hit_reverses_chase_and_recoil_is_not_steerable(self):
+        for rate in (10, 30, 60, 120):
+            with self.subTest(rate=rate):
+                stalker = Stalker()
+                self.assertFalse(stalker.tick(.5, 6, 8, 100))
+                x, y = stalker.x, stalker.y
+                stalker.hit()
+                self.assertFalse(stalker.tick(1 / rate, 6, 8, 100))
+                self.assertLess(stalker.x, x)
+                self.assertLess(stalker.y, y)
+                for _ in range(rate - 1):
+                    self.assertFalse(stalker.tick(1 / rate, -6, -8, 100))
+                self.assertAlmostEqual(stalker.x, x - 1.2)
+                self.assertAlmostEqual(stalker.y, y - 1.6)
+                for _ in range(rate // 2):
+                    self.assertTrue(stalker.staggered)
+                    self.assertFalse(stalker.tick(1 / rate, 6, 8, 100))
+                self.assertFalse(stalker.staggered)
+                before = stalker.x
+                self.assertFalse(stalker.tick(.1, 6, 8, 100))
+                self.assertGreater(stalker.x, before)
+
+    def test_overlapping_hits_do_not_stack_or_freeze_flicker(self):
+        stalker = Stalker()
+        stalker.tick(4, 100, 0, 100)
+        start = stalker.x
+        for _ in range(12):
+            stalker.hit()
+            self.assertFalse(stalker.tick(.125, stalker.x, stalker.y, 100))
+        self.assertFalse(stalker.staggered)
+        self.assertTrue(stalker.flicker)
+        self.assertAlmostEqual(abs(stalker.x - start), 2)
+
+    def test_last_sound_is_a_fixed_point_then_patrol_resumes(self):
+        stalker = Stalker()
+        self.assertIsNone(stalker.hear(-20, 8))
+        self.assertFalse(stalker.tick(.25, 100, 0, 100))
+        self.assertLess(stalker.x, 0)
+        stalker.hear(9, -5)
+        # The shooter has left. Investigate the shot, not the player.
+        for _ in range(40):
+            self.assertFalse(stalker.tick(.125, -100, 0, 100))
+            if (stalker.x, stalker.y) == (9, -5):
+                break
+        self.assertEqual((stalker.x, stalker.y), (9, -5))
+        for _ in range(60):
+            self.assertFalse(stalker.tick(.125, -100, 0, 100))
+            if (stalker.x, stalker.y) == (0, 0):
+                break
+        self.assertEqual((stalker.x, stalker.y), (0, 0))
+        self.assertFalse(stalker.tick(.25, -100, 0, 100))
+        self.assertNotEqual(stalker.x, 0)
+
+    def test_noise_and_recoil_clamp_to_all_four_corners(self):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                with self.subTest(sx=sx, sy=sy):
+                    stalker = Stalker()
+                    stalker.hear(100 * sx, 80 * sy)
+                    self.assertFalse(stalker.tick(6, 100 * sx, 80 * sy, 100))
+                    stalker.hit()
+                    self.assertFalse(stalker.tick(.5, 22 * sx, 6 * sy, 100))
+                    self.assertEqual((stalker.x, stalker.y), (24 * sx, 8 * sy))
+                    self.assertTrue(stalker.staggered)
+                    self.assertFalse(stalker.tick(2, 24.01 * sx, 8 * sy, 100))
+                    self.assertFalse(stalker.staggered)
+
+    def test_visible_player_supersedes_noise_but_not_stagger(self):
+        stalker = Stalker()
+        stalker.hit()
+        stalker.hear(18, 0)
+        self.assertFalse(stalker.tick(.5, 8, 0, 100))
+        self.assertLess(stalker.x, 0)
+        self.assertTrue(stalker.staggered)
+        self.assertFalse(stalker.tick(1, 8, 0, 100))
+        before = stalker.x
+        self.assertFalse(stalker.tick(.25, -8, 0, 100))
+        self.assertLess(stalker.x, before)
+        # Breaking contact must not resurrect the stale noise target.
+        self.assertFalse(stalker.tick(2, 100, 0, 100))
+        self.assertEqual((stalker.x, stalker.y), (0, 0))
+
     def test_chase_is_confined_and_cannot_strike_across_boundary(self):
         for sx in (-1, 1):
             for sy in (-1, 1):
