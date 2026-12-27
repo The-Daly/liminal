@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2600 -1540 5820 3100">
+<rect x="-2600" y="-1540" width="5820" height="3100" fill="#f4f0e7"/>
+<g fill="#263731" font-family="Segoe UI,sans-serif" font-size="86">
+<text x="-2400" y="-1280" font-size="130">188 / The Courtyard</text>
+<text x="-2400" y="-1080">Plan • +X right, +Y down</text>
+<text x="-2400" y="-920">Upper floor +3.60 m</text>
+<g stroke="#263731" stroke-width="18">
+<path fill="#d9c17f" d="M-2400 -420h1200v840h-1200z"/>
+<path fill="#c5ad94" d="M-1200 -400H0V160H-1200Z"/>
+<path fill="#89906b" d="M0 -1200H3000V1200H0Z"/>
+<path fill="#dfd7c7" d="M0 -1200H300V1200H0Z"/>
+<path stroke="#ded7c6" stroke-width="160" d="M300 0H3000M1020 -1060H3000M1020 1060H3000M1610 -1060V1060M2460 -1060V1060M620 -990L2600 990M620 990L2600 -990"/>
+<circle cx="1610" r="375" fill="#986f50" stroke="#ded7c6" stroke-width="80"/>
+<path stroke-width="280" stroke-dasharray="14 16" d="M300 -1060H1020M300 1060H1020"/>
+<path stroke-width="34" d="M-1620 -167V167M-660 -400V-80M290 -910V910"/>
+</g>
+<path d="M-2280 0H-1870V-265H-1410V0V-265H-875V40H140V-1060H1610V0H2460V1060H140V40" fill="none" stroke="#943522" stroke-width="25"/>
+<circle cx="-2280" r="42" fill="#943522"/>
+<text x="-2400" y="610">Office</text><text x="-1480" y="610">Thin hall</text>
+<text x="-1080" y="-520">Service</text><text x="300" y="-1300">Stair A</text>
+<text x="300" y="1400">Stair B</text><text x="1440" y="1400">Court ±0 m</text>
+<path d="M-2400 1100h1000" stroke="#263731" stroke-width="32"/>
+<text x="-2400" y="1260">0</text><text x="-1500" y="1260">10 m</text>
+</g></svg>
