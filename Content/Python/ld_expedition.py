@@ -21,7 +21,7 @@ from threshold_travel import Travel, ladder_target, WALK, SPRINT
 import threshold_stack as stack
 from expedition_guide import Guide
 from expedition_panel import Terminal
-from pack_layout import PackLayout, QUICK_KEYS
+from pack_layout import LONG_GUNS, PackLayout, QUICK_KEYS
 from pack_pointer import PackPointer
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
@@ -158,6 +158,8 @@ class Session:
                 self.field.reset()
                 self.party.start()
                 self.target = scene.GATE
+                if any(self.run._inventory.carried.quantity(item) for item in LONG_GUNS):
+                    result += "  [1] Rifle   [2] Pipe   [3] Sawed-Off   [4] Pistol   /   [I] Pack"
             return result
         if action == "practice":
             return self.combat.borrow()
@@ -239,11 +241,19 @@ class Session:
             if self.portrait.open:
                 self.operator.follow_head()
             pressed, dirty = self.pointer.update(self.terminal, self.hud, pressed, self.held)
-            if not pressed and (dirty or self.terminal.magazine() != self.hud.last_magazine):
+            if not pressed and (dirty or self.terminal.magazine() != self.hud.last_magazine
+                                or self.hud.pack_fit() != self.hud._fit):
                 self.hud.show_terminal(self.terminal)
         if self.terminal and pressed:
+            was_equipped = self.combat.field.item_id
+            was_loading = self.combat.field.reloading
             result = self.terminal.handle(pressed)
-            if result:
+            if self.combat.field.item_id != was_equipped:
+                self.combat.loan = None
+            if self.combat.field.reloading and not was_loading:
+                self.combat.sound.play("reload")
+                self.until = self.time
+            elif result:
                 self.notify(result)
             self.hud.show_terminal(self.terminal)
         return self.terminal is not None

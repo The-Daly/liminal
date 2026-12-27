@@ -10,7 +10,14 @@
     "ammo_type_id": "ammo_type_shell_crude",
     "item_id": "ammo_shell_crude",
     "rounds_per_item": 1,
-    "compatible_weapon_ids": ["weapon_pipe_shotgun_v0"],
-    "description": "Crude shell ammunition."
+    "compatible_weapon_ids": ["weapon_pipe_shotgun_v0", "weapon_sawed_off_v0"],
+    "description": "Single shell shared by the Pipe Shotgun and Sawed-Off."
+  },
+  {
+    "ammo_type_id": "ammo_type_rifle_crude",
+    "item_id": "ammo_rifle_crude",
+    "rounds_per_item": 1,
+    "compatible_weapon_ids": ["weapon_survey_rifle_v0"],
+    "description": "Single Survey Rifle round."
   }
 ]

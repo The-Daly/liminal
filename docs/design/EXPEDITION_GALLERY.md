@@ -1,5 +1,17 @@
 # Level 0 and Service Halls | Unreal field photographs
 
+### Field weapons
+
+![Survey Rifle with field light and reflex at the Service Halls firing line](PLAYER_FIELD_DISPLAYCARBINE.png)
+
+These are unedited Windows UE 5.7 PIE frames from the [found-gun drill](../testing/V0_1_SMOKE_TEST.md#found-long-guns). The tester searched three lower-office cases, deployed and used **Equip** in the [field kit](PLAYER_FIELD_FITTINGS.png). All three weapons use pack ammo, not the free range loan.
+
+| Field weapon | First person | Sights |
+| --- | --- | --- |
+| Survey Rifle | [Reload](PLAYER_FIELD_RELOAD.png) | [Reflex](PLAYER_FIELD_REFLEX.png) or [scope](PLAYER_FIELD_DISPLAYCARBINE_ADS.png) |
+| Pipe Shotgun | [Single shell](PLAYER_FIELD_PIPESHOTGUN.png) | [Reflex](PLAYER_FIELD_PIPESHOTGUN_ADS.png) |
+| Sawed-Off | [Two shells](PLAYER_FIELD_SAWEDOFF.png) | [Fixed sights](PLAYER_FIELD_SAWEDOFF_ADS.png) |
+
 These are renders from the Windows UE 5.7 **Play In Editor** prototype. The two private reference images are not included. The Level 0 walk uses fixed viewpoints. Operator, room and patrol studies use a disposable save and staged conditions; the furnished room shows a collected end state, not a starting grant. [How to play and repeat the checks](../testing/V0_1_SMOKE_TEST.md).
 
 ## Level 0 walk

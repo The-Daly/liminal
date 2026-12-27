@@ -20,7 +20,7 @@ Use [the launchers](../../README.md) for separate M.E.G., B.N.T.G. and Clippers 
    the eight utility pockets take one-cell items only. Long guns can swap
    between mounts or replace a mounted gun if the old one fits the vacated space.
 5. Right-click or **Enter** opens actions for the selected stack. Inspect,
-   drink, unpack, equip/remove a padded vest, load/unload a Service Pistol,
+   drink, unpack, equip/remove a padded vest, equip/load/unload a gun, change fittings,
    move a gun between mounts and grid, or discard one where allowed.
    A discarded item is lost. Issued kit is protected. Look at the inspection
    rail for quantity, size, mass and value.
@@ -37,7 +37,7 @@ approximations of packed size, not measurements of a mesh. Width comes first.
 
 | Item | Cells | Notes |
 | --- | --- | --- |
-| Loose 9mm or shells, tickets, small parts | 1 x 1 | Fits the utility strip |
+| Loose 9mm, rifle rounds or shells, tickets, small parts | 1 x 1 | Fits the utility strip |
 | Almond Water, flashlight, scanner, crowbar | 1 x 2 | Turn sideways to fill two adjacent cells |
 | Camcorder, salvage kit | 2 x 1 | Can turn upright |
 | Small 9mm carton | 2 x 2 | Unpack for 12 rounds |
@@ -48,9 +48,25 @@ approximations of packed size, not measurements of a mesh. Width comes first.
 | Pipe Shotgun | 6 x 1 | Can stand vertically inside the pack |
 | Survey Rifle | 8 x 2 | Full width; vertical in packs with at least eight rows |
 
-The Turnstile stocks the Survey Rifle and Sawed-Off as recoverable cargo.
-The Pipe Shotgun is rare crate loot. The pistol is the usable field weapon;
-the three larger silhouettes do not grant new combat actions.
+## Field weapons
+
+The Turnstile stocks all four [usable guns](../design/GUNS.md#current-expedition).
+Sling and Back are storage positions. During deployment, right-click a
+carried gun and choose **Equip**, or close the pack and press **1** Survey
+Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. **L** loads
+matching loose ammo, hold **RMB** to aim, click **LMB** to fire once.
+**K** cycles compatible optics. **F** installs or removes a weapon light;
+**G** switches the shared beam on/off. **R** remains the extraction guide.
+
+The active magazine reserves a subset of the pack's rounds. Changing models
+releases the reservation and cancels reloads. Only firing debits the pack.
+Fittings follow the model until the deployment ends, not each physical copy.
+The range loan uses a separate magazine. The **U** preview grants no gear.
+
+- `scripts/expedition_firearm.py`: ownership, ammo and fitting rules.
+- `scripts/expedition_viewmodel.py` and `scripts/long_gun_view.py`: input mapping, shot patterns and poses.
+- `Content/Python/ld_long_gun_view.py`: first-person meshes, independent of the saved map.
+- `Content/Python/ld_expedition_combat.py`: input, reload motion, ADS, sound and hit resolution. All rays trace before the first target changes state.
 
 ## Field packs
 
@@ -67,7 +83,9 @@ not a socketed representation of every item. No insured or nested bags.
 The three lower Level 0 annexes each have one Survey Rifle in a supply
 case. From top to bottom their XY centres (metres) are **(-54, -291)**,
 **(-198, -435)** and **(-342, -579)**. Search once per deployment cycle.
-There is also a rare security locker roll in Level 1 Utilities.
+Each rifle case includes six rounds. Find a Pipe Shotgun and three shells
+at **(-54, -435)** on depth 2, a Sawed-Off and four shells at **(-198, -579)**
+on depth 3. There is also a rare security locker roll in Level 1 Utilities.
 
 At the Level 1 Turnstile: **I**, **R** (Packs), **J/K** (select), **E**
 (buy and fit). Spend carried Movie Tickets. You may skip tiers but not buy

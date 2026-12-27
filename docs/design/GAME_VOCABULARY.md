@@ -120,8 +120,11 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 | Gunpowder Pouch | Resource / Uncommon | Unstable powder used for crude ammunition crafting. | `item_gunpowder_pouch` |
 | Spent Casings | Resource / Common | Recovered casings for improvised ammunition. | `item_spent_casings` |
 | Crude 9mm Rounds | Ammo / Uncommon | Unreliable handmade 9mm ammunition. | `ammo_9mm_crude` |
+| Crude Rifle Rounds | Ammo / Rare | Loose Survey Rifle ammunition. | `ammo_rifle_crude` |
 | Crude Shells | Ammo / Rare | Improvised shells for rare shotgun-class weapons. | `ammo_shell_crude` |
 | Service Pistol | Weapon / Rare | A battered pistol recovered from a maintenance locker. Display: WallRack. | `weapon_service_pistol` |
+| Survey Rifle | Weapon / VeryRare | Twelve rounds, optional reflex sight or scope. | `weapon_survey_rifle` |
+| Sawed-Off | Weapon / Rare | Two shells and fixed sights. | `weapon_sawed_off` |
 | Pipe Shotgun | Weapon / VeryRare | A crude, loud emergency weapon best treated as a last resort. Display: WallRack. | `weapon_pipe_shotgun` |
 | Scrap-Padded Vest | Armor / Rare | Improvised early armor with poor comfort and modest protection. Display: ArmorHook. | `armor_scrap_padded_vest` |
 | Golden Admit-One Ticket | Relic / RelicClass | A pristine gold ticket stamped with an unreadable theater name. Display: GlassCase. | `relic_golden_admit_one_ticket` |
@@ -138,7 +141,7 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 - **Craft Crude 9mm Rounds**: Basic ammo crafting recipe for the V0.1 economy framework.
 - **Craft Crude Shells**: Workshop-gated shell recipe for later hub progression.
 
-**PIE:** Service Pistol uses Crude 9mm. Hold right mouse to aim down sights (ADS); release for point firing. See the [weapon breakdown](WEAPON_PRESENTATION.md) for ergonomics, recoil, ballistic and mounting terminology. Pipe Shotgun and crowbar combat remain planned. Acquisition tags do not guarantee a working gameplay path.
+**PIE:** Service Pistol uses Crude 9mm. Hold right mouse to aim down sights (ADS); release for point firing. See the [weapon breakdown](WEAPON_PRESENTATION.md) for ergonomics, recoil, ballistic and mounting terminology. The [Survey Rifle, Pipe Shotgun and Sawed-Off](GUNS.md#current-expedition) are usable on deployment. Crowbar combat remains planned. Acquisition tags do not guarantee a working gameplay path.
 
 ## People and services
 

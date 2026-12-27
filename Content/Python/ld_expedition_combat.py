@@ -1,4 +1,4 @@
-"""PIE pistol, target plates and field sound. Unreal traces against actual scenery."""
+"""PIE field weapons, target plates and sound. Traces stop at solid scenery."""
 import math
 
 import unreal as u
@@ -8,7 +8,8 @@ import expedition_scene as scene
 import threshold
 import expedition_viewmodel as model
 from expedition_dummy import Dummy
-from expedition_firearm import Firearm
+from expedition_firearm import Firearm, PISTOL
+from ld_long_gun_view import LongGunView
 
 
 class FieldSound:
@@ -68,6 +69,8 @@ class Combat:
         self.camera = u.GameplayStatics.get_player_camera_manager(session.world, 0)
         self.sound = FieldSound(session.world)
         self.gun = [session.actors["LD_ServicePistol"],session.actors["LD_FieldGlove"]]
+        self.long_view = LongGunView(session)
+        self.pistol_visible = False
         self.burst = session.actors["LD_Burst"]
         self.lower = 0
         self.flash = session.actors["LD_Flash"].get_component_by_class(u.PointLightComponent)
@@ -82,7 +85,7 @@ class Combat:
         self.reset()
 
     def reset(self):
-        self.aim = 0
+        self.aim = self.lower = self.cooldown = 0.
         self.field = Firearm(self.s.run)
         self.loan = None
         self.kick = self.hit = 0
@@ -112,9 +115,13 @@ class Combat:
             part.set_actor_enable_collision(not down)
         self.down[index] = 1.35 if down else 0
 
-    def sightline(self):
+    def sightline(self, across=0., above=0.):
         origin = self.camera.get_camera_location()
-        direction = u.MathLibrary.get_forward_vector(self.camera.get_camera_rotation())
+        rotation = self.camera.get_camera_rotation()
+        direction = u.MathLibrary.get_forward_vector(rotation)
+        if across or above:
+            direction += (u.MathLibrary.get_right_vector(rotation) * across
+                          + u.MathLibrary.get_up_vector(rotation) * above)
         hit = u.SystemLibrary.line_trace_single(
             self.s.world, origin, origin + direction * 12500,
             u.TraceTypeQuery.TRACE_TYPE_QUERY1, False,
@@ -129,65 +136,102 @@ class Combat:
 
     def fire(self, x, y):
         weapon = self.weapon
+        if self.cooldown > 0:
+            return
         if reason := weapon.fire():
             self.sound.play("dry")
             self.s.notify(reason)
             return
-        self.sound.play("shot")
+        profile = model.HANDLING[weapon.item_id]
+        self.cooldown = profile.cycle
+        self.sound.play("shot", pitch=profile.pitch)
         self.s.noise_until = self.s.time + .6
         self.kick = .17
-        obj,start,end = self.sightline()
-        if annex.inside(x,y):
-            # Clip at the first solid surface. Only the dedicated form accepts damage.
-            transform = self.s.actors["LD_Calibration"].get_actor_transform()
-            segment = [u.MathLibrary.inverse_transform_location(transform,p) for p in (start,end)]
-            feedback = self.dummy.strike(*((p.x/100,p.y/100,p.z/100) for p in segment))
-            if feedback:
-                self.hit = .2
-                self.sound.play("hit")
-                self.s.notify(feedback)
-                return
-        for i, parts in enumerate(self.plates):
-            if obj in parts:
-                self.plate(i, True)
-                self.hit = .2
-                self.sound.play("hit")
-                self.s.notify(f"Lane {i+1}  /  Hit")
-                break
-        if self.loan:
-            return
-        feedback = self.s.party.shot(obj) or self.s.field.shot(obj)
+        # Collect before mutating targets: a falling plate must still block every
+        # ray of this shell. A target with several hit proxies gets one response.
+        rays = [self.sightline(*offset) for offset in model.pattern(weapon, self.aim)]
+        feedback = self.resolve_hits(rays, annex.inside(x,y))
         if feedback:
             self.hit = .2
             self.sound.play("hit")
             self.s.notify(feedback)
-        if obj in self.s.parts:
-            self.hit = .2
-            self.sound.play("hit")
-            self.s.notify(self.s.hunter.hit())
+        if self.loan:
+            return
+        self.s.field.noise_until = self.s.time + 1.6
         if weapon.noise == "EntityApproach":
             fx,fy = scene.ZONES[scene.FLICKER]
             self.s.hunter.hear(x-fx,y-fy)
         if weapon.noise in ("DistantCreature","Banging","Scream","EntityApproach"):
             self.sound.play("cry" if weapon.noise == "Scream" else "bang", .19, .82)
 
+    def resolve_hits(self, rays, on_range):
+        results, struck = [], set()
+        transform = self.s.actors["LD_Calibration"].get_actor_transform() if on_range else None
+        for obj, start, end in rays:
+            if on_range:
+                if "dummy" not in struck:
+                    segment = [u.MathLibrary.inverse_transform_location(transform,p) for p in (start,end)]
+                    contact = self.dummy.strike(*((p.x/100,p.y/100,p.z/100) for p in segment))
+                    if contact:
+                        struck.add("dummy")
+                        results.append(contact)
+                        continue
+                lane = next((i for i, parts in enumerate(self.plates) if obj in parts), None)
+                if lane is not None and lane not in struck:
+                    struck.add(lane)
+                    self.plate(lane, True)
+                    results.append(f"Lane {lane+1}  /  Hit")
+            if self.loan or not obj:
+                continue
+            stalker = obj in self.s.parts
+            key = "stalker" if stalker else obj
+            if key in struck:
+                continue
+            struck.add(key)
+            response = self.s.hunter.hit() if stalker else self.s.party.shot(obj) or self.s.field.shot(obj)
+            if response:
+                results.append(response)
+        return results[0] if results else ""
+
     def display(self, show):
-        if show != self.visible:
+        gun = self.weapon
+        pistol = show and gun.item_id == PISTOL
+        if self.pistol_visible != pistol:
             for obj in self.gun:
-                obj.set_actor_hidden_in_game(not show)
-            self.visible = show
-            if not show:
+                obj.set_actor_hidden_in_game(not pistol)
+            self.pistol_visible = pistol
+        if not show or pistol:
+            self.long_view.hide()
+        if not show:
+            if self.visible:
                 self.flash.set_intensity(0)
                 self.burst.set_actor_hidden_in_game(True)
                 self.s.hud.set(self.s.hud.reticle, "")
                 self.s.hud.set(self.s.hud.weapon, "")
-        if not show:
+            self.visible = False
+            self.aim = self.kick = self.hit = 0.
             return
-        gun = self.weapon
-        name = "LOAN / RANGE ONLY" if self.loan else "SERVICE PISTOL"
+        self.visible = True
+        name = "LOAN / RANGE ONLY" if self.loan else gun.name.upper()
         action = "Loading..." if gun.reloading else "L Load   RMB Aim   LMB Fire"
-        self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}  |  {gun.reserve}      {action}")
-        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else "" if self.aim == 1 else "+")
+        if not pistol and not gun.reloading:
+            sight = f"K {gun.optic if gun.optic != 'None' else 'Iron'}   " if len(gun.optics)>1 else ""
+            action = f"{sight}F {'Fitted' if gun.light else 'Light'}   L Load"
+        self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
+        marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
+        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
+        if pistol:
+            loc, pose = self.pistol_pose()
+        else:
+            loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower)
+        lit = self.kick > .11
+        self.burst.set_actor_hidden_in_game(not lit)
+        if lit:
+            self.burst.set_actor_location_and_rotation(loc,pose,False,True)
+            self.s.actors["LD_Flash"].set_actor_location(loc,False,True)
+        self.flash.set_intensity(540 if lit else 0)
+
+    def pistol_pose(self):
         origin = self.camera.get_camera_location()
         rot = self.camera.get_camera_rotation()
         fwd = u.MathLibrary.get_forward_vector(rot)
@@ -201,19 +245,13 @@ class Combat:
         pose = u.MathLibrary.compose_rotators(tilt,rot)
         for obj in self.gun:
             obj.set_actor_location_and_rotation(origin,pose,False,True)
-        lit = self.kick > .11
-        self.burst.set_actor_hidden_in_game(not lit)
-        if lit:
-            x,y,z = model.MUZZLE
-            loc = (origin + u.MathLibrary.get_forward_vector(pose)*(100*x)
-                   + u.MathLibrary.get_right_vector(pose)*(100*y)
-                   + u.MathLibrary.get_up_vector(pose)*(100*z))
-            self.burst.set_actor_location_and_rotation(loc,pose,False,True)
-            self.s.actors["LD_Flash"].set_actor_location(loc,False,True)
-        self.flash.set_intensity(540 if lit else 0)
+        loc = u.MathLibrary.transform_location(
+            u.Transform(location=origin, rotation=pose), u.Vector(*model.MUZZLE)*100)
+        return loc, pose
 
     def tick(self, dt, x, y, pressed, panel):
         self.sound.tick(x,y,self.s.hunter,float(self.s.run.active))
+        self.cooldown = max(0, self.cooldown - dt)
         self.kick = max(0, self.kick - dt)
         self.hit = max(0, self.hit - dt)
         for i, pending in enumerate(self.down):
@@ -228,19 +266,37 @@ class Combat:
         self.field.tick(dt)
         if self.loan:
             self.loan.tick(dt)
-        usable = self.s.run.active and not panel and self.weapon.owned
-        if usable:
+        controls = self.s.run.active and not panel
+        selection = next((key for key in model.WEAPON_KEYS if key in pressed), None)
+        if controls and selection:
+            item = model.WEAPON_KEYS[selection]
+            if self.s.run._inventory.carried.quantity(item):
+                self.loan = None
+                self.aim = self.kick = self.lower = 0.
+            self.s.notify(self.field.equip(item))
+        usable = controls and self.weapon.owned
+        if usable and not selection:
             if "V" in pressed and annex.inside(x,y):
                 self.s.notify("Armor dummy reset: " + self.dummy.reset())
                 self.dress_dummy()
-            if "L" in pressed:
-                self.s.notify(self.weapon.reload())
-                if self.weapon.reloading:
+            if "K" in pressed:
+                self.s.notify(self.weapon.cycle_optic())
+            elif "F" in pressed:
+                self.s.notify(self.weapon.toggle_light())
+            elif "L" in pressed:
+                was_loading = self.weapon.reloading
+                result = self.weapon.reload()
+                if self.weapon.reloading and not was_loading:
                     self.sound.play("reload")
+                    # The live ammo panel already shows the reload state.
+                    self.s.until = self.s.time
+                else:
+                    self.s.notify(result)
             elif "LeftMouseButton" in pressed:
                 self.fire(x, y)
         self.lower += (float(usable and self.weapon.reloading) - self.lower) * min(1,dt*12)
         aim = "RightMouseButton" in self.s.held and not self.weapon.reloading
         handling = 1 - self.s.run.injuries.health.handling_penalty
+        handling *= model.HANDLING[self.weapon.item_id].aim_speed
         self.aim = model.aim_fraction(self.aim,aim,dt*handling if aim else dt) if usable else 0
         self.display(usable)

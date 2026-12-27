@@ -10,14 +10,14 @@
 
 | Wing in B order | Crude 9mm | Almond Water | Other contents | Optional threats on the approaches |
 | --- | ---: | ---: | --- | --- |
-| Sump Gallery | 2 | 1 | 1 scrap | Hound, Duller |
+| Sump Gallery | 2 | 1 | 1 scrap, 6 rifle rounds | Hound, Duller |
 | Lost Parcel Bay | 5 | 2 | 1 battery, 2 scrap | Clump |
-| Relay Choir | 4 | 2 | 2 batteries | Smiler |
+| Relay Choir | 4 | 2 | 2 batteries, 3 shells | Smiler |
 | Condensate Court | 3 | 1 | 1 battery | Weaver, Mimic |
 
-**Read the tags.** Thermos: Receiving or the Stores survival cabinet. Shield: Utilities security locker. Card: general salvage. Ticket: trade with the Turnstile using **I**. Regular caches still roll their usual loot, except the guaranteed Receiving bundle. A casing is not a live round. Cases below the yellow floor have no ammunition.
+**Read the tags.** Thermos: Receiving or the Stores survival cabinet. Shield: Utilities security locker. Card: general salvage. Ticket: trade with the Turnstile using **I**. Regular caches still roll their usual loot, except the guaranteed Receiving bundle. A casing is not a live round. Five [armed supply cases](GUNS.md#find-and-resupply) below the yellow floor include matching ammunition. Deploy to use those weapons.
 
-**The pack count includes loaded rounds.** An eight-round magazine and six reserves mean 14 total, not 22. Load the Service Pistol with **L**. Aim with right mouse, fire with left. Practice loans return automatically at the range boundary. Buy the field pistol at the Turnstile or find one rarely at Utilities. A hit interrupts a threat for two seconds, not a kill. Save the round if you have an exit.
+**The pack count includes loaded rounds.** An eight-round magazine and six reserves mean 14 total, not 22. Select **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off or **4** Service Pistol, then load with **L**. Aim with right mouse, fire with left. Practice loans return automatically at the range boundary. Buy the field pistol at the Turnstile or find one rarely at Utilities. A hit can interrupt a threat without killing it. Save the round if you have an exit.
 
 ## Six detours
 

@@ -35,6 +35,8 @@ BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
 AMMO = "ammo_9mm_crude"
+RIFLE_AMMO = "ammo_rifle_crude"
+SHELLS = "ammo_shell_crude"
 AMMO_BOXES = {"ammo_box_9mm_small": 12, "ammo_box_9mm_large": 24}
 POUCH_CAP = 9
 FIND_CAP = 8
@@ -47,11 +49,17 @@ ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
 # One lost survey team's case per lower Level 0 annex. These are existing
 # physical fixtures, not an extra claim or an automatic spawn grant.
 SURVEY_CASES = {1: "annex-1-3-0", 2: "annex-2-2-1", 3: "annex-3-1-2"}
+ARMED_CASES = {
+    **{(depth, key): {"weapon_survey_rifle": 1, RIFLE_AMMO: 6}
+       for depth, key in SURVEY_CASES.items()},
+    (2, "annex-2-3-1"): {"weapon_pipe_shotgun": 1, SHELLS: 3},
+    (3, "annex-3-2-2"): {"weapon_sawed_off": 1, SHELLS: 4},
+}
 # Emergency supplies are separate from the random cache in each optional wing.
 RESUPPLY = {
-    "Sump Gallery": {WATER: 1, AMMO: 2, SCRAP: 1},
+    "Sump Gallery": {WATER: 1, AMMO: 2, SCRAP: 1, RIFLE_AMMO: 6},
     "Condensate Court": {WATER: 1, AMMO: 3, BATTERY: 1},
-    "Relay Choir": {WATER: 2, AMMO: 4, BATTERY: 2},
+    "Relay Choir": {WATER: 2, AMMO: 4, BATTERY: 2, SHELLS: 3},
     "Lost Parcel Bay": {WATER: 2, AMMO: 5, BATTERY: 1, SCRAP: 2},
 }
 # Layer -> (seed sanity drain multiplier, guaranteed cache contents).
@@ -491,9 +499,7 @@ class ExpeditionRun:
         cache_id = cache_id.strip()
         if cache_id in self._office_opened:
             return "Cache already looted."
-        items = OFFICE_LAYERS[layer][1]
-        if cache_id == SURVEY_CASES.get(layer):
-            items = {**items, "weapon_survey_rifle": 1}
+        items = {**OFFICE_LAYERS[layer][1], **ARMED_CASES.get((layer, cache_id), {})}
         return self._collect(cache_id, items, depth=layer)
 
     def search_party(self, i: int, member) -> str:

@@ -69,6 +69,7 @@ class Field:
 
     def reset(self):
         self.light_on = False
+        self.mounted = False
         self.lens.set_intensity(0.)
         self.noise_until = 0.
         self.warning = ""
@@ -146,13 +147,21 @@ class Field:
 
     def tick(self, dt, x, y, pressed):
         s = self.s
+        mounted = s.combat.visible and s.combat.weapon.light
         if "G" in pressed:
             self.light_on = not self.light_on
-            self.lens.set_intensity(4300. if self.light_on else 0.)
+        if mounted != self.mounted or "G" in pressed:
+            self.mounted = mounted
+            # Keep one beam and one detection state, even when switching guns.
+            self.lens.set_intensity((6900. if mounted else 4300.) if self.light_on else 0.)
         camera = s.combat.camera
         if self.light_on:
+            origin = camera.get_camera_location()
+            if mounted:
+                rot = camera.get_camera_rotation()
+                origin += u.MathLibrary.get_right_vector(rot)*6 - u.MathLibrary.get_up_vector(rot)*7
             self.torch.set_actor_location_and_rotation(
-                camera.get_camera_location(), camera.get_camera_rotation(), False, True)
+                origin, camera.get_camera_rotation(), False, True)
 
         self.warning = ""
         noisy = s.time < self.noise_until or s.pawn.get_velocity().length() > 145.

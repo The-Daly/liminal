@@ -85,7 +85,8 @@ class FieldPackTests(unittest.TestCase):
                         "item_spent_casings", "ammo_shell_crude", "ammo_box_9mm_small"):
                 bag.add_item(run._registry, key)
             grid = Terminal(run, "pack").layout
-            self.assertEqual(len(bag.stacks), 19)
+            self.assertEqual(bag.quantity("ammo_rifle_crude"), 18)
+            self.assertEqual(len(bag.stacks), 20)
             self.assertTrue(all(grid.cells[i].key == RIFLE for i in grid.mounts.values()))
             self.assertEqual(sum(bool(r and r.key == RIFLE) for r in grid.cells[:grid.SLOTS]), 1)
             run.save_pack_positions(grid.snapshot())

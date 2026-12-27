@@ -31,7 +31,9 @@ Explore Sump Gallery, Lost Parcel Bay, Relay Choir and the new Condensate Court.
 
 **Try shooting:** after deployment press **T** to find the training annex. Press **E** at
 the blue loan counter, turn toward the three lanes, **L** to load, hold **right click** to aim and **left click** to fire.
-Practice gear stays in the annex. Field use requires a Service Pistol and Crude 9mm.
+Practice gear stays in the annex. In a Service Halls deployment, use **I > right-click > Equip** or **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. **L** loads matching rounds, hold **right mouse** to aim and click **left mouse** to fire. **K** cycles compatible optics, **F** fits/removes the light, **G** powers it. **R** still guides home.
+
+[Find guns and ammo](docs/design/GUNS.md#find-and-resupply) | [Field attachments](docs/design/ATTACHMENTS.md#field-kits) |
 [Weapon handling](docs/design/WEAPON_PRESENTATION.md) | [Model sources](docs/technical/EXPEDITION_MODELS.md)
 
 [Controls and test](docs/testing/V0_1_SMOKE_TEST.md) | [Floor atlas](docs/design/SERVICE_HALLS_ATLAS.svg) | [Game vocabulary](docs/design/GAME_VOCABULARY.md) | [Current handoff](docs/handoff/CURRENT_STATUS.md)

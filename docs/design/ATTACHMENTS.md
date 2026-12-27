@@ -1,10 +1,60 @@
-# Attachments | Visual compatibility
+# Attachments | Field kits and visual studies
 
 [Platform register](GUNS.md) | [First-slice art brief](ARMORY_ART_REGISTER.md#first-slice)
 
-**Compatibility here means which optional mesh to show in a game art review.**
-It says nothing about physical interchangeability. The IDs below are stable
-documentation keys; runtime actor names are listed separately.
+Compatibility here is a game rule, not physical interchangeability. The
+`plat_*` and `att_*` identifiers are documentation keys, not loot or save IDs.
+
+## Field kits
+
+**Active expedition only.** Open **I** and
+right-click the owned weapon to equip it. Reopen its actions when not
+reloading for **Cycle optic** and **Mount light** or **Remove light** where supported. These
+removable options are built into the model's field kit. They do not require
+attachment drops, consume inventory cells or create parts to sell or store.
+
+| [Field model](GUNS.md#current-expedition) | Optic choices in cycle order | Field light | Distinct fits |
+|---|---|---|---:|
+| Service Pistol | None (fixed) | Not supported | 1 |
+| Survey Rifle | None, Reflex, Scope | Independent mount / remove | 6 |
+| Pipe Shotgun | None, Reflex | Independent mount / remove | 4 |
+| Sawed-Off | None (fixed) | Mount / remove only | 2 |
+
+With the pack closed, **K** cycles the active model's compatible optics,
+including back to None. Only one optic can be visible. **F** fits or removes
+the light without changing that optic. **G** controls power to the existing
+handheld beam. A fitted light boosts that beam when on; it is not a second
+beam or an independent power switch. Check that cycling optics preserves
+the mount, and that switching to the pistol removes the boost, not the
+handheld control. No new damage bonus or ballistic simulation is implied.
+
+**Integration contract:** Keep the existing [Firearm(run)](../../scripts/expedition_firearm.py)
+instance. Read `item_id` and `name` for the active model, `optics` for the
+compatible tuple, `optic` for the current string (including `"None"`) and
+`light` for the mounted boolean. `equip(item_id)`, `cycle_optic()` and
+`toggle_light()` return user messages. Refresh from state, not from message
+text. Keep one fit per model across switches during a deployment, not one
+per copy, pack cell or mount. Do not carry it into a new deployment, the
+practice loan or **U**.
+
+### Field checks in PIE
+
+The [recorded drill](GUNS.md#pie-evidence) sampled these combinations, not
+every permutation in the matrix. The [field views](EXPEDITION_GALLERY.md#field-weapons)
+are from `Saved/GunReview-0_3whso0/`. In the 1280 x 720 editor frame the
+complete inspector fits beside the pack, including the optic and light states.
+
+| Model | Observed fit and scripted check |
+|---|---|
+| Survey Rifle | `FITTINGS` shows Reflex and light fitted through pack actions. `REFLEX` has an open window; `DISPLAYCARBINE_ADS` shows the round scope instead. The drill checked Reflex was hidden, live field of view narrowed, and Scope plus light returned on reselect without reloading the rifle. |
+| Pipe Shotgun | `PIPESHOTGUN` shows Iron and no mount fitted. `PIPESHOTGUN_ADS` shows Reflex and Fitted. The active components included the light. |
+| Sawed-Off | The optic request was rejected. `SAWEDOFF_ADS` retains the open iron sights and shows Fitted, with no optic action. The active components included the light. |
+
+**Power is separate.** The drill checked that **G** raised the fitted rifle's
+beam intensity above the handheld baseline, then switched it off before
+the range views. **F Fitted** alongside **G Light OFF** is consistent.
+These images do not compare beam spill or establish physical mouse input.
+See [Overwatch findings](LIMINALITY_REVIEW.md#field-weapons).
 
 ## Display pieces
 
@@ -14,8 +64,9 @@ documentation keys; runtime actor names are listed separately.
 | `att_scope` | `SM_LD_Scope` | `LD_Inspect_Scope` | Longer outline and restrained glass reflection |
 | `att_field_light` | `SM_LD_FieldLight` | `LD_Inspect_FieldLight` | Side housing visible in three-quarter view |
 
-Only `plat_m4a1` currently has these three visual options. Its base mesh is
-`SM_LD_DisplayCarbine` (`LD_Inspect_DisplayCarbine`). There are **two controls**:
+These actor tags belong to **U** inspection of `plat_m4a1` only. Its base mesh
+is `SM_LD_DisplayCarbine` (`LD_Inspect_DisplayCarbine`). The display controls
+below do not select a field kit:
 
 - **J/K** cycles one optic choice: none, reflex or scope. Never show both optics.
 - **F** independently shows or hides the field-light mesh. This does not switch on a gameplay light.
@@ -29,16 +80,18 @@ and [display meshes](../../scripts/model_display_carbine.py).
 
 ## Visual matrix
 
-Look up the exact [platform ID](GUNS.md). **D** = implemented display option;
-**P** = proposed art pairing only; **-** = not included in this art brief.
-A row of dashes calls for a bare study only. The Service Pistol row covers both
-field and loan contexts; neither inherits the carbine display. Planned pairings
-apply the same one-optic rule. They do not add controls, inventory items or stats.
+Look up the exact [platform ID](GUNS.md). **F** = approved field-kit option
+(not a test result); **D** = inspection display only; **P** = proposed art
+pairing only; **-** = no such option. The Service Pistol row covers both
+field and loan. Proposed studies do not add equipment, controls or stats.
 
 | Platform ID | `att_reflex` | `att_scope` | `att_field_light` |
 |---|:---:|:---:|:---:|
 | `plat_m4a1` | D | D | D |
 | `plat_service_pistol` | - | - | - |
+| `plat_survey_rifle` | F | F | F |
+| `plat_pipe_shotgun` | F | - | F |
+| `plat_sawed_off` | - | - | F |
 | `plat_m16a2` | - | P | P |
 | `plat_727` | P | - | P |
 | `plat_416a5` | P | P | P |

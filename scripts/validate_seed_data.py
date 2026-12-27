@@ -163,8 +163,8 @@ def check_references():
     loot_table_ids = {entry["loot_table_id"] for entry in loot_tables}
     npc_ids = {entry["npc_id"] for entry in npcs}
     quest_ids = {entry["quest_id"] for entry in quests}
-    weapon_ids = {entry["weapon_id"] for entry in weapons}
-    ammo_type_ids = {entry["ammo_type_id"] for entry in ammo}
+    weapon_ammo = {entry["weapon_id"]: entry["ammo_type_id"] for entry in weapons}
+    compatible = {entry["ammo_type_id"]: entry["compatible_weapon_ids"] for entry in ammo}
     density_profile_ids = {entry["density_profile_id"] for entry in loot_density}
     wipe_schedule_ids = {entry["wipe_schedule_id"] for entry in wipe_schedules}
     menu_route_ids = {entry["menu_route_id"] for entry in menu_routes}
@@ -243,15 +243,21 @@ def check_references():
         if weapon["item_id"] not in item_ids:
             missing.append(f"Weapon {weapon['weapon_id']} references missing item {weapon['item_id']}")
         ammo_type_id = weapon.get("ammo_type_id")
-        if ammo_type_id is not None and ammo_type_id not in ammo_type_ids:
+        if ammo_type_id is None:
+            continue
+        if ammo_type_id not in compatible:
             missing.append(f"Weapon {weapon['weapon_id']} references missing ammo type {ammo_type_id}")
+        elif weapon["weapon_id"] not in compatible[ammo_type_id]:
+            missing.append(f"Ammo {ammo_type_id} does not list compatible weapon {weapon['weapon_id']}")
 
     for ammo_entry in ammo:
         if ammo_entry["item_id"] not in item_ids:
             missing.append(f"Ammo {ammo_entry['ammo_type_id']} references missing item {ammo_entry['item_id']}")
         for weapon_id in ammo_entry.get("compatible_weapon_ids", []):
-            if weapon_id not in weapon_ids:
+            if weapon_id not in weapon_ammo:
                 missing.append(f"Ammo {ammo_entry['ammo_type_id']} references missing weapon {weapon_id}")
+            elif weapon_ammo[weapon_id] != ammo_entry["ammo_type_id"]:
+                missing.append(f"Ammo {ammo_entry['ammo_type_id']} lists incompatible weapon {weapon_id}")
 
     for recipe in recipes:
         for ingredient in recipe.get("ingredients", []):

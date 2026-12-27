@@ -1,10 +1,14 @@
 """Selection and transaction rules for the expedition's field terminal."""
 from dataclasses import dataclass
 
+from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
+
+
+FIELD_WEAPONS = LONG_GUNS | {PISTOL}
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ class Terminal:
             "Pack": inventory.backpack.label,
             "Vest": item(VEST)["display_name"] if self.run.vest_equipped else "Empty",
             "Light": carried_name("item_flashlight"),
-            "Sidearm": carried_name("weapon_service_pistol"),
+            "Sidearm": carried_name(PISTOL),
         }
 
     def gear_slots(self):
@@ -61,7 +65,7 @@ class Terminal:
             **grid.mounts,
             "Vest": first(VEST) if self.run.vest_equipped else None,
             "Light": first("item_flashlight"),
-            "Sidearm": first("weapon_service_pistol"),
+            "Sidearm": first(PISTOL),
             **{name: grid.pinned(name) for name in QUICK_KEYS},
         }
 
@@ -80,6 +84,8 @@ class Terminal:
                 return self.run.set_vest_equipped(True)
             if slot in ("Light", "Sidearm") and self.gear_slots()[slot] == grid.held:
                 grid.handle({"Q"})
+                if slot == "Sidearm" and self.equipped_id != row.key:
+                    return f"{row.name} already holstered."
                 return f"{row.name} already equipped."
             return "Incompatible slot. Q cancels."
         if slot in QUICK_KEYS and right:
@@ -96,11 +102,40 @@ class Terminal:
         self.context_index = 0
         self._target = None
 
+    @property
+    def equipped_id(self):
+        """A field selection is per model, not a transfer to a carry mount."""
+        gun = self.field_gun
+        if self.mode == "pack" and gun and self.run.active and gun.owned:
+            return gun.item_id
+        return None
+
     def magazine(self):
         gun = self.field_gun
-        if gun and self.run.active and gun.owned:
+        if self.equipped_id:
             return gun.loaded, gun.capacity, gun.reserve, gun.reloading
         return None
+
+    def weapon_status(self, key):
+        """Two short inspection lines shared by the text terminal and pack HUD."""
+        if key not in FIELD_WEAPONS or key != self.equipped_id:
+            return "", ""
+        gun = self.field_gun
+        loaded, capacity, reserve, busy = self.magazine()
+        state = "LOADING" if busy else "MAG"
+        ammo = f"{state} {loaded}/{capacity}   /   {reserve} RESERVE"
+        fit = ""
+        if key in LONG_GUNS:
+            fit = "Light: " + ("fitted" if gun.light else "none")
+            if len(gun.optics) > 1:
+                fit = f"Optic: {gun.optic}   /   {fit}"
+        return ammo, fit
+
+    def _description(self, row, data):
+        ammo, fit = self.weapon_status(row.key)
+        if ammo:
+            return "   /   ".join(part for part in ("EQUIPPED", ammo, fit) if part)
+        return data["description"]
 
     def _actions_for(self, row):
         data = self.run._registry.item(row.key)
@@ -109,18 +144,25 @@ class Terminal:
             actions.append("Drink")
         if row.key in AMMO_BOXES:
             actions.append("Unpack")
+        if row.key in FIELD_WEAPONS and self.field_gun and self.run.active:
+            if row.key != self.equipped_id:
+                actions.append("Equip")
+            else:
+                loaded, capacity, reserve, busy = self.magazine()
+                if not busy and reserve and loaded < capacity:
+                    actions.append("Load magazine")
+                if not busy and loaded:
+                    actions.append("Unload magazine")
+                if not busy and row.key in LONG_GUNS:
+                    if len(self.field_gun.optics) > 1:
+                        actions.append("Cycle optic")
+                    actions.append("Remove light" if self.field_gun.light else "Mount light")
         if row.key in LONG_GUNS:
             for slot, index in self.layout.mounts.items():
                 if self.layout.cursor != index:
                     actions.append("Move to " + slot)
             if self.layout.cursor in self.layout.mounts.values():
                 actions.append("Stow in pack")
-        if row.key == "weapon_service_pistol" and self.magazine():
-            loaded, capacity, reserve, busy = self.magazine()
-            if not busy and reserve and loaded < capacity:
-                actions.append("Load magazine")
-            if not busy and loaded:
-                actions.append("Unload magazine")
         if data["category"] == "Armor" and row.key == VEST:
             actions.append("Unequip" if self.run.vest_equipped else "Equip")
         reserved = self.run._kit.item_ids.count(row.key) if self.run.active else 0
@@ -136,7 +178,7 @@ class Terminal:
         if action == "Inspect":
             width, height = self.layout.size(self.layout.cursor)
             data = self.run._registry.item(row.key)
-            return f"{row.name}   x{row.quantity}   {width}x{height}   /   {data['description']}"
+            return f"{row.name}   x{row.quantity}   {width}x{height}   /   {self._description(row, data)}"
         if action == "Drink":
             return self.run.drink() if self.run.active else self.run.office_drink()
         if action == "Unpack":
@@ -153,10 +195,20 @@ class Terminal:
                 return "No space. Move the other gun first."
             grid.select(target)
             return grid.handle({"E"})
-        if action == "Load magazine":
-            return self.field_gun.reload()
-        if action == "Unload magazine":
-            return self.field_gun.unload()
+        if row.key in FIELD_WEAPONS and action != "Confirm discard":
+            # The live selection or reload may have changed while the menu was open.
+            if action not in self._actions_for(row):
+                return "Weapon changed. Reopen actions."
+            if action == "Equip":
+                return self.field_gun.equip(row.key)
+            if action == "Load magazine":
+                return self.field_gun.reload()
+            if action == "Unload magazine":
+                return self.field_gun.unload()
+            if action == "Cycle optic":
+                return self.field_gun.cycle_optic()
+            if action in ("Mount light", "Remove light"):
+                return self.field_gun.toggle_light()
         if action in ("Equip", "Unequip"):
             return self.run.set_vest_equipped(action == "Equip")
         if action == "Confirm discard":
@@ -334,7 +386,7 @@ class Terminal:
             cost = f"    /    {self.quantity * selected.price} T" if selected.price else ""
             details = [selected.name, data["category"]+"    /    "+data["rarity"],
                        f'{data["weight"]:g} kg each    /    Value {data["value_tickets"]} T',
-                       data["description"]]
+                       self._description(selected, data)]
             if self.action != "Inspect":
                 details.append(f"{self.action.upper()}   x{self.quantity}{cost}" if selected.quantity else "OUT OF STOCK")
         return header, title, items, details, prompt

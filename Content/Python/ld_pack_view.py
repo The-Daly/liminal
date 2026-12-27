@@ -2,7 +2,7 @@
 from textwrap import fill
 
 import unreal as u
-from expedition_run import AMMO_BOXES
+from expedition_run import AMMO, AMMO_BOXES
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
@@ -16,6 +16,7 @@ AMBER = (1., .67, .21)
 FOCUS = (.245, .136, .026)
 FIT = (.035, .195, .139)
 BLOCKED = (.32, .058, .028)
+RIFLE_AMMO = "ammo_rifle_crude"
 # Visible silhouette in the 256 x 180 brush, not the transparent studio canvas.
 # Use uniform scaling for rotated weapons as well as horizontal ones.
 WEAPON_ART = {
@@ -30,7 +31,7 @@ class PackViewMixin:
     # All dimensions are centre-relative Slate units, including the mouse tests.
     GRID_Y = -338
     CELL_GAP = 2
-    MENU_X, MENU_Y, MENU_W, MENU_STEP = 498, 48, 342, 66
+    MENU_X, MENU_Y, MENU_W, MENU_STEP = 498, 48, 342, 33
     GEAR = {
         "Sling": (-840, -338, 174, 408),
         "Back": (-356, -338, 174, 408),
@@ -58,12 +59,29 @@ class PackViewMixin:
                 if x <= point[0] < x+w and y <= point[1] < y+h:
                     return key
 
+    def pack_fit(self):
+        # The pack is laid out on a 1716 x 902 Slate canvas. Allow a small
+        # gutter even in a docked editor viewport or on a narrow monitor.
+        width, height = self.pc.get_viewport_size()
+        dpi = u.WidgetLayoutLibrary.get_viewport_scale(self.pc)
+        if not width or not height or dpi <= 0:
+            return 1.
+        return min(1., width / (1760 * dpi), height / (950 * dpi))
+
+    def _fit_panel(self, fit):
+        self._fit = fit
+        for widget, x, y in self._pack_centres:
+            # Each widget rotates and scales around its own centre. Translate
+            # that centre too so the entire kit shrinks around the viewport.
+            widget.set_render_scale(u.Vector2D(fit, fit))
+            widget.set_render_translation(u.Vector2D(x*(fit-1), y*(fit-1)))
+
     def _mouse(self):
         mouse = self.pc.get_mouse_position()
         if not self.pack_open or not mouse:
             return None
         width, height = self.pc.get_viewport_size()
-        scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc)
+        scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc) * self._fit
         if scale > 0:
             return (mouse[0]-width/2)/scale, (mouse[1]-height/2)/scale
 
@@ -103,18 +121,22 @@ class PackViewMixin:
         if not self.viewport.add_widget(image, slot):
             raise RuntimeError("Could not mount field kit image")
         self.pack_images.append(image)
+        self._pack_centres.append((image, x+w/2, y+h/2))
         return image
 
     def picture(self, image, key):
+        if key == RIFLE_AMMO:
+            key = AMMO  # Shared loose-round art; the stack keeps its rifle label.
         if key:
             if key not in self.icons:
                 path = "/Game/Expedition/PackIcons/" + key
-                if key in AMMO_BOXES and not u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path):
+                if (key in AMMO_BOXES or key == AMMO) and not (
+                        u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path)):
                     self.icons[key] = None
                 else:
                     self.icons[key] = u.load_asset(path)
             if key in AMMO_BOXES and not self.icons[key]:
-                return self.picture(image, "ammo_9mm_crude")
+                return self.picture(image, AMMO)
             if self.icons[key]:
                 image.set_brush_from_texture(self.icons[key], False)
                 image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
@@ -127,6 +149,8 @@ class PackViewMixin:
     def make_pack(self, grid):
         self._size_grid(grid)
         self.pack_text, self.pack_images, self.icons = [], [], {}
+        self._pack_centres = []
+        self._fit = 1.
         self._first_action = self._action_count = 0
         self._pack_state = None
         self.last_magazine = None
@@ -135,6 +159,7 @@ class PackViewMixin:
         def line(x, y, w, h, size=15, tint=PAPER, base=LINER):
             index = self.line(self.pc, x, y, w, h, size, tint, (.5, .5))
             self.pack_text.append(index)
+            self._pack_centres.append((self.widgets[index][0], x+w/2, y+h/2))
             self._shade(index, base)
             return index
 
@@ -187,13 +212,21 @@ class PackViewMixin:
         self.item_value = line(498, -4, 342, 48, 14, PAPER)
         self.item_desc = line(498, 48, 342, 262, 15, PAPER)
         self.balance = line(498, 314, 342, 44, 14, AMBER, WEBBING)
+        # A partially loaded rifle has eight actions. Keep even the last one clickable.
         self._actions = [line(self.MENU_X, self.MENU_Y+i*self.MENU_STEP,
-                              self.MENU_W, self.MENU_STEP-3, 16) for i in range(4)]
+                              self.MENU_W, self.MENU_STEP-3, 14) for i in range(8)]
+        for index in self._actions:
+            self.widgets[index][0].set_padding(u.Margin(left=14))
 
     def _operator(self, terminal, tickets, rounds):
         grid = terminal.layout
         bag = terminal.run._inventory.backpack
-        self.set(self.worn_title, "01     /     EQUIPMENT")
+        title = "01     /     EQUIPMENT"
+        if self.last_magazine:
+            loaded, capacity, reserve, busy = self.last_magazine
+            state = "LOADING" if busy else f"{loaded}/{capacity}"
+            title = f"01   /   EQUIPPED    {terminal.field_gun.name}    {state}    {reserve} RESERVE"
+        self.set(self.worn_title, title)
         self.set(self.portrait_panel, " ")
         target = self.operator_portrait
         if target is not None:
@@ -206,7 +239,7 @@ class PackViewMixin:
         else:
             self.picture(self.portrait_image, None)
         self.picture(self.portrait_fallback, bag.role if target is None else None)
-        self.set(self.balance, f"{tickets} TICKETS       /       {rounds} RDS")
+        self.set(self.balance, f"{tickets} TICKETS       /       {rounds} 9MM")
         self.set(self.quick_label, "QUICK ACCESS     /     DRAG SUPPLY HERE     /     RIGHT-CLICK TO CLEAR")
         slots = terminal.gear_slots()
         for key, (panel, label, image) in self.gear_tiles.items():
@@ -215,7 +248,7 @@ class PackViewMixin:
             name = key.upper()
             if key in QUICK_KEYS:
                 name = f"0{QUICK_KEYS.index(key)+1}" + (f"    x{row.quantity}" if row else "")
-            if key == "Sidearm" and self.last_magazine:
+            if row and anchor == self._armed_anchor:
                 loaded, capacity, _, _ = self.last_magazine
                 name += f"   {loaded}/{capacity}"
             if key == "Pack":
@@ -243,7 +276,7 @@ class PackViewMixin:
             else:
                 scale = min((width-16)/232, (height-38)/160)
             image.set_render_transform_angle(90. if vertical else 0.)
-            image.set_render_scale(u.Vector2D(scale, scale))
+            image.set_render_scale(u.Vector2D(scale*self._fit, scale*self._fit))
             image.set_render_opacity(.4 if anchor is not None and anchor == grid.held else 1.)
 
     def _sprite(self, pair, grid, source, dest, ghost):
@@ -265,30 +298,33 @@ class PackViewMixin:
         caption = ""
         if row.key in WEAPON_ART:
             art_width, art_height, caption = WEAPON_ART[row.key]
+        elif row.key == RIFLE_AMMO:
+            caption = "RIFLE"
         iw, ih = (art_height, art_width) if turn else (art_width, art_height)
         scale = min((width-12)/iw, (height-10)/ih)
-        center = u.Vector2D(x+width/2, y+height/2)
+        center = u.Vector2D((x+width/2)*self._fit, (y+height/2)*self._fit)
         self.set(tile, "" if ghost else " ")
         if not ghost:
             backing = self.widgets[tile][0]
-            backing.set_render_scale(u.Vector2D((width-2)/80, (height-2)/80))
+            backing.set_render_scale(u.Vector2D((width-2)*self._fit/80, (height-2)*self._fit/80))
             backing.set_render_translation(center)
             self._shade(tile, (.128,.084,.033) if grid.origin(grid.cursor) == source else (.006,.007,.008))
-        image.set_render_scale(u.Vector2D(scale, scale))
+        image.set_render_scale(u.Vector2D(scale*self._fit, scale*self._fit))
         image.set_render_transform_angle(90. if turn else 0.)
         image.set_render_translation(center)
         image.set_render_opacity(.68 if ghost else 1.)
         self.picture(image, row.key)
-        self.widgets[badge][0].set_render_translation(u.Vector2D(x+width-26, y+height-11))
+        self.widgets[badge][0].set_render_translation(u.Vector2D((x+width-26)*self._fit, (y+height-11)*self._fit))
         quantity = f"x{row.quantity}" if row.quantity > 1 else ""
         if row.key in AMMO_BOXES:
             quantity = f"{AMMO_BOXES[row.key]} rd"
-        if row.key == "weapon_service_pistol" and self.last_magazine:
+        if source == self._armed_anchor:
             loaded, capacity, _, busy = self.last_magazine
             quantity = "..." if busy else f"{loaded}/{capacity}"
         self.set(badge, quantity)
-        self.set(name, caption if width >= 220 and not ghost else "")
-        self.widgets[name][0].set_render_translation(u.Vector2D(x+width-75,y+12))
+        show_name = width >= 220 or row.key == RIFLE_AMMO
+        self.set(name, caption if show_name and not ghost else "")
+        self.widgets[name][0].set_render_translation(u.Vector2D((x+width-71)*self._fit, (y+12)*self._fit))
 
     def _grid(self, grid, origins, focus):
         held = grid.held
@@ -304,7 +340,7 @@ class PackViewMixin:
             title += f"       {w} x {h}     " + ("[+] FITS" if valid else "[X] BLOCKED")
         self.set(self.grid_title, title)
         pocket_y = self._position(pack)[1] - 36
-        self.widgets[self.pouch_title][0].set_render_translation(u.Vector2D(0, pocket_y))
+        self.widgets[self.pouch_title][0].set_render_translation(u.Vector2D(161*(self._fit-1), (pocket_y+16)*self._fit-16))
         self.set(self.pouch_title, f"POCKETS      /      1 x 1 ONLY       {pocket} / {self._columns}")
         for i, tile in enumerate(self.cells):
             if i >= grid.SLOTS:
@@ -313,8 +349,8 @@ class PackViewMixin:
             panel = self.widgets[tile][0]
             x, y = self._position(i)
             edge = self.CELL_W-self.CELL_GAP
-            panel.set_render_scale(u.Vector2D(edge/80, edge/80))
-            panel.set_render_translation(u.Vector2D(x+edge/2, y+edge/2))
+            panel.set_render_scale(u.Vector2D(edge*self._fit/80, edge*self._fit/80))
+            panel.set_render_translation(u.Vector2D((x+edge/2)*self._fit, (y+edge/2)*self._fit))
             a, b = divmod(i, self._columns)
             owner = origins[i]
             occupied = owner is not None and owner != held
@@ -357,10 +393,12 @@ class PackViewMixin:
             self.set(self.item_name, f"{row.name}    x{row.quantity}")
             self.set(self.item_type, f"{item['category']}    /    {item['rarity']}    /    {w} x {h}".upper())
             self.set(self.item_value, f"{item['weight']:g} kg each     /     {item['value_tickets']} T each")
-            if row.key == "weapon_service_pistol" and self.last_magazine:
-                loaded, capacity, reserve, busy = self.last_magazine
-                state = "LOADING" if busy else f"MAG  {loaded}/{capacity}"
-                self.set(self.item_value, f"{state}     /     {reserve} IN RESERVE")
+            ammo, fit = terminal.weapon_status(row.key)
+            if ammo:
+                self.set(self.inspect_title, "03     /     EQUIPPED")
+                self.set(self.item_value, ammo)
+                if fit:
+                    self.set(self.item_type, fit)
             description = fill(item["description"], 26)
         else:
             self.set(self.item_name, "Empty cell")
@@ -381,11 +419,15 @@ class PackViewMixin:
             self.set(index, (">    " if selected else "      ") + actions[n])
 
     def draw_pack(self, terminal):
-        from expedition_run import AMMO, TICKET
+        from expedition_run import TICKET
         grid = terminal.layout
         if not hasattr(self, "pack_text"):
             self.make_pack(grid)
         self._size_grid(grid)
+        fit = self.pack_fit()
+        if fit != self._fit:
+            self._fit_panel(fit)
+            self._pack_state = None
         header, _, _, _, prompt = terminal.display()
         inventory = terminal.run._inventory
         equipment = terminal.gear_slots()
@@ -393,7 +435,12 @@ class PackViewMixin:
         origins = tuple(grid.origin(i) for i in range(len(grid.cells)))
         focus = grid.held if grid.held is not None else origins[grid.cursor]
         self.last_magazine = terminal.magazine()
-        state = (header, prompt, self.last_magazine, tuple(grid.cells), origins, grid.cursor, grid.held,
+        active = terminal.equipped_id
+        # Identical copies share one model selection. Don't paint a magazine on each copy.
+        copies = [i for i, row in enumerate(grid.cells) if row and row.key == active]
+        self._armed_anchor = copies[0] if len(copies) == 1 else None
+        state = (header, prompt, active, terminal.weapon_status(active), self.last_magazine,
+                 tuple(grid.cells), origins, grid.cursor, grid.held,
                  tuple(grid.rotated(i) for i, row in enumerate(grid.cells) if row),
                  terminal.context_actions, terminal.context_index, tuple(equipment.items()),
                  tickets, rounds, self.highlight, self.operator_portrait)

@@ -1,0 +1,80 @@
+"""Open sight housings for the PIE viewmodels. Blender: py -3.13 -B scripts/model_field_optics.py"""
+from math import copysign, cos, sin, tau
+
+import expedition_mesh
+from expedition_mesh import Model, bpy
+from model_display_carbine import _plinth, _stud
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+
+
+def rim(m, sections, material, shape=1.):
+    """Wrap the cross section back to its inner edge, never cap the sight picture."""
+    points, faces = [], []
+    steps = 48
+    for i, (x, radius) in enumerate(sections):
+        for j in range(steps):
+            angle = j * tau / steps
+            y, z = (copysign(abs(v)**shape, v) * radius for v in (cos(angle), sin(angle)))
+            points.append((x, y, 76 + z))
+            a, b = i * steps, (i+1) % len(sections) * steps
+            k = (j+1) % steps
+            faces.append((a+j, a+k, b+k, b+j))
+    m._surface(material, points, faces)
+
+
+def reflex(m):
+    _plinth(m, -50, 72)
+    m.box((-50, 0, 51), (65, 39, 11), "rubber", 2)
+    rim(m, [(-65,20),(-65,23),(-62,25),(-38,25),(-33,23),(-33,20)], "gunmetal", .54)
+    rim(m, [(-66,19),(-66,21),(-64,22),(-62,19)], "black", .54)
+    for sign in (-1, 1):
+        m.box((-49, sign*24, 68), (20, 5, 20), "black", 1.5)
+        _stud(m, -49, sign*26, 70)
+        m.box((-68, sign*18, 54), (10, 3, 3), "patch", .6)
+    for z in (51, 55):
+        m.rod((-83,-10,z), (-85,-10,z), 1.6, "red" if z==55 else "steel")
+
+
+def scope(m):
+    for x in (-97, -19):
+        _plinth(m, x, 33)
+        m.box((x,0,51), (20,31,12), "gunmetal", 2)
+        rim(m, [(x-10,21),(x-8,25),(x+8,25),(x+10,21)], "black")
+        for side in (-1,1):
+            m.box((x,side*24,76), (20,7,9), "gunmetal", 1)
+            _stud(m, x, side*28, 76)
+    rim(m, [(-166,20),(-166,26),(-124,26),(-102,23),(8,23),(46,30),
+            (82,30),(87,27),(87,20)], "gunmetal")
+    rim(m, [(-173,20),(-173,25),(-169,29),(-134,29),(-130,25),(-130,20)], "rubber")
+    for x,r in ((-168,29), (-145,29), (-116,26), (5,23), (57,30), (75,30)):
+        rim(m, [(x,r-1),(x+1,r+1),(x+6,r+1),(x+7,r-1)], "black")
+    rim(m, [(-174,19),(-174,21),(-170,21),(-170,19)], "glass")
+    m.rod((-59,0,96), (-59,0,113), 15, "black")
+    m.rod((-59,-19,76), (-59,-34,76), 12, "rubber")
+    for i in range(32):
+        y, z = 29*cos(tau*i/32), 29*sin(tau*i/32)
+        m.rod((-158,y,76+z), (-146,y,76+z), 1, "gunmetal", n=8)
+        m.rod((-59+y*.51,z*.51,103),(-59+y*.51,z*.51,111),.9,"gunmetal",n=8)
+    for side in (-1, 1):
+        m.box((-174,side*23,76), (1,4,1), "patch", .2)
+
+
+def export():
+    expedition_mesh.OUT = expedition_mesh.ROOT / "Saved/FieldGuns"
+    for name, draw in (("FieldReflex", reflex), ("FieldScope", scope)):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        mesh = Model()
+        draw(mesh)
+        tree = BVHTree.FromBMesh(mesh.bm)
+        for y,z in ((0,0),(17,0),(-17,0),(0,17),(0,-17)):
+            hit = tree.ray_cast(Vector((-250,y,76+z)), Vector((1,0,0)))[0]
+            if hit is not None:
+                raise ValueError(f"{name}: obscured sight picture at {hit}")
+        for vertex in mesh.bm.verts:
+            vertex.co *= .001
+        mesh.export("SM_LD_"+name)
+
+
+if __name__ == "__main__":
+    export()

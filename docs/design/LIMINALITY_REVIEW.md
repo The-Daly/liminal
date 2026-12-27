@@ -1,8 +1,32 @@
 # Liminal Dominion | Liminality and lore review
 
-**Review date: 2026-12-26 | Ampere, Overwatch.** Reviewed the [14 private references](INVENTORY_AND_OFFICE_REFERENCES.md), 26 player stills and the earlier 19 traversal stills. These are distinct from an independent PIE run or packaged test. The earlier 12/12 drill covers a prior build.
+**Review date: 2026-12-26 | Ampere, Overwatch.** Reviewed the [14 private references](INVENTORY_AND_OFFICE_REFERENCES.md), earlier player and traversal stills, and selected refreshed equipment captures. The earlier 12/12 drill covers a prior build. Neither these stills nor model tests are an independent PIE run or packaged test.
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
+
+## Field weapons
+
+**N04 / N09 / N18 | Pass the sampled pack layout, reload feedback and scripted field checks.** The [found guns](GUNS.md#current-expedition) and [field kits](ATTACHMENTS.md#field-kits) are optional game equipment, not Backrooms lore. Keep the office search quiet. No new combat gate, glowing trail or change to crew protection.
+
+**Second review, 2026-12-26 local:** Reviewed all nine [field weapon views](EXPEDITION_GALLERY.md#field-weapons) from `Saved/GunReview-0_3whso0/` and the lead's `Saved/Logs/LongGunDrill-45212.log` for `LD_ServiceHalls_Expedition`. Lines 1239-1347 tie the capture directory to 46 `LD: PASS` entries and `LD: LONG GUN DRILL PASSED`. These are **1280 x 720 editor frames**, including the toolbar and Outliner, not a full-screen game viewport. The mixer check detected hum, not weapon sound quality.
+
+| Capture pair or sequence | Finding |
+|---|---|
+| `FITTINGS` | **Pass full panel at this size.** Both margins, equipment heading, Quick Access, the 15/48 grid, pocket row, entire right inspector and footer are visible. The heading and inspector agree on Survey Rifle, 0/12 and six reserve. Reflex and fitted light are explicit. The mount notice sits below the panel, clear of the controls. |
+| `RELOAD`, `DISPLAYCARBINE`, `REFLEX` | **Pass reload feedback.** The weapon row shows Loading... at 0/12 with six reserve. Both the ready and aimed views read 6/12 with zero reserve and no stale "Reloading." banner. The Survey Rifle here is a field weapon, not the [U preview](PLAYER_SCOPE.png). |
+| `REFLEX`, `DISPLAYCARBINE_ADS` | **Pass optic distinction.** The open window gives way to a circular housing. The central plate stays centered and grows in frame. The upper-left HUD overlaps the scope rim but not the opening. Keep range lighting unchanged; check the bright lower reflection against a darker return. |
+| `PIPESHOTGUN`, `PIPESHOTGUN_ADS` | **Pass sampled switch.** The long bare profile changes to an open Reflex, with 1/1 and six reserve in both views. The lane remains readable through the window. |
+| `SAWEDOFF`, `SAWEDOFF_ADS` | **Pass sampled switch.** The short profile and open sights remain distinct without a floating optic. Both views read 2/2 and four reserve. Fitted with power off is valid, not proof of beam spill. |
+
+**New field evidence:** After the [range and loan checks](GUNS.md#pie-evidence), lines 1342-1346 now confirm that a live Survey Rifle shot outside the range interrupted the Flicker Stalker and spent one round. This was a stagger, not a kill. The [drill](../../scripts/unreal_long_gun_drill.py) reopened the extraction save with one of each long gun, four rifle rounds and four shells.
+
+**F17 | Final 888 x 500 recheck: Pass panel fit and reload feedback.** The lead's [scripted drill](../testing/V0_1_SMOKE_TEST.md#found-long-guns) recorded 46 passing checks and `LD: LONG GUN DRILL PASSED` in `Saved/Logs/LongGuns7.log` (lines 1236-1344). Reviewed two editor frames in `Saved/GunReview-v9qe05sy/`. Unlike the cropped `LongGuns6.log` run at the same size, `FITTINGS.png` shows all four panel edges, the full Quick Access row, inspector and footer. `DISPLAYCARBINE.png` shows the loaded Survey Rifle at 6/12 with zero reserve and no stale "Reloading." notice.
+
+**Adjust notice placement only.** In the smaller `FITTINGS.png`, the pack covers the bottom-left field-light confirmation (log line 1260). Only "Survey" remains visible. The inspector still reads "Light: fitted". Keep the confirmation inside the panel or clear of its footer.
+
+**Scope:** Scripted offscreen PIE. The drill positioned the player, selected a pack cell in code and navigated actions by key. Physical mouse input, animation and packaged play were not reviewed.
+
+**Independent source check:** From `tests/`, `py -3.13 -B -m unittest test_weapon_supplies test_long_firearms test_expedition_firearm test_threshold_loot test_expedition_resupply test_expedition_panel test_pack_layout test_pack_guns test_field_packs` passed 76 tests. Another 11 passed with `py -3.13 -B -m unittest test_long_gun_view test_expedition_viewmodel`. A separate temporary-profile probe for each of the five cases confirmed the claim survived reload, field equip required deployment and a repeat resupply gave nothing. Loaded / reserve after resupply: rifle 6 / 6, Pipe 1 / 5, Sawed-Off 2 / 5. Each shot spent one. This checks Python state and inventory, not Unreal input, animation, light spill, sound or damage.
 
 ## The Convergence
 
@@ -25,26 +49,26 @@
 
 ## Player captures
 
-**Evidence:** `Saved/LightingReview-bgffxev6/PLAYER_<VIEW>.png`, 26 frames, **888 x 500** each. Nine linked images below match that set byte for byte. [Capture driver](../../scripts/unreal_threshold_capture.py#L169), `Saved/Logs/ld_tools2.log:323,1164-1261`, `-LDToolViews -immersive -RenderOffscreen -nosound` on `LD_ServiceHalls_Expedition`. The log records the Reader/Armory/Turnstile drill marker, not a spatial-pack or Escape test. The launch size is not the PNG size.
+**Historical batch:** `Saved/LightingReview-bgffxev6/PLAYER_<VIEW>.png`, 26 frames, **888 x 500** each. Some linked captures have since been replaced. Do not use this log to date or verify the newer pack or weapon views. [Capture driver](../../scripts/unreal_threshold_capture.py#L169), `Saved/Logs/ld_tools2.log:323,1164-1261`, `-LDToolViews -immersive -RenderOffscreen -nosound` on `LD_ServiceHalls_Expedition`. The log records the Reader/Armory/Turnstile drill marker, not a spatial-pack or Escape test. The launch size is not the PNG size.
 
 | Area | Visual decision and follow-up |
 |---|---|
-| F17 / N03 [Inventory](PLAYER_INVENTORY.png), PACK_CLOSED | **Pass preview separation only.** The rucksack stays with issued equipment; the selected scanner now has its own matching inspection image. Five occupied cells, 5/12 slots and 2.50/25 kg identify the **old 4 x 3** view. Keep the count legible against every item. The closed frame shows the searched crate again. |
+| F17 / N03 [Inventory](PLAYER_INVENTORY.png), [actions](PLAYER_ITEM_ACTIONS.png) | **Pass visible separation.** The scanner preview is separate from the operator and bag. Five stacks use 8/48 cells, with a separate pocket row. The scanner action view does not establish weapon actions. |
 | N03 [Trader](PLAYER_TRADER.png), TRADER_SELL, TRADER_SOLD, TRADER_CLOSED | **Pass pictured accounting cues.** Five tickets against a 25-ticket bottle shows a 20-ticket shortfall. Selling one scrap for three shows eight tickets and no eligible items. Check persistence and repeated confirmation separately. The field HUD remains visible over the trader; avoid redundant navigation lines behind a modal. |
 | N12 [Field preferences](PLAYER_PREFERENCES.png), PREFERENCES_FOV, PREFERENCES_APPLIED | **Pass sampled layout.** Right-side panel, selection and footer fit. The two views show 59 and 60 degrees. Neither a closed frame nor the no-audio run proves persistence or sound. |
 | N12 / F15 [PC settings](PLAYER_PC.png), PC_SENSITIVITY, PC_SAFE, PC_EDIT, PC_APPLIED | **Pass sampled layout only.** The centered rows and footer fit, and the Center HUD value differs between frames. Verify actual reticle alignment at 720p, 1080p and ultrawide. The [world-delta sample](../technical/PC_SETTINGS.md) does not measure GPU cost. |
 | [Anchor](PLAYER_ANCHOR.png), STOWED | **Adjust copy.** Compact tripod and local lens read as equipment. The card says RETURN and 180 Movie Tickets, not PAID. It also says `[M] Hide` while the lower line says `[M] Route`. Suppress the duplicate hint while open; use one notes toggle, not a compass. |
 | N03 [Reader](PLAYER_READER.png), FOCUS | **Pass upper-office readout only.** Both sizes show 00, Threshold and Upper offices on the instrument itself. Verify layers and the atrium on foot. |
-| N04 [Scope](PLAYER_SCOPE.png), ARMORY, ARMORY_BARE, REFLEX, FIELD_LIGHT, TOOLS_CLOSED | **Adjust contrast.** Optic silhouettes change; dark fittings merge into the receiver. Add a restrained inspection highlight, not brighter office lighting. Keep DISPLAY explicit. These views do not establish firing, a working beam or ownership. |
+| N04 [Scope](PLAYER_SCOPE.png), [magazine out](PLAYER_MAGAZINE_OUT.png), [seated](PLAYER_MAGAZINE.png) | **Pass display silhouette only.** The scope rim and magazine positions are legible. **Adjust label:** identify the floating carbine as a display in the control strip. Its **L** moves a prop, not live ammo. |
 | F13 [Body](PLAYER_BODY.png), [Stride](PLAYER_STRIDE.png) | **Hold motion.** Hands, webbing and boots are visible; the left hand has nearly the same splayed outline in both poses. Check hand relaxation, foot contact and pouch clipping through a full stride. |
 
 ### F17 Inventory
 
-**Gauss + Goodall / N03, source only.** The [model](../../scripts/pack_layout.py#L44) separates 48 pack cells from eight single-cell pouch positions under one 12-stack cap. After the footprint and test updates, I reran `py -3.13 -B -m unittest discover -s tests -p test_pack_layout.py`: 18 passed. Goodall reports mock hits for 56 cells. The [view](../../Content/Python/ld_pack_view.py) reserves 224 x 320 for the operator with a bag fallback. Verify both at 720p and 1080p. Check a held scanner over a different selection, rotation at 46-47 and rejection across the pouch break. The 8 x 1 shotgun requires a clear row; no vertical fit, wrap or spill into inspection.
+**Gauss + Goodall / N03 / N16.** The [starter grid](PLAYER_INVENTORY.png) and [Atlas](PLAYER_LARGE_PACK.png) show 48 and 96 backpack cells respectively. The [Pipe Shotgun](PLAYER_SHOTGUN.png) uses six cells, not the earlier eight. Check its vertical fit, the 4 x 1 Sawed-Off and rotation of the 8 x 2 Survey Rifle: 2 x 8 cannot fit the starter grid, but can fit the taller Atlas. Keep the eight single-cell pockets and two carry mounts distinct. Check a held scanner over a different selection and reject crossing a section boundary.
 
-**Adjust ammo labels / Newton + Goodall.** Reviewed the three revised `Saved/PackStudies/ammo*.png` studies at 72 and 170 px. Loose rounds no longer show a box. The red carton and open green case read differently, but the case's 24 is difficult to read at 72 px. Show [12 or 24 rounds per container](../../scripts/expedition_run.py#L37) separately from stack quantity. Confirm the actual loose-ammo icon and both labels in PIE.
+**Newton + Goodall / ammo.** The [mixed kit](PLAYER_EQUIPMENT.png) now shows 12 rd and 24 rd separately on the carton and case. The [pistol check](PLAYER_LOADED_CHECK.png) shows 8 loaded and 32 reserve, 40 total. Do not reuse that total as a generic rifle or shell count. Verify the smaller labels and loose-round distinction on physical displays.
 
-**Hold 8 x 6 and Escape.** Neither appears in this batch. Review the [spatial pack and Escape checks](INVENTORY_AND_OFFICE_REFERENCES.md#spatial-pack-and-escape) before replacing the baseline. Test edge conflicts, cancellation while holding a stack, close/reopen, a failed trade and explicit exit confirmation. Escape must not consume a second input, silently extract or strand the player. Check the actual launch mode and editor separately. Verify F9/F10 isolation and return of movement, focus and cursor control.
+**Hold pointer and key handling.** The [logout warning](PLAYER_LOGOUT_WARNING.png) visibly defaults to Cancel. A still does not establish that Escape works. Test dragging, cancellation, close/reopen, failed trade and explicit exit confirmation in editor and launch mode. Check F9/F10 isolation and restore movement, focus and cursor control without sending the closing input to the field.
 
 **Art follow-up:** The 12 [Gauss studies](../../scripts/model_pack_studies.py) were reviewed at 72 and 164 px on dark backing. The scanner and flashlight separate well; Scout and Worker rely too much on tint. Distinguish the softer Scout top from Worker's square pockets and retain the [faction labels](../../scripts/starter_packs.py). Only the M.E.G. pack appears in this inventory capture.
 

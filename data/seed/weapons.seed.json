@@ -18,8 +18,30 @@
     "magazine_size": 1,
     "noise_level": "VeryLoud",
     "durability": 60,
-    "acquisition_routes": ["BreakOpenContainer", "Crafting"],
-    "description": "Rare emergency weapon associated with crowbar-opened supply crates."
+    "acquisition_routes": ["BreakOpenContainer", "WorldContainer", "TraderStock"],
+    "description": "Single-shot emergency shotgun with optional reflex sight and field light."
+  },
+  {
+    "weapon_id": "weapon_sawed_off_v0",
+    "item_id": "weapon_sawed_off",
+    "weapon_type": "Shotgun",
+    "ammo_type_id": "ammo_type_shell_crude",
+    "magazine_size": 2,
+    "noise_level": "VeryLoud",
+    "durability": 75,
+    "acquisition_routes": ["WorldContainer", "TraderStock"],
+    "description": "Short two-shell shotgun with an optional field light and no optic mount."
+  },
+  {
+    "weapon_id": "weapon_survey_rifle_v0",
+    "item_id": "weapon_survey_rifle",
+    "weapon_type": "Rifle",
+    "ammo_type_id": "ammo_type_rifle_crude",
+    "magazine_size": 12,
+    "noise_level": "Loud",
+    "durability": 100,
+    "acquisition_routes": ["WorldContainer", "TraderStock"],
+    "description": "Survey team rifle with a choice of reflex sight or scope and a separate field light."
   },
   {
     "weapon_id": "tool_bntg_crowbar_weapon_v0",

@@ -63,9 +63,9 @@ def save(path, settings):
         staged.replace(path)
 
 
-def horizontal_fov(vertical, aspect, aim=0.):
-    """Keep vertical framing constant on resize; blend a modest sight zoom."""
-    scale = 1. - .15 * max(0., min(1., aim))
+def horizontal_fov(vertical, aspect, aim=0., zoom=1.):
+    """Blend sight magnification in tangent space, retaining the chosen vertical FOV."""
+    scale = 1. - (1. - .85/max(1., zoom)) * max(0., min(1., aim))
     return degrees(2 * atan(tan(radians(vertical)/2) * aspect * scale))
 
 

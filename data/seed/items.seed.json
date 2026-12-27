@@ -252,7 +252,22 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "Improvised shells for rare shotgun-class weapons."
+    "description": "Loose shells for the Pipe Shotgun and Sawed-Off."
+  },
+  {
+    "item_id": "ammo_rifle_crude",
+    "display_name": "Crude Rifle Rounds",
+    "category": "Ammo",
+    "rarity": "Rare",
+    "stackable": true,
+    "max_stack": 36,
+    "weight": 0.02,
+    "value_tickets": 4,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": false,
+    "display_location": null,
+    "faction_restriction": null,
+    "description": "Loose rounds for the Survey Rifle."
   },
   {
     "item_id": "weapon_service_pistol",
@@ -282,7 +297,7 @@
     "can_display_in_room": true,
     "display_location": "WallRack",
     "faction_restriction": null,
-    "description": "A crude, loud emergency weapon best treated as a last resort."
+    "description": "A battered single-shot emergency weapon. Takes one Crude Shell."
   },
   {
     "item_id": "weapon_sawed_off",
@@ -297,7 +312,7 @@
     "can_display_in_room": true,
     "display_location": "WallRack",
     "faction_restriction": null,
-    "description": "A short, salt-stained shotgun with a cracked walnut grip. Salvage only."
+    "description": "A short, salt-stained shotgun with a cracked walnut grip. Takes two Crude Shells."
   },
   {
     "item_id": "weapon_survey_rifle",
@@ -312,7 +327,7 @@
     "can_display_in_room": true,
     "display_location": "WallRack",
     "faction_restriction": null,
-    "description": "A numbered survey rifle from a missing field team. Salvage only."
+    "description": "A numbered rifle from a missing field team. Holds 12 Crude Rifle Rounds."
   },
   {
     "item_id": "armor_scrap_padded_vest",

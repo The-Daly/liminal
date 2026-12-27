@@ -1,4 +1,6 @@
 Name,weapon_id,item_id,weapon_type,ammo_type_id,magazine_size,noise_level,durability,acquisition_routes,description
 weapon_service_pistol,weapon_service_pistol_v0,weapon_service_pistol,Pistol,ammo_type_9mm_crude,8,Loud,100,"[""WorldContainer"",""NPCDrop"",""TraderStock""]",First firearm placeholder for rare locker/NPC/trader acquisition.
-weapon_pipe_shotgun,weapon_pipe_shotgun_v0,weapon_pipe_shotgun,Shotgun,ammo_type_shell_crude,1,VeryLoud,60,"[""BreakOpenContainer"",""Crafting""]",Rare emergency weapon associated with crowbar-opened supply crates.
+weapon_pipe_shotgun,weapon_pipe_shotgun_v0,weapon_pipe_shotgun,Shotgun,ammo_type_shell_crude,1,VeryLoud,60,"[""BreakOpenContainer"",""WorldContainer"",""TraderStock""]",Single-shot emergency shotgun with optional reflex sight and field light.
+weapon_sawed_off,weapon_sawed_off_v0,weapon_sawed_off,Shotgun,ammo_type_shell_crude,2,VeryLoud,75,"[""WorldContainer"",""TraderStock""]",Short two-shell shotgun with an optional field light and no optic mount.
+weapon_survey_rifle,weapon_survey_rifle_v0,weapon_survey_rifle,Rifle,ammo_type_rifle_crude,12,Loud,100,"[""WorldContainer"",""TraderStock""]",Survey team rifle with a choice of reflex sight or scope and a separate field light.
 tool_bntg_crowbar,tool_bntg_crowbar_weapon_v0,tool_bntg_crowbar,ToolWeapon,,0,Quiet,250,"[""QuestReward""]",B.N.T.G. starter tool that also gates break-open containers.

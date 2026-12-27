@@ -45,7 +45,11 @@
       },
       {
         "item_id": "item_spent_casings",
-        "weight": 10
+        "weight": 7
+      },
+      {
+        "item_id": "ammo_shell_crude",
+        "weight": 3
       }
     ]
   },
@@ -74,7 +78,19 @@
       },
       {
         "item_id": "item_scrap_metal",
-        "weight": 20
+        "weight": 16.6
+      },
+      {
+        "item_id": "ammo_rifle_crude",
+        "weight": 3
+      },
+      {
+        "item_id": "weapon_pipe_shotgun",
+        "weight": 0.15
+      },
+      {
+        "item_id": "weapon_sawed_off",
+        "weight": 0.25
       }
     ]
   },

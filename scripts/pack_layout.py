@@ -19,6 +19,7 @@ FOOTPRINTS = {
     "tool_bntg_salvage_kit": (2, 1),
     "tool_clippers_camcorder": (2, 1),
     "ammo_9mm_crude": (1, 1),
+    "ammo_rifle_crude": (1, 1),
     "ammo_shell_crude": (1, 1),
     "ammo_box_9mm_small": (2, 2),
     "ammo_box_9mm_large": (3, 2),

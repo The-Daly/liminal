@@ -88,7 +88,8 @@ class Preferences:
         if not width or not height or self.s.operator.active:
             return
         aspect = width / height
-        angle = horizontal_fov(self.current.fov, aspect, self.s.combat.aim)
+        combat = self.s.combat
+        angle = horizontal_fov(self.current.fov, aspect, combat.aim, combat.weapon.aim_zoom)
         if self._projection != (angle, aspect):
             # Set both: MaintainYFOV otherwise converts using the old aspect.
             self._camera.set_editor_properties(dict(default_fov=angle, default_aspect_ratio=aspect))

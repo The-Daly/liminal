@@ -1,6 +1,6 @@
 # Guns | Platform register
 
-[Visual compatibility matrix](ATTACHMENTS.md#visual-matrix) | [Art briefs](ARMORY_ART_REGISTER.md) | [Service Pistol presentation](WEAPON_PRESENTATION.md)
+[Field kits](ATTACHMENTS.md#field-kits) | [Visual matrix](ATTACHMENTS.md#visual-matrix) | [Art briefs](ARMORY_ART_REGISTER.md) | [Service Pistol presentation](WEAPON_PRESENTATION.md)
 
 Use `plat_*` keys to track art, screenshots and review notes. They are stable
 documentation IDs, not inventory IDs, save keys or promises of playable weapons.
@@ -9,24 +9,91 @@ materials and markings rather than copying another game's assets.
 
 ## Current expedition
 
-| Platform ID | Presentation | What the player gets |
+**V0.1, active expedition only.** The [scripted PIE drill](#pie-evidence)
+exercised all three found long guns. The Service Pistol remains the sidearm.
+The older [mixed kit](PLAYER_EQUIPMENT.png) predates field use; its
+"Salvage only" description no longer applies.
+
+| Platform / model | Carried item | Pack footprint | Capacity | Loose ammo |
+|---|---|---:|---:|---|
+| `plat_service_pistol` / Service Pistol | `weapon_service_pistol` | 3 x 2 | 8 | `ammo_9mm_crude` |
+| `plat_survey_rifle` / Survey Rifle | `weapon_survey_rifle` | 8 x 2 | 12 | `ammo_rifle_crude` |
+| `plat_pipe_shotgun` / Pipe Shotgun | `weapon_pipe_shotgun` | 6 x 1 | 1 | `ammo_shell_crude` |
+| `plat_sawed_off` / Sawed-Off | `weapon_sawed_off` | 4 x 1 | 2 | `ammo_shell_crude` |
+
+### Find and resupply
+
+These are guaranteed **additions** to [ordinary case contents](../../scripts/expedition_run.py),
+not loaded weapons. Carry the finds into a deployment to use them. The offices
+remain a place to search, not a combat range.
+
+| Location | Case | Added contents |
 |---|---|---|
-| `plat_m4a1` | Display Carbine, an original M4A1-inspired visual | Outside an active expedition, **U** opens inspection. Rotate with **Left/Right**. The [three visual pieces](ATTACHMENTS.md#display-pieces) change the preview only. No weapon enters the pack. |
-| `plat_service_pistol` | Service Pistol, field gameplay | On deployment the playable pistol uses carried item `weapon_service_pistol` and weapon record `weapon_service_pistol_v0`. The inspection choices do not apply. |
-| `plat_service_pistol` | Service Pistol, practice loan | The range offers the same platform using a separate practice inventory. Leaving the range or ending the run clears the loan. It does not become field gear. |
-| `plat_survey_rifle` | Survey Rifle, 8 x 2 | Lower Level 0 survey cases, Level 1 security locker roll or trader cargo. A render based on the display prop, not a second working field gun. |
-| `plat_pipe_shotgun` | Pipe Shotgun, 6 x 1 | Crate loot. Rotates into a full column. Inventory only. |
-| `plat_sawed_off` | Sawed-Off, 4 x 1 | Trader cargo with its own short silhouette. Inventory only. |
+| Level 0, depths 1 / 2 / 3 | `annex-1-3-0`, `annex-2-2-1`, `annex-3-1-2` respectively | One Survey Rifle and six rifle rounds **each** |
+| Level 0, depth 2 | `annex-2-3-1` | One Pipe Shotgun and three shells |
+| Level 0, depth 3 | `annex-3-2-2` | One Sawed-Off and four shells |
+| Level 1, Sump Gallery | Resupply | Six rifle rounds |
+| Level 1, Relay Choir | Resupply | Three shells |
 
-Outside a raid use **U**, hold right mouse to zoom and press **L** to
-[lower](PLAYER_MAGAZINE_OUT.png) or [reseat](PLAYER_MAGAZINE.png) the
-Blender-built magazine. In the pack, the owned Service Pistol's load and
-unload actions work on a subset of the existing loose rounds, not a second
-ammo stack. [Loaded pistol](PLAYER_LOADED_CHECK.png).
+Office cases reset on successful deployment. Field resupply is once per site
+per expedition. A full pack should leave the whole case available for retry.
+Separate from these guarantees, [Level 1 containers](../../data/seed/loot_tables.seed.json)
+roll loot and the [Turnstile](../../data/seed/traders.seed.json) sells all three
+long guns and compatible loose ammo while stock lasts.
 
-The loan is a second context, not another platform. The display is not a field
-loadout. See [inspection](../../Content/Python/ld_inspect.py), [weapon records](../../data/seed/weapons.seed.json),
-[practice inventory](../../scripts/expedition_firearm.py) and [loan return](../../Content/Python/ld_expedition_combat.py).
+### Use during deployment
+
+1. With menus closed, select a carried weapon: **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. Alternatively open **I**, right-click the weapon and choose **Equip**. Right-click the equipped model for [load, unload and kit actions](../../scripts/expedition_panel.py). Sling and Back are storage positions, not the active selection.
+2. With the pack closed, **L** reloads compatible loose ammo. Hold **right mouse** to aim, release for point firing and use **left mouse** to fire. **R** remains route guidance.
+3. **K** cycles compatible optics, **F** fits or removes the light and **G** powers the existing handheld beam. A fitted light boosts that beam. See [kit limits](ATTACHMENTS.md#field-kits).
+
+Switching models cancels a pending reload and returns the previous load to
+reserve. Loaded plus reserve equals the carried total of that ammo type.
+Firing spends one round or shell, not one per pellet. Switching, unloading
+and refitting spend none. A closed 9mm box is not loose rifle ammunition.
+
+The [three-rifle view](PLAYER_THREE_RIFLES.png) shows why this distinction
+matters: three carried copies are three physical items, not three independently
+loaded magazines or three kits. A change of selection within the same model
+must not mint ammo. Fits are remembered by model for this deployment only.
+Normal extraction, storage and hard loss still govern the carried items.
+
+## PIE evidence
+
+The lead's `Saved/Logs/LongGunDrill-45212.log` records 46 passing checks on
+`LD_ServiceHalls_Expedition`. This [rendered drill](EXPEDITION_GALLERY.md#field-weapons)
+used scripted input and repositioned the tester, not a continuous walk or a physical mouse.
+
+- **Acquisition (1246-1259):** Picked up `annex-1-3-0`, `annex-2-3-1` and `annex-3-2-2` once each. Repeat searches failed. The gate carried six rifle rounds and seven shells into Service Halls. The other two rifle cases and wing resupplies were not part of this run.
+- **Range (1260-1330):** The empty rifle could not fire. Each long gun equipped without the sidearm showing, loaded from the pack on a timer, entered aim, hit lane 2, spent exactly one round or shell and left aim. The rifle loaded six, not twelve.
+- **Switch and loan (1331-1341):** Switching cancelled a reload, the divider blocked shotgun spread and an open pack blocked firing. Returning the practice loan via **1** preserved the field magazine.
+- **Field and extraction (1342-1347):** One Survey Rifle shot interrupted the Flicker Stalker's pursuit and spent one round. The [drill](../../scripts/unreal_long_gun_drill.py) reopened the save after extraction and checked for all three guns, four rifle rounds and four shells.
+
+Current [repeat command](../../scripts/run_v01_smoke_check.ps1) from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -LongGuns -WithAudio
+```
+
+Look for `LD: LONG GUN DRILL PASSED` and the mixer hum check in the new log.
+The [capture review](LIMINALITY_REVIEW.md#field-weapons) compares the pack
+layout and reload feedback with the earlier, smaller editor frames.
+
+## Separate contexts
+
+**Range loan:** The Service Pistol loan and its practice rounds use a separate
+inventory. Borrowing is not a way to equip a field rifle or refill the pack.
+Return the loan on leaving the range or ending the run. See [firearm state](../../scripts/expedition_firearm.py)
+and the [combat adapter](../../Content/Python/ld_expedition_combat.py).
+
+**Display Carbine (`plat_m4a1`):** Outside an active expedition, **U** toggles
+[inspection](../../Content/Python/ld_inspect.py). Left/Right rotates, right
+mouse zooms and **L** [lowers](PLAYER_MAGAZINE_OUT.png) or [reseats](PLAYER_MAGAZINE.png)
+the display magazine. [J/K and F](ATTACHMENTS.md#display-pieces) change the
+prop only. Nothing is granted, fitted to a carried weapon, loaded or fired.
+This is not a fifth field weapon. In the field drill, `DisplayCarbine` names
+the mesh used for the **Survey Rifle**. The `DISPLAYCARBINE_ADS` capture
+shows that equipped rifle, not the **U** inspection prop.
 
 ## Future art
 

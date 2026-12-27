@@ -1,26 +1,35 @@
-"""Service Halls pistol state for one deployment. Recreate on each deploy."""
+"""One active field magazine and model-specific fittings per deployment."""
 
 import math
+from typing import TYPE_CHECKING
 
-from expedition_run import ExpeditionRun
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
 from weapon_model import ammo_for_weapon, consume_round, roll_noise_response
 
+if TYPE_CHECKING:
+    from expedition_run import ExpeditionRun
 
-_WEAPON = "weapon_service_pistol_v0"
+
+PISTOL = "weapon_service_pistol"
+_OPTICS = {
+    PISTOL: ("None",),
+    "weapon_survey_rifle": ("None", "Reflex", "Scope"),
+    "weapon_pipe_shotgun": ("None", "Reflex"),
+    "weapon_sawed_off": ("None",),
+}
+_ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 
 
 class Firearm:
-    def __init__(self, run: ExpeditionRun, *, practice=False):
+    def __init__(self, run: "ExpeditionRun", *, practice=False):
         self._run = run
+        self._cycle = run.cycle
+        self._fitted = {}
+        self._lights = {}
+        self._select(PISTOL)
         registry = run._registry
-        self._weapon = registry.weapons[_WEAPON]
-        ammo = ammo_for_weapon(registry, _WEAPON)
-        if not ammo or ammo["rounds_per_item"] != 1:
-            raise RegistryError("Service Pistol requires single-round inventory items.")
-        self._ammo_id = ammo["item_id"]
         self._loan = None
         if practice:
             self._loan = InventoryContainer("range_only", max_slots=1 + self.capacity * 2)
@@ -30,9 +39,52 @@ class Firearm:
             key for key, table in registry.noise_responses.items()
             if table["level_id"] == run._run["level_id"] and table["source_type"] == "Gunshot"
         )
+
+    def _select(self, item_id: str) -> None:
+        registry = self._run._registry
+        weapon_id = item_id + "_v0"
+        ammo = ammo_for_weapon(registry, weapon_id)
+        weapon = registry.weapons[weapon_id]
+        if (weapon["item_id"] != item_id or not ammo or ammo["rounds_per_item"] != 1
+                or weapon_id not in ammo["compatible_weapon_ids"]):
+            raise RegistryError(f"Invalid single-round ammunition for {item_id}.")
+        self._weapon = weapon
+        self._ammo_id = ammo["item_id"]
+        self._clear_magazine()
+
+    def _clear_magazine(self) -> None:
+        # Switching releases the loaded subset, never adds rounds to the pack.
         self._loaded = 0
         self._remaining = 0.0
         self._noise = ""
+
+    @property
+    def item_id(self) -> str:
+        return self._weapon["item_id"]
+
+    @property
+    def name(self) -> str:
+        return self._run._registry.item(self.item_id)["display_name"]
+
+    @property
+    def optics(self) -> tuple[str, ...]:
+        return _OPTICS[self.item_id]
+
+    @property
+    def optic(self) -> str:
+        return self._fitted.get(self.item_id, "None")
+
+    @property
+    def light(self) -> bool:
+        return self._lights.get(self.item_id, False)
+
+    @property
+    def aim_zoom(self) -> float:
+        return 1.0 if self.item_id == PISTOL else _ZOOM[self.optic]
+
+    @property
+    def pellets(self) -> int:
+        return 5 if self._weapon["weapon_type"] == "Shotgun" else 1
 
     @property
     def _pack(self) -> InventoryContainer:
@@ -41,7 +93,7 @@ class Firearm:
 
     @property
     def owned(self) -> bool:
-        return self._pack.quantity(self._weapon["item_id"]) > 0
+        return self._pack.quantity(self.item_id) > 0
 
     @property
     def capacity(self) -> int:
@@ -71,13 +123,46 @@ class Firearm:
         return self._noise if self._run.active else ""
 
     def _blocked(self) -> str:
+        self.sync()
         if not self._run.active:
             return "No active expedition."
         if not self.owned:
-            return "No Service Pistol in pack."
+            return f"No {self.name} in pack."
         if self.reloading:
             return "Already reloading."
         return ""
+
+    def equip(self, item_id: str) -> str:
+        self.sync()
+        if not self._run.active:
+            return "No active expedition."
+        if self._loan is not None:
+            return "Practice loan: Service Pistol only."
+        if not isinstance(item_id, str) or item_id not in _OPTICS:
+            return "Not a field firearm."
+        if not self._pack.quantity(item_id):
+            return f"No {self._run._registry.item(item_id)['display_name']} in pack."
+        if item_id == self.item_id:
+            return f"{self.name} already equipped."
+        self._select(item_id)
+        return f"Equipped {self.name}."
+
+    def cycle_optic(self) -> str:
+        if reason := self._blocked():
+            return reason
+        choices = self.optics
+        if len(choices) == 1:
+            return f"{self.name} has no optic mount."
+        self._fitted[self.item_id] = choices[(choices.index(self.optic) + 1) % len(choices)]
+        return f"{self.name} optic: {self.optic}."
+
+    def toggle_light(self) -> str:
+        if reason := self._blocked():
+            return reason
+        if self.item_id == PISTOL:
+            return "Service Pistol has no field light mount."
+        self._lights[self.item_id] = not self.light
+        return f"{self.name} field light {'mounted' if self.light else 'removed'}."
 
     def reload(self) -> str:
         if reason := self._blocked():
@@ -89,6 +174,13 @@ class Firearm:
         self._remaining = RELOAD_SECONDS
         return "Reloading."
 
+    def cancel_reload(self) -> str:
+        self.sync()
+        if not self.reloading:
+            return "Not reloading."
+        self._remaining = 0.0
+        return "Reload cancelled."
+
     def unload(self) -> str:
         """Release the loaded subset. Rounds already belong to the inventory."""
         if reason := self._blocked():
@@ -99,19 +191,35 @@ class Firearm:
         self._loaded = 0
         return f"Unloaded {count}. All rounds in reserve."
 
+    def sync(self) -> None:
+        """Reconcile pack changes without advancing a pending reload."""
+        self.tick(0.0)
+
     def tick(self, dt: float) -> None:
-        if not self._run.active or not self.owned:
-            self._loaded = 0
-            self._remaining = 0.0
-            self._noise = ""
+        # A reused controller may not have ticked between exit and redeploy.
+        ended = not self._run.active or self._cycle != self._run.cycle
+        if ended:
+            self._cycle = self._run.cycle
+            self._fitted.clear()
+            self._lights.clear()
+            if self._loan is not None:
+                self._loan.stacks.clear()
+        if ended or not self.owned:
+            if self.item_id != PISTOL:
+                self._select(PISTOL)
+            else:
+                self._clear_magazine()
             return
-        self._loaded = min(self._loaded, self._total)
+        total = self._total
+        self._loaded = min(self._loaded, total)
+        if self._loaded == total:
+            self._remaining = 0.0
         if self._remaining <= 0 or dt <= 0 or not math.isfinite(dt):
             return
         self._remaining -= dt
         if self._remaining <= 1e-9:
             self._remaining = 0.0
-            self._loaded = min(self.capacity, self._total)
+            self._loaded = min(self.capacity, total)
 
     def fire(self) -> str:
         """Only an empty result issues a shot; read noise immediately afterward."""
@@ -121,7 +229,7 @@ class Firearm:
         loaded = self.loaded
         if not loaded:
             return "Reload required." if self.reserve else "Out of ammo."
-        consume_round(self._run._registry, _WEAPON, self._pack)
+        consume_round(self._run._registry, self._weapon["weapon_id"], self._pack)
         self._loaded = loaded - 1
         if self._loan is not None:
             return ""

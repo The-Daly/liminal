@@ -39,7 +39,12 @@ class PreferenceTests(unittest.TestCase):
                 angle = horizontal_fov(vertical, aspect)
                 recovered = 2*math.atan(math.tan(math.radians(angle/2))/aspect)
                 self.assertAlmostEqual(math.degrees(recovered), vertical)
-                self.assertLess(horizontal_fov(vertical, aspect, 1), angle)
+                aimed = horizontal_fov(vertical, aspect, 1)
+                scoped = horizontal_fov(vertical, aspect, 1, 2.3)
+                self.assertLess(aimed, angle)
+                self.assertEqual(horizontal_fov(vertical, aspect, 0, 2.3), angle)
+                self.assertAlmostEqual(math.tan(math.radians(aimed/2)),
+                                       2.3 * math.tan(math.radians(scoped/2)))
         self.assertEqual(Settings(fov=75).step("fov", 1).fov, 75)
         self.assertEqual(Settings(fov=50).step("fov", -1).fov, 50)
 
@@ -66,6 +71,7 @@ class PreferenceTests(unittest.TestCase):
         session.settings.is_open = session.operator.active = session.inspect.active = False
         session.ramp = session.transit = session.terminal = None
         session.return_at = session.combat.aim = 0
+        session.combat.weapon.aim_zoom = 1.
         session.pc.get_viewport_size.return_value = 1920, 1080
         camera = session.combat.camera
         camera.get_editor_property.side_effect = {"default_fov":90., "default_aspect_ratio":1.33}.__getitem__

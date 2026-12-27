@@ -58,6 +58,21 @@
         "item_id": "weapon_survey_rifle",
         "price_tickets": 220,
         "max_quantity": 1
+      },
+      {
+        "item_id": "weapon_pipe_shotgun",
+        "price_tickets": 395,
+        "max_quantity": 1
+      },
+      {
+        "item_id": "ammo_rifle_crude",
+        "price_tickets": 6,
+        "max_quantity": 24
+      },
+      {
+        "item_id": "ammo_shell_crude",
+        "price_tickets": 8,
+        "max_quantity": 8
       }
     ],
     "description": "Ticket-operated survival trader that sells basics and rare early combat gear at painful prices."

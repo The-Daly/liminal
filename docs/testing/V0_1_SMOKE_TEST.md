@@ -65,6 +65,27 @@ Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded wal
 3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Try a 2x2 carton or 3x2 case with enough tickets. Unpack via item actions. Equip and remove the padded vest.
 4. **Proximity:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.
 
+### Found long guns
+
+Run this focused test separately, from the repo root with Unreal closed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -LongGuns -WithAudio
+```
+
+This runs the prerequisites and a rendered editor test **instead of** the full route.
+Look for `LD: LONG GUN DRILL PASSED` in `Saved/Logs/LongGunDrill-*.log`.
+The log names a `Saved/GunReview-*` folder containing the raw PIE captures.
+The test moves the pawn to real cases and selects a grid cell; it does not grant guns or ammo.
+
+1. Search the [three types of case](../design/GUNS.md#find-and-resupply) with **E**, then deploy at an amber gate. The pack should contain a rifle, both shotguns, six rifle rounds and seven shells.
+2. Away from a terminal, open **I**, right-click the Survey Rifle and choose **Equip**. Reopen actions to cycle optics or mount the light. Close **I**. Confirm **G** powers the beam, **F** removes/replaces the mount and **K** switches the actual sight and ADS framing.
+3. At the range, dry-fire, press **L**, then hold **RMB** and left-click the middle plate. Repeat with **2** Pipe Shotgun (one shell) and **3** Sawed-Off (two shells). Verify one round per click, no shots through the divider, and no firing in the pack. The Sawed-Off cannot take an optic.
+4. Switch back with **1**. Check that a model switch releases the magazine, cancels any load and restores its fittings. Borrow the practice pistol and press **1** again: the loaded field rifle should return unchanged. **4** only selects an owned Service Pistol.
+5. Interrupt a Flicker Stalker in the field, extract and reload the profile. Check remaining rounds and guns, not attachments: these are per-deployment fittings.
+
+The shipped meshes need no regeneration. For art changes, run `py -3.13 -B scripts/model_field_shotguns.py` and `py -3.13 -B scripts/model_field_optics.py` with Blender Python dependencies installed. Then run `scripts/unreal_field_models.py` via Unreal's Execute Python Script in this project. Expect `LD: FIELD MODELS READY`; no map rebuild is needed.
+
 ### Repeatable verification
 
 Close Unreal first. From the repository root in PowerShell:
@@ -76,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_convergence_check.ps1
 
 The second command exercises the three Level 0 assignments and a rendered tooling drill. The drill stages a full kit only in a disposable save and checks the item footprints, operator portrait, ammo unpacking, three carried rifles, heavy walk/sprint limits, Turnstile pack upgrades, pocket retention, exit confirmation and loss on abandonment. Also test real mouse dragging, Escape routing and a personal shortcut override manually. See the [field guide](../technical/EXPEDITION_DEVELOPER_GUIDE.md).
 
-This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting `-Unreal` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
+This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting both `-Unreal` and `-LongGuns` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
 
 The `-Unreal` run renders offscreen so the material checks can inspect bound textures. `-Rendered` is still accepted for compatibility. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
 

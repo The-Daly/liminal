@@ -1,6 +1,7 @@
 param(
     [switch]$Unreal,
     [switch]$WithAudio,
+    [switch]$LongGuns,
     [switch]$Rendered,
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
 )
@@ -29,11 +30,13 @@ if ($LASTEXITCODE) { throw "Unit tests failed" }
 
 Write-Host ""
 Write-Host "Smoke-check prerequisites passed." -ForegroundColor Green
-if ($Unreal) {
+if ($Unreal -or $LongGuns) {
     $editor = Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
     $project = Join-Path $repoRoot "LiminalDominion.uproject"
     $smoke = Join-Path $PSScriptRoot "unreal_expedition_smoke.py"
-    $filename = "ExpeditionSmoke-$PID.log"
+    $suite = if ($LongGuns) { "LongGunDrill" } else { "ExpeditionSmoke" }
+    $success = if ($LongGuns) { "LD: LONG GUN DRILL PASSED" } else { "LD: EXPEDITION SMOKE PASSED" }
+    $filename = "$suite-$PID.log"
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
     $audio = if ($WithAudio) { '-AudioMixer -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=0.0' } else { '-nosound' }
     $commands = if ($WithAudio) { 't.MaxFPS 30,au.MasterVolume 0.0001' } else { 't.MaxFPS 30' }
@@ -46,6 +49,7 @@ if ($Unreal) {
         '-NoLiveCoding', '-NoCrashDialog', '-NoAnalytics', '-NoFocus', '-NoRestoreOpenAssetTabs',
         '-NoAutoReimport', '-NoSourceControl', '-NoPluginChanges', ('-ExecCmds="' + $commands + '"'), "-log=$filename"
     )
+    if ($LongGuns) { $arguments += '-LDLongGuns' }
     Write-Host "Running Play In Editor with a disposable profile. Log: $log"
     $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
     if (-not $process.WaitForExit(380000)) {
@@ -53,8 +57,8 @@ if ($Unreal) {
         throw "Unattended editor exceeded 380 seconds. See $log"
     }
     $result = Get-Content -LiteralPath $log
-    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION"
-    if ($process.ExitCode -ne 0 -or -not ($result -match "LD: EXPEDITION SMOKE PASSED") -or
+    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION", "LD: GUN", "LD: LONG GUN"
+    if ($process.ExitCode -ne 0 -or -not ($result -match $success) -or
         ($WithAudio -and -not ($result -match "LD: PASS audio mixer playing hum")) -or
         ($result -match "LogPython: Error:|LD: EXPEDITION SMOKE FAILED|Fatal error:")) {
         throw "PIE regression failed. See $log"
@@ -67,6 +71,7 @@ Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
 Write-Host "3. R guides from Level 0 to the station. Hold Shift to sprint. Below: face a remote ladder and hold E."
 Write-Host "   E deploys at the amber gate and interacts. Q drinks, N cycles, R guides to stable extraction."
 Write-Host "4. T guides to training. E borrows a pistol, L loads, hold right click to aim, left click fires."
+Write-Host "   1 Rifle, 2 Pipe Shotgun, 3 Sawed-Off, 4 Pistol. K cycles optics, F fits light, G powers it."
 Write-Host "5. In Service Halls: B cycles supply wings, H cycles entity traces, G toggles the flashlight."
 Write-Host ""
 Write-Host "Checklist doc:"

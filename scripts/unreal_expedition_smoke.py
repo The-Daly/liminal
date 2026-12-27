@@ -205,8 +205,10 @@ def drop_drill(s):
             yield from tap("E")
             check(not s.transit and not s.hud.context._last[0],"cannot climb when facing away")
             s.pc.set_control_rotation(u.Rotator(yaw=180))
-            yield
-            yield
+            # Slate callbacks may precede the next input/HUD tick after a hitch.
+            start = s.time
+            while "climb" not in s.hud.context._last[0] and s.time-start < .5:
+                yield
             check("climb" in s.hud.context._last[0],"ladder action in focus")
             yield from tap("E")
             while s.transit:
@@ -949,6 +951,13 @@ def field_drill(s):
 
 
 def test():
+    if "-LDLongGuns" in u.SystemLibrary.get_command_line():
+        from unreal_long_gun_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, place, check)
+        return
     if "-LDTransactionsOnly" in u.SystemLibrary.get_command_line():
         while live.session is None:
             yield
