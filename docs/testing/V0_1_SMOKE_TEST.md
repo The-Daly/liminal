@@ -13,6 +13,31 @@ Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected View
 
 The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes. Stopping during an active expedition abandons the pack. Deposited goods and progress persist. Extracted but undeposited items remain in hand and are at risk next deployment. Keep the repo's scripts and seed files with the project.
 
+### Faction work areas
+
+Use `Play Liminal.cmd` (M.E.G.), `Play Liminal - BNTG.cmd` or
+`Play Liminal - Clippers.cmd`. These start separate local slots, not a team
+switch. Press **R** in the yellow offices, follow the route home and look
+left as you enter the station, opposite the cooler. Compare [the three views](../design/FACTION_BASE_STYLE_GUIDE.md).
+
+1. Walk around either end of the counter. Check collision, both crew contacts,
+   the cooler, the west door and the clear path to the amber bulkhead.
+2. Face the counter from the aisle and press **F** twice to open then close the
+   same dispatch as **M**. No counter prompt should appear through the backing.
+3. Check **Z**, the locker and the faction header. The gate leads to **01**.
+   Only the M.E.G. notice board takes Signal Lamp contributions. The other
+   two show the daily dispatch instead. Check the locker after extraction.
+
+Launch `Play Liminal - MEG Station.cmd` to face the M.E.G. archive. Turn left
+and walk down the centre aisle through **00 / THRESHOLD**. The station HUD
+should fade out as the office hum rises. Walk back without using F or deploying;
+the station display should return. The regular launcher still starts in the offices.
+
+Repeat with `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Hub meg`
+(substitute `bntg` or `clippers`). This uses a disposable profile, sweeps the
+player between checkpoints and saves rendered views to `Saved/HubReview-*`.
+It does not test packaged builds or time a continuous walk.
+
 ### Drinking and refilling
 
 Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Lean -WithAudio`

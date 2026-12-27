@@ -4,6 +4,20 @@
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## Profile field station
+
+**2026-12-27 | N10 / N02: Pass all three workbays. No additional art needed.** The work identifies each profile from the aisle before the HUD names it. One Level 0 station takes one profile interior, not three adjacent capitals or a shortcut to Level 1. The cool concrete shell and open floor keep detail at the counter ([logbook B, 22:33](VIDEO_LOGBOOK.md)). The [nine-minute minimum between future major entrances](FACTION_BASE_STYLE_GUIDE.md#first-playable-priority) remains a separate travel test.
+
+| Published aisle | Visual decision | `F Read dispatch` target |
+|---|---|---|
+| [M.E.G.](L0_HUB_MEG.png) | Flat files, scanner dock and a threaded plan read as survey records. The corrected `INCIDENTS` and `FIELD SURVEY / 07` lettering reads left to right. | Survey archive: wall plan. |
+| [B.N.T.G.](L0_HUB_BNTG.png) | Shutter 04, sliding tray and dial scale frame a staffed-looking freight wicket. The grille guards stock, not the aisle. | Freight exchange: manifest behind the tray. |
+| [Clippers](L0_HUB_CLIPPERS.png) | Aerial, clipped studies, cameras and numbered tapes identify the [route desk](CLIPPERS_BASE_STYLE.md). The warm lamp stays local; chalk arrows stop at the board. | Route desk: thread pin. |
+
+**Evidence.** Reviewed `AISLE`, `DETAIL`, `FRONT`, `PROMPT` and `ENTRY` in `Saved/HubReview-` sets `2lng685j`, `g8x9hwkd` and `ulrs4bhe` respectively by profile. The three published files match the aisle captures byte for byte. In B.N.T.G. and Clippers `DOOR` / `OFFICES` (`_r89v926` / `1gmcu_r2`), the amber `01 / SERVICE HALLS` gate remains the clear destination. Looking back through `00 / THRESHOLD`, the [yellow offices](LEVEL_ZERO_REFERENCE.md#1-empty-offices) have two short floor marks and no faction display. Minor polish only: a column partly hides a resident name in the aisle views.
+
+**Limits.** The lead's three `Saved/Logs/Hub_*Rect.log` runs each record 16 passes and `HUB PASSED`: matching bench, reader and signs, passage and counter collision, front-only dispatch, M.E.G.-only lamp project, locker and deployment. All three extended runs passed 24/24 (`HubDrill-meg-49264.log`, `Hub_bntgFull.log`, `Hub_clippersFull.log`), including the office return, safe crew contact, west door, cooler, cache, extraction and deposited tickets surviving reload. M.E.G. `DOOR` and `OFFICES` in `Saved/HubReview-5h4j6gl9` also show the clear deployment aisle and quiet Threshold return. This is a still and log review, not independent play, audio or packaged signoff.
+
 ## Level 0 overhaul: reference gate
 
 **2026-12-27 | N02 / F18: Pass the pictured office and court. F11: Pass the .68 gallery still.** I reviewed the 11 initial environment frames at 1600 x 900 in `Saved/LeanReview-fl45r4vl/` against the [two user photographs](LEVEL_ZERO_REFERENCE.md) and [images 7, 8, 13 and 14](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations). These decisions supersede the older stills for the named views only.

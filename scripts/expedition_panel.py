@@ -7,6 +7,7 @@ from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
 from field_attachments import ATTACHMENTS, LIGHT, OPTICS
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
+from starter_packs import ISSUE
 
 
 FIELD_WEAPONS = LONG_GUNS | {PISTOL}
@@ -435,7 +436,7 @@ class Terminal:
         bag = self.run._inventory.carried
         self.index = min(self.index,max(0,len(rows)-1))
         start = self.index // self.PAGE * self.PAGE
-        mode = {"trade": "B.N.T.G.   /   THE TURNSTILE", "locker": "M.E.G.   /   PERSONAL LOCKER",
+        mode = {"trade": "B.N.T.G.   /   THE TURNSTILE", "locker": ISSUE[self.run.team].faction.upper() + "   /   PERSONAL LOCKER",
                 "pack": "FIELD KIT   /   CARRIED ITEMS"}[self.mode]
         header = f"{mode}     +     {bag.quantity(TICKET)} TICKETS     /     {bag.total_weight(registry):.2f} KG"
         if self.mode == "pack":

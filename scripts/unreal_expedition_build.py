@@ -583,10 +583,10 @@ def build():
         if zone not in ("hub", "crawlspace_route"):
             sign(scene.LABELS[zone], x,y+.10,3.12,90,34)
             sign(scene.LABELS[zone], x,y-.10,3.12,-90,34)
-    sign("M.E.G.     /     01   SERVICE HALLS",0,-60.4,3.44)
+    sign("01   /   SERVICE HALLS",0,-60.4,3.44)
     sign("DEPLOY    [ F ]",0,-60.42,3.12,-90,26)
     sign("STORAGE    [ F ]",-8,-75,2.22,90,29)
-    sign("SIGNAL LAMP   /   PROJECT",-5,-65.29,2.54,-90,24)
+    sign("STATION NOTICES",-5,-65.29,2.54,-90,24)
     sign("PERSONAL   /   01",-4,-71.1,2.56,0,28)
     for exit_id in (scene.STABLE, scene.BOOTH):
         x,y = scene.ZONES[exit_id]
@@ -605,7 +605,7 @@ def build():
     lens = camera.get_component_by_class(u.CameraComponent)
     lens.set_mobility(u.ComponentMobility.MOVABLE)
     lens.set_editor_properties(dict(field_of_view=44.,constrain_aspect_ratio=False))
-    sign("M.E.G.     /     KIT CONTROL",ox+1.44,oy-2.53,2.36,180,13)
+    sign("KIT CONTROL",ox+1.44,oy-2.53,2.36,180,13)
     sign("01",ox+1.44,oy+2.48,1.28,180,61)
     for dx,dy,z,color,power in ((-1.40,-1.32,2.38,(1,.86,.74),248),
                                 (-1.26,1.47,1.65,(.63,.78,.88),75),

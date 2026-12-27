@@ -3,6 +3,7 @@ import unreal as u
 import threshold_atrium as court
 import threshold_maze as maze
 import threshold
+from starter_packs import ISSUE
 
 
 def readout(s,x,y):
@@ -16,7 +17,7 @@ def readout(s,x,y):
         return "00","OFFICE MAZE","Upper annex"
     if y<threshold.EDGE:
         return "00","THRESHOLD","Upper offices"
-    return "00","FIELD STATION","M.E.G. outpost"
+    return "00","FIELD STATION",ISSUE[s.run.team].faction + " outpost"
 
 
 class Inspection:

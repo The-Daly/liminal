@@ -4,6 +4,8 @@ param(
     [switch]$LongGuns,
     [switch]$Traces,
     [switch]$Lean,
+    [ValidateSet('meg', 'bntg', 'clippers')]
+    [string]$Hub,
     [switch]$Rendered,
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
 )
@@ -32,9 +34,9 @@ if ($LASTEXITCODE) { throw "Unit tests failed" }
 
 Write-Host ""
 Write-Host "Smoke-check prerequisites passed." -ForegroundColor Green
-if ($Unreal -or $LongGuns -or $Traces -or $Lean) {
-    if (($LongGuns -and $Traces) -or ($Lean -and ($Traces -or $LongGuns))) {
-        throw "Run -Traces, -Lean and -LongGuns as separate PIE sessions."
+if ($Unreal -or $LongGuns -or $Traces -or $Lean -or $Hub) {
+    if (@($LongGuns, $Traces, $Lean, $Hub | Where-Object { $_ }).Count -gt 1) {
+        throw "Run -Traces, -Lean, -LongGuns and -Hub as separate PIE sessions."
     }
     $editor = Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
     $project = Join-Path $repoRoot "LiminalDominion.uproject"
@@ -48,6 +50,10 @@ if ($Unreal -or $LongGuns -or $Traces -or $Lean) {
     if ($Lean) {
         $suite = "LeanDrill"
         $success = "LD: LEAN DRILL PASSED"
+    }
+    if ($Hub) {
+        $suite = "HubDrill-$Hub"
+        $success = "LD: HUB PASSED $Hub"
     }
     $filename = "$suite-$PID.log"
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
@@ -65,6 +71,7 @@ if ($Unreal -or $LongGuns -or $Traces -or $Lean) {
     if ($LongGuns) { $arguments += '-LDLongGuns' }
     if ($Traces) { $arguments += '-LDTraces' }
     if ($Lean) { $arguments += '-LDLean' }
+    if ($Hub) { $arguments += @('-LDHubViews', '-LDStationStart', "-LDFaction=$Hub", '-immersive', '-ForceRes') }
     Write-Host "Running Play In Editor with a disposable profile. Log: $log"
     $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
     # The Python drill enforces its own 345 s timeout once the editor is ready.
@@ -74,7 +81,7 @@ if ($Unreal -or $LongGuns -or $Traces -or $Lean) {
         throw "Unattended editor exceeded 900 seconds including startup. See $log"
     }
     $result = Get-Content -LiteralPath $log
-    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION", "LD: GUN", "LD: LONG GUN", "LD: TRACE", "LD: LEAN"
+    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION", "LD: GUN", "LD: LONG GUN", "LD: TRACE", "LD: LEAN", "LD: HUB"
     if ($process.ExitCode -ne 0 -or -not ($result -match $success) -or
         ($WithAudio -and -not ($result -match "LD: PASS audio mixer playing hum")) -or
         ($result -match "LogPython: Error:|LD: EXPEDITION SMOKE FAILED|Fatal error:")) {

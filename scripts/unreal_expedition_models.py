@@ -58,6 +58,23 @@ FINISHES = {
 }
 
 
+def import_field_mesh(name, marker, extra=()):
+    """Reuse existing field finishes; never rebuild materials on prop import."""
+    mesh, slots = import_mesh(name)
+    if not slots or set(slots)-FINISHES.keys()-set(extra):
+        raise RuntimeError(f"{name}: unexpected material slots {slots}")
+    for i, key in enumerate(slots):
+        path = FOLDER + "/M_Field_" + key
+        mat = ASSETS.load_asset(path)
+        if not mat:
+            raise RuntimeError("Missing finish: " + path)
+        mesh.set_material(i, mat)
+    if not ASSETS.save_loaded_asset(mesh, False):
+        raise RuntimeError("Could not save " + name)
+    u.log("LD: " + marker + " READY " + mesh.get_path_name())
+    return mesh
+
+
 def finish(name):
     lib = u.MaterialEditingLibrary
     path = FOLDER + "/M_Field_" + name

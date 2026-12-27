@@ -14,6 +14,7 @@ class FieldHUD(PackViewMixin):
         self.terminal_open = False
         self.viewport = u.get_engine_subsystem(u.GameViewportSubsystem)
         self.widgets = []
+        self.station_alpha = 1.
         self.header = self.line(pc, 32, 32, 905, 49, 19, (.91,.76,.38))
         self.inventory = self.line(pc, 32, 81, 905, 43, 16, (.78,.87,.82))
         self.guide = self.line(pc, 32, 124, 905, 43, 16, (.71,.81,.87))
@@ -65,6 +66,12 @@ class FieldHUD(PackViewMixin):
             raise RuntimeError("Field HUD could not join the viewport")
         self.widgets.append((panel,label))
         return len(self.widgets)-1
+
+    def fade_station(self, amount):
+        if amount != self.station_alpha:
+            for index in (self.header, self.inventory, self.guide, self.health):
+                self.widgets[index][0].set_render_opacity(amount)
+            self.station_alpha = amount
 
     def set(self, index, value):
         panel,label = self.widgets[index]

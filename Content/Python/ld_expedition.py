@@ -37,6 +37,8 @@ from ld_expedition_hud import FieldHUD
 from ld_expedition_combat import Combat
 from ld_operator_view import OperatorView
 from ld_home import HomeView
+from ld_hub import HubView
+from faction_hub import PIVOT, STATION_START, at_desk, board, station_name, station_opacity
 from ld_party import FieldParty
 from room_panel import RoomPanel
 
@@ -100,6 +102,13 @@ class Session:
         self.move.set_plane_constraint_origin(u.Vector(0,0,scene.EYE*100))
         self.move.set_plane_constraint_enabled(True)
         self.move.snap_updated_component_to_plane()
+        station_start = not self.run.active and "-ldstationstart" in u.SystemLibrary.get_command_line().lower().split()
+        if station_start:
+            x, y, yaw = STATION_START
+            self.move.stop_movement_immediately()
+            self.place_depth(x, y, 0)
+            pc.set_control_rotation(u.Rotator(yaw=yaw))
+            u.log(f"LD: STATION START {self.run.team} {pawn.get_actor_location()} yaw={pc.get_control_rotation().yaw}")
         self.hud = FieldHUD(pc)
         self.hud.context.bindings = self.bindings.keycaps()
         self.anchor = AnchorView(self)
@@ -122,13 +131,25 @@ class Session:
         self.field = Field(self)
         self.transit = None
         self.home = HomeView(self)
+        self.hub = HubView(self)
         self.party = FieldParty(self)
         self.noise_until = 0.
         self.settings = Settings(self)
         self.preferences = Preferences(self)
         self.menu = FieldMenu(self)
         self.body = FirstPersonBody(self)
-        self.notify("Q/E  Lean   /   F  Interact   /   I  Pack   /   Shift  Sprint   /   R  Station   /   Esc  Menu")
+        if station_start:
+            start = pawn.get_actor_location()
+            end = u.Vector(start.x, (threshold.EDGE - 3.) * 100, start.z)
+            hit = u.SystemLibrary.sphere_trace_single_by_profile(
+                world, start, end, 35., "Pawn", False, [pawn], u.DrawDebugTrace.NONE, True)
+            if hit:
+                u.log_warning(f"LD: Threshold aisle obstruction: {hit}")
+            else:
+                u.log("LD: Threshold aisle clear from spawn into Level 0")
+            self.notify("Turn left for 00 / THRESHOLD    /    F  Interact    /    I  Pack    /    Shift  Sprint")
+        else:
+            self.notify("Q/E  Lean   /   F  Interact   /   I  Pack   /   Shift  Sprint   /   R  Station   /   Esc  Menu")
         u.log("LD: EXPLORATION READY / Level 0")
 
     def door(self, opened):
@@ -151,6 +172,11 @@ class Session:
                 (-89 if low else -64)<rot.pitch<(8 if low else 42))
 
     def nearby(self, x, y):
+        if not self.run.active and at_desk(x, y):
+            # Face the nearest point along the counter, not through the divider.
+            target = PIVOT[1] + max(-1.35, min(1.35, y-PIVOT[1]))
+            if self.facing(PIVOT[0]-x, target-y):
+                return scene.Station("dispatch", "workbay", *PIVOT, self.hub.bay.name)
         candidates = (p for p in self.places
                       if abs(p.x-x)<=2.9 and abs(p.y-y)<=2.9 and
                       (p.action != "refill" or (x > p.x and math.hypot(p.x-x, p.y-y) <= 2.)) and
@@ -189,6 +215,9 @@ class Session:
             return self.run.refill("hub")
         if action == "deposit":
             return self.run.deposit()
+        if action == "dispatch" or (action == "contribute" and self.run.team != "meg"):
+            self.anchor.open = not self.anchor.open
+            return self.run.convergence.order.title if self.anchor.open else "Dispatch closed."
         if action == "contribute":
             result = self.run.contribute()
             self.actors["LD_Signal"].set_actor_hidden_in_game(not self.run.lamp)
@@ -332,8 +361,8 @@ class Session:
                 guide = "Find the lit return arch [F] in the northeast corner."
             alert = self.party.warning or self.field.warning or self.hunter.warning
         else:
-            title = self.run._inventory.backpack.faction.upper() + "   /   FIELD STATION     01    [O] Operator"
-            guide = "Quarters C west of storage   /   Signal Lamp board by gate   /   Deploy under amber lights"
+            title = station_name(self.run.team) + "    [O] Operator"
+            guide = f"Quarters C west of storage   /   {board(self.run.team)} by gate   /   Deploy under amber lights"
             alert = ""
         self.hud.set(self.hud.header, title + "    [I] Pack" + self.load_warning())
         self.hud.set(self.hud.inventory, self.run.status)
@@ -366,6 +395,9 @@ class Session:
                 action,name = "F) Deposit    I) Open","Personal locker"
             elif kind=="extract":
                 action,name = "F) Extract","Ticket booth  /  1 Movie Ticket" if key==scene.BOOTH else "Stable return"
+            elif kind == "dispatch" or (kind == "contribute" and self.run.team != "meg"):
+                action = "F) Close dispatch" if self.anchor.open else "F) Read dispatch"
+                name = self.hub.bay.name
             elif kind=="contribute":
                 action,name = "F) Contribute","Signal Lamp Project"
             elif kind=="practice":
@@ -577,8 +609,10 @@ class Session:
         self.ground.sync()
         # The upper offices and three stacked annexes are Level 0. The station
         # and quarters north of this boundary remain safe, even with a loaded kit.
-        self.run.in_office = (not self.run.active and not self.return_at and
-                              (self.below or self.pawn.get_actor_location().y < threshold.EDGE*100))
+        y = self.pawn.get_actor_location().y / 100.
+        self.run.in_office = not self.run.active and not self.return_at and (self.below or y < threshold.EDGE)
+        # Lower layers and expeditions reuse the header for sanity and health.
+        self.hud.fade_station(1. if self.run.active or self.below else station_opacity(y, threshold.EDGE))
         self.troffers.tick()
         self.home.tick()
         self.body.tick(self, dt)

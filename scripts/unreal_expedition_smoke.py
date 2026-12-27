@@ -30,12 +30,25 @@ def command(text):
 
 
 def tap(key):
-    command(f"Input.+key {key} 1")
-    for _ in range(3):
+    # The editor can tick Slate several times before PIE samples an input.
+    # Hold each edge across actual game frames, including after a camera cut.
+    world = live.session.world
+    for event in (f"Input.+key {key} 1", f"Input.-key {key}"):
+        command(event)
+        for _ in range(3):
+            previous = u.GameplayStatics.get_time_seconds(world)
+            while u.GameplayStatics.get_time_seconds(world) == previous:
+                yield
+
+
+def deposit_after_return(s):
+    arrived = u.GameplayStatics.get_time_seconds(s.world)
+    while u.GameplayStatics.get_time_seconds(s.world) <= arrived or "F" in s.held:
         yield
-    command(f"Input.-key {key}")
-    for _ in range(3):
-        yield
+    pos = s.pawn.get_actor_location()
+    focus = s.nearby(pos.x/100, pos.y/100)
+    check(focus and focus.action == "deposit", f"locker in focus after return: {pos}")
+    yield from tap("F")
 
 
 def place(x, y, yaw=None):
@@ -692,8 +705,8 @@ def transactions(s):
     while s.return_at:
         yield
     check(abs(position().x+800) < 5, "safe room after fade")
-    yield from tap("F")
-    check("deposited" in s.message, "storage")
+    yield from deposit_after_return(s)
+    check("deposited" in s.message, f"storage: {s.message}")
     yield from tap("I")
     check(s.terminal.mode == "locker", "open locker panel")
     for _ in range(len(s.terminal.rows())):
@@ -815,7 +828,7 @@ def transactions(s):
         yield from tap("F")
         while s.return_at:
             yield
-        yield from tap("F")
+        yield from deposit_after_return(s)
         place(-5,-66.6,90)
         yield from tap("F")
     check(s.run.lamp and ExpeditionRun(live.save_path).lamp, "Signal Lamp completed and saved")
@@ -971,12 +984,19 @@ def field_drill(s):
     check(remaining > 0 and not s.run.active and count() == remaining, "live rounds survive extraction")
     while s.return_at:
         yield
-    yield from tap("F")
+    yield from deposit_after_return(s)
     check(count() == 0 and any(key==AMMO and n>=remaining for key,_,n in contents(ExpeditionRun(live.save_path))),
           "deposited live rounds survive save reload")
 
 
 def test():
+    if "-LDHubViews" in u.SystemLibrary.get_command_line():
+        from unreal_hub_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, place, check)
+        return
     if "-LDLean" in u.SystemLibrary.get_command_line():
         from unreal_lean_drill import exercise
         while live.session is None:
@@ -1110,7 +1130,8 @@ if not immersive:
         assert level.load_level("/Game/Maps/LD_ServiceHalls_Expedition")
     batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
-live.save_path = Path(temp.name) / "smoke.json"
+profile = live.DEFAULT_SAVE.name if "-LDHubViews" in u.SystemLibrary.get_command_line() else "smoke.json"
+live.save_path = Path(temp.name) / profile
 deadline = time.monotonic() + 345
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)

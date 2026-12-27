@@ -42,7 +42,7 @@ LABELS = {
     "clippers_route_wall": "11 / CLIPPERS   ROUTE WALL",
     STABLE: "12 / SERVICE RETURN",
     BOOTH: "13 / TICKET BOOTH",
-    "hub": "M.E.G.   /   FIELD STATION",
+    "hub": "00   /   FIELD STATION",
     **{name: "BAY / " + name.upper() for name in WINGS},
 }
 
