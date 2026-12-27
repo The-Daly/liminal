@@ -801,7 +801,7 @@
 <text x="1194" y="1203" font-size="23" class="note">and weaker lights.</text>
 <rect x="1195" y="1244" width="22" height="25" fill="#091522" stroke="#75dadb" stroke-width="3"/>
 <text x="1235" y="1265" font-size="23" class="">Lower gallery  /  -5 m</text>
-<text x="1194" y="1300" font-size="18" class="small">H   /   Below: hold F to climb</text>
+<text x="1194" y="1300" font-size="18" class="small">H   /   Below: F mount, W up</text>
 <text x="1194" y="1344" font-size="20" class="small">East: sloped descent</text>
 <text x="1194" y="1374" font-size="20" class="small">South: 558 m maze wing</text>
 <path d="M612 1497L599 1478H625Z M1149 798L1130 785V811Z" fill="#75dadb"/>

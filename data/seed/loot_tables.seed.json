@@ -45,7 +45,11 @@
       },
       {
         "item_id": "item_spent_casings",
-        "weight": 5.5
+        "weight": 4.75
+      },
+      {
+        "item_id": "attachment_drift",
+        "weight": 0.75
       },
       {
         "item_id": "attachment_light",
@@ -82,7 +86,11 @@
       },
       {
         "item_id": "item_scrap_metal",
-        "weight": 15.35
+        "weight": 14.85
+      },
+      {
+        "item_id": "attachment_hush",
+        "weight": 0.5
       },
       {
         "item_id": "attachment_reflex",

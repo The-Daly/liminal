@@ -1,7 +1,8 @@
 """Local field view only. No preview actors, game traces, inventory or zoom."""
 import unreal as u
 
-from long_gun_view import OPTIC_MESH, PROFILES, loading, mounted, pose
+from field_attachments import MUZZLES, compatible_parts
+from long_gun_view import OPTIC_MESH, PROFILES, loading, mounted, muzzle_offset, optic_offset, pose
 
 
 def _spawn(session):
@@ -43,6 +44,16 @@ class LongGunView:
         mesh = u.load_asset("/Game/Expedition/Models/SM_LD_" + asset)
         if not mesh:
             raise RuntimeError("Missing field view mesh: " + asset)
+        if name.startswith("Study_"):
+            # A changing selection only needs one component, even after a menu
+            # hides the weapon and clears active. Do not retain every mesh.
+            old = next((key for key in self.parts if key.startswith("Study_")), None)
+            if old:
+                part = self.parts.pop(old)
+                self.active.discard(old)
+                part.set_static_mesh(mesh)
+                self.parts[name] = part
+                return part
         local = u.Transform()
         if hand:
             # FieldGlove is authored around the pistol's camera pivot. Mirror
@@ -76,9 +87,18 @@ class LongGunView:
             self.hide()
             return None
         optic = gun.optic if gun.optic in gun.optics else "None"
-        visible = mounted(profile, optic, gun.light)
+        fitted = self.session.run.fittings.get(gun.item_id, ())
+        tip = next((MUZZLES[key] for key in fitted
+                    if key in MUZZLES and key in compatible_parts(gun.item_id)), None)
+        visible = mounted(profile, optic, gun.light, tip)
+        changed = profile.mesh not in self.active
         for name in visible - self.active:
             self._part(name)
+        # The actor supplies all camera motion. Re-seat a reused part on model changes.
+        if optic in OPTIC_MESH and (changed or optic not in self.active):
+            self.parts[optic].set_relative_location(u.Vector(*optic_offset(profile)), False, True)
+        if tip and (changed or tip not in self.active):
+            self.parts[tip].set_relative_location(u.Vector(*muzzle_offset(profile)), False, True)
         offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower)
         view = camera.get_camera_rotation()
         origin = u.MathLibrary.transform_location(

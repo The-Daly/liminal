@@ -2,8 +2,10 @@
 from textwrap import fill
 
 import unreal as u
+from armory_catalog import PORTABLE
+from armory_models import MESHES
 from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, WATER
-from field_attachments import ATTACHMENTS, OPTICS
+from field_attachments import ATTACHMENTS, MUZZLES, OPTICS
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
@@ -26,6 +28,8 @@ WEAPON_ART = {
     "weapon_sawed_off": (240, 47, "Sawed-Off"),
     "weapon_service_pistol": (238, 158, "Pistol"),
 }
+WEAPON_ART.update({key: (240, round(120*(entry.depth+entry.crown)/entry.half_span), entry.label)
+                   for key, entry in PORTABLE.items()})
 
 
 class PackViewMixin:
@@ -340,7 +344,7 @@ class PackViewMixin:
         self.set(badge, quantity)
         show_name = width >= 220 or row.key == RIFLE_AMMO
         if row.key in ATTACHMENTS and not self.icons.get(row.key):
-            caption = OPTICS.get(row.key, "Light")
+            caption = OPTICS.get(row.key, MUZZLES.get(row.key, "Light"))
             show_name = True
         self.set(name, caption if show_name and not ghost else "")
         self.widgets[name][0].set_render_translation(u.Vector2D((x+width-71)*self._fit, (y+12)*self._fit))
@@ -445,7 +449,10 @@ class PackViewMixin:
             selected = n == terminal.context_index
             danger = actions[n] == "Confirm discard"
             self._shade(index, (BLOCKED if danger else FOCUS) if selected else WEBBING)
-            self.set(index, (">    " if selected else "      ") + actions[n])
+            action = actions[n]
+            if action == "Inspect" and row and row.key in MESHES:
+                action = "Inspect / Fit"
+            self.set(index, (">    " if selected else "      ") + action)
 
     def draw_pack(self, terminal):
         from expedition_run import TICKET

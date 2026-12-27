@@ -224,21 +224,25 @@ def drop_drill(s):
             s.pc.set_control_rotation(u.Rotator(yaw=180))
             # Slate callbacks may precede the next input/HUD tick after a hitch.
             start = s.time
-            while "climb" not in s.hud.context._last[0] and s.time-start < .5:
+            while "Mount" not in s.hud.context._last[0] and s.time-start < .5:
                 yield
-            check("climb" in s.hud.context._last[0],"ladder action in focus")
+            check("Mount" in s.hud.context._last[0],"ladder action in focus")
             yield from tap("F")
-            while s.transit:
+            check(s.transit and s.transit.climb,"single tap mounts")
+            yield from tap("F")
+            start = s.time
+            while s.transit and s.time-start<2:
                 yield
-            check(s.layer==layer and not s.pc.is_move_input_ignored(),"short tap cancels")
-            command("Input.+key F 1")
+            check(s.layer==layer and not s.pc.is_move_input_ignored(),"second tap cancels")
+            yield from tap("F")
+            command("Input.+key W 1")
             start = s.time
             while s.time-start<4 and (s.transit or s.layer==layer):
                 yield
-            command("Input.-key F")
+            command("Input.-key W")
             yield
             check(s.layer==layer-1 and not s.transit and abs(position().x/100-a+.90)<.03
-                  and not s.pc.is_move_input_ignored(),f"held climb from {a},{b} to solid carpet")
+                  and not s.pc.is_move_input_ignored(),f"W climb from {a},{b} to solid carpet")
     s.level(0)
     s.place_depth(*threshold.START,0)
     s.pc.set_control_rotation(u.Rotator(yaw=90))
@@ -1033,6 +1037,20 @@ def field_drill(s):
 
 
 def test():
+    if "-LDCatalogReview" in u.SystemLibrary.get_command_line():
+        from unreal_catalog_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, check)
+        return
+    if "-LDArmoryReview" in u.SystemLibrary.get_command_line():
+        from unreal_armory_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, check)
+        return
     if "-LDHQReview" in u.SystemLibrary.get_command_line():
         from unreal_meg_drill import exercise
         while live.session is None:
@@ -1190,7 +1208,7 @@ if not immersive:
 temp = TemporaryDirectory()
 profile = live.DEFAULT_SAVE.name if "-LDHubViews" in u.SystemLibrary.get_command_line() else "smoke.json"
 live.save_path = Path(temp.name) / profile
-deadline = time.monotonic() + 345
+deadline = time.monotonic() + (720 if "-LDCatalogReview" in u.SystemLibrary.get_command_line() else 345)
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

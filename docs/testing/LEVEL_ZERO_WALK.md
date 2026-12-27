@@ -24,21 +24,21 @@ This transfer is available to M.E.G. characters only.
 
 - Facing north from spawn: range, armory and personal storage are left.
   Aim at the west lockers: **I** opens storage, **F** deposits. The range's
-  small amber console transfers to the existing practice counter. The
-  **01 / DEPLOY** panel by the armory goes to Receiving. Both start a raid;
-  extracting from either returns you to the west lockers.
+  small amber console transfers to the existing practice counter. It starts
+  a raid; extraction returns you to the west lockers. There is no Receiving
+  shortcut in M.E.G. headquarters.
 - Aim down at the near end of the briefing table and press **F** for dispatch.
   Comms and research are north. Water and the mess are east.
 - Walk down the yellow west hall for Level 0, or go through research to
-  containment. Stand on the north lip, look down the rails and hold **F**
-  until the descent completes. Neither route spends a ticket or starts a raid.
+  containment. Stand on the north lip, look down the rails, tap **F** and
+  hold **S** to descend. Neither route spends a ticket or starts a raid.
 - The south hall has six rooms. In this single-player slice only C is your
   customizable room. **C** opens the bench. Buy the **Quarters C loft kit**
   at the B.N.T.G. Turnstile in the Service Halls for **40 Movie Tickets**.
   Extract alive, then build the Loft with **8 scrap, 3 wire and 2 cloth**.
   Use the arrows and **E** to confirm in the workbench. The cot moves up,
-  freeing the lower floor for a desk and storage. Hold **F** on the ladder
-  to climb either way. The loft does not increase the storage cap.
+  freeing the lower floor for a desk and storage. Tap **F** on the ladder,
+  **W** to climb and **S** to descend. The loft does not increase the storage cap.
 
 Run `scripts/run_v01_smoke_check.ps1 -Headquarters` for the disposable PIE
 drill. It stages the kit and materials to check installation and reload;
@@ -144,8 +144,8 @@ to the middle of the overlook, then retrace the low passage west to the bridge.
 **If you fall.** Look up during the drop: the opening overhead should read
 as a dark void. You're still in Level 0. The return ladders are deliberately
 away from the landing. Explore the lower offices for **amber floor stripes**
-and a metal ladder. Get **within 2 m**, **face the rungs** and **hold F**
-until you step onto solid carpet above. Releasing early cancels the climb.
+and a metal ladder. Get **within 2 m**, **face the rungs** and **tap F**.
+Hold **W** to climb or **S** to reverse. Release to rest or tap **F** to cancel.
 
 **Lighting check.** Look at the ceiling and carpet together. Light should
 spread from the fluorescent panels, with less spill from a half-lit fitting

@@ -21,7 +21,9 @@ def entry(eye, forward, center, half):
 def station_boxes(p, cabinet):
     """Match the service prop and crew proxies, not the floating signage."""
     x, y = p.x, p.y
-    if p.key.startswith("hq_"):
+    if p.action == "suite":
+        yield p.center, p.half
+    elif p.key.startswith("hq_"):
         from meg_plan import SITES
         _, center, half, _ = SITES[p.key]
         yield center, half

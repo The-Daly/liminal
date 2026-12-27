@@ -8,13 +8,15 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_run import ExpeditionRun
-from field_attachments import ATTACHMENTS, LIGHT, OPTICS, REFLEX, SCOPE
+from field_attachments import (ATTACHMENTS, DRIFT, HUSH, LIGHT, MUZZLES, OPTICS,
+                               REFLEX, SCOPE, slot_for)
 
 
 RIFLE = "weapon_survey_rifle"
 PIPE = "weapon_pipe_shotgun"
 SHORT = "weapon_sawed_off"
 PISTOL = "weapon_service_pistol"
+STUDY = "weapon_ld_m4a1"
 
 
 class FieldAttachmentTests(unittest.TestCase):
@@ -32,6 +34,10 @@ class FieldAttachmentTests(unittest.TestCase):
     def test_compatibility_requires_carried_weapon_and_part_in_field(self):
         run = self.run_state
         self.assertEqual(OPTICS, {REFLEX: "Reflex", SCOPE: "Scope"})
+        self.assertEqual(MUZZLES, {"attachment_hush": "Hush", "attachment_drift": "Drift"})
+        self.assertEqual([slot_for(p) for p in ATTACHMENTS],
+                         ["optic", "optic", "light", "muzzle", "muzzle"])
+        self.assertIsNone(slot_for("unknown"))
         self.give(RIFLE)
         run._inventory.personal.add_item(run._registry, LIGHT)
         self.assertFalse(run.can_fit(RIFLE, LIGHT))
@@ -39,7 +45,7 @@ class FieldAttachmentTests(unittest.TestCase):
         self.give(*ATTACHMENTS)
         self.assertFalse(run.can_fit(PIPE, REFLEX))
         self.give(PIPE, SHORT, PISTOL)
-        for weapon, allowed in ((RIFLE, (REFLEX, SCOPE, LIGHT)), (PIPE, (REFLEX, LIGHT)),
+        for weapon, allowed in ((RIFLE, (REFLEX, SCOPE, LIGHT, HUSH, DRIFT)), (PIPE, (REFLEX, LIGHT)),
                                 (SHORT, (LIGHT,)), (PISTOL, ()), ("unknown", ())):
             self.assertEqual(tuple(p for p in ATTACHMENTS if run.can_fit(weapon, p)), allowed)
         run.set_attachment(PIPE, SCOPE, True)
@@ -104,17 +110,52 @@ class FieldAttachmentTests(unittest.TestCase):
         self.assertEqual(loaded.fittings, expected)
         self.assertEqual(loaded.pack, before)
 
-    def test_failed_save_keeps_previous_optic_and_light(self):
+    def test_muzzle_swap_releases_one_real_copy_and_preserves_other_slots(self):
+        run = self.run_state
+        self.give(RIFLE, STUDY, *ATTACHMENTS)
+        before = run.pack
+        for part in (HUSH, REFLEX, LIGHT):
+            self.assertIn("mounted", run.set_attachment(RIFLE, part, True))
+        self.assertFalse(run.can_fit(STUDY, HUSH))
+        self.assertFalse(run.can_drop(HUSH, 1))
+        self.assertIn("Remove", run.discard(HUSH))
+        self.assertIn("mounted", run.set_attachment(RIFLE, DRIFT, True))
+        self.assertTrue(run.can_drop(HUSH, 1))
+        self.assertIn("Dropped", run.drop(HUSH, 1, 1., 1., 0.))
+        self.assertFalse(run.can_fit(STUDY, HUSH))
+        self.assertIn("Picked up", run.pickup(run.drops[-1].id))
+        self.assertIn("mounted", run.set_attachment(STUDY, HUSH, True))
+        self.assertIn("already fitted", run.set_attachment(STUDY, DRIFT, True))
+        self.assertIn("mounted", run.set_attachment(RIFLE, SCOPE, True))
+        expected = {RIFLE: (SCOPE, LIGHT, DRIFT), STUDY: (HUSH,)}
+        self.assertEqual(run.fittings, expected)
+        loaded = ExpeditionRun(self.path)
+        self.assertEqual(loaded.fittings, expected)
+        self.assertEqual(loaded.pack, before)
+
+    def test_malformed_save_uses_first_available_muzzle_per_model(self):
+        run = self.run_state
+        self.give(RIFLE, STUDY, PIPE, HUSH, DRIFT, LIGHT, REFLEX)
+        raw = {PIPE: [DRIFT], RIFLE: [[], HUSH, HUSH, DRIFT, LIGHT, REFLEX],
+               STUDY: [HUSH, DRIFT]}
+        clean = {RIFLE: (REFLEX, LIGHT, HUSH), STUDY: (DRIFT,)}
+        self.assertEqual(run.valid_fittings(raw), clean)
+        self.assertEqual(run.valid_fittings(clean), clean)
+        run._inventory.carried.remove_item(HUSH)
+        self.assertEqual(run.valid_fittings(raw), {RIFLE: (REFLEX, LIGHT, DRIFT)})
+
+    def test_failed_save_keeps_all_previous_slots(self):
         run = self.run_state
         self.give(RIFLE, *ATTACHMENTS)
         run.set_attachment(RIFLE, REFLEX, True)
         run.set_attachment(RIFLE, LIGHT, True)
+        run.set_attachment(RIFLE, HUSH, True)
         before = run.fittings
         with patch.object(run, "_save", side_effect=OSError("full")):
-            for part, enabled in ((SCOPE, True), (LIGHT, False)):
+            for part, enabled in ((SCOPE, True), (LIGHT, False), (DRIFT, True), (HUSH, False)):
                 self.assertIn("Could not save", run.set_attachment(RIFLE, part, enabled))
                 self.assertIs(run.fittings, before)
-                self.assertEqual(run.fittings, {RIFLE: (REFLEX, LIGHT)})
+                self.assertEqual(run.fittings, {RIFLE: (REFLEX, LIGHT, HUSH)})
 
     def test_active_changes_never_commit_or_consume_items(self):
         run = self.run_state

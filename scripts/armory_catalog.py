@@ -1,0 +1,89 @@
+"""Art IDs and gameplay families. Never infer an item from an arbitrary asset path."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Entry:
+    label: str
+    family: str
+    sockets: str  # R: reflex, S: survey scope, L: field light (in-game slots)
+    half_span: float  # Imported silhouette bounds in UE centimetres, not physical specifications.
+    crown: float
+    depth: float
+
+
+STUDIES = {
+    "m16a2": Entry("M16A2", "Field", "SL", 50.8, 8, 18.7),
+    "727": Entry("Colt 727", "Compact", "RL", 35, 7.1, 20.5),
+    "m4a1": Entry("M4A1", "Field", "RSL", 42.8, 5.5, 21.7),
+    "416a5": Entry("416A5", "Field", "RSL", 41.2, 6.3, 21.2),
+    "mcx": Entry("MCX", "Field", "RSL", 35.1, 5.2, 22.6),
+    "spear": Entry("SPEAR", "Field", "SL", 46.4, 6.3, 21.8),
+    "scar_l": Entry("SCAR-L", "Field", "RL", 39.9, 6.3, 19.6),
+    "scar_h": Entry("SCAR-H", "Field", "SL", 48.4, 6.3, 23.6),
+    "mdr": Entry("MDR", "Compact", "RL", 32.7, 5.6, 21.5),
+    "aug_a3": Entry("AUG A3", "Compact", "RS", 38.1, 7.2, 23.5),
+    "g36": Entry("G36", "Field", "RL", 43.5, 10.6, 22.9),
+    "qbz191": Entry("QBZ191", "Field", "RSL", 43.6, 5.6, 24.4),
+    "type20": Entry("Type20", "Field", "RS", 40.7, 5.2, 20),
+    "ak74": Entry("AK74", "Field", "SL", 47, 5.1, 22.4),
+    "ak74u": Entry("AK74U", "Compact", "RL", 35.4, 5.1, 20.3),
+    "akm": Entry("AKM", "Field", "L", 46.3, 5.1, 23.3),
+    "ak101": Entry("AK101", "Field", "R", 45.7, 5.1, 20.8),
+    "ak102": Entry("AK102", "Compact", "RL", 37.4, 5.1, 18.5),
+    "ak103": Entry("AK103", "Field", "S", 45.5, 5.1, 24.6),
+    "ak104": Entry("AK104", "Compact", "RL", 38.6, 5.1, 22.1),
+    "ak105": Entry("AK105", "Compact", "SL", 40.4, 5.1, 21.2),
+    "ak12": Entry("AK12", "Field", "RSL", 46.8, 3.9, 22.8),
+    "sa58": Entry("SA58", "Field", "SL", 53.9, 4.6, 18.5),
+    "vz58": Entry("Vz58", "Field", "L", 43, 3.9, 20.8),
+    "velociraptor": Entry("Velociraptor", "Compact", "R", 34, 4.8, 21.4),
+    "nl545": Entry("NL545", "Field", "RL", 48.1, 3.9, 21.9),
+    "mk47": Entry("Mk47", "Field", "RS", 44.8, 4.5, 23.5),
+    "rd704": Entry("RD704", "Field", "RL", 42.7, 4.1, 22.6),
+    "val": Entry("VAL", "Field", "S", 43.3, 4.9, 19),
+    "ash12": Entry("ASh12", "Field", "RL", 38.1, 8.4, 24.9),
+    "sks": Entry("SKS", "Field", "", 49.7, 3.8, 11.3),
+    "op_sks": Entry("OP-SKS", "Field", "S", 48.7, 4.5, 11.9),
+    "adar": Entry("ADAR", "Field", "RS", 49.6, 4.7, 18.5),
+    "tx15": Entry("TX15", "Field", "RSL", 45.1, 5.2, 20.5),
+    "vepr_hunter": Entry("Vepr Hunter", "Field", "S", 45.8, 2.8, 13.8),
+    "vsk94": Entry("VSK94", "Compact", "SL", 41.7, 4.1, 19.5),
+    "tkpd": Entry("TKPD", "Field", "", 36.9, 4.3, 16.8),
+    "svd": Entry("SVD", "Marksman", "S", 60.4, 4.4, 16.9),
+    "svds": Entry("SVDS", "Marksman", "SL", 49, 4.4, 16.3),
+    "m21_sws": Entry("M21 SWS", "Marksman", "S", 55.2, 4, 13.4),
+    "m1a": Entry("M1A", "Marksman", "RS", 52.1, 3.6, 14.7),
+    "sr25": Entry("SR25", "Marksman", "SL", 52.7, 3.5, 17.4),
+    "rsass": Entry("RSASS", "Marksman", "SL", 50.7, 3.7, 17.4),
+    "vss": Entry("VSS", "Marksman", "S", 46.9, 4.9, 15.6),
+    "mosin": Entry("Mosin", "Long", "", 59, 4.4, 13.8),
+    "m700": Entry("M700", "Long", "S", 53.7, 2.5, 12.1),
+    "sv98": Entry("SV98", "Long", "S", 55.5, 3.6, 16.3),
+    "dvl10": Entry("DVL10", "Long", "SL", 50.6, 3.2, 16.3),
+    "t5000": Entry("T5000", "Long", "S", 58.5, 3.8, 16.3),
+    "vpo215": Entry("VPO215", "Long", "", 47.2, 2.4, 12.5),
+    "axmc": Entry("AXMC", "Long", "SL", 59.6, 4.1, 16.3),
+    "ak50": Entry("AK50", "Long", "S", 67.5, 5.9, 21.1),
+    "rpk74": Entry("RPK74", "Support", "S", 52, 6.5, 26.6),
+    "rpk16": Entry("RPK16", "Support", "RL", 45, 7, 22.6),
+    "pkm": Entry("PKM", "Support", "R", 56.5, 12.4, 19.1),
+    "m249": Entry("M249", "Support", "RL", 48, 13.5, 23.8),
+    "m60": Entry("M60", "Support", "R", 55, 11.2, 19.5),
+    "uk59l": Entry("UK59L", "Support", "", 54, 14.6, 19.7),
+    "rpd": Entry("RPD", "Support", "", 50.5, 6.7, 23.1),
+    "rpdn": Entry("RPDN", "Support", "S", 50.5, 8.8, 23.1),
+    "nsv": Entry("NSV", "Mounted", "", 66, 17.6, 20.7),
+    "m2hb": Entry("M2HB", "Mounted", "", 74, 8.9, 13.7),
+    "kpvt": Entry("KPVT", "Mounted", "", 83.5, 7, 11.8),
+    "m240": Entry("M240", "Mounted", "RS", 58.5, 15, 20.4),
+    "m242": Entry("M242", "Mounted", "", 91.5, 23.3, 23.5),
+    "pkmt": Entry("PKMT", "Mounted", "", 50, 6.2, 16.2),
+    "m60d": Entry("M60D", "Mounted", "", 49.5, 12.6, 20.8),
+}
+PORTABLE = {"weapon_ld_"+key: entry for key, entry in STUDIES.items()
+            if entry.family != "Mounted"}
+
+
+def mesh_name(item_id):
+    return "Study_" + item_id.removeprefix("weapon_ld_")

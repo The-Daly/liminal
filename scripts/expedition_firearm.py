@@ -4,7 +4,8 @@ import math
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
-from field_attachments import LIGHT, OPTICS
+from armory_catalog import PORTABLE
+from field_attachments import LIGHT, OPTICS, compatible_parts
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
 from weapon_model import ammo_for_weapon, consume_round, roll_noise_response
@@ -21,6 +22,8 @@ _OPTICS = {
     "weapon_sawed_off": ("None",),
 }
 _SIGHTS = {name: part for part, name in OPTICS.items()}
+_OPTICS.update({key: ("None", *(OPTICS[p] for p in compatible_parts(key) if p in OPTICS))
+                for key in PORTABLE})
 _ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 

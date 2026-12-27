@@ -1,0 +1,390 @@
+"""Build an offline, single-frame gallery beside the catalog drill's floor PNGs."""
+
+import argparse
+import json
+from pathlib import Path
+import struct
+
+from armory_catalog import PORTABLE, STUDIES
+from armory_models import MESHES, RACK
+
+
+def captures(folder):
+    """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
+    seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
+    labels = {item["item_id"]: item["display_name"]
+              for item in json.loads(seed.read_text(encoding="utf-8"))}
+    rows = [(key, entry.label, entry.family, "weapon_ld_"+key in PORTABLE)
+            for key, entry in STUDIES.items()]
+    rows.extend((MESHES[item][0], labels[item], "Original", True) for item, *_ in RACK)
+    shots = []
+    for key, name, family, portable in rows:
+        path = folder / (key + ".png")
+        with path.open("rb") as stream:
+            header = stream.read(24)
+        if len(header) != 24 or not header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+            raise ValueError(f"Expected a PNG floor capture: {path}")
+        width, height = struct.unpack(">II", header[16:])
+        shots.append(dict(file=path.name, name=name, family=family, portable=portable,
+                          width=width, height=height))
+    if len({shot["file"] for shot in shots}) != len(rows):
+        raise ValueError("Duplicate floor capture in catalog")
+    return shots
+
+
+PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Armory gallery | Liminal Dominion</title>
+<style>
+:root {
+  --ink:#f4f0e7; --soft:#adafae; --line:#383b3c; --amber:#ffb555;
+  --mono:"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --title:Bahnschrift,"Avenir Next Condensed","Franklin Gothic Medium",sans-serif;
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body {
+  margin:0; height:100vh; height:100dvh; display:grid; grid-template-rows:66px minmax(0,1fr);
+  background:radial-gradient(ellipse at 28% 42%,#262729 0%,#141618 70%);
+  color:var(--ink); font:15px "Trebuchet MS","Avenir Next",sans-serif;
+}
+button,input,a { font:inherit; color:inherit }
+button,a { cursor:pointer; text-decoration:none; -webkit-tap-highlight-color:transparent }
+button { background:none; border:0; padding:0 }
+button:disabled { cursor:default; opacity:.46 }
+button:focus-visible,a:focus-visible,input:focus-visible { outline:2px solid var(--amber); outline-offset:-2px }
+svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; flex:none }
+.row { display:flex; align-items:center; gap:12px }
+.small { font:12px var(--mono); letter-spacing:.11em; text-transform:uppercase }
+header { background:#101214; border-bottom:1px solid var(--line); padding:0 3vw }
+.mark { color:var(--amber); width:34px; height:36px; stroke-width:2.6 }
+.brand { font:700 17px var(--title); text-transform:uppercase; letter-spacing:.13em }
+.section { font:18px var(--title); color:#cccac6; padding-left:22px; margin-left:10px; border-left:1px solid #484949 }
+.location { margin-left:auto; color:var(--soft) }
+.location b { color:var(--amber); font-weight:400 }
+main { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,24vw,380px); min-height:0 }
+.theater { display:grid; place-items:center; min-height:0; padding:0 clamp(24px,3vw,72px) }
+.sheet { width:100%; max-width:max(510px,calc((100dvh - 248px) * 16 / 9)); min-width:0 }
+.heading { justify-content:space-between; align-items:flex-end; margin-bottom:17px }
+.tagline { color:var(--soft); font-size:11px; margin-bottom:7px }
+#kind { color:var(--amber); font-weight:bold; display:inline-flex; gap:8px; align-items:center }
+#kind:before { content:""; background:currentColor; width:7px; height:7px; transform:rotate(45deg) }
+#kind.display { color:#c1cfd9 }
+#kind.display:before { background:none; border:1px solid; width:6px; height:6px }
+#family { padding-left:12px; border-left:1px solid #626364 }
+h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.035em }
+.tools { gap:17px }
+#original { color:#c3c4c2; font:12px var(--mono); gap:6px; min-height:40px }
+#original svg { width:16px }
+#original:hover { color:var(--amber) }
+.control { display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  padding:0 15px; min-height:42px; font-weight:bold; font-size:14px;
+  border:1px solid #505253; border-radius:5px; background:#25282a }
+.control:enabled:hover { border-color:var(--amber); color:var(--amber) }
+#expand { width:42px; padding:0 }
+#next { border-color:var(--amber); color:#20190f; background:var(--amber) }
+#next:enabled:hover { background:#ffcb83; color:#151410 }
+#next:focus-visible { outline-color:#101214; outline-offset:-5px }
+.frame { display:block; width:100%; position:relative; background:#101112; cursor:zoom-in;
+  box-shadow:0 18px 52px #0004,0 0 0 1px #ffffff15; touch-action:pan-y pinch-zoom }
+.frame img { display:block; width:100%; height:auto; object-fit:contain }
+.frame:focus-visible { outline-offset:3px }
+.transport { margin-top:20px; gap:clamp(14px,2vw,34px) }
+.transport button { min-width:110px }
+.count { color:var(--soft); font:14px var(--mono); white-space:nowrap }
+#position { color:var(--ink); font-size:17px; font-weight:bold }
+.timeline { flex:1; height:14px; background:repeating-linear-gradient(90deg,#666868 0 1px,transparent 1px 7px);
+  mask-image:linear-gradient(0deg,#000 60%,transparent 60%) }
+#progress { height:100%; background:repeating-linear-gradient(90deg,var(--amber) 0 2px,transparent 2px 7px) }
+.empty { padding:45px 20px; text-align:center; color:var(--soft) }
+.empty button { display:block; margin:18px auto; color:var(--amber); text-decoration:underline }
+aside { display:flex; flex-direction:column; min-height:0; background:#1c1e20; border-left:1px solid var(--line) }
+.filters { padding:23px 20px 14px; border-bottom:1px solid var(--line) }
+h2 { margin:0; font:600 21px var(--title); letter-spacing:-.015em }
+#total { margin-left:auto; color:var(--soft); font:12px var(--mono) }
+.search { margin:17px 0 12px; background:#111315; border:1px solid #3c3e3f;
+  border-radius:5px; padding:0 11px; gap:9px; color:var(--soft) }
+.search svg { width:17px }
+.search:focus-within { border-color:var(--amber) }
+#search { background:none; border:0; outline:none; color:var(--ink); width:100%; height:40px; min-width:0 }
+#search::placeholder { color:#9fa1a3 }
+.tabs { gap:3px; background:#131517; padding:3px; border-radius:5px }
+.tabs button { flex:1 0 auto; font-size:13px; color:#c8c9c7; min-height:34px; border-radius:3px }
+.tabs button:hover { background:#2b2d2f }
+.tabs button[aria-pressed=true] { background:#403425; color:var(--amber); font-weight:bold }
+#list { min-height:0; overflow-y:auto; position:relative; scrollbar-width:thin; scrollbar-color:#555758 transparent }
+.entry { width:100%; min-height:46px; display:grid; grid-template-columns:25px 1fr auto;
+  text-align:left; align-items:center; padding:0 20px; gap:10px; border-bottom:1px solid #ffffff0d }
+.entry span { font:12px var(--mono); color:#9d9fa0 }
+.entry small { color:var(--soft); font-size:12px }
+.entry:hover { background:#26292b }
+.entry[aria-current=true] { background:linear-gradient(90deg,#403223,#2b2824); box-shadow:inset 3px 0 var(--amber) }
+.entry[aria-current=true],.entry[aria-current=true] span { color:var(--amber) }
+.hint { border-top:1px solid var(--line); padding:14px 20px; color:var(--soft); font-size:12px; gap:6px }
+kbd { padding:2px 5px; border:1px solid #535657; border-radius:3px; font:12px var(--mono) }
+.hint kbd:nth-of-type(3) { margin-left:auto }
+@media(max-width:850px) {
+  body { grid-template-rows:54px minmax(0,1fr) }
+  header { padding:0 16px }
+  .brand { font-size:14px; letter-spacing:.09em }
+  .section { font-size:16px; margin-left:0; padding-left:12px }
+  .mark { width:26px }
+  .location,.hint { display:none }
+  main { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr) }
+  .theater { padding:18px 16px }
+  .sheet { max-width:min(100%,max(340px,70dvh)) }
+  .heading { margin-bottom:12px }
+  h1 { font-size:clamp(25px,6.8vw,37px) }
+  .tools { gap:10px }
+  #dimensions { display:none }
+  .tagline { font-size:10px; gap:8px; margin-bottom:5px }
+  #family { padding-left:8px }
+  .transport { margin-top:14px; gap:12px }
+  .transport button { min-width:auto; padding:0 11px; gap:6px }
+  .timeline { display:none }
+  .count { margin:auto }
+  aside { border-left:0; border-top:1px solid var(--line) }
+  .filters { padding:12px 16px }
+  .filters .row:first-child { display:none }
+  .search { margin:0 0 9px }
+  #search { font-size:16px }
+  .tabs button { min-height:37px }
+  .entry { min-height:48px }
+}
+@media(max-height:650px),(max-width:850px) and (max-height:850px) and (min-width:520px) {
+  body { height:auto; min-height:100dvh }
+  .theater { padding-block:18px }
+  aside { height:calc(100dvh - 66px); min-height:330px }
+}
+@media(max-width:380px) {
+  .section { font-size:14px }
+  .heading { gap:6px }
+  .transport { gap:6px }
+  .transport button { padding:0 8px; font-size:13px }
+}
+@media(min-width:630px) and (max-height:570px) {
+  body { height:100dvh; grid-template-rows:44px minmax(0,1fr) }
+  main { grid-template: minmax(0,1fr) / minmax(0,1fr) clamp(228px,31vw,280px) }
+  aside { height:auto; min-height:0 }
+  .theater { padding:5px 13px }
+  .sheet { max-width:calc((100dvh - 154px) * 16 / 9) }
+  .heading { margin-bottom:6px }
+  h1 { font-size:22px }
+  .tagline { margin-bottom:3px; font-size:10px }
+  .filters { padding:9px }
+  .filters .row:first-child,.hint,#dimensions,.timeline { display:none }
+  .search { margin:0 0 6px }
+  .entry { padding:0 10px; gap:6px; font-size:14px; min-height:42px }
+  .control { min-height:37px }
+  .transport { justify-content:space-between; margin-top:7px }
+  .transport button { padding:0 9px; min-width:0 }
+}
+body.expanded { background:#0e1011; height:100dvh; grid-template-rows:minmax(0,1fr) }
+.expanded header,.expanded aside,.expanded #enlarge,.expanded .tagline { display:none }
+.expanded main { display:block }
+.expanded .theater { height:100%; padding:8px 12px }
+.expanded .sheet { max-width:calc((100dvh - 120px) * 16 / 9) }
+.expanded .frame { cursor:zoom-out }
+.expanded .heading { margin-bottom:8px; align-items:center }
+.expanded h1 { font-size:clamp(18px,4vw,28px) }
+.expanded .transport { margin-top:8px }
+body:not(.expanded) #shrink { display:none }
+@media(min-aspect-ratio:17/10) and (max-height:570px) {
+  .expanded .sheet { max-width:calc((100dvh - 16px) * 16 / 9 + 126px);
+    display:grid; grid-template:1fr 1fr / minmax(0,1fr) 116px; gap:10px }
+  .expanded .frame { grid-area:1 / 1 / 3 / 2; align-self:center }
+  .expanded .heading,.expanded .transport { flex-direction:column; margin:0; gap:10px }
+  .expanded .heading { justify-content:end; text-align:center }
+  .expanded h1 { font-size:17px }
+  .expanded .transport { justify-content:start }
+  .expanded .count { margin:0 }
+  .expanded .timeline,.expanded #dimensions { display:none }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #progress { transition:width .18s ease-out }
+  .control { transition:background .15s,border-color .15s }
+  .frame img { animation:reveal .3s ease-out }
+  @keyframes reveal { from { opacity:.45 } to { opacity:1 } }
+}
+</style>
+</head>
+<body>
+<header class="row">
+  <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+    <path d="M3 31V4h26v27H12V12h9v12H3M25 31v-4h8V8"/>
+  </svg>
+  <strong class="brand">Liminal Dominion</strong><span class="section">Armory</span>
+  <span class="location row small"><b>Level 0</b> / Floor captures</span>
+</header>
+<main>
+  <section class="theater" aria-label="Floor photograph">
+    <div class="sheet">
+      <div class="row heading">
+        <div aria-live="polite" aria-atomic="true">
+          <div class="tagline small row"><span id="kind"></span><span id="family"></span></div>
+          <h1 id="name"></h1>
+        </div>
+        <div class="tools row">
+          <a id="original" class="row" target="_blank" rel="noopener" aria-label="Open full-size PNG in a new tab">
+            <span id="dimensions"></span> PNG
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+          </a>
+          <button id="expand" class="control" aria-label="Expand view" title="Expand view">
+            <svg id="enlarge" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+            <svg id="shrink" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+          </button>
+        </div>
+      </div>
+      <button class="frame" aria-label="Expand photograph"><img id="photo" alt=""></button>
+      <div class="row transport">
+        <button class="control" id="prev" title="Previous (Left arrow)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Previous
+        </button>
+        <span class="count"><b id="position"></b> / <span id="length"></span></span>
+        <div class="timeline" aria-hidden="true"><div id="progress"></div></div>
+        <button class="control" id="next" title="Next (Right arrow)">Next
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="empty" hidden>No matching captures.<button>Clear filters</button></div>
+  </section>
+  <aside aria-label="Catalog">
+    <div class="filters">
+      <div class="row"><h2>Index</h2><span id="total"></span></div>
+      <label class="search row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" id="search" placeholder="Find a model or family" aria-label="Find a model or family" autocomplete="off">
+      </label>
+      <div class="tabs row" role="group" aria-label="Availability">
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="portable" aria-pressed="false">Portable</button>
+        <button data-filter="display" aria-pressed="false">Display only</button>
+      </div>
+    </div>
+    <nav id="list" aria-label="Select a capture"></nav>
+    <div class="hint row"><kbd>&larr;</kbd><kbd>&rarr;</kbd> Browse <kbd>/</kbd> Search</div>
+  </aside>
+</main>
+<script>
+const catalog = __CAPTURES__;
+const $ = selector => document.querySelector(selector);
+const number = n => String(n).padStart(2, "0");
+const list = $("#list"), photo = $("#photo"), search = $("#search");
+const tabs = document.querySelectorAll(".tabs button");
+let filter = "all", matches = [], current = 0;
+const rows = catalog.map((item, index) => {
+  const button = document.createElement("button");
+  button.className = "entry";
+  const id = document.createElement("span"), group = document.createElement("small");
+  id.textContent = number(index+1);
+  group.textContent = item.family;
+  button.append(id, item.name, group);
+  button.onclick = () => {
+    show(matches.indexOf(index));
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+  };
+  list.append(button);
+  return button;
+});
+
+function show(pos) {
+  if (!matches.length) return;
+  pos = (pos + matches.length) % matches.length;
+  const index = matches[pos], item = catalog[index], row = rows[index];
+  if (list.contains(document.activeElement)) row.focus({preventScroll:true});
+  rows[current].removeAttribute("aria-current");
+  current = index;
+  row.setAttribute("aria-current", "true");
+  if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
+    list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
+  $("#name").textContent = item.name;
+  $("#kind").textContent = item.portable ? "Portable" : "Display only";
+  $("#kind").classList.toggle("display", !item.portable);
+  $("#family").textContent = item.family;
+  $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
+  $("#original").href = item.file;
+  photo.alt = item.name + " on the Level 0 floor";
+  photo.width = item.width;
+  photo.height = item.height;
+  if (photo.getAttribute("src") !== item.file) photo.src = item.file;
+  $("#position").textContent = number(pos+1);
+  $("#length").textContent = number(matches.length);
+  $("#progress").style.width = (pos+1)/matches.length*100 + "%";
+}
+
+function refresh() {
+  const query = search.value.trim().toLowerCase();
+  matches = [];
+  catalog.forEach((item, index) => {
+    const visible = (filter === "all" || item.portable === (filter === "portable"))
+      && [item.name, item.family, item.file].some(text => text.toLowerCase().includes(query));
+    rows[index].hidden = !visible;
+    if (visible) matches.push(index);
+  });
+  tabs.forEach(tab => tab.setAttribute("aria-pressed", tab.dataset.filter === filter));
+  $("#total").textContent = matches.length + " / " + catalog.length;
+  $(".sheet").hidden = !matches.length;
+  $(".empty").hidden = !!matches.length;
+  $("#prev").disabled = $("#next").disabled = matches.length < 2;
+  show(Math.max(0, matches.indexOf(current)));
+}
+
+function expand() {
+  const big = document.body.classList.toggle("expanded");
+  const label = big ? "Restore view (Esc)" : "Expand view";
+  $("#expand").title = label;
+  $("#expand").setAttribute("aria-label", label);
+  $(".frame").setAttribute("aria-label", label);
+  if (!big) show(matches.indexOf(current));
+}
+
+const step = direction => show(matches.indexOf(current)+direction);
+$("#prev").onclick = () => step(-1);
+$("#next").onclick = () => step(1);
+$("#expand").onclick = $(".frame").onclick = expand;
+tabs.forEach(tab => tab.onclick = () => { filter = tab.dataset.filter; refresh(); });
+search.oninput = refresh;
+$(".empty button").onclick = () => { search.value = ""; filter = "all"; refresh(); search.focus(); };
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key;
+  if (event.target === search) {
+    if (key === "Enter" && matches.length) rows[current].focus();
+    if (key === "Escape") { search.value = ""; refresh(); search.blur(); }
+    return;
+  }
+  if (key === "ArrowRight" || key === "ArrowDown") step(1);
+  else if (key === "ArrowLeft" || key === "ArrowUp") step(-1);
+  else if (key === "Home") show(0);
+  else if (key === "End") show(matches.length-1);
+  else if (key === "Escape" && document.body.classList.contains("expanded")) expand();
+  else if (key === "/" && !document.body.classList.contains("expanded")) search.focus();
+  else return;
+  event.preventDefault();
+});
+refresh();
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="Folder with the floor captures")
+    folder = parser.parse_args().folder
+    shots = captures(folder)
+    payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
+    output = folder / "index.html"
+    output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")
+    portable = sum(shot["portable"] for shot in shots)
+    print(f"{output}: {len(shots)} captures ({portable} portable, {len(shots)-portable} display only)")
+
+
+if __name__ == "__main__":
+    main()

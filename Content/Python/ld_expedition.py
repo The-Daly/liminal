@@ -12,6 +12,7 @@ import threshold
 import threshold_atrium as atrium
 from threshold_fluorescence import gallery_exposure
 from ld_inspect import Inspection
+from ld_armory import Workbench
 from ld_convergence import AnchorView
 from input_bindings import InputBindings, MENU_KEYS, menu_pressed
 from ld_field_menu import FieldMenu
@@ -44,6 +45,10 @@ from ld_hub import HubView
 from faction_hub import PIVOT, STATION_START, at_desk, board, station_name, station_opacity
 from ld_party import FieldParty
 from room_panel import RoomPanel
+from suite_ladder import Climb
+from ld_ladder_hands import LadderHands
+from ld_ladder_body import LadderBody
+from ladder_motion import RUNG_PITCH, sample
 
 
 def key(name):
@@ -63,6 +68,9 @@ def profile_path():
     args = u.SystemLibrary.get_command_line().lower().split()
     team = next((t for t in ("bntg", "clippers") if "-ldfaction=" + t in args), "meg")
     saved = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))
+    if team == "meg" and "-ldquarterstour" in args:
+        from quarters_tour import preview_profile
+        return preview_profile(saved)
     return saved / "ServiceHalls" / (team + ".json")
 
 
@@ -109,13 +117,19 @@ class Session:
         self.move.set_plane_constraint_origin(u.Vector(0,0,scene.EYE*100))
         self.move.set_plane_constraint_enabled(True)
         self.move.snap_updated_component_to_plane()
-        station_start = not self.run.active and "-ldstationstart" in u.SystemLibrary.get_command_line().lower().split()
+        args = u.SystemLibrary.get_command_line().lower().split()
+        tour = "-ldquarterstour" in args and self.run.team == "meg" and save_path == DEFAULT_SAVE
+        station_start = not self.run.active and ("-ldstationstart" in args or tour)
         self.hq_return = (station_start and self.run.team=="meg" and
-                          "-ldheadquarters" in u.SystemLibrary.get_command_line().lower().split())
+                          ("-ldheadquarters" in args or tour))
         self.hq_sites = hq.stations(scene.Station) if self.run.team=="meg" else ()
         self.climbing = None
+        self.hands = LadderHands(self)
+        self.ladder_body = LadderBody(self)
         if station_start:
             x, y, yaw = (hq.X, 0., -90) if self.hq_return else STATION_START
+            if tour:
+                x, y, yaw = hq.X-3.1, 6.80, 55.
             self.move.stop_movement_immediately()
             self.place_depth(x, y, 0)
             pc.set_control_rotation(u.Rotator(yaw=yaw))
@@ -127,6 +141,7 @@ class Session:
         self.lean = ShoulderLean(self)
         self.operator = OperatorView(self)
         self.inspect = Inspection(self)
+        self.bench = Workbench()
         self.elevation = 0.
         self.takeoff = None
         self.guided = False
@@ -150,7 +165,11 @@ class Session:
         self.preferences = Preferences(self)
         self.menu = FieldMenu(self)
         self.body = FirstPersonBody(self)
-        if self.hq_return:
+        if tour:
+            home = self.run.home
+            u.log(f"LD: HQ TOUR {save_path} loft={home.loft} storage={home.storage_tier} cooker={home.cooker_tier} decor={home.equipped}")
+            self.notify("Quarters C    /    F  Use or mount    /    W  Up    S  Down    /    C  Customize")
+        elif self.hq_return:
             self.notify("M.E.G. HQ    /    Left: storage    /    Right: briefing    /    Behind: quarters")
         elif station_start:
             start = pawn.get_actor_location()
@@ -202,6 +221,9 @@ class Session:
     def nearby(self, x, y):
         candidates = []
         if self.hq_sites and not (self.run.active or self.below):
+            if hq.private(x, y):
+                candidates.extend(p for p in self.home.fixtures
+                                  if math.hypot(x-p.x,y-p.y) <= 2.7)
             for site in self.hq_sites:
                 if math.hypot(x-site.x, y-site.y) > 2.5:
                     continue
@@ -233,27 +255,59 @@ class Session:
         self.fade(1., 0.)
         self.refresh = self.until = 0.
 
-    def climb_hq(self, place, enabled):
-        """Hold on the actual rails. Looking away or opening a menu cancels the climb."""
-        if not (enabled and place and place.action=="ladder" and "F" in self.held):
-            if self.climbing:
-                self.climbing = None
-                self.refresh = 0.
-            return False
-        if not self.climbing or self.climbing[0] != place.key:
-            self.climbing = place.key, self.time
-        progress = (self.time-self.climbing[1]) / .85
-        if progress < 1.:
-            self.hud.context.show("F) Climbing", place.prompt, progress=progress)
+    def mount(self, place, x, y):
+        self.until = self.time
+        self.hud.set(self.hud.info, "")
+        self.stow_weapon()
+        self.move.stop_movement_immediately()
+        self.pc.set_ignore_move_input(True)
+        self.pc.set_ignore_look_input(True)
+        rot = self.pc.get_control_rotation()
+        self.climbing = Climb(place.key, (x,y,self.elevation,rot.yaw,rot.pitch))
+        self.anchor.hide()
+
+    def ladder_drive(self):
+        return int("W" in self.held) - int("S" in self.held)
+
+    def ladder_pose(self, x, y, rise, yaw, rungs, descending=False):
+        pose = sample(rungs, descending)
+        self.ladder_body.show(pose, x, y, rise, yaw)
+        self.hands.show(rungs, descending)
+        forward, right, up = pose.head_xyz
+        angle = math.radians(yaw)
+        x += forward*math.cos(angle) - right*math.sin(angle)
+        y += forward*math.sin(angle) + right*math.cos(angle)
+        self.place_depth(x,y,-(rise+up)/threshold.DEPTH)
+
+    def climb_hq(self, dt):
+        trip = self.climbing
+        trip.advance(dt, self.ladder_drive())
+        x,y,rise,yaw,pitch = trip.pose()
+        self.pc.set_control_rotation(u.Rotator(yaw=yaw,pitch=pitch))
+        if trip.key == "hq_shaft":
+            self.combat.camera.set_manual_camera_fade(
+                max(0.,(trip.progress-.79)/.21),u.LinearColor(0,0,0,1),False)
+        if not trip.complete:
+            # The authored ladder origins are floor level and 4 m below the shaft.
+            rungs = ((-4.-rise) if trip.key=="hq_shaft" else
+                     -rise if trip.descending else rise) / RUNG_PITCH
+            self.ladder_pose(x,y,rise,yaw,rungs,trip.descending)
+            self.hud.context.show("F) Release","W up   /   S down",progress=trip.progress)
+            return
+        self.hands.hide()
+        self.ladder_body.hide()
+        self.place_depth(x,y,-rise/threshold.DEPTH)
+        self.climbing = None
+        self.pc.set_ignore_move_input(False)
+        self.pc.set_ignore_look_input(False)
+        self.combat.camera.stop_camera_fade()
+        if trip.key == "hq_shaft" and not trip.cancel:
+            self.cross(*threshold.START, 90)
         else:
-            self.climbing = None
-            if place.key=="hq_shaft":
-                self.cross(*threshold.START, 90)
-            elif place.key=="hq_up":
-                self.cross(hq.X+hq.LADDER[0],9.38,-90,hq.DECK,-48)
-            else:
-                self.cross(hq.X+hq.LADDER[0],7.55,-90)
-        return True
+            self.elevation = rise
+            self.hud.context.show()
+            self.refresh = 0.
+        self.combat.sound.play("step",.46,.78)
 
     def interact(self, place):
         if not place:
@@ -273,9 +327,7 @@ class Session:
                 self.party.start()
                 self.target = scene.GATE
                 self.hq_return = place.key.startswith("hq_")
-                if place.key == "hq_halls":
-                    self.transfer()
-                elif place.key in ("training", "hq_range"):
+                if place.key in ("training", "hq_range"):
                     self.transfer(training_lane=True)
                     result = "Training range / deployed. Borrow a practice pistol at the counter."
                 if any(self.run._inventory.carried.quantity(item) for item in LONG_GUNS):
@@ -310,11 +362,13 @@ class Session:
     def terminal_mode(self, place):
         if place and place.key == scene.TRADER and self.run.active:
             return "trade"
-        if place and place.action == "deposit" and not self.run.active:
+        if place and not self.run.active and (place.action == "deposit" or
+                (place.action == "suite" and place.use == "locker")):
             return "locker"
         return "pack"
 
     def close_terminal(self, *, save=True):
+        self.bench.close(self)
         if self.terminal and self.terminal.layout:
             self.portrait.hide(self)
             if save and not self.run.save_pack_positions(self.pack_layout.snapshot()):
@@ -323,6 +377,14 @@ class Session:
         self.hud.show_terminal(None)
 
     def panel_input(self, place, pressed):
+        if self.bench.active:
+            if pressed.intersection(("I", "Tab")):
+                self.close_terminal()
+            elif not self.bench.update(self, pressed):
+                self.bench.close(self)
+                self.portrait.show(self)
+                self.hud.show_terminal(self.terminal)
+            return True
         room = self.terminal and self.terminal.mode == "room"
         if room or "C" in pressed:
             p = self.pawn.get_actor_location()
@@ -377,6 +439,15 @@ class Session:
             was_equipped = self.combat.field.item_id
             was_loading = self.combat.field.reloading
             result = self.terminal.handle(pressed)
+            if self.terminal.inspect_weapon:
+                weapon = self.terminal.inspect_weapon
+                self.terminal.inspect_weapon = None
+                self.portrait.hide(self)
+                self.hud.hide_pack()
+                self.hud._pack_state = None
+                self.until = self.time
+                self.bench.open(self, weapon)
+                return True
             if self.combat.field.item_id != was_equipped:
                 self.combat.loan = None
             if self.combat.field.reloading and not was_loading:
@@ -454,8 +525,12 @@ class Session:
         health = self.run.injuries.summary(self.run.vest) if self.run.active else ""
         self.hud.set(self.hud.health, self.preferences.health(health))
         action = name = ""
-        if place and place.action == "ladder":
-            action,name = "F) Hold to climb",place.prompt
+        if place and place.action == "suite":
+            verb = {"read":"Read", "valve":"Turn", "locker":"Open", "cook":"Cook",
+                    "bedding":"Customize", "print":"Change"}.get(place.use, "Use")
+            action,name = "F) "+verb,place.prompt
+        elif place and place.action == "ladder":
+            action,name = "F) Mount",place.prompt
         elif place and place.action == "headquarters":
             action,name = "F) Enter",place.prompt
         elif self.home.inside(x,y):
@@ -641,10 +716,10 @@ class Session:
                 and not pressed.intersection(("I", "Tab"))) else None
             if ladder:
                 a,b = ladder
-                if "F" not in self.held:
+                if "F" not in pressed:
                     self.lower_office(x,y,pressed,dt)
                     if self.below:
-                        self.hud.context.show("F) Hold to climb","Service ladder")
+                        self.hud.context.show("F) Mount","Service ladder")
                     return True
             else:
                 target = None
@@ -669,18 +744,22 @@ class Session:
 
         travel = self.transit
         self.stow_weapon()
-        x,y,depth,pitch,blackout,done = travel.advance(dt,"F" in self.held)
+        x,y,depth,pitch,blackout,done = travel.advance(dt,self.ladder_drive())
         self.pc.set_control_rotation(u.Rotator(yaw=travel.yaw,pitch=pitch))
         camera = self.combat.camera
         camera.set_manual_camera_fade(blackout,u.LinearColor(0,0,0,1),False)
         if self.layer!=travel.visible:
             self.level(travel.visible)
-        self.place_depth(x,y,depth)
-        if travel.climb and not travel.cancel and not done:
-            self.hud.context.show("F) Climbing","Service ladder", progress=travel.progress)
+        if travel.climb and not done:
+            self.ladder_pose(x,y,-depth*threshold.DEPTH,travel.yaw,
+                             (travel.start-depth)*threshold.DEPTH/RUNG_PITCH)
+            self.hud.context.show("F) Release","W up   /   S down", progress=travel.progress)
         else:
+            self.place_depth(x,y,depth)
             self.hud.context.show()
         if done:
+            self.ladder_body.hide()
+            self.hands.hide()
             camera.stop_camera_fade()
             self.pc.set_ignore_move_input(False)
             self.pc.set_ignore_look_input(False)
@@ -700,6 +779,8 @@ class Session:
         self.menu.close()
 
     def modal_input(self, pressed, held, dt):
+        if self.bench.active:
+            return False
         if self.menu.page:
             return self.menu.tick(pressed, held, dt)
         if self.settings.is_open or self.preferences.is_open:
@@ -725,14 +806,26 @@ class Session:
         self.hud.fade_station(1. if self.run.active or self.below else station_opacity(y, threshold.EDGE))
         self.troffers.tick()
         self.home.tick()
-        self.body.tick(self, dt)
+        if not (self.climbing or (self.transit and self.transit.climb)):
+            self.body.tick(self, dt)
         raw = {name for name,k in self.physical_keys.items() if self.pc.is_input_key_down(k)}
         # Merge short clicks into the held state before detecting the rising edge.
         for name, button in self.physical_keys.items():
             if (name.endswith("MouseButton") or name in ("Escape", "BackSpace", "E", "F", "Tab", "SpaceBar")) and self.pc.was_input_key_just_pressed(button):
                 raw.add(name)
         held, pressed = self.bindings.update(raw, dt)
+        release = "Escape" in pressed or ("F" in pressed and "F" not in self.held)
         self.held = held
+        # Mounted movement owns both input axes until we reach a safe landing.
+        if self.climbing:
+            self.climbing.cancel |= release
+            self.climb_hq(dt)
+            return
+        if self.transit and self.transit.climb:
+            self.transit.cancel |= release
+            pos = self.pawn.get_actor_location()
+            self.vertical_travel(pos.x/100, pos.y/100, pressed, dt)
+            return
         if self.menu.page or self.preferences.is_open or self.settings.is_open:
             pressed = menu_pressed(pressed)
         modal = self.modal_input(pressed, held, dt)
@@ -796,11 +889,19 @@ class Session:
             self.cross(0.,threshold.EDGE-1.65,-90)
             return
         loose = None if panel else self.ground.focus(x, y)
-        if self.climb_hq(place, not (panel or loose or self.inspect.active)):
+        if (place and place.action=="ladder" and "F" in pressed and
+                not (panel or loose or self.inspect.active) and self.takeoff is None):
+            self.mount(place, x, y)
             return
         if loose:
             self.ground.interact(loose, pressed)
             pressed = pressed - {"F"}
+        if (not panel and not self.inspect.active and place and place.action=="suite"
+                and "F" in pressed):
+            self.home.use(place)
+            self.hud.context.show()
+            self.refresh = 0.
+            return
         self.anchor.tick(self, x, y, pressed)
         if not panel and not loose and "F" in pressed:
             fallen = self.party.nearby(x,y)

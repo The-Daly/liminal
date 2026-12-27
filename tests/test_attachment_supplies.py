@@ -14,7 +14,7 @@ from expedition_panel import Row
 from expedition_run import ExpeditionRun, TICKET
 from item_registry import load_registry
 from loot_model import roll_loot
-from pack_layout import LONG_GUNS, PackLayout
+from pack_layout import FOOTPRINTS, LONG_GUNS, PackLayout
 from validate_seed_data import check_references, load_json
 
 
@@ -22,6 +22,8 @@ PARTS = {
     "attachment_reflex": ("Reflex Sight", 65, 2),
     "attachment_scope": ("Survey Scope", 110, 1),
     "attachment_light": ("Field Light", 40, 3),
+    "attachment_hush": ("Hush Suppressor", 90, 1),
+    "attachment_drift": ("Drift Dampener", 55, 2),
 }
 
 
@@ -36,6 +38,7 @@ class AttachmentSuppliesTests(unittest.TestCase):
                 item = registry.item(key)
                 self.assertEqual((item["display_name"], item["category"]), (name, "Attachment"))
                 self.assertEqual((item["stackable"], item["max_stack"]), (False, 1))
+                self.assertEqual(FOOTPRINTS[key], (1, 1))
                 grid = PackLayout()
                 grid.sync([Row(key, name, 1), Row(key, name, 1)])
                 self.assertEqual((grid.origin(0), grid.origin(1)), (0, 1))
@@ -116,6 +119,8 @@ class AttachmentSuppliesTests(unittest.TestCase):
             ("utility_room_cluster", 46, "attachment_reflex", 41),
             ("utility_room_cluster", 20, "attachment_scope", 41),
             ("fogged_storage_bay", 20, "attachment_light", 43),
+            ("utility_room_cluster", 105, "attachment_hush", 41),
+            ("fogged_storage_bay", 46, "attachment_drift", 43),
         ):
             with self.subTest(key=key), tempfile.TemporaryDirectory() as folder:
                 run = ExpeditionRun(Path(folder) / "meg.json")
@@ -134,7 +139,7 @@ class AttachmentSuppliesTests(unittest.TestCase):
                 rows[0]["starting_items"].append("attachment_scope")
             elif path.name == "traders.seed.json":
                 for offer in rows[0]["stock"]:
-                    if offer["item_id"] == "attachment_light":
+                    if offer["item_id"] in ("attachment_light", "attachment_hush", "attachment_drift"):
                         offer["price_tickets"] = 0
             elif path.name == "weapons.seed.json":
                 rows[0]["item_id"] = "attachment_reflex"

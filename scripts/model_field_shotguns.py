@@ -75,7 +75,8 @@ def _label(m, side, short):
             for a,b in zip(path,path[1:]):
                 def point(d):
                     x = (i-(len(word)-1)*.5)*7.4 + (int(d)%3-1)*2.35
-                    return (-73-side*x,side*28.22,-10+(int(d)//3-1)*4.1)
+                    # The UE FBX conversion flips the local side axis.
+                    return (-73+side*x,side*28.22,-10+(int(d)//3-1)*4.1)
                 m.rod(point(a), point(b), .63, "khaki", n=6)
 
 

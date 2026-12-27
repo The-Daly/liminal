@@ -6,6 +6,8 @@ import unreal as u
 from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATER
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
+from armory_models import MESHES, PARTS
+from armory_catalog import PORTABLE
 from ld_anchor_signal import _point
 from ld_focus import Sight
 from ld_office_traces import CULL_CM, _blocker, _fit, _pivot, _scenery
@@ -51,6 +53,29 @@ def _outpost(world):
     bulb.set_intensity(24.)
     bulb.set_visibility(True)
     return room, trail, bulb, (*actors, room, trail, bulb.get_owner())
+
+
+def _half_width(item):
+    if item in PORTABLE:
+        return PORTABLE[item].half_span / 100 + .03
+    return .49 if item in MESHES else .18
+
+
+def _equipment(world, item, at):
+    """Rest the field model on its side, correcting for off-centre mounting pivots."""
+    name, *extras = MESHES[item] if item in MESHES else (PARTS[item],)
+    actor = _scenery(world, name, at)
+    for extra in extras:
+        piece = actor.call_method("AddComponentByClass", (
+            u.StaticMeshComponent.static_class(), False, u.Transform(), False))
+        piece.set_mobility(u.ComponentMobility.MOVABLE)
+        piece.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        piece.set_static_mesh(u.load_asset("/Game/Expedition/Models/SM_LD_"+extra))
+        piece.set_cull_distance(CULL_CM)
+    actor.set_actor_rotation(u.Rotator(roll=90),False)
+    center, half = actor.get_actor_bounds(False)
+    actor.set_actor_location(at + (at-center) + u.Vector(0,0,half.z),False,True)
+    return actor
 
 
 class GroundLoot:
@@ -113,9 +138,12 @@ class GroundLoot:
             self.actors.pop(key).destroy_actor()
         for row in self.rows:
             if row.id not in self.actors:
-                name = "Loose" + MODELS.get(row.item_id, "Parcel")
-                at = u.Vector(row.x*100, row.y*100, row.z*100+.6)
-                self.actors[row.id] = _scenery(self.session.world, name, at)
+                at = u.Vector(row.x*100, row.y*100, row.z*100+.25)
+                if row.item_id in MESHES or row.item_id in PARTS:
+                    self.actors[row.id] = _equipment(s.world, row.item_id, at)
+                else:
+                    name = "Loose" + MODELS.get(row.item_id, "Parcel")
+                    self.actors[row.id] = _scenery(s.world, name, at)
 
     def clear(self, x, y, z):
         s = self.session
@@ -136,11 +164,18 @@ class GroundLoot:
             x, y = pos.x/100 + .98*math.cos(yaw), pos.y/100 + .98*math.sin(yaw)
             if not s.run.active and s.layer < 3 and threshold.fall_target(x-threshold.OFFSETS[s.layer], y):
                 continue
-            if any(r.layer == s.layer and math.hypot(r.x-x, r.y-y) < .36 for r in self.rows):
+            half = _half_width(row.key)
+            if any(r.layer == s.layer and abs(r.y-y)<.36 and
+                   abs(r.x-x)<half+_half_width(r.item_id) for r in self.rows):
                 continue
             blocked = u.SystemLibrary.sphere_trace_single_by_profile(
                 s.world, pos, u.Vector(x*100, y*100, pos.z), 16., "Pawn", False,
                 [s.pawn], u.DrawDebugTrace.NONE, True)
+            if not blocked and half > .18:
+                blocked = u.SystemLibrary.sphere_trace_single_by_profile(
+                    s.world, u.Vector((x-half)*100,y*100,pos.z),
+                    u.Vector((x+half)*100,y*100,pos.z), 8., "Pawn", False,
+                    [s.pawn], u.DrawDebugTrace.NONE, True)
             if not blocked and self.clear(x, y, z):
                 result = s.run.drop(row.key, row.quantity, x, y, z, s.layer, gun=s.combat.field)
                 self.sync()

@@ -7,6 +7,14 @@ Compatibility here is a game rule, not physical interchangeability. The
 
 ## Field kits
 
+**Tab > right-click weapon > Inspect.** Click a square or its label to open
+the compatible parts in your pack. An installed icon fills the square. Choose
+another row to swap, or **Remove** to free the fitted copy. **In use** is a
+reservation on another model, not a spare. Empty menus do not grant items.
+**Up/Down** chooses a mount or row, **F/Enter** opens or confirms, **Esc** closes
+the dropdown, **Q** returns to inventory. Left/Right rotates; right mouse zooms.
+The hub preview cannot commit changes. Test with `-LDArmoryReview`.
+
 **Owned equipment.** Find parts in loot or buy
 them with Movie Tickets. Neither owning a gun nor opening **U** supplies
 its fittings. Each copy is a non-stackable **1 x 1** item. It remains in
@@ -17,6 +25,13 @@ the carried pack and occupies the same space while mounted.
 | `attachment_light` | Field Light | Depth 2, `annex-2-1-2` | Survival cabinet | 40 / 3 |
 | `attachment_reflex` | Reflex Sight | Depth 3, `annex-3-0-1` | Security locker | 65 / 2 |
 | `attachment_scope` | Survey Scope | Depth 3, `annex-3-1-3` | Security locker | 110 / 1 |
+| `attachment_hush` | Hush Suppressor | None | Security locker | 90 / 1 |
+| `attachment_drift` | Drift Dampener | None | Survival cabinet | 55 / 2 |
+
+Hush and Drift are mutually exclusive cosmetic game parts. They do not
+change sound or handling. The Survey Rifle and supported portable studies
+use one muzzle slot separate from their sight and light. See
+[compatibility rules](../../scripts/field_attachments.py) for exceptions.
 
 Each [office find](GUNS.md#find-and-resupply) is separate from the gun
 cases. The [Level 1 loot pools](../../data/seed/loot_tables.seed.json) are
@@ -33,7 +48,7 @@ available**, not entitlements. None means the weapon's own sights.
 | [Field model](GUNS.md#current-expedition) | Optic choices in cycle order | Field light | Distinct fits |
 |---|---|---|---:|
 | Service Pistol | None (fixed) | Not supported | 1 |
-| Survey Rifle | None, Reflex, Scope | Independent mount / remove | 6 |
+| Survey Rifle | None, Reflex, Scope | Independent mount / remove | 18 including muzzle options |
 | Pipe Shotgun | None, Reflex | Independent mount / remove | 4 |
 | Sawed-Off | None (fixed) | Mount / remove only | 2 |
 
@@ -107,10 +122,10 @@ and [display meshes](../../scripts/model_display_carbine.py).
 
 ## Visual matrix
 
-Look up the exact [platform ID](GUNS.md). **F** = approved field-kit option
-(not a test result); **D** = inspection display only; **P** = proposed art
-pairing only; **-** = no such option. The Service Pistol row covers both
-field and loan. Proposed studies do not add equipment, controls or stats.
+Look up the exact [platform ID](GUNS.md). **F** = original field kit;
+**D** = legacy U inspection prop (the separate portable M4A1 supports all three);
+**P** = portable study slot, except M240 which remains a display proposal;
+**-** = no such option. Columns cover optics and lights only.
 
 | Platform ID | `att_reflex` | `att_scope` | `att_field_light` |
 |---|:---:|:---:|:---:|

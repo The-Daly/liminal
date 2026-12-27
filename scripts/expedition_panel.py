@@ -5,7 +5,7 @@ from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
-from field_attachments import ATTACHMENTS, LIGHT, OPTICS
+from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 from room_model import LOFT_COST, LOFT_KIT, LOFT_PRICE
 from starter_packs import ISSUE
@@ -30,6 +30,7 @@ class Terminal:
         self.run = run
         self.drop_stack = drop_stack
         self.field_gun = field_gun
+        self.inspect_weapon = None
         self.mode = mode
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
@@ -152,16 +153,15 @@ class Terminal:
         ammo = f"{state} {loaded}/{capacity}   /   {reserve} RESERVE"
         fit = ""
         if key in LONG_GUNS:
-            fit = "Light: " + ("fitted" if gun.light else "none")
+            fit = "Light: " + ("fitted" if gun.light else "none") if LIGHT in compatible_parts(key) else ""
             if len(gun.optics) > 1:
-                fit = f"Optic: {gun.optic}   /   {fit}"
+                fit = f"Optic: {gun.optic}" + ("   /   "+fit if fit else "")
         return ammo, fit
 
     def _compatible_parts(self):
         if self.equipped_id not in LONG_GUNS:
             return ()
-        sights = (key for key, name in OPTICS.items() if name in self.field_gun.optics)
-        return (*sights, LIGHT)
+        return compatible_parts(self.equipped_id)
 
     def weapon_stock(self):
         """Only list suitable parts, not fittings for unrelated guns."""
@@ -172,7 +172,7 @@ class Terminal:
             state = f"{free} free" if free else "in use" if owned else "not owned"
             if key in self.run.fittings.get(self.equipped_id, ()):
                 state = "fitted"
-            lines.append(f"{OPTICS.get(key, 'Light')}: {state}")
+            lines.append(f"{OPTICS.get(key, MUZZLES.get(key, 'Light'))}: {state}")
         return "\n".join(lines)
 
     def attachment_status(self, key):
@@ -263,6 +263,8 @@ class Terminal:
         if action == "Cancel":
             return ""
         if action == "Inspect":
+            if row.key in FIELD_WEAPONS:
+                self.inspect_weapon = row.key
             width, height = self.layout.size(self.layout.cursor)
             data = self.run._registry.item(row.key)
             return f"{row.name}   x{row.quantity}   {width}x{height}   /   {self._description(row, data)}"
@@ -402,6 +404,11 @@ class Terminal:
         if not rows:
             return ""
         self.index = min(self.index,len(rows)-1)
+        if self.mode == "trade" and pressed.intersection(("Up", "Down")):
+            step = self.PAGE if "Down" in pressed else -self.PAGE
+            self.index = min(len(rows)-1, max(0, self.index+step))
+            self.quantity = 1
+            return ""
         if "J" in pressed or "K" in pressed:
             self.index = (self.index + (1 if "K" in pressed else -1)) % len(rows)
             self.quantity = 1
@@ -464,7 +471,7 @@ class Terminal:
         if len(self.actions) > 1:
             prompt = "[J / K] Select     [F] Switch     [Left / Right] Qty     [E] Confirm     [I] Close"
         if self.mode == "trade":
-            prompt = "J/K Select    F Buy/Sell    R Packs    Arrows Qty    E Confirm    I Close"
+            prompt = "J/K Select   Up/Down Page   F Buy/Sell   R Packs   Left/Right Qty   E Confirm   I Close"
         if self.browsing_packs:
             bag = self.run.pack_offers[self.index]
             state = (f"FIT    /    {bag.price} T" if rows[self.index].quantity else

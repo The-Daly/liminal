@@ -10,12 +10,14 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from long_gun_view import PROFILES, loading, pose
+from field_attachments import DRIFT, HUSH, MUZZLES, OPTICS, compatible_parts
+from long_gun_view import OPTIC_CENTER, PROFILES, loading, mounted, muzzle_offset, optic_offset, pose
 
 
 RIFLE = "weapon_survey_rifle"
 PIPE = "weapon_pipe_shotgun"
 SHORT = "weapon_sawed_off"
+STUDY = "weapon_ld_m4a1"
 
 
 class Vector(NamedTuple):
@@ -34,6 +36,37 @@ class Vector(NamedTuple):
 
 
 class PoseTests(unittest.TestCase):
+    def test_end_faces_are_local_and_only_named_cosmetics_are_visible(self):
+        for item, profile in PROFILES.items():
+            with self.subTest(item=item):
+                end = muzzle_offset(profile)
+                self.assertTrue(all(isinstance(value, float) for value in end))
+                self.assertEqual(end, (profile.muzzle_x, 0., .2 if item == "weapon_ld_tkpd" else 0.))
+                bare = mounted(profile, "None", False)
+                self.assertEqual(mounted(profile, "None", False, "unknown"), bare)
+                for part in set(compatible_parts(item)) & MUZZLES.keys():
+                    mesh = MUZZLES[part]
+                    self.assertEqual(mounted(profile, "None", False, mesh), bare | {mesh})
+
+    def test_study_plinths_touch_the_local_surface_and_keep_ads_centred(self):
+        # Surface heights from the FBXs. The M4A1's distant crest is not its seat.
+        for suffix, surface in (("m4a1", 3.3), ("sa58", 2.3), ("aug_a3", 7.18),
+                                ("m249", 13.46), ("rpdn", 8.82)):
+            profile = PROFILES["weapon_ld_"+suffix]
+            x, y, z = optic_offset(profile)
+            self.assertEqual(y, 0.)
+            self.assertLessEqual(z+3.25, surface)
+            self.assertGreater(z+3.25, surface-.3)
+            if suffix == "m249":
+                self.assertTrue(3 < x-5 < 12)
+        for item, profile in PROFILES.items():
+            for part in set(compatible_parts(item)) & OPTICS.keys():
+                _, _, rise = optic_offset(profile)
+                offset, angles = pose(profile, OPTICS[part], 1., 0., 0.)
+                self.assertAlmostEqual(offset[2]+rise+OPTIC_CENTER, 0., msg=item)
+                self.assertGreater(rise+OPTIC_CENTER, profile.crest, item)
+                self.assertEqual(angles, (0., 0., 0.))
+
     def test_hollow_optics_share_exact_camera_axis(self):
         for item, optic in ((RIFLE, "Reflex"), (RIFLE, "Scope"), (PIPE, "Reflex")):
             with self.subTest(item=item, optic=optic):
@@ -76,14 +109,51 @@ class ComponentTests(unittest.TestCase):
         with patch.dict(sys.modules, unreal=self.u):
             spec.loader.exec_module(adapter)
         self.session = SimpleNamespace(world=object(), pawn=MagicMock(),
-                                       run=SimpleNamespace(active=True, in_office=False))
+                                       run=SimpleNamespace(active=True, in_office=False, fittings={}))
         self.view = adapter.LongGunView(self.session)
         self.camera = MagicMock()
 
     def show(self, item, optic="None", light=False):
-        choices = {RIFLE: ("None", "Reflex", "Scope"), PIPE: ("None", "Reflex"), SHORT: ("None",)}
-        gun = SimpleNamespace(item_id=item, optic=optic, optics=choices[item], light=light)
+        choices = ("None", *(OPTICS[p] for p in compatible_parts(item) if p in OPTICS))
+        gun = SimpleNamespace(item_id=item, optic=optic, optics=choices, light=light)
         return self.view.show(gun, self.camera, 1., 0., 0.)
+
+    def test_cosmetics_reseat_on_model_change_and_hide_on_removal(self):
+        self.u.Vector = Vector
+        self.u.MathLibrary.transform_location.side_effect = lambda _, point: point
+        self.u.MathLibrary.get_forward_vector.return_value = Vector(1., 0., 0.)
+        self.session.run.fittings = {RIFLE: (HUSH,), STUDY: (HUSH,)}
+        self.show(RIFLE, "Reflex")
+        part = self.view.parts["Hush"]
+        part.set_static_mesh.assert_called_once_with("/Game/Expedition/Models/SM_LD_Hush")
+        part.set_relative_location.assert_called_once_with(Vector(44.66, 0., 0.), False, True)
+        self.show(RIFLE, "Reflex")
+        self.assertEqual(part.set_relative_location.call_count, 1)
+        self.show(STUDY, "Reflex", True)
+        self.assertIs(self.view.parts["Hush"], part)
+        part.set_relative_location.assert_called_with(Vector(42.8, 0., 0.), False, True)
+        self.view.parts["Reflex"].set_relative_location.assert_called_with(
+            Vector(*optic_offset(PROFILES[STUDY])), False, True)
+        self.session.run.fittings[STUDY] = (DRIFT,)
+        self.show(STUDY, "Reflex", True)
+        part.set_visibility.assert_called_with(False)
+        drift = self.view.parts["Drift"]
+        drift.set_static_mesh.assert_called_once_with("/Game/Expedition/Models/SM_LD_Drift")
+        drift.set_relative_location.assert_called_once_with(Vector(42.8, 0., 0.), False, True)
+        self.assertEqual(self.view.active, {"Study_m4a1", "Glove", "Support", "Drift", "Reflex", "FieldLight"})
+        self.session.run.fittings.clear()
+        self.show(STUDY)
+        drift.set_visibility.assert_called_with(False)
+        self.assertFalse(self.view.active & set(MUZZLES.values()))
+        for component in (part, drift):
+            component.set_only_owner_see.assert_called_once_with(True)
+            component.set_collision_enabled.assert_called_once_with(self.u.CollisionEnabled.NO_COLLISION)
+
+    def test_invalid_or_incompatible_end_does_not_load_a_component(self):
+        self.session.run.fittings = {SHORT: (HUSH,), RIFLE: ("unknown",)}
+        for item in (SHORT, RIFLE):
+            self.show(item)
+            self.assertFalse(self.view.parts.keys() & MUZZLES.values())
 
     def test_field_assets_never_share_preview_components(self):
         hands = {"Glove", "Support"}

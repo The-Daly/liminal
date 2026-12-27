@@ -1,5 +1,7 @@
 """Field viewmodel art direction. Camera-local UE centimetres, +X forward."""
 from dataclasses import dataclass
+from armory_catalog import PORTABLE, mesh_name
+from field_attachments import MUZZLES
 
 
 @dataclass(frozen=True)
@@ -10,23 +12,73 @@ class Profile:
     grip: tuple[float, float, float]
     support: tuple[float, float, float]
     recoil: float
+    rise: float = 0.
+    forward: float = 0.
+    optic_x: float = 0.
 
 
 PROFILES = {
     "weapon_survey_rifle": Profile("DisplayCarbine", 44.66, 4.75, (-11.9, 0, -11.8),
-                                   (13.4, -1., -4.4), 1.),
+                                   (13.4, -1., -4.4), 1., optic_x=3.5),
     "weapon_pipe_shotgun": Profile("PipeShotgun", 53.9, 3.4, (-18.4, 0, -6.2),
                                    (12.1, -1., -4.95), 1.22),
     "weapon_sawed_off": Profile("SawedOff", 32.7, 3.4, (-18.4, 0, -6.2),
                                 (12.1, -1., -4.95), 1.4),
 }
 
+# Local art anchors sampled on the study FBXs, not their overall bounding boxes.
+# (X shift, supporting surface Z) in cm for the shared field and preview plinths.
+# Offset long bases past raised details so both feet contact the same surface.
+_SEATS = {
+    "m16a2": (-3., 8.), "727": (-1., 7.1), "m4a1": (5.5, 3.3),
+    "416a5": (5.5, 4.4), "mcx": (9., 3.3), "spear": (5., 4.4),
+    "scar_l": (0., 4.4), "scar_h": (5.5, 4.4), "mdr": (0., 4.08),
+    "aug_a3": (6.5, 7.18), "g36": (0., 9.3), "qbz191": (4.5, 3.68),
+    "type20": (11., 3.3), "ak74": (0., 3.1), "ak74u": (0., 3.),
+    "ak101": (1., 3.), "ak102": (0., 3.), "ak103": (0., 3.),
+    "ak104": (0., 3.), "ak105": (4., 3.), "ak12": (0., 3.9),
+    "sa58": (0., 2.3), "velociraptor": (1.5, 4.85), "nl545": (0., 3.9),
+    "mk47": (0., 4.5), "rd704": (0., 3.1), "val": (-3., 3.),
+    "ash12": (0., 8.38), "op_sks": (0., 4.5), "adar": (-5., 3.4),
+    "tx15": (5., 3.3), "vepr_hunter": (1., 2.24), "vsk94": (4., 3.95),
+    "svd": (-5.5, 2.2), "svds": (-1.5, 4.03), "m21_sws": (0., 3.5),
+    "m1a": (5., 2.), "sr25": (0., 3.5), "rsass": (0., 3.5),
+    "vss": (-3.5, 3.), "m700": (2.5, 2.2), "sv98": (-2., 3.63),
+    "dvl10": (-1., 3.23), "t5000": (-2.5, 3.83), "axmc": (-4.5, 4.13),
+    "ak50": (-5.5, 5.03), "rpk74": (-7., 4.78), "rpk16": (0., 6.46),
+    "pkm": (5., 12.44), "m249": (11.5, 13.46), "m60": (0., 11.22),
+    "rpdn": (-1.5, 8.82),
+}
+# The common plinth underside sits at 3.25 cm; seat it slightly into the ridges.
+_SEAT_Z = 3.4
+
+
+for item, art in PORTABLE.items():
+    scale = art.half_span / 45
+    reach = min(19, 13*scale)
+    grip = 2 if art.label in ("ASh12","AUG A3","MDR") else -11*scale
+    optic_x, surface = _SEATS.get(item.removeprefix("weapon_ld_"), (0., _SEAT_Z))
+    PROFILES[item] = Profile(mesh_name(item), float(art.half_span), art.crown,
+                             (grip,0,-min(11,art.depth*.65)), (reach,-1.,-4.5), 1.,
+                             rise=round(surface-_SEAT_Z, 2),
+                             forward=min(10., max(0.,art.half_span-45.)), optic_x=optic_x)
+
 # Only the hollow field meshes have an open centre at this shared height.
 OPTIC_MESH = {"Reflex": "FieldReflex", "Scope": "FieldScope"}
 OPTIC_CENTER = 7.6
 
 
-def mounted(profile, optic, light):
+def optic_offset(profile) -> tuple[float, float, float]:
+    """Field and turntable placement in mesh-local UE centimetres."""
+    return profile.optic_x, 0., profile.rise
+
+
+def muzzle_offset(profile) -> tuple[float, float, float]:
+    """Centre of the cosmetic end face, before applying the parent's pose."""
+    return float(profile.muzzle_x), 0., .2 if profile.mesh == "Study_tkpd" else 0.
+
+
+def mounted(profile, optic, light, muzzle=None):
     parts = {profile.mesh, "Glove", "Support"}
     if profile.mesh == "DisplayCarbine":
         parts.add("SurveyMagazine")
@@ -34,6 +86,8 @@ def mounted(profile, optic, light):
         parts.add(optic)
     if light:
         parts.add("FieldLight")
+    if muzzle in MUZZLES.values():
+        parts.add(muzzle)
     return parts
 
 
@@ -42,8 +96,8 @@ def pose(profile, optic, aim, kick, lower):
     blend = aim * aim * (3 - 2 * aim) * (1 - lower)
     hip = 1 - blend
     impulse = profile.recoil * (kick / .17) ** 2
-    sight = OPTIC_CENTER if optic in OPTIC_MESH else profile.crest + .55
-    offset = (38 + 5 * hip - 3.2 * impulse + 4 * lower,
+    sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
+    offset = (38 + profile.forward + 5 * hip - 3.2 * impulse + 4 * lower,
               14 * hip + .65 * impulse - 5 * lower,
               -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,

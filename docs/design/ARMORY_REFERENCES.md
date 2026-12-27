@@ -1,0 +1,90 @@
+# Armory | Exterior reference ledger
+
+These are search leads for individual visual studies, **not** source assets,
+verified reproductions, technical specifications or an inventory of playable items.
+The [field register](GUNS.md) owns item IDs. Keep art separate from balancing.
+No source photos, third-party game meshes, marks or UI graphics are imported.
+
+## Interaction references
+
+- [Arma inspection](https://www.youtube.com/watch?v=NLn4H_uviPA): keep the item in view while changing a selection.
+- [Tarkov presets](https://www.slythergames.com/2020/01/31/escape-from-tarkov-how-to-edit-presets/): separate compatible options from owned equipment.
+- [STALKER fitting](https://www.videogamer.com/guides/stalker-2-all-weapon-attachments/): direct field actions without a second inventory.
+
+Our field bench connects square inventory tiles to the rotating model. Selecting
+a tile opens its carried parts only. No automatic purchases or borrowed parts.
+
+## Exterior studies
+
+IDs omit the common `plat_` prefix. A related image is not proof of a variant.
+Only use silhouette, finish and wear as cues for original, sealed game props.
+
+| ID | Search lead | Scope |
+|---|---|---|
+| `m16a2` | [M16A2](https://commons.wikimedia.org/wiki/File%3AAssault_rifle_M16A2.jpg) | Exterior reference |
+| `727` | [Colt 727](https://www.namu.moe/w/CAR-15) | Family only |
+| `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | Exterior reference |
+| `416a5` | [416A5](https://commons.wikimedia.org/wiki/File%3AHK416A5_SB_in_Dutch_service.png) | Exterior reference |
+| `mcx` | [MCX](https://en.wikipedia.org/wiki/SIG_MCX) | Exterior reference |
+| `spear` | [SPEAR](https://en.wikipedia.org/wiki/SIG_MCX_Spear) | Exterior reference |
+| `scar_l` | [SCAR-L](https://weaponsystems.net/system/674-FN%20SCAR-L) | Exterior reference |
+| `scar_h` | [SCAR-H](https://commons.wikimedia.org/wiki/File%3ASCAR-H_EP.jpg) | Exterior reference |
+| `mdr` | [MDR](https://en.wikipedia.org/wiki/Desert_Tech_MDR) | Exterior reference |
+| `aug_a3` | [AUG A3](https://commons.wikimedia.org/wiki/Category%3ASteyr_AUG_A3_in_Austrian_service) | Exterior reference |
+| `g36` | [G36](https://commons.wikimedia.org/wiki/Category%3AHeckler_%26_Koch_G36) | Exterior reference |
+| `qbz191` | [QBZ191](https://commons.wikimedia.org/wiki/Category%3AQBZ-191) | Exterior reference |
+| `type20` | [Type20](https://commons.wikimedia.org/wiki/Category%3AHowa_Type_20) | Exterior reference |
+| `ak74` | [AK74](https://commons.wikimedia.org/wiki/File%3AAK-74_112143.jpg) | Exterior reference |
+| `ak74u` | [AK74U](https://commons.wikimedia.org/wiki/Category%3AAKS-74U) | Exterior reference |
+| `akm` | [AKM](https://commons.wikimedia.org/wiki/File%3APolish_AKM_1971%2C_AM.016072%2C_02.jpg) | Exterior reference |
+| `ak101` | [AK101](https://en.wikipedia.org/wiki/AK-101) | Exterior reference |
+| `ak102` | [AK102](https://commons.wikimedia.org/wiki/Category%3AAK-102) | Exterior reference |
+| `ak103` | [AK103](https://en.wikipedia.org/wiki/AK-103) | Exterior reference |
+| `ak104` | [AK104](https://commons.wikimedia.org/wiki/File%3AAK-104_assault_rifle_at_Engineering_Technologies_2012.jpg) | Exterior reference |
+| `ak105` | [AK105](https://en.wikipedia.org/wiki/AK-105) | Exterior reference |
+| `ak12` | [AK12](https://commons.wikimedia.org/wiki/File%3AAK-12-exhibition.jpg) | Exterior reference |
+| `sa58` | [SA58](https://www.flickr.com/photos/beaty/4181387052) | Related variant |
+| `vz58` | [Vz58](https://weaponsystems.net/system/335-AA04%20-%20Vz%2058) | Exterior reference |
+| `velociraptor` | [Velociraptor](https://gunsamerica.com/digest/aklys-defense-integrally-suppressed-ak/) | Exterior reference |
+| `nl545` | [NL545](https://eft.su/i/custom-guns-nl545-di-545x39-assault-rifle) | Game label only |
+| `mk47` | [Mk47](https://commons.wikimedia.org/wiki/File%3ACMMG_Mk47_Mutant.jpg) | Exterior reference |
+| `rd704` | [RD704](https://www.imfdb.org/wiki/Rifle_Dynamics_RD700_rifle_series) | Family only |
+| `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Exterior reference |
+| `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
+| `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |
+| `op_sks` | [OP-SKS](https://en.wikipedia.org/wiki/SKS) | Family only |
+| `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg) | Exterior reference |
+| `tx15` | [TX15](https://www.artstation.com/artwork/1xdqdK) | Art reference only |
+| `vepr_hunter` | [Vepr Hunter](https://commons.wikimedia.org/wiki/File%3AARMS_%26_Hunting_2013_exhibition_%28529-26%29.jpg) | Exhibition; identity to confirm |
+| `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
+| `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only |
+| `svd` | [SVD](https://commons.wikimedia.org/wiki/File%3ASVD_rifle.jpg) | Exterior reference |
+| `svds` | [SVDS](https://weaponsystems.net/system/487-Dragunov%2BSVDS) | Exterior reference |
+| `m21_sws` | [M21 SWS](https://commons.wikimedia.org/wiki/File%3ARifle_M21_3.jpg) | Exterior reference |
+| `m1a` | [M1A](https://commons.wikimedia.org/wiki/Springfield_M1A) | Exterior reference |
+| `sr25` | [SR25](https://commons.wikimedia.org/wiki/File%3ASR-25_pic01.jpg) | Exterior reference |
+| `rsass` | [RSASS](https://en.wikipedia.org/wiki/Remington_Semi_Automatic_Sniper_System) | Exterior reference |
+| `vss` | [VSS](https://commons.wikimedia.org/wiki/File%3AAS_Val_and_VSS_Vintorez_at_Tula_State_Museum_of_Weapons.jpg) | Exterior reference |
+| `mosin` | [Mosin](https://commons.wikimedia.org/wiki/File%3AMosin.jpg) | Exterior reference |
+| `m700` | [M700](https://commons.wikimedia.org/wiki/File%3ARemington_Model_700.JPG) | Exterior reference |
+| `sv98` | [SV98](https://commons.wikimedia.org/wiki/File%3ASV-98_sniper_rifle_at_Interpolitex-2016_01.jpg) | Exterior reference |
+| `dvl10` | [DVL10](https://commons.wikimedia.org/wiki/Category%3ADVL-10) | Exterior reference |
+| `t5000` | [T5000](https://commons.wikimedia.org/wiki/Category%3AORSIS_T-5000) | Exterior reference |
+| `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
+| `axmc` | [AXMC](https://commons.wikimedia.org/wiki/File%3AAXMC308_Malaysian_Army_%28a%29.jpg) | Related variant |
+| `ak50` | [AK50](https://www.theakguy.com/about/) | Creator page; silhouette to confirm |
+| `rpk74` | [RPK74](https://commons.wikimedia.org/wiki/File%3ARPK-74M_%282%29.jpg) | Related variant |
+| `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |
+| `pkm` | [PKM](https://commons.wikimedia.org/wiki/File%3A7%2C62_KK_PKM.JPG) | Exterior reference |
+| `m249` | [M249](https://commons.wikimedia.org/wiki/File%3APEO_M249_Para_ACOG.jpg) | Related variant |
+| `m60` | [M60](https://commons.wikimedia.org/wiki/File%3AM60_machine_gun_DA-ST-92-07295.jpg) | Exterior reference |
+| `uk59l` | [UK59L](https://commons.wikimedia.org/wiki/File%3AKulomet_UK-L_vzor_59.jpg) | Exterior reference |
+| `rpd` | [RPD](https://commons.wikimedia.org/wiki/File%3ARPD_Model_1943.png) | Exterior reference |
+| `rpdn` | [RPDN](https://commons.wikimedia.org/wiki/Category%3ARPD_in_Vietnamese_service) | Family only |
+| `nsv` | [NSV](https://weaponsystems.net/system/954-BB03%20-%20NSV) | Exterior reference |
+| `m2hb` | [M2HB](https://commons.wikimedia.org/wiki/File%3ABrowning_M2HB_USMC.jpg) | Exterior reference |
+| `kpvt` | [KPVT](https://weaponsystems.net/system/356-Vladimirov%2BKPV-15) | Family only |
+| `m240` | [M240](https://commons.wikimedia.org/wiki/Category%3AM240_machine_gun) | Exterior reference |
+| `m242` | [M242](https://weaponsystems.net/system/524-25mm%2BBushmaster) | Exterior reference |
+| `pkmt` | [PKMT](https://weaponsystems.net/system/609-PKT-16) | Family only |
+| `m60d` | [M60D](https://commons.wikimedia.org/wiki/File%3AM60d-on-m23.jpg) | Exterior reference |

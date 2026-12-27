@@ -661,6 +661,10 @@ def build():
 
 
 if __name__ == "__main__":
+    if "-LDLoftArt" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_models import import_field_mesh
+        for name in ("LoftServices", "LoftWorkshop"):
+            import_field_mesh("SM_LD_" + name, "QUARTERS", extra=("refill_blue",))
     if "-LDOfficeDesks" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
         for name in ("OfficeSecretary", "OfficeDrafting", "OfficeTyping"):

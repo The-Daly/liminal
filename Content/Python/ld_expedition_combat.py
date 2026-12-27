@@ -9,6 +9,7 @@ import threshold
 import expedition_viewmodel as model
 from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
+from field_attachments import LIGHT, compatible_parts
 from ld_long_gun_view import LongGunView
 
 
@@ -239,7 +240,8 @@ class Combat:
         action = "Loading..." if gun.reloading else "L Load   RMB Aim   LMB Fire"
         if not pistol and not gun.reloading:
             sight = f"K {gun.optic if gun.optic != 'None' else 'Iron'}   " if len(gun.optics)>1 else ""
-            action = f"{sight}X {'Fitted' if gun.light else 'Light'}   L Load"
+            light = f"X {'Fitted' if gun.light else 'Light'}   " if LIGHT in compatible_parts(gun.item_id) else ""
+            action = sight + light + "L Load"
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
         marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
         self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")

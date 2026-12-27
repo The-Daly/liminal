@@ -9,6 +9,7 @@ import expedition_scene as scene
 import threshold
 from expedition_run import ARMED_CASES, OFFICE_CASES, PART_CASES, RIFLE_AMMO, SHELLS, TICKET, ExpeditionRun
 from field_attachments import LIGHT, REFLEX, SCOPE
+from office_traces import TRACES, TRUNK
 from expedition_viewmodel import WEAPON_KEYS
 
 
@@ -35,9 +36,25 @@ def exercise(s, command, place, check):
     def search(depth, key):
         _, _, x, y = next(item for item in s.offices[depth] if item[1] == key)
         s.level(depth)
-        s.place_depth(x, y-1, depth)
-        s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-50))
+        s.move.stop_movement_immediately()
+        s.place_depth(x, y-(1.42 if key == TRUNK else 1.), depth)
+        yield from settle(.2)
+        # Sight.prop tests the stocked mesh, not the fixture pivot or the
+        # permanent duffel. The loose supplies sit off to one side on the floor.
+        actor = s.actors["LD_Supply_" + key]
+        target, _ = actor.get_actor_bounds(False)
+        trace = TRACES.get(key)
+        if key == TRUNK:
+            # Aim at the near trunk face, not halfway down the wreck.
+            dx, dy, dz = trace.cue
+            target = u.Vector((x+dx)*100, (y+dy)*100, (dz-depth*threshold.DEPTH)*100)
+        eye = c.camera.get_camera_location()
+        s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(eye, target))
         yield from settle(.55)
+        label = trace.label if trace else s.traces.labels.get(key)
+        expected = ("F) Search", label) if label else ("F) Open", "Survey supply case")
+        check(not actor.get_editor_property("hidden") and s.hud.context._last == expected,
+              f"crosshair on {key}: expected {expected}, got {s.hud.context._last}, target {target}")
         yield from press("F")
         check(s.run.office_searched(key), "picked up " + key + ": " + s.message)
 
@@ -135,7 +152,10 @@ def exercise(s, command, place, check):
     for _ in panel.rows():
         if panel.rows()[panel.index].key == LIGHT:
             break
-        yield from press("J")
+        yield from press("K")
+    selected = panel.rows()[panel.index]
+    check(selected.key == LIGHT and selected.price == 40 and selected.quantity > 0,
+          "selected stocked Field Light for 40 tickets")
     yield from press("E")
     check(count(LIGHT) == 2 and count(TICKET) == 5, "bought second light for 40 tickets")
     yield from press("I")
@@ -215,7 +235,8 @@ def exercise(s, command, place, check):
     yield from press("LeftMouseButton")
     check(not view.active and gun.loaded==3 and count(RIFLE_AMMO)==3, "pack hides rifle and blocks shooting")
     yield from press("I")
-    place(*annex.BENCH,90)
+    place(*annex.BENCH,90,-25)
+    yield from settle()
     yield from press("F")
     check(c.loan and not view.active, "practice pistol replaced rifle")
     yield from press("One")

@@ -1,6 +1,7 @@
 """Presentation tuning and trace patterns for the expedition's field weapons."""
 from dataclasses import dataclass
 from math import cos, sin, tau
+from armory_catalog import PORTABLE
 
 WEAPON_KEYS = {"One": "weapon_survey_rifle", "Two": "weapon_pipe_shotgun",
                "Three": "weapon_sawed_off", "Four": "weapon_service_pistol"}
@@ -21,6 +22,14 @@ HANDLING = {
     "weapon_pipe_shotgun": Handling(.65, .67, .70, .035),
     "weapon_sawed_off": Handling(.39, .74, .96, .060),
 }
+_CLASS_FEEL = {
+    "Field": HANDLING["weapon_survey_rifle"],
+    "Compact": Handling(.15, .94, .89),
+    "Marksman": Handling(.25, .81, .72),
+    "Long": Handling(.52, .72, .64),
+    "Support": Handling(.18, .77, .56),
+}
+HANDLING.update({key: _CLASS_FEEL[entry.family] for key, entry in PORTABLE.items()})
 
 
 def pattern(weapon, aim):

@@ -6,6 +6,7 @@ import meg_plan as plan
 import threshold
 from expedition_run import ExpeditionRun
 from room_model import LOFT_COST
+from quarters_tour import furnishings
 from unreal_play_review import controls, warmup
 
 
@@ -25,10 +26,24 @@ def exercise(s, command, check):
             site = s.nearby(plan.X+x,y)
             check(site and site.key==expected, f"aim {expected} (found {site})")
 
-    def hold():
-        yield from key("F",True)
-        yield from settle(1.15)
-        yield from key("F",False)
+    def climb(direction, capture=False):
+        yield from press("F")
+        yield from settle(.46)
+        check(s.climbing and not s.climbing.progress and s.hands.visible,"mounted, stationary, gloves visible")
+        yield from key(direction,True)
+        if capture:
+            yield from settle(.69)
+            yield from key(direction,False)
+            progress = s.climbing.progress
+            yield from photo("ASCENT")
+            check(0 < progress < 1 and s.climbing.progress==progress,"release W to pause")
+            yield from key(direction,True)
+        end = s.time+14.
+        while s.climbing and s.time < end:
+            yield
+        yield from key(direction,False)
+        check(not s.climbing and not s.pc.is_move_input_ignored() and not s.hands.visible,
+              "dismount restores control")
         yield from settle(.65)
 
     for name,x,y,yaw,pitch in (
@@ -36,7 +51,7 @@ def exercise(s, command, check):
             ("COMMS",-.6,-5.6,-76,-8), ("RANGE",-5.3,-5.97,-103,-5),
             ("RESEARCH",10.23,-5.63,-124,-9), ("MESS",11.39,1.03,2,-8),
             ("CONTAINMENT",12.92,-6.15,-47,-17), ("QUARTERS",1.65,5.04,177,-4),
-            ("STARTER",-3.1,6.8,64,-12)):
+            ("STARTER",-3.1,6.4,70,8), ("RANGE_SIGN",-4.65,-2.7,-90,16)):
         yield from view(x,y,yaw,pitch)
         yield from photo(name,show_ui=False)
 
@@ -54,7 +69,9 @@ def exercise(s, command, check):
     yield from press("F")
     check(s.anchor.open,"dispatch opens from briefing table")
     yield from press("F")
-    yield from view(-2.25,-4.33,180,0,"hq_halls")
+    yield from view(-2.25,-4.33,180)
+    check(not s.nearby(plan.X-2.25,-4.33), "former Receiving threshold has no prompt")
+    yield from photo("CROSSING",show_ui=False)
     yield from view(-3.1,7.22,65)
     yield from press("C")
     check(s.terminal and s.terminal.mode=="room","Quarters C customization opens")
@@ -63,20 +80,50 @@ def exercise(s, command, check):
     s.run.home.loft_kit=True
     s.run.craft("loft")
     check(ExpeditionRun(s.run._path).home.loft, "installed loft survives reload")
-    yield from settle()
+    s.run.home.cooker_tier = s.run.home.storage_tier = 4
+    s.run.home.equipped.update(furnishings())
+    s.run.home.owned.update(furnishings().values())
+    yield from view(-3.1,6.4,70,8)
     yield from photo("WORKSHOP",show_ui=False)
+    yield from view(-1.02,6.62,122,4)
+    yield from photo("QUARTERS_C",show_ui=False)
+    yield from view(-2.61,8.66,180,-18,"task")
+    yield from press("F")
+    check("Desk" in s.home.unlit,"switch off desk light")
+    yield from press("F")
+    check("Desk" not in s.home.unlit,"switch on desk light")
+    yield from view(-2.61,8.39,180,-32,"log")
+    yield from press("F")
+    check("02:17" in s.message,"read desk log")
+    yield from photo("DESK")
+    yield from view(-2.32,10.42,180,-4,"shelf")
+    yield from press("F")
+    check(s.terminal and s.terminal.mode=="room","shelf opens collection")
+    yield from press("C")
+    yield from view(-2.32,10.42,180,-38,"bins")
+    yield from press("F")
+    check(s.terminal and s.terminal.mode=="locker","supply bins access storage")
+    yield from press("I")
+    yield from view(-1.56,9.53,90,-32,"stove")
+    yield from press("F")
+    check(s.terminal and s.terminal.rows()[s.terminal.index]=="cook","cook at stove")
+    yield from press("C")
     yield from view(-1.90,7.21,90,0,"hq_up")
-    yield from hold()
+    yield from press("F")
+    yield from press("F")
+    yield from settle(.4)
+    check(not s.climbing and not s.pc.is_move_input_ignored(),"second F dismounts")
+    yield from climb("W",True)
     check(s.elevation==plan.DECK, "climb to the loft")
     s.pc.set_control_rotation(u.Rotator(yaw=154,pitch=-22))
     yield from photo("LOFT",show_ui=False)
     s.pc.set_control_rotation(u.Rotator(yaw=-90,pitch=-48))
     yield from settle()
-    yield from hold()
+    yield from climb("S")
     check(s.elevation==0., "return to workshop")
     yield from view(15.45,-11.54,90,-42,"hq_shaft")
     yield from photo("LADDER")
-    yield from hold()
+    yield from climb("S")
     check(s.run.in_office and not s.layer and not s.run.active, "shaft enters Level 0")
     yield from photo("THRESHOLD",show_ui=False)
     s.cross(-2.65,-62.,90)

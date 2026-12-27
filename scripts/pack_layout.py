@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from typing import TYPE_CHECKING, Sequence
+from armory_catalog import PORTABLE
 
 if TYPE_CHECKING:
     from expedition_panel import Row
@@ -25,6 +26,8 @@ FOOTPRINTS = {
     "attachment_light": (1, 1),
     "attachment_reflex": (1, 1),
     "attachment_scope": (1, 1),
+    "attachment_hush": (1, 1),
+    "attachment_drift": (1, 1),
     "ammo_box_9mm_small": (2, 2),
     "ammo_box_9mm_large": (3, 2),
     "weapon_service_pistol": (3, 2),
@@ -35,7 +38,9 @@ FOOTPRINTS = {
 }
 
 
-LONG_GUNS = frozenset(("weapon_survey_rifle", "weapon_pipe_shotgun", "weapon_sawed_off"))
+FOOTPRINTS.update({key: (6 if entry.family == "Compact" else 8, 2)
+                   for key, entry in PORTABLE.items()})
+LONG_GUNS = frozenset(("weapon_survey_rifle", "weapon_pipe_shotgun", "weapon_sawed_off", *PORTABLE))
 MOUNTS = ("Sling", "Back")
 QUICK_KEYS = ("One", "Two", "Three", "Four")
 

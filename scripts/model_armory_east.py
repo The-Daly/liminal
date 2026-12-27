@@ -1,0 +1,511 @@
+"""Original, sealed exterior studies for the armory register.
+
+Side illustrations use the display carbine's drawing grid. Each study exports
+as one static mesh in metres, +X towards the nose, +Z up, hero side -Y.
+"""
+
+from dataclasses import dataclass
+from math import atan, cos, degrees, sin, tau
+from random import Random
+
+from expedition_mesh import Model, OUT, bmesh, bpy
+from model_display_carbine import _profile, _round, _skin, _stud
+
+
+@dataclass(frozen=True)
+class Study:
+    back: str
+    front: str
+    panel: str
+    accent: str
+    span: int
+    reach: int
+    tip: int
+    curl: int
+    drop: int
+
+
+# Original art proportions, not measurements or functional layouts.
+STUDIES = {
+    "ak74":  Study("comb", "reed", "rust", "leather", 451, 254, 487, 36, 163),
+    "ak74u": Study("wire", "stub", "neutral_trim", "khaki", 393, 202, 314, 41, 139),
+    "akm":   Study("swan", "grain", "leather", "rust", 469, 243, 455, 63, 165),
+    "ak101": Study("slab", "inlay", "khaki", "canvas", 445, 279, 468, 25, 151),
+    "ak102": Study("square", "block", "bntg", "khaki", 383, 224, 364, 24, 127),
+    "ak103": Study("saddle", "grain", "rust", "leather", 430, 271, 479, 86, 174),
+    "ak104": Study("wedge", "fin", "meg", "trim", 400, 217, 371, 63, 152),
+    "ak105": Study("oval", "round", "neutral_trim", "neutral", 421, 251, 386, 40, 149),
+    "ak12":  Study("split", "shelf", "rubber", "bntg", 458, 306, 476, 39, 166),
+    "mk47":  Study("bridge", "long", "canvas", "rubber", 446, 342, 449, 78, 164),
+    "rd704": Study("step", "low", "bntg", "steel", 425, 293, 428, 73, 155),
+    "nl545": Study("facet", "facet", "rubber", "gunmetal", 466, 328, 494, 30, 160),
+}
+
+SIDES = (-1, 1)
+TIMBER = ("comb", "swan", "saddle")
+LAYERED = ("split", "bridge", "step", "facet")
+
+
+def _chip(m, x, y, z, width, height, color, slope=0.):
+    # A broken flake catches the light without a uniform silver outline.
+    outline = [(-.5, 0), (-.18, .52), (.02, .22), (.34, .42),
+               (.5, -.14), (.15, -.18), (-.12, -.5)]
+    _profile(m, [(x+a*width, z+b*height+a*width*slope) for a, b in outline],
+             y, .45, color)
+
+
+def _grain(m, rng, x, end, y, z, height, dark, light):
+    """Long tapered grain lines part around an eccentric knot on the flat cheeks."""
+    for i in range(9):
+        a, b = rng.uniform(.02, .24), rng.uniform(.71, .98)
+        def line(t, edge):
+            u = a+(b-a)*t
+            knot = 1/(1+125*(u-.41)**2)
+            wave = sin(9*u+.23*i)*.06 + sin(19*u+i)*.016
+            v = (i-4)*.092 + wave + (.105 if i >= 4 else -.10)*knot
+            return x+(end-x)*u, z+v*height+edge*sin(t*3.12+.01)*(.48 if i%3 else .84)
+        points = [line(k/16, 1) for k in range(17)]
+        points += [line(k/16, -1) for k in range(16, -1, -1)]
+        _profile(m, points, y, .46, dark if i%4 else light)
+    knot_x = x+.41*(end-x)
+    m.ell((knot_x, y, z-.074*height), ((end-x)*.047, .55, .074*height), dark, n=12)
+
+
+def _heel(m, back, top, bottom, skew, face):
+    _profile(m, [(back, top-7), (back+6, top), (back+18, top-2),
+                 (back+skew+18, bottom+2), (back+skew+6, bottom),
+                 (back+skew, bottom+8)], 0, 43, "rubber", 3.2)
+    for i in range(11):
+        t = (i+1)/12
+        x, z = back+t*skew, top+(bottom-top)*t
+        m.box((x, 0, z), (3.4, 36, 3.2), "black", .72, (0, -6, 0))
+        for s in SIDES:
+            m.box((x+6, s*21.4, z), (7, 1.15, 2.4), face, rot=(0, -6, 0))
+
+
+def _solid(m, d, rng):
+    x = -d.span
+    swan = d.back == "swan"
+    top = -8 if swan else (14 if d.back == "slab" else 3)
+    bottom = -119 if swan else (-88 if d.back == "saddle" else -104)
+    shell = d.panel if d.back in TIMBER else "rubber"
+    _profile(m, [(x+10, top-1), (x+64, top+4), (x+138, top+6),
+                 (-253, 7), (-223, -3 if swan else 5), (-188, 8), (-137, 9),
+                 (-139, -43), (-180, -46), (-211, -43), (-237, -48),
+                 (x+148, bottom+37), (x+78, bottom+12), (x+24, bottom+3)],
+             0, 40, shell, 6)
+    _heel(m, x, top, bottom, 13, "sole")
+    if d.back in ("saddle", "slab"):
+        _skin(m, [(x+35, 0, top-3, 17, 7), (x+51, 0, top+3, 23, 13),
+                  (x+126, 0, top+4, 24, 14), (-252, 0, 7, 18, 8)],
+              d.accent, power=.48)
+    for s in SIDES:
+        if d.back in TIMBER:
+            _grain(m, rng, x+24, -243, s*20, -35, 45, d.accent, "clippers")
+            for i in range(4):
+                _chip(m, x+26+i*5, s*20, bottom+25+i*2, 7, 1.8, "khaki", .3)
+        else:
+            _profile(m, [(x+35, -2), (-201, -8), (-227, -35),
+                         (x+78, -74), (x+44, -75)], s*20, 4, d.panel, 1.6)
+            for i in range(3):
+                m.box((x+75+26*i, s*22, -27), (14, 1.6, 33-i*6),
+                      d.accent, .65, (0, 26, 0))
+        _stud(m, x+40, s*20, bottom+37, 4)
+        _stud(m, -194, s*20, -21, 4)
+        m.box((x+87, s*20, bottom+32), (26, 2, 7), "black", .9, (0, -16, 0))
+
+
+def _open(m, d):
+    x = -d.span
+    if d.back == "wire":
+        # Open teardrop with an enamelled spine and a cracked cloth wrap.
+        for s in SIDES:
+            m.tube([(-147, 11*s, -11), (x+30, 11*s, -6), (x+17, 11*s, -11),
+                    (x+12, 11*s, -23), (x+22, 11*s, -91), (x+31, 11*s, -99),
+                    (x+45, 11*s, -98), (-146, 11*s, -28)], 6, "gunmetal", 14)
+        _skin(m, [(x+30, 0, -6, 17, 7), (x+35, 0, -6, 21, 11),
+                  (x+127, 0, -8, 21, 11), (x+136, 0, -8, 17, 7)], d.panel)
+        for j in range(5):
+            px = x+51+7*j
+            _skin(m, [(px, 0, -7, 21.7, 12), (px+6, 0, -7, 21.7, 12)],
+                  "canvas" if j != 3 else "glove")
+        _heel(m, x, -3, -106, 12, "sole")
+        return
+    rounded = d.back == "oval"
+    square = d.back in ("square", "bridge")
+    low = d.back == "step"
+    wedge = d.back == "wedge"
+    high = 22 if square else (2 if low else 14)
+    bottom = -82 if low else (-117 if wedge else -100)
+    _heel(m, x, high, bottom, 10, "sole")
+    _profile(m, [(x+10, high-1), (x+49, high), (x+67, high-16),
+                 (x+54, -37), (x+49, bottom+26), (x+71, bottom+11),
+                 (x+61, bottom+2), (x+22, bottom+3)], 0, 37, d.panel, 4)
+    _skin(m, [(x+25, 0, -6, 17, 17), (x+46, 0, -4, 22, 21),
+              (-249, 0, -7, 20, 19), (-207, 0, -10, 17, 16),
+              (-139, 0, -10, 17, 18)], "gunmetal", power=.89 if rounded else .41)
+    if rounded:
+        m.tube([(x+40, 0, -29), (x+44, 0, -66), (x+50, 0, -77),
+                (x+68, 0, -85), (x+84, 0, -84), (-223, 0, -45),
+                (-208, 0, -34), (-200, 0, -17)], 14, d.panel, 20)
+        m.ell((x+97, 0, -1), (88, 27, 27), d.panel, n=32)
+    else:
+        elbow = x+139 if square else x+68
+        stop = -246 if d.back == "split" else -176
+        _profile(m, [(x+28, bottom+9), (x+53, bottom+23),
+                     (elbow, bottom+24), (stop-29, -15), (stop+16, -15),
+                     (stop+14, -38), (elbow+9, bottom+3), (x+37, bottom+1)],
+                 0, 29, d.panel, 3.2)
+        if d.back in ("bridge", "facet", "split"):
+            _profile(m, [(x+101, -17), (x+124, -20), (x+161, -78 if square else -51),
+                         (x+141, -86 if square else -58)], 0, 16, "gunmetal", 2.6)
+        end = -270 if d.back in ("split", "step") else -218
+        _profile(m, [(x+35, high-4), (x+52, high+5), (end-29, high+4),
+                     (end, 2), (end-13, -22), (x+46, -25)],
+                 0, 47, d.panel, 4.2)
+    for s in SIDES:
+        _stud(m, x+33, s*18.5, -51, 5)
+        _stud(m, -183, s*17, -14, 4)
+        if rounded:
+            # Faded station stencil 07, broken at the curve of the cheek.
+            for xx, zz, w, h, angle in ((-7, 8, 11, 3, 0), (-7, -8, 11, 3, 0),
+                                          (-12, 0, 3, 13, 0), (-2, 0, 3, 13, 0),
+                                          (8, 8, 12, 3, 0), (9, -1, 3, 17, 23)):
+                m.box((x+96+xx, 26.2*s, zz-2), (w, 2.1, h), "khaki", rot=(0, angle, 0))
+        else:
+            for j in range(4 if low else 6):
+                m.box((x+62+15*j, s*23.5, -9), (6, 1.6, 13),
+                      "black", .6, (0, -28 if wedge else 24, 0))
+            if square or wedge:
+                _profile(m, [(x+26, -24), (x+49, -29), (x+43, -75), (x+31, -79)],
+                         s*18.4, 2, d.accent, .8)
+            if low:
+                _chip(m, x+67, s*23.55, -18, 56, 3, "steel", .013)
+
+
+def _lower_arc(m, d, rng):
+    """Cast, closed arc. Painted lines and ribs follow its changing tangent."""
+    def edge(t, offset):
+        a = atan(2*d.curl*t/d.drop)
+        return 18+d.curl*t*t+offset*cos(a), -41-d.drop*t+offset*sin(a)
+
+    def band(t0, t1, mid, width, y, depth, color, bevel=0):
+        steps = max(1, round(12*(t1-t0)))
+        points = []
+        for sign in (-1, 1):
+            for i in range(steps+1):
+                u = i/steps if sign < 0 else 1-i/steps
+                points.append(edge(t0+u*(t1-t0), mid+sign*width*.5))
+        _profile(m, points, y, depth, color, bevel)
+
+    shell = "rust" if d.back == "comb" else ("black" if d.curl >= 60 else "rubber")
+    ribs = "leather" if shell == "rust" else "gunmetal"
+    band(0, 1, 0, 68, 0, 34, shell, 2.4)
+    band(.939, .976, 0, 71, 0, 36, ribs, 1)
+    band(.972, 1.031, 0, 75, 0, 39, "black", 1.7)
+    band(.015, .119, 0, 72, 0, 37, "gunmetal", 1.2)
+    for s in SIDES:
+        for xx in (-29, 29):
+            band(.11, .947, xx, 4, s*17, 3.1, ribs, 1.1)
+        if d.back in LAYERED or d.back == "wedge":
+            for i in range(4):
+                t = .155+i*.193
+                for xx in (-13, 13):
+                    band(t, t+.161, xx, 22, 17*s, 2.5, ribs, 1.1)
+                    band(t+.02, t+.141, xx, 17, 18.2*s, 1.5, shell, .55)
+        else:
+            for xx in (-19, -6, 6, 19):
+                band(.16, .9, xx, 7, 17*s, 2.6, ribs, .9)
+                band(.186, .882, xx, 4, 18.2*s, 1.3, shell, .5)
+        for j in range(13):
+            t = rng.uniform(.977, 1.018)
+            band(t, t+.006, rng.uniform(-32, 32), rng.uniform(1, 7), 19.5*s, .5, "steel")
+        if d.back in ("saddle", "square", "wire"):
+            band(.66, .78, 0, 70, 18.2*s, 3.5, d.accent, 1)
+            band(.71, .738, 0, 70, 20*s, .7, "canvas")
+
+
+def _grip(m, d):
+    finish = "leather" if d.back in TIMBER else "rubber"
+    _skin(m, [(-134, 0, -173, 23, 16), (-134, 0, -168, 26, 20),
+              (-131, 0, -154, 24, 19), (-120, 0, -117, 23, 19),
+              (-106, 0, -88, 21, 18), (-103, 0, -73, 21, 16),
+              (-111, 0, -61, 29, 19), (-109, 0, -43, 28, 17)], finish, True, .56)
+    _skin(m, [(-135, 0, -177, 21, 15), (-135, 0, -175, 26, 19),
+              (-134, 0, -169, 26, 20)], "black", True)
+    for s in SIDES:
+        _profile(m, [(-151, -159), (-119, -80), (-94, -86), (-118, -160), (-132, -166)],
+                 s*18, 3.3, "glove", 1.3)
+        for j in range(10):
+            xx, zz = -112-j*2.45, -92-j*6.6
+            for k in (-1, 1):
+                m.box((xx+k*5.6, s*19.6, zz), (11, 1.6, 2.2), finish, .55,
+                      (0, 18*k, 0))
+        _stud(m, -136, s*19.5, -157, 3.7)
+    _profile(m, [(-97, -49), (-79, -78), (-71, -82), (-33, -82), (-26, -76),
+                 (-20, -51), (-12, -52), (-18, -83), (-29, -90),
+                 (-74, -90), (-85, -85), (-105, -52)], 0, 15, "gunmetal", 2)
+    _profile(m, [(-74, -50), (-61, -54), (-61, -67), (-53, -76), (-64, -73),
+                 (-70, -64)], 0, 10, "black", 1.3)
+
+
+def _label(m, x, y, z):
+    # The corner torn away, two layers of adhesive and a faded tally.
+    for offset, color in ((0, "canvas"), (.5, "white")):
+        face = y+offset*(1 if y > 0 else -1)
+        _profile(m, [(x-20, z-7), (x+12, z-9), (x+18, z-5), (x+14, z-2),
+                     (x+20, z+1), (x+17, z+7), (x-19, z+9)], face, .65, color)
+    for j in range(5):
+        m.box((x-12+j*4, y+(.95 if y > 0 else -.95), z), (1.5, .5, 8),
+              "glove", rot=(0, -55 if j == 4 else 7, 0))
+
+
+def _crown(m, left, right, z, base):
+    _profile(m, [(left-3, z-4), (left+5, z+4), (right-4, z+4),
+                 (right+4, z-3), (right-9, z-8), (left+9, z-8)],
+             0, 20, base, 1.8)
+    count = round((right-left)/13)
+    pitch = (right-left)/count
+    for j in range(count):
+        xx = left+(j+.5)*pitch
+        m.box((xx, 0, z+5), (pitch*.66, 25, 6), "gunmetal", 1.1)
+        if j % 4 == 1:
+            _chip(m, xx+1, -12.5, z+6, 5, 1.5, "steel", .11)
+
+
+def _body(m, d, rng):
+    flat = d.back in LAYERED
+    top = 21 if d.back == "step" else (35 if d.back == "bridge" else 29)
+    _profile(m, [(-156, 11), (83, 11), (88, -37), (67, -42), (53, -55),
+                 (-19, -58), (-32, -51), (-86, -52), (-99, -60),
+                 (-129, -58), (-156, -39)], 0, 42, "gunmetal", 3.5)
+    _skin(m, [(-159, 0, -12, 21, 21), (-154, 0, -12, 24, 24),
+              (-143, 0, -12, 24, 24), (-140, 0, -12, 21, 21)], "black", power=.4)
+    _skin(m, [(-151, 0, -1, 17, 10), (-146, 0, 2, 21, 15),
+              (-126, 0, 8, 22, top-10), (-107, 0, 9, 22, top-8),
+              (38, 0, 9, 22, top-8), (67, 0, 7, 21, top-10), (83, 0, 7, 18, 14)],
+          "gunmetal", power=.34 if flat else .82)
+    _profile(m, [(-24, -44), (60, -42), (55, -59), (-19, -62)],
+             0, 46, "rubber", 2.2)
+    if flat:
+        _crown(m, -126, 82, top+2, "black")
+    else:
+        for x in (-106, -89, -72):
+            _skin(m, [(x-2, 0, 9, 22, top-8), (x, 0, 9, 23, top-6),
+                      (x+3, 0, 9, 23, top-6), (x+5, 0, 9, 22, top-8)],
+                  "rubber", power=.82, n=20)
+        _profile(m, [(24, 24), (48, 40), (76, 39), (85, 21)], 0, 26, "black", 2.6)
+        m.box((48, 0, 41), (53, 19, 5), "gunmetal", 1.6, (0, 5, 0))
+        for i in range(5):
+            m.box((30+6*i, 0, 45-i*.51), (2, 14, 1.4), "steel" if not i else "black")
+    for s in SIDES:
+        # The two faces have different pressings and framing around the flat.
+        m.box((-37, 21.2*s, -7), (203, 3.6, 5), "black", 1.2)
+        m.box((-36, 22.7*s, -6), (191, 1.5, 2), "gunmetal", .52)
+        if s < 0:
+            _profile(m, [(-126, -15), (-93, -12), (-79, -17), (-6, -18),
+                         (-14, -32), (-103, -37), (-122, -31)],
+                     s*21, 3.2, "rubber", 1.4)
+            _profile(m, [(-115, -17), (-97, -15), (-84, -20), (-26, -21),
+                         (-33, -28), (-103, -32), (-115, -29)],
+                     s*22.6, 2.3, "gunmetal", .85)
+            if d.back == "split":
+                _label(m, -63, -23.7, -23)
+            else:
+                for j in range(3):
+                    m.box((-96+j*6, -23.65, -24), (3, .7, 7),
+                          d.accent if j else "steel", rot=(0, 17, 0))
+        else:
+            _profile(m, [(-108, -24), (-27, -15), (-10, -19), (-18, -24),
+                         (-106, -34), (-115, -29)], s*21, 5, "rubber", 2)
+            m.box((-58, s*23.5, -24), (68, 1.8, 4), "gunmetal", .8, (0, -7, 0))
+            _stud(m, -103, s*23.4, -29, 6)
+        _profile(m, [(1, -18), (35, -15), (41, -23), (31, -33),
+                     (6, -33), (-3, -27)], s*21, 2.9, "black", 1.2)
+        m.box((18, s*22.35, -24), (34, 2.2, 11), "gunmetal", .95)
+        for x, z, r in ((-133, -23, 4), (-107, -44, 3.5), (-77, -42, 3),
+                        (-49, -40, 3), (49, -17, 3.8), (61, -32, 4)):
+            _stud(m, x, s*21, z, r)
+        _stud(m, -149, s*24, -17, 5.2)
+        if flat:
+            for j in range(6):
+                xx = -97+j*26
+                _profile(m, [(xx, 3), (xx+10, top-14), (xx+19, top-14), (xx+14, 3)],
+                         22*s, 1.5, "black", .55)
+        else:
+            m.box((-9, s*21.8, 8), (103, 2.9, 5), "rubber", 1.15)
+            m.box((-13, s*23, 8), (86, 1.6, 2.5), "gunmetal", .5)
+        for j in range(18 if d.back == "step" else 8):
+            _chip(m, rng.uniform(-119, 49), s*23.4, rng.uniform(-6.7, -5.4),
+                  rng.uniform(1.8, 11), rng.uniform(.5, 1.65), "steel", rng.uniform(-.13, .13))
+        if d.back == "step":
+            for j in range(6):
+                _chip(m, -112+27*j, 21.9*s, 2, 19, 2.8, "steel", .03)
+
+
+def _front(m, d, rng):
+    end = d.reach
+    high = d.front in ("block", "long", "shelf", "facet")
+    wood = d.back in TIMBER
+    z = -12 if high else -17
+    depth = 24 if high else 21
+    _skin(m, [(67, 0, z, 19, 15), (81, 0, z, 24, depth),
+              (105, 0, z-2, 27, depth+1), (end-36, 0, z, 26, depth),
+              (end-13, 0, z+2, 24, depth-2), (end+1, 0, z+4, 21, depth-4)],
+          d.panel, power=.36 if high else .64)
+    _skin(m, [(77, 0, 13, 16, 10), (91, 0, 15, 22, 14),
+              (end-21, 0, 16, 22, 14), (end-4, 0, 13, 18, 10)],
+          d.panel if wood or d.back == "wire" else "gunmetal", power=.47 if high else .8)
+    for xx in (80, end-7):
+        _skin(m, [(xx-6, 0, -5, 22, 27), (xx-3, 0, -5, 26, 33),
+                  (xx+4, 0, -5, 26, 33), (xx+6, 0, -5, 22, 29)],
+              "gunmetal", power=.46, n=24)
+    if d.front in ("shelf", "long", "facet"):
+        _crown(m, 79, end-9, 31 if d.front == "long" else 28, "black")
+    if d.front in ("fin", "grain"):
+        # Asymmetric hooked lower silhouette distinguishes the compact wedge.
+        lip = -68 if d.front == "fin" else -49
+        _profile(m, [(end-77, -28), (end-23, -22), (end-12, lip+2),
+                     (end-27, lip), (end-41, -43), (end-62, -39)], 0, 36, d.panel, 4)
+    for s in SIDES:
+        width = end-110
+        mid = 94+width*.5
+        cheek = [(94, z+3), (105, z+12), (end-28, z+12), (end-16, z+2),
+                 (end-24, z-11), (111, z-15), (95, z-9)]
+        _profile(m, cheek, 25*s, 4.8, d.panel if wood else "rubber", 2.1)
+        if wood:
+            _grain(m, rng, 109, end-29, 27.4*s, z-1, 18, d.accent, "clippers")
+        elif d.front == "inlay":
+            _profile(m, [(107, z+1), (115, z+9), (end-38, z+9), (end-30, z+2),
+                         (end-40, z-8), (116, z-9)], 27.5*s, 2.8, d.panel, 1.1)
+            m.box((mid, 29*s, z), (width*.56, 1.7, 4), d.accent, .76)
+        elif d.front == "round":
+            m.ell((mid, 26*s, z), (width*.43, 5, 13), d.panel, n=20)
+            m.box((mid, 30.3*s, z), (width*.49, 1.9, 4), "rubber", .8)
+        else:
+            count = round((width-20)/(24 if high else 14))
+            step = (width-21)/count
+            for j in range(count):
+                x = 102+(j+.5)*step
+                if d.front == "facet":
+                    _profile(m, [(x-11, z+8), (x+7, z+8), (x+11, z-9), (x-4, z-9)],
+                             27.3*s, 4, "gunmetal", 1.4)
+                    _profile(m, [(x-9, z+6), (x+5, z+6), (x+8, z-6)], 29.2*s, 1, "black")
+                elif high:
+                    m.box((x, 27.5*s, z), (step-5, 3.2, 12), d.panel, 1.3)
+                    m.box((x, 29*s, z), (step-9, 1.6, 7), "black", .7)
+                else:
+                    m.box((x, 27.5*s, z-1), (step*.47, 4, 19), d.panel,
+                          1.6, (0, -21 if d.front == "fin" else 13, 0))
+        # Deep dark scallops, with a narrow highlight below each depression.
+        n = round(width/(25 if not high else 32))
+        for i in range(n):
+            x = 94+(i+.5)*width/n
+            m.box((x, 21.4*s, 12), (width/n-6, 4, 10), "black", 1.8)
+            m.box((x, 23.2*s, 8.5), (width/n-11, 1.25, 1.7), "gunmetal", .55)
+        for x in (80, end-7):
+            _stud(m, x, s*26, -6, 3.6)
+        if d.back == "facet":
+            for i in range(2):
+                _chip(m, 137+19*i, s*29.72, z, 12, 11, "white", -.35)
+        if d.back in ("wire", "wedge", "step"):
+            for j in range(9):
+                _chip(m, rng.uniform(108, end-28), 27.38*s, z-10+rng.uniform(-1, 1),
+                      rng.uniform(3, 9), rng.uniform(1, 3), "steel", .12)
+
+
+def _nose(m, d):
+    end, tip = d.reach, d.tip
+    short = d.back in ("wire", "square", "wedge", "oval")
+    tower = tip-(69 if short else 77)
+    _round(m, [(end-14, 14), (end+12, 14), (end+16, 11),
+               (tower+10, 11), (tower+18, 10), (tip-14, 10)], "gunmetal", n=24)
+    join = min(end+64, tower-7)
+    _round(m, [(end-14, 10), (join-7, 10), (join+2, 8)], "rubber", z=16, n=20)
+    _profile(m, [(join-17, 24), (join+1, 24), (join+20, 7), (join+18, -9),
+                 (join+3, -11), (join-3, 7), (join-16, 11)], 0, 19, "gunmetal", 1.9)
+    for x, radius in ((end+8, 15), (join-4, 14), (tower, 15), (tip-40, 13)):
+        _round(m, [(x-4, radius-2), (x-2, radius), (x+4, radius), (x+6, radius-2)],
+               "black", n=20)
+    top = 37 if d.back == "step" else 47
+    if d.back in ("bridge", "facet", "split"):
+        _profile(m, [(tower-22, 5), (tower-12, 24), (tower+6, 31),
+                     (tower+13, 10), (tower+5, 3)], 0, 22, "gunmetal", 2.2)
+        m.box((tower, 0, 32), (28, 25, 7), "black", 1.55)
+    else:
+        _profile(m, [(tower-22, 2), (tower-5, top-12), (tower+9, top-11),
+                     (tower+11, 5), (tower+5, -7)], 0, 16, "gunmetal", 1.55)
+        for s in SIDES:
+            _stud(m, tower, s*8, 23, 3.5)
+            m.box((tower+1, s*9, top-7), (15, 5, 22), "rubber", 1.8)
+        m.box((tower+1, 0, top-11), (15, 21, 6), "gunmetal", 1.4)
+    # Graphic end treatments: always opaque, including the dark face.
+    if d.back == "wire":
+        outline = [(tip-49, 12), (tip-42, 16), (tip-26, 14), (tip-5, 23), (tip, 22)]
+    elif d.back == "swan":
+        outline = [(tip-39, 11), (tip-34, 14), (tip-19, 14), (tip-3, 12), (tip, 11)]
+    else:
+        outline = [(tip-44, 12), (tip-40, 16), (tip-9, 16), (tip-4, 17), (tip, 15)]
+    tone = d.accent if d.back == "square" else "gunmetal"
+    _round(m, outline, tone)
+    radius = outline[-1][1]
+    _round(m, [(tip-.3, radius*.9), (tip+.7, radius*.86)], "steel")
+    _round(m, [(tip+.4, radius*.78), (tip+1, radius*.68)], "black")
+    if d.back not in ("swan", "wire"):
+        for i in range(3):
+            x = tip-33+9*i
+            _round(m, [(x-2, 15), (x-1, 16.8), (x+1, 16.8), (x+2, 15)], "rubber", n=24)
+
+
+def build(suffix):
+    d = STUDIES[suffix]
+    m = Model()
+    rng = Random(suffix)
+    if d.back in TIMBER or d.back == "slab":
+        _solid(m, d, rng)
+    else:
+        _open(m, d)
+    _grip(m, d)
+    _lower_arc(m, d, rng)
+    _body(m, d, rng)
+    _front(m, d, rng)
+    _nose(m, d)
+    midpoint = (max(v.co.x for v in m.bm.verts)+min(v.co.x for v in m.bm.verts))*.5
+    for v in m.bm.verts:
+        v.co.x -= midpoint
+        v.co *= .001
+    return m
+
+
+def export_study(model, suffix):
+    name = "SM_LD_Study_"+suffix
+    obj = model.to_object(name)
+    # FBX's own triangulation duplicates the mesh as <name>.001. Triangulate
+    # in place instead, retaining the canonical ID on both geometry and node.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    OUT.mkdir(exist_ok=True, parents=True)
+    path = OUT/(name+".fbx")
+    bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, object_types={"MESH"},
+                             axis_forward="-Y", axis_up="Z", apply_unit_scale=True,
+                             bake_anim=False, mesh_smooth_type="FACE", use_triangles=False,
+                             use_mesh_modifiers=False)
+    data = path.read_bytes()
+    for tag in (b"Geometry", b"Model"):
+        if name.encode()+b"\x00\x01"+tag not in data:
+            raise ValueError(f"Unexpected FBX name for {name}: {tag!r}")
+    print(name, tuple(round(v, 4) for v in obj.dimensions), "m", len(data), "bytes",
+          len(obj.data.loop_triangles), "triangles", list(model.slots), flush=True)
+
+
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for suffix in STUDIES:
+        export_study(build(suffix), suffix)

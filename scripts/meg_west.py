@@ -1,5 +1,6 @@
 """M.E.G. field station west rooms. Local metres, north is -Y, floor Z=0."""
 from math import sqrt
+from armory_models import RACK
 
 
 LANES = (-8.02, -6.45, -4.88)
@@ -141,8 +142,7 @@ def _armory():
         yield x, -2.493, .222, .084, .09, .107, "ochre"
     yield -6.77, -5.116, 1.916, 1.832, .697, .07, "metal"
     yield -6.77, -4.766, 1.92, 1.74, .019, .032, "ochre"
-    # Recessed issue rack: dark perforated back, two retained silhouettes,
-    # amber inventory clips and a strip lamp under the top flange.
+    # Support hardware only. The map builder seats actual field meshes here.
     x = -4.952
     yield x, -5.364, 1.467, 1.61, .121, 2.047, "ink"
     for j in range(17):
@@ -152,18 +152,14 @@ def _armory():
     for z in (.702, 2.438):
         yield x, -5.175, z, 1.564, .493, .079, "olive"
     yield x, -4.999, 2.386, 1.129, .067, .029, "glow"
-    for i, z in enumerate((1.178, 1.786)):
-        for u in (-.456, .338):
-            yield x+u, -5.192, z-.035, .058, .232, .20, "concrete"
-            yield x+u, -5.068, z-.068, .068, .048, .119, "ochre"
-        yield x-.442, -5.133, z, .332, .088, .128, "hotel_wood_dark"
-        yield x-.594, -5.132, z-.022, .048, .108, .193, "ink"
-        yield x-.077, -5.127, z+.011, .416, .106, .14, "ink"
-        yield x-.189, -5.126, z-.087, .075, .078, .132, "metal"
-        yield x+.221, -5.126, z+.029, .595, .068, .068, "ink"
-        yield x+.238, -5.134, z+.013, .291, .096, .105, "olive"
-        yield x+.526, -5.131, z+.044, .192-i*.082, .052, .046, "ink"
-        yield x-.017, -5.065, z+.022, .089, .021, .037, "bone"
+    for (_,x,z),width in zip(RACK,(.23,.24,.155,.073)):
+        if width == .23:
+            z += .063
+        for side in (-1,1):
+            at = x+width*side
+            yield at, -5.221, z, .024, .148, .028, "metal"
+            yield at, -5.16, z-.033, .025, .117, .017, "ink"
+            yield at, -5.10, z-.013, .023, .015, .053, "ochre"
 
 
 def _storage():
@@ -223,5 +219,5 @@ def lamps():
         yield x, -11.383, 2.276, (1., .748, .428), 108.
     yield -6.47, -7.93, 2.524, (.93, .91, .769), 275.
     yield -6.92, -3.847, 2.518, (.786, .881, 1.), 365.
-    yield -4.98, -4.71, 2.24, (1., .814, .59), 118.
+    yield -4.52, -4.49, 2.38, (1., .814, .59), 45.
     yield -6.852, -.177, 2.561, (1., .842, .628), 406.

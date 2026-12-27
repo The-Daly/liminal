@@ -127,9 +127,21 @@ This is not a fifth field weapon. In the field drill, `DisplayCarbine` names
 the mesh used for the **Survey Rifle**. The `DISPLAYCARBINE_ADS` capture
 shows that equipped rifle, not the **U** inspection prop.
 
-## Future art
+## Catalog studies
 
-Each row is one **planned visual**, not a gameplay specification. Split references
+The [catalog](../../scripts/armory_catalog.py) has 67 original Blender mesh studies,
+including M4A1. Its 60 portable models use `weapon_ld_<key>` IDs at the Turnstile,
+not new surface-office caches. They share prototype ammo and family timings;
+these are not individually tuned simulations or production scans. The seven
+`Mounted` studies are staged display art only. The four original guns above
+remain distinct. Use **Tab**, right-click a carried weapon and choose **Inspect**
+for the [attachment bench](ATTACHMENTS.md#field-kits), not the separate **U** demo.
+
+The [catalog drill](../../scripts/unreal_catalog_drill.py) stages all 71
+silhouettes one at a time on a disposable profile. Run
+`py -3 scripts/armory_gallery.py Saved/CatalogReview-<run>` on its output.
+The [reference ledger](ARMORY_REFERENCES.md) records exterior study sources.
+Each row below is an **art brief**, not a gameplay specification. Split references
 get separate IDs: AK74/U, SCAR-L/H, SVD/SVDS, RPD/N and each AK 101-105 variant.
 The right column proposes a distinguishing feature for review, not a claim about
 the named reference. Keep the ID if the working title changes.

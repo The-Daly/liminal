@@ -1,0 +1,63 @@
+"""Bench hit geometry, camera and carried-only choices without an editor."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, project, sockets
+from expedition_run import ExpeditionRun
+from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
+
+
+class ArmoryLayoutTests(unittest.TestCase):
+    def test_dynamic_cell_and_row_hit_areas(self):
+        for edge in range(40,81):
+            for m in MOUNTS:
+                self.assertTrue(contains(m.selector(edge), (m.x,m.y)))
+                x,y,w,h = m.selector(edge)
+                self.assertEqual(h, edge)
+                self.assertFalse(contains(m.selector(edge), (x+w,y)))
+                for row in range(2):
+                    a,b,r,t = m.row(edge,row)
+                    self.assertGreater(b,y+h)
+                    for test in ((a,b),(a+r-1,b+t-1)):
+                        self.assertFalse(any(contains(other.selector(edge),test) for other in MOUNTS))
+                        self.assertTrue(contains(m.row(edge,row),test))
+                        self.assertFalse(contains(m.row(edge,1-row),test))
+
+    def test_options_match_pack_not_stash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = ExpeditionRun(Path(folder)/"armory.json")
+            run.in_office = True
+            rifle = "weapon_survey_rifle"
+            optic,muzzle,light = sockets(rifle)
+            add = run._inventory.carried.add_item
+            for part in (rifle,REFLEX,HUSH,DRIFT):
+                add(run._registry,part)
+            run._inventory.personal.add_item(run._registry,SCOPE)
+            self.assertEqual(choices(run,rifle,optic),(REFLEX,))
+            self.assertEqual(choices(run,rifle,light),())
+            self.assertEqual(choices(run,rifle,muzzle),(HUSH,DRIFT))
+            self.assertEqual(sockets("weapon_service_pistol"),())
+            self.assertEqual(sockets("weapon_sawed_off"),(light,))
+            add(run._registry,LIGHT)
+            add(run._registry,SCOPE)
+            self.assertEqual(choices(run,rifle,optic),(REFLEX,SCOPE))
+            self.assertEqual(choices(run,"weapon_pipe_shotgun",optic),(REFLEX,))
+            self.assertEqual(choices(run,"weapon_pipe_shotgun",muzzle),())
+            self.assertEqual(choices(run,"weapon_sawed_off",light),(LIGHT,))
+
+    def test_leaders_follow_pivot_rotation_and_zoom(self):
+        pivot = (5,0,-8)
+        for yaw in (-90,0,90,180,270):
+            self.assertEqual(project(pivot,pivot,yaw,100,False),(0,CENTER_Y+REST_Y))
+            self.assertEqual(project(pivot,pivot,yaw,100,True),(0,CENTER_Y))
+        end = (45,0,0)
+        left,y = project(end,pivot,-90,100,False)
+        right,_ = project(end,pivot,90,100,False)
+        self.assertAlmostEqual(left,-right)
+        self.assertLess(left,0)
+        self.assertLess(y,CENTER_Y)
+        self.assertAlmostEqual(project(end,pivot,270,100,True)[0],left*1.55)

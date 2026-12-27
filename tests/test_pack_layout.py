@@ -411,15 +411,24 @@ class PackLayoutTests(unittest.TestCase):
     def test_mixed_legacy_loadouts_and_repeated_moves_never_lose_a_stack(self):
         rng = random.Random(137)
         g = self.grid
-        choices = [Row(key, key, 1) for key in FOOTPRINTS] + [TICKETS, BATTERY]
+        # Sample shapes uniformly, then select a model. Sampling 60 rifles
+        # alongside a handful of supplies makes a packable draw very unlikely.
+        choices = {}
+        for key, size in FOOTPRINTS.items():
+            choices.setdefault(size, []).append(Row(key, key, 1))
+        choices.setdefault((1, 1), []).extend((TICKETS, BATTERY))
+
+        def loadout():
+            return [rng.choice(group) for group in rng.choices(list(choices.values()), k=12)]
+
         for _ in range(120):
-            rows = rng.choices(choices, k=12)
+            rows = loadout()
             while not can_pack([r.key for r in rows]):
                 before = g.snapshot()
                 with self.assertRaises(ValueError):
                     g.sync(rows)
                 self.assertEqual(g.snapshot(), before)
-                rows = rng.choices(choices, k=12)
+                rows = loadout()
             g.sync(rows)
             self.assert_layout(rows)
             for _ in range(4):

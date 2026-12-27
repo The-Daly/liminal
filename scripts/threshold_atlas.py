@@ -70,7 +70,7 @@ def render():
         text(1194,y+72,extra,23,"note")
     add('<rect x="1195" y="1244" width="22" height="25" fill="#091522" stroke="#75dadb" stroke-width="3"/>')
     text(1235,1265,"Lower gallery  /  -5 m",23)
-    text(1194,1300,"H   /   Below: hold F to climb",18,"small")
+    text(1194,1300,"H   /   Below: F mount, W up",18,"small")
     text(1194,1344,"East: sloped descent",20,"small")
     text(1194,1374,"South: 558 m maze wing",20,"small")
     add('<path d="M612 1497L599 1478H625Z M1149 798L1130 785V811Z" fill="#75dadb"/>')

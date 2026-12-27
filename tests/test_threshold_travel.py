@@ -114,7 +114,7 @@ class ThresholdTravelTests(unittest.TestCase):
                     self.assertGreater(pitch, 80)
                     self.assert_landing(layer,u,v)
 
-    def test_held_climb_steps_onto_solid_carpet_from_either_side(self):
+    def test_forward_climb_steps_onto_solid_carpet_from_either_side(self):
         self.assertEqual(travel.CLIMB_TIME, 2.75)
         for layer in LOWER:
             for a,b in floor.ladders(layer):
@@ -122,29 +122,86 @@ class ThresholdTravelTests(unittest.TestCase):
                     with self.subTest(layer=layer, ladder=(a,b), side=side):
                         trip = travel.Travel(a+side,b,a,b,layer,yaw,12,True)
                         self.assertEqual(trip.visible, layer)
-                        self.assertEqual(trip.advance(.66*travel.CLIMB_TIME,True)[4], 1)
+                        self.assertEqual(trip.advance(.66*travel.CLIMB_TIME,1)[4], 1)
                         self.assertEqual(trip.visible, layer-1)
-                        self.assertFalse(trip.advance(.33*travel.CLIMB_TIME,True)[-1])
-                        x,y,depth,pitch,fade,done = trip.advance(.011*travel.CLIMB_TIME,True)
+                        self.assertFalse(trip.advance(.33*travel.CLIMB_TIME,1)[-1])
+                        x,y,depth,pitch,fade,done = trip.advance(.011*travel.CLIMB_TIME,1)
                         self.assertTrue(done)
                         self.assertFalse(trip.cancel)
                         self.assertEqual((depth,pitch,fade), (layer-1,12,0))
                         self.assertLess((x-a)*side, 0)
                         self.assert_landing(layer-1,x,y)
 
-    def test_releasing_early_or_late_reverses_even_if_pressed_again(self):
+    def test_mount_rest_reverse_resume_and_auto_dismount(self):
         for layer in LOWER:
             for a,b in floor.ladders(layer):
-                for fraction in (.2,.9):
-                    with self.subTest(layer=layer, ladder=(a,b), release=fraction):
+                for side,yaw in ((-1,0),(1,180)):
+                    x,y = a+side*1.2,b+.1
+                    trip = travel.Travel(x,y,a,b,layer,yaw,-8,True)
+                    mount = trip.advance(1., 0)
+                    self.assertEqual(mount, trip.advance(2., 0))
+                    self.assertEqual(mount[:3], (a+side*.48,b,layer))
+                    self.assertFalse(mount[-1])
+                    raised = trip.advance(.55, 1)
+                    self.assertLess(raised[2], layer)
+                    self.assertEqual(raised, trip.advance(5., 0))
+                    lower = trip.advance(.2, -1)
+                    self.assertGreater(lower[2], raised[2])
+                    self.assertEqual(lower, trip.advance(.6, 0))
+                    self.assertAlmostEqual(trip.advance(.2, 1)[2], raised[2])
+                    self.assertFalse(trip.cancel)
+                    self.assertFalse(trip.advance(.6, -1)[-1])
+                    self.assertEqual(trip.advance(1., 0), (x,y,layer,-8,0,True))
+                    self.assert_landing(layer,x,y)
+
+    def test_neutral_input_clears_the_hatch_in_both_directions(self):
+        trip = travel.Travel(-25,-171,-24,-171,1,0,0,True)
+        up = trip.advance(.66*travel.CLIMB_TIME, 1)
+        self.assertEqual((up[4],trip.visible), (1,0))
+        upper = trip.advance(1., 0)
+        self.assertEqual((upper[4],upper[-1],trip.visible), (0,False,0))
+        self.assertEqual(upper, trip.advance(1., 0))
+        down = trip.advance(.17*travel.CLIMB_TIME, -1)
+        self.assertEqual((down[4],trip.visible), (1,1))
+        lower = trip.advance(1., 0)
+        self.assertEqual((lower[4],lower[-1],trip.visible), (0,False,1))
+        self.assertEqual(lower, trip.advance(1., 0))
+        self.assertTrue(trip.advance(travel.CLIMB_TIME, 1)[-1])
+
+    def test_frame_rate_independent_stops_and_hidden_crossing(self):
+        for fps in (24, 30, 60, 120, 144):
+            with self.subTest(fps=fps):
+                trip = travel.Travel(-25,-171,-24,-171,1,0,0,True)
+                trip.advance(1., 0)
+                for drive in (1, -1):
+                    for _ in range(fps):
+                        trip.advance(1/fps, drive)
+                self.assertTrue(trip.advance(1., 0)[-1])
+                trip = travel.Travel(-25,-171,-24,-171,1,0,0,True)
+                previous = trip.start
+                for _ in range(math.ceil(fps*travel.CLIMB_TIME)):
+                    _,_,depth,_,fade,done = trip.advance(1/fps, 1)
+                    self.assertLessEqual(depth, previous)
+                    previous = depth
+                    if fade < 1.:
+                        eye = 1.58+(trip.visible-depth)*floor.DEPTH
+                        self.assertTrue(.35 < eye < floor.HEIGHT)
+                self.assertTrue(done)
+
+    def test_manual_cancel_early_in_hatch_or_late_overrides_forward(self):
+        for layer in LOWER:
+            for a,b in floor.ladders(layer):
+                for fraction in (.2,.66,.9):
+                    with self.subTest(layer=layer, ladder=(a,b), cancel=fraction):
                         x,y = a-1.2,b+.1
                         trip = travel.Travel(x,y,a,b,layer,0,-8,True)
-                        trip.advance(fraction*travel.CLIMB_TIME, True)
+                        trip.advance(fraction*travel.CLIMB_TIME, 1)
                         self.assertEqual(trip.visible, layer if fraction < .5 else layer-1)
-                        self.assertFalse(trip.advance(.03, False)[-1])
+                        trip.cancel = True
+                        self.assertFalse(trip.advance(.03, 0)[-1])
                         self.assertTrue(trip.cancel)
                         self.assertLess(trip.progress, fraction)
-                        self.assertEqual(trip.advance(1, True), (x,y,layer,-8,0,True))
+                        self.assertEqual(trip.advance(1, 1), (x,y,layer,-8,0,True))
                         self.assertEqual(trip.visible, layer)
                         self.assert_landing(layer,x,y)
 

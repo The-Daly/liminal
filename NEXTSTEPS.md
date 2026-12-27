@@ -5,6 +5,11 @@
 
 ## Handoff
 
+**N09 / F13:** [Weapon bench](docs/design/ATTACHMENTS.md#field-kits) uses pack-sized
+slots with projected leaders. Check alternate pack scales and ultrawide pointer
+alignment. Keep mounted studies display-only and recheck mirrored shotgun labels.
+Perf and Windows packaging remain separate gates.
+
 **N10 / F24:** [M.E.G. field station](docs/design/MEG_HQ_PLAN.png) is the approved
 HQ footprint. Use the [playtest route](docs/testing/LEVEL_ZERO_WALK.md#meg-headquarters).
 The shared station and original profile rooms still serve the other factions.

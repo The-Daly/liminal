@@ -5,6 +5,8 @@ import unreal as u
 
 from room_catalog import CATALOG
 import meg_plan
+import suite_fixtures as suite
+from room_panel import TABS, RoomPanel
 
 
 # The fitting bay needs skeletal-compatible cloth, not the static station paints.
@@ -30,6 +32,8 @@ TAG_SECONDS = 2100
 class HomeView:
     def __init__(self, session):
         self.s = session
+        self.unlit = set()
+        self.heating = True
         self.suite = {k.removeprefix("LD_Suite_"): a for k,a in session.actors.items()
                       if k.startswith("LD_Suite_")}
         self.room = {k.removeprefix("LD_Home_"): a for k,a in session.actors.items()
@@ -74,6 +78,8 @@ class HomeView:
 
     def _suite(self, home):
         self.loft = home.loft
+        self.fixtures = tuple(suite.fixtures(home))
+        self._lamps(home)
         art = CATALOG.get(home.equipped.get("print"))
         for tag, actor in self.suite.items():
             key = tag.removesuffix("_Footprint")
@@ -98,6 +104,46 @@ class HomeView:
                 kind, slot = DECOR.get(decor, ("print", "bntg"))
                 self._tint(actor.get_component_by_class(u.StaticMeshComponent), slot,
                            CATALOG.get(home.equipped.get(kind)))
+
+    def _lamps(self, home):
+        for key in suite.SWITCHES:
+            actor = self.s.actors.get("LD_Cabin_"+key)
+            if not actor:
+                continue
+            kind = {"Lamp":"lamp", "Fairy":"lights"}.get(key)
+            fitted = kind in home.equipped if kind else home.loft
+            on = fitted and key not in self.unlit
+            light = actor.get_component_by_class(u.PointLightComponent)
+            light.set_visibility(on)
+            actor.set_actor_hidden_in_game(not on)
+            if key == "Bedside":
+                light.set_light_color(u.LinearColor(1.,.49,.17,1.) if self.heating else
+                                      u.LinearColor(.68,.79,1.,1.))
+
+    def use(self, place):
+        s = self.s
+        use = place.use
+        if use == "locker":
+            s.panel_input(place, {"I"})
+        elif use == "read":
+            s.notify(suite.NOTES[place.key])
+        elif use == "valve":
+            self.heating = not self.heating
+            self._lamps(s.run.home)
+            s.notify("Hot water circulating." if self.heating else "Heating isolated. The loft cools.")
+        elif use in suite.SWITCHES:
+            self.unlit.symmetric_difference_update({use})
+            self._lamps(s.run.home)
+            s.notify(place.prompt + (" off" if use in self.unlit else " on"))
+        else:
+            s.notify(s.run.bank())
+            panel = RoomPanel(s.run)
+            if use in TABS:
+                panel.tab = TABS.index(use)
+            else:
+                panel.index = panel.rows().index(use)
+            s.terminal = panel
+            s.hud.show_terminal(panel)
 
     def refresh(self):
         home = self.s.run.home

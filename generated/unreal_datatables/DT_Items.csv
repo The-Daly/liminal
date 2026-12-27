@@ -25,5 +25,67 @@ weapon_survey_rifle,weapon_survey_rifle,Survey Rifle,Weapon,VeryRare,False,1,3.3
 attachment_reflex,attachment_reflex,Reflex Sight,Attachment,Rare,False,1,0.16,32,True,False,,,Open-window sight for the Survey Rifle or Pipe Shotgun. Stays in your pack while fitted.
 attachment_scope,attachment_scope,Survey Scope,Attachment,VeryRare,False,1,0.42,55,True,False,,,Magnified optic for the Survey Rifle only. Stays in your pack while fitted.
 attachment_light,attachment_light,Field Light,Attachment,Uncommon,False,1,0.22,20,True,False,,,"Fits the Survey Rifle, Pipe Shotgun or Sawed-Off. Stays in your pack while fitted."
+attachment_hush,attachment_hush,Hush Suppressor,Attachment,Rare,False,1,0.24,45,True,False,,,A faded Quiet Zone stamp marks this cosmetic fitting. Stays in your pack while fitted. No change to noise.
+attachment_drift,attachment_drift,Drift Dampener,Attachment,Uncommon,False,1,0.19,27,True,False,,,A scuffed cosmetic fitting with a worn survey stripe. Stays in your pack while fitted. No change to handling.
 armor_scrap_padded_vest,armor_scrap_padded_vest,Scrap-Padded Vest,Armor,Rare,False,1,3.5,140,True,True,ArmorHook,,Improvised early armor with poor comfort and modest protection.
 relic_golden_admit_one_ticket,relic_golden_admit_one_ticket,Golden Admit-One Ticket,Relic,RelicClass,False,1,0.01,10000,True,True,GlassCase,,A pristine gold ticket stamped with an unreadable theater name.
+weapon_ld_m16a2,weapon_ld_m16a2,M16A2 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,M16A2 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_727,weapon_ld_727,Colt 727 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,Colt 727 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m4a1,weapon_ld_m4a1,M4A1 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,M4A1 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_416a5,weapon_ld_416a5,416A5 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,416A5 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_mcx,weapon_ld_mcx,MCX / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,MCX pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_spear,weapon_ld_spear,SPEAR / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,SPEAR pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_scar_l,weapon_ld_scar_l,SCAR-L / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,SCAR-L pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_scar_h,weapon_ld_scar_h,SCAR-H / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,SCAR-H pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_mdr,weapon_ld_mdr,MDR / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,MDR pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_aug_a3,weapon_ld_aug_a3,AUG A3 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,AUG A3 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_g36,weapon_ld_g36,G36 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,G36 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_qbz191,weapon_ld_qbz191,QBZ191 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,QBZ191 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_type20,weapon_ld_type20,Type20 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,Type20 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak74,weapon_ld_ak74,AK74 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,AK74 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak74u,weapon_ld_ak74u,AK74U / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,AK74U pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_akm,weapon_ld_akm,AKM / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,AKM pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak101,weapon_ld_ak101,AK101 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,AK101 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak102,weapon_ld_ak102,AK102 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,AK102 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak103,weapon_ld_ak103,AK103 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,AK103 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak104,weapon_ld_ak104,AK104 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,AK104 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak105,weapon_ld_ak105,AK105 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,AK105 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak12,weapon_ld_ak12,AK12 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,AK12 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_sa58,weapon_ld_sa58,SA58 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,SA58 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_vz58,weapon_ld_vz58,Vz58 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,Vz58 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_velociraptor,weapon_ld_velociraptor,Velociraptor / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,Velociraptor pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_nl545,weapon_ld_nl545,NL545 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,NL545 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_mk47,weapon_ld_mk47,Mk47 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,Mk47 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rd704,weapon_ld_rd704,RD704 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,RD704 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_val,weapon_ld_val,VAL / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,VAL pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ash12,weapon_ld_ash12,ASh12 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,ASh12 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_sks,weapon_ld_sks,SKS / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,SKS pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_op_sks,weapon_ld_op_sks,OP-SKS / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,OP-SKS pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_adar,weapon_ld_adar,ADAR / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,ADAR pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_tx15,weapon_ld_tx15,TX15 / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,TX15 pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_vepr_hunter,weapon_ld_vepr_hunter,Vepr Hunter / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,Vepr Hunter pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_vsk94,weapon_ld_vsk94,VSK94 / Compact,Weapon,VeryRare,False,1,2.8,185,True,True,WallRack,,VSK94 pattern. Compact issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_tkpd,weapon_ld_tkpd,TKPD / Field,Weapon,VeryRare,False,1,3.4,185,True,True,WallRack,,TKPD pattern. Field issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_svd,weapon_ld_svd,SVD / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,SVD pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_svds,weapon_ld_svds,SVDS / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,SVDS pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m21_sws,weapon_ld_m21_sws,M21 SWS / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,M21 SWS pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m1a,weapon_ld_m1a,M1A / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,M1A pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_sr25,weapon_ld_sr25,SR25 / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,SR25 pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rsass,weapon_ld_rsass,RSASS / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,RSASS pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_vss,weapon_ld_vss,VSS / Marksman,Weapon,VeryRare,False,1,4.3,185,True,True,WallRack,,VSS pattern. Marksman issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_mosin,weapon_ld_mosin,Mosin / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,Mosin pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m700,weapon_ld_m700,M700 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,M700 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_sv98,weapon_ld_sv98,SV98 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,SV98 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_dvl10,weapon_ld_dvl10,DVL10 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,DVL10 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_t5000,weapon_ld_t5000,T5000 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,T5000 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_vpo215,weapon_ld_vpo215,VPO215 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,VPO215 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_axmc,weapon_ld_axmc,AXMC / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,AXMC pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_ak50,weapon_ld_ak50,AK50 / Long,Weapon,VeryRare,False,1,5.2,185,True,True,WallRack,,AK50 pattern. Long issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rpk74,weapon_ld_rpk74,RPK74 / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,RPK74 pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rpk16,weapon_ld_rpk16,RPK16 / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,RPK16 pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_pkm,weapon_ld_pkm,PKM / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,PKM pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m249,weapon_ld_m249,M249 / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,M249 pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_m60,weapon_ld_m60,M60 / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,M60 pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_uk59l,weapon_ld_uk59l,UK59L / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,UK59L pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rpd,weapon_ld_rpd,RPD / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,RPD pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.
+weapon_ld_rpdn,weapon_ld_rpdn,RPDN / Support,Weapon,VeryRare,False,1,6.8,185,True,True,WallRack,,RPDN pattern. Support issue from the Turnstile trader. Uses Crude Rifle Rounds.

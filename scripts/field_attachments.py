@@ -1,17 +1,39 @@
 """Field fittings reserve carried items per weapon model, never extra loot."""
+from armory_catalog import PORTABLE
 
 REFLEX = "attachment_reflex"
 SCOPE = "attachment_scope"
 LIGHT = "attachment_light"
+HUSH = "attachment_hush"
+DRIFT = "attachment_drift"
 OPTICS = {REFLEX: "Reflex", SCOPE: "Scope"}
-ATTACHMENTS = (*OPTICS, LIGHT)
+MUZZLES = {HUSH: "Hush", DRIFT: "Drift"}
+_SLOTS = {**dict.fromkeys(OPTICS, "optic"), LIGHT: "light", **dict.fromkeys(MUZZLES, "muzzle")}
+ATTACHMENTS = tuple(_SLOTS)
 
 _COMPATIBLE = {
     "weapon_survey_rifle": ATTACHMENTS,
     "weapon_pipe_shotgun": (REFLEX, LIGHT),
     "weapon_sawed_off": (LIGHT,),
 }
-_NAMES = {REFLEX: "Reflex Sight", SCOPE: "Survey Scope", LIGHT: "Field Light"}
+_SOCKET = {"R": REFLEX, "S": SCOPE, "L": LIGHT}
+# These studies have a fixed or unusual silhouette. Keep their original slots.
+_FIXED_ENDS = {"val", "vss", "vsk94", "dvl10", "tkpd", "ak50"}
+_COMPATIBLE.update({
+    key: tuple(_SOCKET[code] for code in entry.sockets)
+    + (() if key.removeprefix("weapon_ld_") in _FIXED_ENDS else tuple(MUZZLES))
+    for key, entry in PORTABLE.items()
+})
+_NAMES = {REFLEX: "Reflex Sight", SCOPE: "Survey Scope", LIGHT: "Field Light",
+          HUSH: "Hush Suppressor", DRIFT: "Drift Dampener"}
+
+
+def slot_for(part):
+    return _SLOTS.get(part) if isinstance(part, str) else None
+
+
+def compatible_parts(weapon):
+    return _COMPATIBLE.get(weapon, ())
 
 
 class FittingMixin:
@@ -32,7 +54,7 @@ class FittingMixin:
             chosen = {}
             for part in parts:
                 if part in allowed and free[part] > 0:
-                    chosen.setdefault("light" if part == LIGHT else "optic", part)
+                    chosen.setdefault(slot_for(part), part)
             if chosen:
                 clean[weapon] = tuple(p for p in ATTACHMENTS if p in chosen.values())
                 for part in clean[weapon]:
@@ -72,14 +94,11 @@ class FittingMixin:
         if enabled == (attachment_id in current):
             return f"{name} already fitted." if enabled else f"{name} not fitted."
 
-        # Stage the whole slot replacement so a failed save keeps the old optic.
-        parts = set(current)
+        # Stage the whole slot replacement so a failed save keeps the old fit.
+        slot = slot_for(attachment_id)
+        parts = {p for p in current if slot_for(p) != slot}
         if enabled:
-            if attachment_id in OPTICS:
-                parts.difference_update(OPTICS)
             parts.add(attachment_id)
-        else:
-            parts.remove(attachment_id)
         updated = self.fittings.copy()
         if parts:
             updated[weapon_id] = tuple(p for p in ATTACHMENTS if p in parts)

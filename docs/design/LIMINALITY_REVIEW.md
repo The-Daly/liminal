@@ -4,6 +4,47 @@
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## Fitting bench recheck
+
+**2026-12-27 | N04 / N09 / F13 / F17 | Pass the pictured bench, muzzle swap and field view.** Reviewed four 1280 x 720 PIE stills in `Saved/ArmoryReview-gmaxjs4g/` against [inventory references 5 and 6](INVENTORY_AND_OFFICE_REFERENCES.md#inventory). This resolves the earlier bench and muzzle hold for these views.
+
+- **SIGHTS.** The M4A1's three pack-sized boxes point to the model without covering it. Amber identifies the selected optic. The menu distinguishes Reflex `REMOVE` from Scope `1 FREE`; the empty light box and 2/3 count agree. The footer stays legible.
+- **MUZZLE to BENCH.** On the Survey Rifle, the long, banded Hush changes to the short, striped Drift. The icon, model and confirmation agree; the light and scope stay put at 3/3. Minor polish: mask the amber line between open menu rows. Keep the small painted stripe, not a rarity glow.
+- **FIELD.** This is the M4A1 after changing Reflex to Scope, not the Survey Rifle from BENCH. Hush and Scope are visible. The bench graphics disappear, leaving the reticle and [empty office sightline](LEVEL_ZERO_REFERENCE.md#1-empty-offices) clear.
+
+**Reservation and refresh evidence.** The lead's `Saved/Logs/SocketRefresh.log` records 65 passes and `ARMORY PASSED`. The [scripted drill](../../scripts/unreal_armory_drill.py) checked pack-cell sizing, exclusive muzzle replacement, preview mesh refresh, rotate/zoom, removal and the fitted field model. The Survey Rifle kept its only light; the M4A1 could not borrow it. The [menu](../../Content/Python/ld_armory.py) defines `IN USE`, but these stills do not show that row or the refusal message. Physical pointer input, other viewport sizes and motion smoothness remain unverified.
+
+## Field catalog recheck
+
+**2026-12-27 | N04 / N09 / F13 / F17 | Pass the rack presentation and field silhouettes. Adjust lettering.** Reviewed the four originals, M4A1, M242, LOADOUT and PACK in `Saved/CatalogReview-nvtgzcr4/`, plus `Saved/ArmoryReview-9fwnbrcq/RACK.png`. This supersedes the rack concerns below for the pictured angle.
+
+- **West M.E.G. rack and floor.** The rifle now sits between visible supports and keeps its dark finish under the strip light. All four originals read clearly against carpet without pickup glow. The shotgun plates still read backwards on the visible side. Correct [the lettering](../../scripts/model_field_shotguns.py) and recheck `STATION / 07` and `QUAY / 02` on rack and floor.
+- **Scarcity. Pass the distribution.** These are Liminal Dominion field supplies, not Backrooms canon. The [60 portable additions](../../scripts/armory_catalog.py) are [Turnstile stock](../../data/seed/traders.seed.json) only. Seven mounted studies are display props, not pickups. Staged floor views such as M242 are not spawn locations. Keep [surface offices](LEVEL_ZERO_LOOT.md) unstocked. In PACK, make the recovered-crate flavor text distinguish trader provenance from a searchable office crate.
+- **LOADOUT / PACK. Pass the pictured states only.** The M4A1 preview shows the Reflex and Field Light, both installed with zero free. The scope reads not owned; the two fitted items remain visible in the pack. Carry this distinction into the revised bench. Neither view shows a muzzle fitted.
+- **Drift and Hush. Pass the fiction and source rules.** [Level 1 rolls](../../data/seed/loot_tables.seed.json) give Drift a low weight in survival cabinets (0.75/43) and Hush a lower one in security lockers (0.5/41). Both are also sold at the Turnstile. Each [cosmetic](../../data/seed/items.seed.json) occupies one pack cell and remains subject to loss. [Reservations](../../scripts/field_attachments.py) allow one muzzle per compatible model, not one copy across models. Keep the survey stripe and Quiet Zone stamp understated; make clear that Drift changes no handling and Hush grants no silence.
+
+**Lead evidence.** `Saved/Logs/FloorCatalog.log` records 505 passes and both `CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`: 71 grounded models, 64 drop/focus/pickup sets, 60 equip/reload/aim/fire sets and two inspection/fitting checks. The [drill](../../scripts/unreal_catalog_drill.py) supplies items directly. It does not verify purchases, random drops, muzzle fits or the next bench.
+
+## West armory and drops
+
+**2026-12-27 | N04 / F13, N10 / F24 | Pass the four silhouettes. Adjust lettering and check rack contact.** Reviewed all six PIE stills in `Saved/ArmoryReview-93k2lt15/`. Scope: the west M.E.G. range display and ordinary pack drops, not new loot sites.
+
+- **RACK.** The four [field models](../../scripts/armory_models.py) replace the two dummy guns. The slatted backing and single strip light suit the issue cage, but glare washes the rifle pale and its supports look low. Check [bracket contact](../../scripts/meg_west.py) from an oblique angle and soften the top reflection locally. The previously approved RANGE plaque is outside this crop.
+- **LINEUP and individual drops.** The Survey Rifle's open stock and magazine, Pipe Shotgun's long wood stock, Sawed-Off's short curved grip and Service Pistol's brass accents distinguish them on carpet without glow. In PipeShotgun and SawedOff the plates read backwards. Correct [the lettering](../../scripts/model_field_shotguns.py) so `STATION / 07` and `QUAY / 02` read left to right. Recheck both sides on the rack and floor; leave the silhouettes intact.
+
+**Lead evidence, not an independent run.** `Saved/Logs/ArmoryFloor.log` records 26 passes including ground placement, parts together and aim/pickup for all four (`ARMORY PASSED`). `Saved/Logs/FullLadder.log` records 46 HQ passes including loft return, containment descent and range deployment (`MEG HQ PASSED`). Neither verifies the art corrections or all six office ladders.
+
+## Quarters C and range recheck
+
+**2026-12-27 | N10 / F24, F05 | Pass the suite, range plaque and HQ ladder cues. Adjust HUD cleanup.** Reviewed all 18 PIE stills in `Saved/MegReview-cf7fr85s/` against the [HQ plan](MEG_HQ_PLAN.png), the upgraded C brief and the previous `MegReview-5ell809v` views. These decisions supersede the earlier HQ notes where they differ.
+
+- **Quarters C. Pass.** STARTER's bare cot makes the upgrade clear. QUARTERS_C is the strongest overall view: bracketed blue pipes turn above the lamp-lit bench and shelves, with the bunk visible behind the upper rail. WORKSHOP shows the safe, cooker and string lights. LOFT adds a caged bedside lamp, reading glasses and prints; the sheet is clean. Only a sliver of rug is visible. Keep the personal details inside C: QUARTERS remains a plain institutional corridor.
+- **West aisle. Pass the plaque.** In SPAWN and RANGE_SIGN the lettering sits entirely on a backed plate inside the olive wall edge. The armory review above supersedes the dummy display in these views. CROSSING shows a clear aisle without the former Receiving pedestal; RANGE still reads as practice through the divided, individually lit targets.
+- **HQ ladders. Pass the visible cues.** ASCENT frames both gloves between the banded rails with readable `W up / S down` and `F Release`. LADDER pins `F Mount` to a containment rung. The yellow-black rim now stands out in shadow in CONTAINMENT. THRESHOLD returns to [empty offices](LEVEL_ZERO_REFERENCE.md#1-empty-offices) without station dressing.
+- **HUD. Adjust.** DESK correctly pins `Shift log` to the open book, but DESK, ASCENT and LADDER show an empty dark strip below the prompt. Hide the strip when unused. ASCENT also shows an unrelated `Nothing to bank.` notice. Recheck the storage-to-ladder transition and clear stale feedback without suppressing the log text or climb instructions.
+
+**Evidence boundary.** The lead's `Saved/Logs/LivedPlay.log` records no prompt at the former Receiving point and ends the HQ drill with `MEG HQ PASSED`. This is a visual review of stills, not an independent playtest, a judgment on hand movement or a pass for the six office ladders.
+
 ## M.E.G. headquarters
 
 **2026-12-27 | N10 / F18: Pass the integrated playable HQ.** Reviewed all 13 UE stills in `Saved/MegReview-e9imz4py/` against the [approved floor plan](MEG_HQ_PLAN.png). This is one staffed area outside the Threshold offices, reached from the M.E.G. station panel. The [layout](../../scripts/meg_plan.py) places it separately in the resident map. No exposed world edge, unrelated display set or distant station dressing is visible in these views. The plan's labels describe functions, not signs to reproduce everywhere.

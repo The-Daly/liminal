@@ -1,0 +1,410 @@
+"""Inventory weapon turntable. No spawned preview is a world pickup."""
+import math
+import unreal as u
+
+from armory_models import MESHES, PARTS
+from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
+                           contains, project, sockets)
+from long_gun_view import PROFILES, muzzle_offset, optic_offset
+from field_attachments import MUZZLES, OPTICS, slot_for
+from ld_anchor_signal import _point
+from ld_office_traces import _blocker, _scenery
+
+STAGE = u.Vector(0, 0, -25000)
+PAPER, BRASS, MINT = (.87,.86,.79), (1.,.67,.25), (.47,.84,.74)
+COAL, DARK, STEEL = (.009,.012,.014), (.022,.029,.034), (.043,.059,.064)
+
+
+class Turntable:
+    """A single off-map camera with model-relative framing for different pivots."""
+
+    def __init__(self):
+        self.actors = []
+        self.models = []
+        self.target = None
+        self.capture = None
+        self.yaw = -90
+        self.zoom = False
+
+    def build(self, world):
+        scale = u.SpawnActorScaleMethod.MULTIPLY_WITH_ROOT
+        call = u.get_default_object(u.GameplayStatics).call_method
+        at = u.Transform(location=STAGE-u.Vector(180,0,0))
+        camera = call("BeginDeferredActorSpawnFromClass", (
+            world, u.SceneCapture2D.static_class(), at,
+            u.SpawnActorCollisionHandlingMethod.ALWAYS_SPAWN, None, scale))
+        self.actors.append(camera)
+        call("FinishSpawningActor", (camera, at, scale))
+        self.capture = camera.get_component_by_class(u.SceneCaptureComponent2D)
+        post = self.capture.get_editor_property("post_process_settings")
+        post.set_editor_properties(dict(override_motion_blur_amount=True, motion_blur_amount=0.,
+                                        override_film_grain_intensity=True, film_grain_intensity=0.,
+                                        override_vignette_intensity=True, vignette_intensity=.4))
+        self.target = u.RenderingLibrary.create_render_target2d(
+            world, WIDTH, HEIGHT, u.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+        if not self.target:
+            raise RuntimeError("No render target for inspection")
+        self.capture.set_editor_properties(dict(
+            post_process_settings=post, capture_every_frame=False, capture_on_movement=False,
+            texture_target=self.target, capture_source=u.SceneCaptureSource.SCS_FINAL_COLOR_LDR))
+
+        backdrop = _blocker(world)
+        self.actors.append(backdrop)
+        backdrop.set_actor_enable_collision(False)
+        backdrop.set_actor_location(STAGE+u.Vector(130,0,0), False, True)
+        backdrop.set_actor_scale3d(u.Vector(.05,3.5,2.5))
+        surface = backdrop.get_component_by_class(u.StaticMeshComponent)
+        surface.set_material(0, u.load_asset("/Game/Expedition/Models/M_Field_black"))
+        surface.set_visibility(True)
+        backdrop.set_actor_hidden_in_game(False)
+        for x,y,z,rgb,intensity in (
+            (-.48,-.53,.65,(1.,.88,.73), 16),
+            (-.40,.64,-.23,(.55,.78,1.), 6),
+            (.29,.08,.58,(.7,.93,1.), 21),
+        ):
+            light = _point(world, x,y,z+STAGE.z/100, rgb, 220., 23.)
+            self.actors.append(light.get_owner())
+            light.set_editor_property("specular_scale", .72)
+            light.set_intensity(intensity)
+            light.set_visibility(True)
+
+    def load(self, world, names, profile):
+        for actor in self.models:
+            actor.destroy_actor()
+        self.models = []
+        self.offsets = []
+        self.anchors = {}
+        if profile:
+            self.anchors = {"optic": (profile.optic_x-5.5, 0, 3.4+profile.rise),
+                            "muzzle": muzzle_offset(profile), "light": (22.3,-3.2,-.3)}
+        for name in names:
+            offset = u.Vector(0,0,0)
+            if name in OPTICS.values():
+                offset = u.Vector(*optic_offset(profile))
+            elif name in MUZZLES.values():
+                offset = u.Vector(*self.anchors["muzzle"])
+            self.offsets.append(offset)
+            self.models.append(_scenery(world, name, STAGE+offset))
+        bounds = [model.get_actor_bounds(False) for model in self.models]
+        lo = [min(getattr(c,a)-getattr(h,a) for c,h in bounds) for a in "xyz"]
+        hi = [max(getattr(c,a)+getattr(h,a) for c,h in bounds) for a in "xyz"]
+        self.pivot = u.Vector(*[(a+b)/2 for a,b in zip(lo,hi)]) - STAGE
+        self.width = max((hi[0]-lo[0])*1.15, (hi[2]-lo[2])*WIDTH/438)
+        self.render()
+        # The first on-demand capture can precede a newly streamed mesh's
+        # scene proxy. Recapture once after registration, not every frame.
+        self.pending_capture = 3
+
+    def settle(self):
+        if self.pending_capture:
+            self.pending_capture -= 1
+            if not self.pending_capture:
+                self.capture.capture_scene()
+
+    def anchor(self, mount):
+        p = self.pivot
+        return project(self.anchors[mount.key], (p.x,p.y,p.z), self.yaw, self.width, self.zoom)
+
+    def render(self):
+        rotation = u.Rotator(yaw=self.yaw)
+        angle = math.radians(self.yaw)
+        x,y,z = self.pivot.x,self.pivot.y,self.pivot.z
+        origin = STAGE - u.Vector(x*math.cos(angle)-y*math.sin(angle),
+                                  x*math.sin(angle)+y*math.cos(angle), z)
+        if not self.zoom:
+            origin.z -= REST_Y*self.width/WIDTH
+        for actor, offset in zip(self.models,self.offsets):
+            rotated = u.Vector(offset.x*math.cos(angle)-offset.y*math.sin(angle),
+                               offset.x*math.sin(angle)+offset.y*math.cos(angle), offset.z)
+            actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
+        angle = math.degrees(2*math.atan(self.width/(360*(1.55 if self.zoom else 1.))))
+        self.capture.set_editor_property("fov_angle", angle)
+        self.capture.capture_scene()
+
+    def release(self):
+        if self.capture:
+            self.capture.set_editor_property("texture_target", None)
+        if self.target:
+            u.RenderingLibrary.release_render_target2d(self.target)
+        for actor in self.models + self.actors:
+            actor.destroy_actor()
+
+
+class Workbench:
+    """Reusable UMG controls. Only a changed loadout rebuilds the preview actors."""
+
+    BACK = (535, 352, 305, 76)
+
+    def __init__(self):
+        self.active = False
+        self.cells = {}
+        self.icons = {}
+        self.sizes = {}
+
+    def _create(self, hud):
+        def cell(key, x,y,w,h, size=16, ink=PAPER, base=DARK):
+            index = hud.line(hud.pc,x,y,w,h,size,ink,(.5,.5))
+            panel = hud.widgets[index][0]
+            hud._pack_centres.append((panel, x+w/2,y+h/2))
+            hud._shade(index, base)
+            self.cells[key] = index
+            self.sizes[key] = w,h
+            return panel
+
+        def mobile(key, w=80, h=80, size=1, ink=PAPER):
+            panel = cell(key, -w/2,-h/2,w,h,size,ink)
+            panel.set_padding(u.Margin())
+            panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
+
+        cell("mat", -858,-444,1716,888,base=COAL)
+        cell("id", -840,-428,260,66,20,COAL,BRASS)
+        cell("title", -574,-428,900,66,25)
+        cell("weight", 332,-428,508,66,17,MINT)
+        self.image = hud._image(-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT)
+        cell("turn", -840,352,1369,76,16,PAPER,STEEL)
+        cell("back", *self.BACK,17,PAPER,STEEL)
+        cell("message", -826,284,715,46,16,MINT)
+        for m in MOUNTS:
+            mobile((m,"lead"),100,4)
+            mobile((m,"point"))
+            mobile((m,"pin"))
+        for m in MOUNTS:
+            mobile((m,"frame"))
+            mobile((m,"socket"),80,80,28)
+            self.icons[m] = hud._image(-128,-90,256,180)
+            mobile((m,"label"),240,29,15,BRASS)
+            mobile((m,"part"),240,44,19)
+            mobile((m,"arrow"),40,62,18,BRASS)
+        # Build the longest dropdown once. It floats above all leader lines.
+        mobile("menu_back",354,124)
+        for i in range(max(sum(slot_for(p)==m.key for p in PARTS) for m in MOUNTS)):
+            mobile(("row",i),354,60)
+            self.icons[i] = hud._image(-128,-90,256,180)
+            mobile(("name",i),196,60,16)
+            mobile(("tag",i),90,60,13,MINT)
+
+    def open(self, s, item):
+        self.item = item
+        self.mounts = sockets(item)
+        self.selected = self.mounts[0] if self.mounts else None
+        self.menu = False
+        self.cursor = 0
+        self.message = ""
+        self.active = True
+        hud = s.hud
+        self.table = Turntable()
+        try:
+            if not self.cells:
+                self._create(hud)
+            hud._fit_panel(hud.pack_fit())
+            self.edge = hud.CELL_W-hud.CELL_GAP
+            self.table.build(s.world)
+            brush = u.SlateBrush()
+            brush.set_editor_property("resource_object", self.table.target)
+            self.image.set_brush(brush)
+            self.image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+            self.refresh(s)
+        except Exception as exc:
+            self.close(s)
+            s.portrait.show(s)
+            hud.show_terminal(s.terminal)
+            s.notify("Inspection unavailable. Gear retained.")
+            u.log_error(f"Armory inspection: {exc}")
+
+    def refresh(self, s):
+        models = list(MESHES[self.item])
+        models.extend(PARTS[p] for p in s.run.fittings.get(self.item, ()))
+        self.table.load(s.world, models, PROFILES.get(self.item))
+        self.draw(s)
+
+    def _place(self, hud, key, x, y, w, h, base, text=" ", angle=0):
+        """Move a centred widget to a logical rectangle, applying kit DPI just once."""
+        index = self.cells[key]
+        panel = hud.widgets[index][0]
+        bw, bh = self.sizes[key]
+        scale = hud._fit
+        panel.set_render_scale(u.Vector2D(scale*w/bw, scale*h/bh))
+        panel.set_render_translation(u.Vector2D(x*scale, y*scale))
+        panel.set_render_transform_angle(angle)
+        hud._shade(index, base)
+        hud.set(index, text)
+
+    def _icon(self, hud, key, part, x, y, edge):
+        icon = self.icons[key]
+        scale = hud._fit * (edge-6) / 256
+        icon.set_render_scale(u.Vector2D(scale,scale))
+        icon.set_render_translation(u.Vector2D(x*hud._fit, y*hud._fit))
+        hud.picture(icon, part)
+
+    def _draw_mount(self, s, mount, fitted):
+        hud, edge = s.hud, self.edge
+        x,y = mount.x,mount.y
+        active = self.selected == mount
+        color = BRASS if active else MINT if fitted else (.51,.57,.56)
+        px, py = self.table.anchor(mount)
+        # At high zoom a socket can leave the view. Don't pin a line to empty space.
+        if abs(px) < WIDTH/2-6 and abs(py-CENTER_Y) < HEIGHT/2-6:
+            dy, dx = py-y, px-x
+            self._place(hud,(mount,"lead"),(x+px)/2,(y+py)/2,math.hypot(dx,dy),
+                        2.6 if active else 1.7,color,angle=math.degrees(math.atan2(dy,dx)))
+            self._place(hud,(mount,"point"),px,py,13,13,COAL,angle=45.)
+            self._place(hud,(mount,"pin"),px,py,8,8,color,angle=45.)
+        self._place(hud,(mount,"frame"),x,y,edge,edge,color)
+        self._place(hud,(mount,"socket"),x,y,edge-5,edge-5,COAL," " if fitted else "+")
+        if fitted:
+            self._icon(hud, mount, fitted, x,y,edge)
+        name = s.run._registry.item(fitted)["display_name"] if fitted else "Empty"
+        bg = STEEL if active else DARK
+        left = x+edge/2+4
+        title_h = edge*.44
+        self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,
+                    bg,mount.key.upper())
+        self._place(hud,(mount,"part"),left+120,y+title_h/2,240,edge-title_h,bg,name)
+        self._place(hud,(mount,"arrow"),left+261,y,40,edge,bg,
+                    "^" if self.menu and active else "v")
+
+    def _draw_menu(self, s, fitted):
+        run, hud = s.run, s.hud
+        x,y,w,_ = self.selected.row(self.edge,0)
+        bottom = self.selected.row(self.edge,max(1,len(self.options)))[1]
+        self._place(hud,"menu_back",x+w/2,(y+bottom)/2,w,bottom-y,COAL)
+        for i, part in enumerate(self.options or (None,)):
+            x, y, w, h = self.selected.row(self.edge, i)
+            y += h/2
+            base = (.10,.14,.14) if self.cursor == i else DARK
+            self._place(hud,("row",i),x+w/2,y,w,h,base)
+            if part is None:
+                self._place(hud,("name",i),x+w/2,y,218,h,base,"No parts in pack")
+                continue
+            self._icon(hud,i,part,x+33,y,56)
+            name = run._registry.item(part)["display_name"]
+            free = run._inventory.carried.quantity(part)-run.fitted_count(part)
+            tag = "REMOVE" if part in fitted else (f"{free} FREE" if free else "IN USE")
+            self._place(hud,("name",i),x+162,y,196,h,base,name)
+            self._place(hud,("tag",i),x+308,y,90,h,base,tag)
+
+    def draw(self, s):
+        run, hud = s.run, s.hud
+        fitted = run.fittings.get(self.item, ())
+        info = run._registry.item(self.item)
+        for key,index in self.cells.items():
+            if isinstance(key, tuple):
+                hud.set(index,"")
+        for icon in self.icons.values():
+            hud.picture(icon,None)
+        hud.set(self.cells["mat"], " ")
+        hud.set(self.cells["id"], "LD   /   ARMORY")
+        hud.set(self.cells["title"], info["display_name"].upper())
+        hud.set(self.cells["weight"], f'{info["weight"]:g} KG BASE     /     {len(fitted)} OF {len(self.mounts)} MOUNTS USED')
+        for m in self.mounts:
+            part = next((p for p in fitted if slot_for(p)==m.key), None)
+            self._draw_mount(s,m,part)
+        if self.menu:
+            self._draw_menu(s,fitted)
+        else:
+            hud.set(self.cells["menu_back"],"")
+        keys = "LEFT / RIGHT   Rotate        RMB   Zoom"
+        if self.mounts:
+            keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
+                     else "        UP / DOWN   Mount        F   View carried parts")
+        hint = ""
+        if not self.mounts:
+            hint = "Fixed equipment. No available mounts."
+        elif not (run.active or run.in_office):
+            hint = "Station preview only. Fit parts in the field."
+        elif s.combat.field.reloading:
+            hint = "Wait for reload."
+        elif run._inventory.carried.quantity(self.item)>1:
+            hint = "Copies of this model share their fittings."
+        hud.set(self.cells["message"],self.message or hint)
+        hud.set(self.cells["turn"],keys)
+        hud.set(self.cells["back"],"Q     /     BACK TO PACK")
+
+    def _toggle(self, s, mount):
+        self.menu = not (self.menu and self.selected == mount)
+        self.selected = mount
+        self.options = choices(s.run,self.item,mount)
+        self.cursor = 0
+        self.message = ""
+        self.draw(s)
+
+    def _choose(self, s, row):
+        if not self.options:
+            return
+        part = self.options[row]
+        fitted = part in s.run.fittings.get(self.item, ())
+        if s.combat.field.reloading:
+            self.message = "Wait for reload."
+        else:
+            self.message = s.run.set_attachment(self.item,part,not fitted)
+        self.menu = False
+        if fitted != (part in s.run.fittings.get(self.item, ())):
+            self.refresh(s)
+        else:
+            self.draw(s)
+
+    def click(self, s, point):
+        if contains(self.BACK,point):
+            return False
+        if self.menu:
+            for i in range(len(self.options)):
+                if contains(self.selected.row(self.edge,i),point):
+                    self._choose(s,i)
+                    return True
+        for m in self.mounts:
+            if contains(m.selector(self.edge),point):
+                self._toggle(s,m)
+                return True
+        self.menu = False
+        self.draw(s)
+        return True
+
+    def update(self, s, pressed):
+        hud = s.hud
+        self.table.settle()
+        if hud.pack_fit() != hud._fit:
+            hud._fit_panel(hud.pack_fit())
+            self.draw(s)
+        if "Q" in pressed:
+            return False
+        if pressed.intersection(("Escape","BackSpace")):
+            if not self.menu:
+                return False
+            self.menu = False
+            self.draw(s)
+        if "LeftMouseButton" in pressed and (point := hud._mouse()):
+            return self.click(s,point)
+        delta = ("Down" in pressed) - ("Up" in pressed)
+        if self.mounts and delta:
+            if self.menu:
+                self.cursor = (self.cursor+delta) % max(1,len(self.options))
+            else:
+                self.selected = self.mounts[(self.mounts.index(self.selected)+delta)%len(self.mounts)]
+                self.message = ""
+            self.draw(s)
+        if self.mounts and pressed.intersection(("F","Enter")):
+            if self.menu:
+                self._choose(s,self.cursor)
+            else:
+                self._toggle(s,self.selected)
+        turn = ("Right" in pressed) - ("Left" in pressed)
+        if turn or "RightMouseButton" in pressed:
+            self.table.yaw = (self.table.yaw + turn*15) % 360
+            self.table.zoom ^= "RightMouseButton" in pressed
+            self.table.render()
+            self.draw(s)
+        return True
+
+    def close(self, s):
+        if not self.active:
+            return
+        self.active = False
+        for index in self.cells.values():
+            s.hud.set(index, "")
+        for icon in self.icons.values():
+            s.hud.picture(icon,None)
+        if hasattr(self, "image"):
+            self.image.set_visibility(u.SlateVisibility.COLLAPSED)
+            self.image.set_brush(u.SlateBrush())
+        self.table.release()
+        self.table = None
