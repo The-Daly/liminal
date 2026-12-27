@@ -20,6 +20,9 @@ SHORT = "weapon_sawed_off"
 ROUNDS = "ammo_rifle_crude"
 SHELLS = "ammo_shell_crude"
 NINE = "ammo_9mm_crude"
+REFLEX = "attachment_reflex"
+SCOPE = "attachment_scope"
+LIGHT = "attachment_light"
 
 
 class LongFirearmTests(unittest.TestCase):
@@ -75,7 +78,7 @@ class LongFirearmTests(unittest.TestCase):
 
     def test_model_compatibility_and_independent_fittings(self):
         g = self.gun
-        for key in (PISTOL, RIFLE, PIPE, SHORT):
+        for key in (PISTOL, RIFLE, PIPE, SHORT, REFLEX, SCOPE, LIGHT, LIGHT, LIGHT):
             self.give(key)
         before = self.session.pack
         for key, name, capacity, optics, pellets in (
@@ -109,6 +112,69 @@ class LongFirearmTests(unittest.TestCase):
         self.equip(PIPE)
         self.assertEqual((g.optic, g.light), ("Reflex", True))
         self.assertEqual(self.session.pack, before)
+
+    def test_no_free_parts_and_cycle_skips_reserved_or_missing_optics(self):
+        g = self.gun
+        for key in (RIFLE, PIPE):
+            self.give(key)
+        self.equip(RIFLE)
+        before = self.session.pack
+        self.assertTrue(g.cycle_optic())
+        self.assertTrue(g.toggle_light())
+        self.assertTrue(g.toggle_attachment(SCOPE))
+        self.assertEqual((g.optic, g.light), ("None", False))
+        self.assertEqual(self.session.pack, before)
+        for key in (SCOPE, REFLEX, LIGHT):
+            self.give(key)
+        self.equip(PIPE)
+        self.assertTrue(g.toggle_attachment(SCOPE))
+        self.assertEqual(g.optic, "None")
+        g.toggle_attachment(REFLEX)
+        g.toggle_attachment(LIGHT)
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        self.equip(RIFLE)
+        g.toggle_attachment(REFLEX)
+        g.toggle_light()
+        self.assertEqual((g.optic, g.light), ("None", False))
+        g.cycle_optic()
+        self.assertEqual((g.optic, g.aim_zoom), ("Scope", 2.3))
+        g.cycle_optic()
+        self.assertEqual(g.optic, "None")
+        self.give(REFLEX)
+        self.give(LIGHT)
+        before = self.session.pack
+        g.cycle_optic()
+        g.toggle_light()
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        g.toggle_attachment(SCOPE)
+        self.assertEqual((g.optic, g.light), ("Scope", True))
+        self.assertNotIn(REFLEX, self.session.fittings[RIFLE])
+        g.toggle_attachment(SCOPE)
+        self.assertEqual((g.optic, g.light), ("None", True))
+        self.equip(PIPE)
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        self.assertEqual(self.session.pack, before)
+
+    def test_same_model_shares_one_copy_and_busy_controls_do_not_change_parts(self):
+        for key in (PIPE, PIPE, REFLEX, LIGHT, SHELLS):
+            self.give(key)
+        self.equip(PIPE)
+        g = self.gun
+        g.toggle_attachment(REFLEX)
+        g.toggle_light()
+        g.reload()
+        for part in (REFLEX, LIGHT, "not_an_attachment"):
+            self.assertIn("reloading", g.toggle_attachment(part))
+        g.cycle_optic()
+        g.toggle_light()
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        self.session.discard(PIPE)
+        g.sync()
+        self.assertEqual((self.pack.quantity(PIPE), self.pack.quantity(REFLEX)), (1, 1))
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        g.cancel_reload()
+        g.toggle_attachment("not_an_attachment")
+        self.assertCountEqual(self.session.fittings[PIPE], (REFLEX, LIGHT))
 
     def test_only_current_ammo_fires_once_per_shot_not_per_pellet(self):
         g = self.gun
@@ -216,13 +282,78 @@ class LongFirearmTests(unittest.TestCase):
         self.assertTrue(self.gun.reload())
         self.assertFalse(self.gun.reloading)
 
-    def test_death_and_immediate_redeploy_reset_model_fit_and_reload(self):
+    def test_office_shot_commits_once_and_failed_save_allows_retry(self):
+        self.give(RIFLE)
+        self.give(ROUNDS, 13)
+        self.give(REFLEX)
+        self.give(LIGHT)
+        self.session.extract(False)
+        self.session.in_office = True
+        g = self.gun
+        self.equip(RIFLE)
+        g.toggle_attachment(REFLEX)
+        g.toggle_light()
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
+        self.reload(12)
+        old_pack = self.pack
+        before = self.path.read_bytes()
+        with patch("expedition_firearm.roll_noise_response") as roll:
+            with patch.object(self.session, "_save", side_effect=OSError("no space")):
+                self.assertIn("Could not save", g.fire())
+                self.assertIn("Could not save", g.toggle_attachment(REFLEX))
+            self.assertIs(self.pack, old_pack)
+            self.assertEqual(self.path.read_bytes(), before)
+            self.assertEqual((g.loaded, g.reserve, g.optic, g.light), (12, 1, "Reflex", True))
+            self.assertEqual(g.fire(), "")
+            self.assertEqual((g.loaded, g.reserve), (11, 1))
+            self.assertEqual(old_pack.quantity(ROUNDS), 13)
+            self.assertEqual(self.pack.quantity(ROUNDS), 12)
+            roll.assert_not_called()
+        restored = ExpeditionRun(self.path)
+        self.assertEqual(restored._inventory.carried.quantity(ROUNDS), 12)
+        self.assertCountEqual(restored.fittings[RIFLE], (REFLEX, LIGHT))
+        self.session.in_office = False
+        self.assertTrue(g.fire())
+        self.assertTrue(g.toggle_attachment(REFLEX))
+        self.assertCountEqual(self.session.fittings[RIFLE], (REFLEX, LIGHT))
+        self.assertEqual(self.pack.quantity(ROUNDS), 12)
+
+    def test_office_shotguns_and_practice_restriction(self):
+        for key in (PIPE, SHORT, PISTOL):
+            self.give(key)
+        self.give(SHELLS, 3)
+        self.give(NINE, 2)
+        loan = Firearm(self.session, practice=True)
+        loan.reload()
+        self.session.extract(False)
+        self.session.in_office = True
+        for practice in (loan, Firearm(self.session, practice=True)):
+            self.assertTrue(practice.practice)
+            self.assertFalse(practice.controls)
+            practice.tick(RELOAD_SECONDS)
+            self.assertFalse(practice.owned)
+            self.assertTrue(practice.reload())
+            self.assertTrue(practice.fire())
+        self.equip(SHORT)
+        self.reload(2)
+        self.assertEqual(self.gun.fire(), "")
+        self.equip(PIPE)
+        self.reload(1)
+        self.assertEqual(self.gun.fire(), "")
+        self.assertEqual(self.pack.quantity(SHELLS), 1)
+        self.assertEqual(self.pack.quantity(NINE), 2)
+        self.assertEqual(ExpeditionRun(self.path)._inventory.carried.quantity(SHELLS), 1)
+
+    def test_redeploy_preserves_owned_fittings_but_death_loses_gear(self):
         g = self.gun
         self.give(RIFLE)
         self.give(ROUNDS, 3)
+        self.give(REFLEX)
+        self.give(LIGHT)
         self.equip(RIFLE)
         g.cycle_optic()
         g.toggle_light()
+        self.assertEqual((g.optic, g.light), ("Reflex", True))
         self.reload(3)
         self.assertEqual(g.fire(), "")
         self.session.extract(False)
@@ -231,14 +362,13 @@ class LongFirearmTests(unittest.TestCase):
         g.sync()
         self.assertEqual((g.item_id, g.owned), (PISTOL, False))
         self.equip(RIFLE)
-        self.assertEqual((g.loaded, g.reserve, g.optic, g.light), (0, 2, "None", False))
-        g.cycle_optic()
-        g.toggle_light()
+        self.assertEqual((g.loaded, g.reserve, g.optic, g.light), (0, 2, "Reflex", True))
         g.reload()
         self.session.die()
         g.tick(RELOAD_SECONDS)
         self.assertEqual((g.item_id, g.owned, g.reloading), (PISTOL, False, False))
         self.assertEqual((g.loaded, g.reserve, g.noise), (0, 0, ""))
+        self.assertEqual((self.pack.quantity(REFLEX), self.pack.quantity(LIGHT)), (0, 0))
         self.session.deploy()
         self.give(RIFLE)
         self.equip(RIFLE)

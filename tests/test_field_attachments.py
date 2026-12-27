@@ -1,0 +1,134 @@
+"""Reservations against the real pack and the office save transaction."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from expedition_run import ExpeditionRun
+from field_attachments import ATTACHMENTS, LIGHT, OPTICS, REFLEX, SCOPE
+
+
+RIFLE = "weapon_survey_rifle"
+PIPE = "weapon_pipe_shotgun"
+SHORT = "weapon_sawed_off"
+PISTOL = "weapon_service_pistol"
+
+
+class FieldAttachmentTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "meg.json"
+        self.run_state = ExpeditionRun(self.path)
+        self.run_state.in_office = True
+
+    def give(self, *items):
+        for item in items:
+            self.run_state._inventory.carried.add_item(self.run_state._registry, item)
+
+    def test_compatibility_requires_carried_weapon_and_part_in_field(self):
+        run = self.run_state
+        self.assertEqual(OPTICS, {REFLEX: "Reflex", SCOPE: "Scope"})
+        self.give(RIFLE)
+        run._inventory.personal.add_item(run._registry, LIGHT)
+        self.assertFalse(run.can_fit(RIFLE, LIGHT))
+        run.set_attachment(RIFLE, LIGHT, True)
+        self.give(*ATTACHMENTS)
+        self.assertFalse(run.can_fit(PIPE, REFLEX))
+        self.give(PIPE, SHORT, PISTOL)
+        for weapon, allowed in ((RIFLE, (REFLEX, SCOPE, LIGHT)), (PIPE, (REFLEX, LIGHT)),
+                                (SHORT, (LIGHT,)), (PISTOL, ()), ("unknown", ())):
+            self.assertEqual(tuple(p for p in ATTACHMENTS if run.can_fit(weapon, p)), allowed)
+        run.set_attachment(PIPE, SCOPE, True)
+        run.set_attachment(RIFLE, LIGHT, "false")
+        run.in_office = False
+        self.assertFalse(run.can_fit(RIFLE, LIGHT))
+        run.set_attachment(RIFLE, LIGHT, True)
+        self.assertEqual(run.fittings, {})
+
+    def test_bad_save_reconciles_slots_and_copies_without_mutating_pack(self):
+        run = self.run_state
+        self.give(RIFLE, PIPE, REFLEX, SCOPE, LIGHT)
+        before = run.pack
+        for raw in (None, False, LIGHT, [LIGHT], {RIFLE: LIGHT}, {PIPE: {LIGHT: True}}):
+            self.assertEqual(run.valid_fittings(raw), {})
+        raw = {
+            SHORT: [LIGHT], "unknown": [REFLEX], PISTOL: [SCOPE],
+            RIFLE: [None, [], {}, "junk", LIGHT, LIGHT, SCOPE, REFLEX],
+            PIPE: [SCOPE, REFLEX, LIGHT, REFLEX],
+        }
+        clean = run.valid_fittings(raw)
+        self.assertEqual(clean, {RIFLE: (SCOPE, LIGHT), PIPE: (REFLEX,)})
+        self.assertEqual(run.valid_fittings(clean), clean)
+        self.assertEqual(run.pack, before)
+        self.assertEqual(run.fittings, {})
+        run._inventory.carried.remove_item(SCOPE)
+        run._inventory.carried.remove_item(PIPE)
+        self.assertEqual(run.valid_fittings(raw), {RIFLE: (REFLEX, LIGHT)})
+
+    def test_duplicate_guns_share_one_fit_but_different_models_need_copies(self):
+        run = self.run_state
+        self.give(RIFLE, RIFLE, PIPE, LIGHT)
+        run.set_attachment(RIFLE, LIGHT, True)
+        run.set_attachment(RIFLE, LIGHT, True)
+        self.assertTrue(run.can_fit(RIFLE, LIGHT))
+        self.assertFalse(run.can_fit(PIPE, LIGHT))
+        run.set_attachment(PIPE, LIGHT, True)
+        self.assertEqual(run.fittings, {RIFLE: (LIGHT,)})
+        self.give(LIGHT)
+        self.assertTrue(run.can_fit(PIPE, LIGHT))
+        run.set_attachment(PIPE, LIGHT, True)
+        self.assertEqual(run.fitted_count(LIGHT), 2)
+        run.set_attachment(RIFLE, LIGHT, False)
+        self.assertEqual(run.fittings, {PIPE: (LIGHT,)})
+        self.assertEqual(run.fitted_count(LIGHT), 1)
+        self.assertEqual(run._inventory.carried.quantity(LIGHT), 2)
+
+    def test_office_optic_swap_releases_only_old_sight_and_survives_reload(self):
+        run = self.run_state
+        self.give(RIFLE, PIPE, *ATTACHMENTS)
+        before = run.pack
+        run.set_attachment(RIFLE, LIGHT, True)
+        run.set_attachment(RIFLE, REFLEX, True)
+        self.assertFalse(run.can_fit(PIPE, REFLEX))
+        run.set_attachment(RIFLE, SCOPE, True)
+        self.assertTrue(run.can_fit(PIPE, REFLEX))
+        run.set_attachment(PIPE, REFLEX, True)
+        run.set_attachment(RIFLE, REFLEX, True)
+        expected = {RIFLE: (SCOPE, LIGHT), PIPE: (REFLEX,)}
+        self.assertEqual(run.fittings, expected)
+        loaded = ExpeditionRun(self.path)
+        self.assertEqual(loaded.fittings, expected)
+        self.assertEqual(loaded.pack, before)
+
+    def test_failed_save_keeps_previous_optic_and_light(self):
+        run = self.run_state
+        self.give(RIFLE, *ATTACHMENTS)
+        run.set_attachment(RIFLE, REFLEX, True)
+        run.set_attachment(RIFLE, LIGHT, True)
+        before = run.fittings
+        with patch.object(run, "_save", side_effect=OSError("full")):
+            for part, enabled in ((SCOPE, True), (LIGHT, False)):
+                self.assertIn("Could not save", run.set_attachment(RIFLE, part, enabled))
+                self.assertIs(run.fittings, before)
+                self.assertEqual(run.fittings, {RIFLE: (REFLEX, LIGHT)})
+
+    def test_active_changes_never_commit_or_consume_items(self):
+        run = self.run_state
+        run.deploy()
+        self.give(PIPE, REFLEX, LIGHT)
+        before = run.pack
+        with patch.object(run, "_commit") as commit:
+            run.set_attachment(PIPE, REFLEX, True)
+            run.set_attachment(PIPE, LIGHT, True)
+            run.set_attachment(PIPE, REFLEX, False)
+            commit.assert_not_called()
+        self.assertEqual(run.fittings, {PIPE: (LIGHT,)})
+        self.assertEqual(run.pack, before)
+
+
+if __name__ == "__main__":
+    unittest.main()

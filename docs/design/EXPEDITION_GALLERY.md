@@ -4,7 +4,12 @@
 
 ![Survey Rifle with field light and reflex at the Service Halls firing line](PLAYER_FIELD_DISPLAYCARBINE.png)
 
-These are unedited Windows UE 5.7 PIE frames from the [found-gun drill](../testing/V0_1_SMOKE_TEST.md#found-long-guns). The tester searched three lower-office cases, deployed and used **Equip** in the [field kit](PLAYER_FIELD_FITTINGS.png). All three weapons use pack ammo, not the free range loan.
+These are unedited Windows UE 5.7 PIE frames from the [found-gun drill](../testing/V0_1_SMOKE_TEST.md#found-long-guns). The test repositions the pawn at eight [office cases](LEVEL_ZERO_LOOT.md#playable-baseline), uses the pack to fit actual loot, fires on each floor, then deploys and buys a second light. All three weapons use pack ammo, not the free range loan.
+
+| Level 0 | Service Halls |
+| --- | --- |
+| [Field Light in inventory, fitted to the rifle](PLAYER_FIELD_OFFICE_PARTS.png) | [Re-equipped after buying a second light](PLAYER_FIELD_FITTINGS.png) |
+| [Aiming through the found Reflex Sight](PLAYER_FIELD_OFFICE_ADS.png) | [Switched to the Survey Scope](PLAYER_FIELD_DISPLAYCARBINE_ADS.png) |
 
 | Field weapon | First person | Sights |
 | --- | --- | --- |

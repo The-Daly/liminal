@@ -23,7 +23,7 @@ from expedition_guide import Guide
 from expedition_panel import Terminal
 from pack_layout import LONG_GUNS, PackLayout, QUICK_KEYS
 from pack_pointer import PackPointer
-from expedition_run import ExpeditionRun
+from expedition_run import ExpeditionRun, OFFICE_CASES
 from expedition_threat import PARTS, Stalker
 from field_sites import DENS, ration_sites
 from ld_field import Field
@@ -104,7 +104,11 @@ class Session:
         self.layer = 0
         self.troffers = Troffers(self)
         self.ramp = None
-        self.offices = {i:tuple(stack.fixtures(i)) for i in (1,2,3)}
+        self.offices = {i: tuple(stack.fixtures(i)) for i in (1, 2, 3)}
+        self.office_targets = {
+            layer: tuple(site for site in sites if site[0] != "case" or (layer, site[1]) in OFFICE_CASES)
+            for layer, sites in self.offices.items()
+        }
         self.field = Field(self)
         self.transit = None
         self.home = HomeView(self)
@@ -385,8 +389,12 @@ class Session:
         self.move.set_plane_constraint_origin(pos)
         self.pawn.set_actor_location(pos,False,True)
 
+    def stow_weapon(self):
+        """Hide the field rig during transitions without changing ownership."""
+        self.combat.display(False)
+        self.field.update_torch(())
+
     def lower_office(self,x,y,pressed,dt, *, menu=False):
-        self.combat.sound.tick(x,y,self.hunter)
         result = self.run.office_tick(dt,self.layer)
         if result:
             self.notify(result)
@@ -396,14 +404,21 @@ class Session:
                 self.level(0)
                 self.move.stop_movement_immediately()
                 self.place_depth(*threshold.START,0)
+                self.stow_weapon()
                 self.notify(result)
                 return
-        if menu or self.panel_input(None, pressed):
+        panel = menu or self.panel_input(None, pressed)
+        blocked = panel or bool(self.inspect.active)
+        self.combat.tick(dt, x, y, pressed, blocked)
+        self.field.update_torch(() if blocked else pressed)
+        if panel:
             self.hud.context.show()
+            if self.hud.pack_open:
+                self.show(x, y, None)
             return
         if "Q" in pressed:
             self.notify(self.run.office_drink())
-        action,key,a,b = min(self.offices[self.layer],key=lambda p: math.dist(p[2:],(x,y)))
+        action,key,a,b = min(self.office_targets[self.layer],key=lambda p: math.dist(p[2:],(x,y)))
         if math.dist((a,b),(x,y))<2.1 and self.facing(a-x,b-y,action=="case") and not self.inspect.active:
             if action=="case":
                 self.hud.context.show("" if self.run.office_searched(key) else "E) Open","Survey supply case")
@@ -437,6 +452,7 @@ class Session:
                 self.place_depth(x,y,-rise/threshold.DEPTH)
             ramp = stack.ramp_at(x,y,self.layer)
             if ramp is not None:
+                self.stow_weapon()
                 if self.terminal:
                     self.close_terminal()
                 self.hud.context.show()
@@ -479,6 +495,7 @@ class Session:
             self.hud.set(self.hud.header,"")
 
         travel = self.transit
+        self.stow_weapon()
         x,y,depth,pitch,blackout,done = travel.advance(dt,"E" in self.held)
         self.pc.set_control_rotation(u.Rotator(yaw=travel.yaw,pitch=pitch))
         camera = self.combat.camera
@@ -526,6 +543,10 @@ class Session:
 
     def tick(self, dt):
         self.time += dt
+        # The upper offices and three stacked annexes are Level 0. The station
+        # and quarters north of this boundary remain safe, even with a loaded kit.
+        self.run.in_office = (not self.run.active and not self.return_at and
+                              (self.below or self.pawn.get_actor_location().y < threshold.EDGE*100))
         self.troffers.tick()
         self.home.tick()
         self.body.tick(self, dt)
@@ -547,6 +568,7 @@ class Session:
             pressed, held = set(), set()
             self.held = held
             if not self.run.active:
+                self.stow_weapon()
                 if self.below:
                     p = self.pawn.get_actor_location()
                     self.lower_office(p.x/100, p.y/100, pressed, dt, menu=True)
@@ -575,6 +597,7 @@ class Session:
                 return
         closing = self.operator.active
         if self.operator.handle(self,pressed,held,dt):
+            self.stow_weapon()
             self.anchor.hide()
             self.hud.context.show()
             self.home.tick()
@@ -610,7 +633,10 @@ class Session:
             result = self.run.tick(dt)
             if result:
                 self.notify(result)
-        self.combat.tick(dt,x,y,pressed,panel or self.inspect.reading)
+        blocked = panel or bool(self.inspect.active)
+        self.combat.tick(dt,x,y,pressed,blocked)
+        if not self.run.active:
+            self.field.update_torch(() if blocked else pressed)
         if self.run.active:
             self.threat(dt,x,y)
         if self.run.active:

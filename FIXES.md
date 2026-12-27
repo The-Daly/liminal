@@ -35,6 +35,13 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 
 ## Verification ledger
 
+- F17 / N04 / N09: [82 rendered checks](docs/design/GUNS.md#pie-evidence) and
+  [reviewed attachments](docs/design/ATTACHMENTS.md#field-checks-in-pie) cover
+  the office and deployment paths. Base value is distinct from shop price.
+  Recheck the confirmation at 888 x 500 and test real mouse input before closing F17.
+- F18: the [floor survey](docs/design/LEVEL_ZERO_STACK.png) now marks only the 13
+  stocked sites. Inspect empty bays on foot before approving new scenery.
+
 - Reproduce in a fresh PIE profile. Keep the player's live save and manual map edits intact.
 - Link evidence in the review record, including the affected map or coordinates and command.
   If only a seeded test ran, say so. Still images do not establish motion or input.

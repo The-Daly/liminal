@@ -43,7 +43,14 @@ cancels. A completed climb should put you on solid carpet clear of the opening.
 | 3 | -10 m | 2x | 4 tickets, water and battery | 2 |
 | 4 | -15 m | 3x | 7 tickets, water, 2 batteries and 2 scrap | 3 |
 
-Each lower floor has three cases in the approach and 16 in its maze. **E** searches once, **Q** drinks. Blue doors appear in order at (-50,-120), (47,-182), (-38,-219). Each deploys to the **same Level 1**. Descending is not extraction. Losing sanity downstairs clears carried goods, not personal storage. The fourth layer has no deeper drop.
+The HUD counts the surface as Layer 1 (depth 0). Each lower floor has three
+candidate sites in the approach and 16 in its maze. Only **2 / 4 / 7** are
+stocked on Layers 2 / 3 / 4 respectively. Other sites have no prompt, visible
+case or collision. **E** searches once per deployment cycle, **Q** drinks.
+See the [office loot brief](../design/LEVEL_ZERO_LOOT.md) and
+[specialist case contents](../design/GUNS.md#find-and-resupply).
+
+Blue doors appear in order at (-50,-120), (47,-182), (-38,-219). Each deploys to the **same Level 1**. Descending is not extraction. Losing sanity downstairs clears carried goods, not personal storage. The fourth layer has no deeper drop.
 
 ## Light and depth
 

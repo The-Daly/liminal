@@ -51,19 +51,25 @@ approximations of packed size, not measurements of a mesh. Width comes first.
 ## Field weapons
 
 The Turnstile stocks all four [usable guns](../design/GUNS.md#current-expedition).
-Sling and Back are storage positions. During deployment, right-click a
+Sling and Back are storage positions. In Level 0 offices or Service Halls, right-click a
 carried gun and choose **Equip**, or close the pack and press **1** Survey
 Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. **L** loads
 matching loose ammo, hold **RMB** to aim, click **LMB** to fire once.
-**K** cycles compatible optics. **F** installs or removes a weapon light;
-**G** switches the shared beam on/off. **R** remains the extraction guide.
+Right-click a carried part for **Mount** or **Remove**. **K** cycles available
+optics. **F** installs or removes a carried Field Light; **G** switches the
+beam on/off. In Level 0 it needs a mount. The station and room block gun use.
 
 The active magazine reserves a subset of the pack's rounds. Changing models
 releases the reservation and cancels reloads. Only firing debits the pack.
-Fittings follow the model until the deployment ends, not each physical copy.
+Office shots save immediately. Fittings follow the model, not each physical
+copy. Each reserves one carried 1 x 1 part, including its weight. Storing
+the last part or gun releases the reservation. Extraction saves valid fits;
+death clears carried gear. A failed save must not spend ammunition or parts.
 The range loan uses a separate magazine. The **U** preview grants no gear.
 
-- `scripts/expedition_firearm.py`: ownership, ammo and fitting rules.
+- `scripts/expedition_firearm.py`: control gate, magazine and shooting.
+- `scripts/field_attachments.py`: compatibility, exclusive reservations and save reconciliation.
+- `scripts/expedition_run.py`: the stocked office sites, trades and atomic save boundary.
 - `scripts/expedition_viewmodel.py` and `scripts/long_gun_view.py`: input mapping, shot patterns and poses.
 - `Content/Python/ld_long_gun_view.py`: first-person meshes, independent of the saved map.
 - `Content/Python/ld_expedition_combat.py`: input, reload motion, ADS, sound and hit resolution. All rays trace before the first target changes state.
@@ -86,6 +92,10 @@ case. From top to bottom their XY centres (metres) are **(-54, -291)**,
 Each rifle case includes six rounds. Find a Pipe Shotgun and three shells
 at **(-54, -435)** on depth 2, a Sawed-Off and four shells at **(-198, -579)**
 on depth 3. There is also a rare security locker roll in Level 1 Utilities.
+
+The Field Light is at **(-342, -579)** on depth 2. The Reflex Sight is at
+**(-486, -435)** and the Survey Scope at **(-342, -723)** on depth 3.
+These are metres, not Unreal centimetres. See the [depth budget](../design/LEVEL_ZERO_LOOT.md).
 
 At the Level 1 Turnstile: **I**, **R** (Packs), **J/K** (select), **E**
 (buy and fit). Spend carried Movie Tickets. You may skip tiers but not buy

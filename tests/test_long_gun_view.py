@@ -75,7 +75,8 @@ class ComponentTests(unittest.TestCase):
         adapter = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, unreal=self.u):
             spec.loader.exec_module(adapter)
-        self.session = SimpleNamespace(world=object(), pawn=MagicMock(), run=SimpleNamespace(active=True))
+        self.session = SimpleNamespace(world=object(), pawn=MagicMock(),
+                                       run=SimpleNamespace(active=True, in_office=False))
         self.view = adapter.LongGunView(self.session)
         self.camera = MagicMock()
 
@@ -115,6 +116,10 @@ class ComponentTests(unittest.TestCase):
         self.show(PIPE)
         self.assertFalse(self.view.active)
         self.view.actor.set_actor_hidden_in_game.assert_called_with(True)
+        self.session.run.in_office = True
+        self.show(PIPE)
+        self.assertIn("PipeShotgun", self.view.active)
+        self.view.actor.set_actor_hidden_in_game.assert_called_with(False)
 
     def test_world_flash_with_camera_facing_positive_y(self):
         def transform(frame, point):

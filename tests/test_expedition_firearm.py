@@ -42,6 +42,34 @@ class FirearmTests(unittest.TestCase):
         self.gun.tick(RELOAD_SECONDS)
         self.assertFalse(self.gun.reloading)
 
+    def test_office_pistol_cancels_at_hub_and_saves_only_real_shots(self):
+        self.give(PISTOL)
+        self.give(AMMO, 9)
+        self.give("attachment_light")
+        self.run.extract(False)
+        self.assertFalse(self.gun.controls)
+        self.run.in_office = True
+        self.assertTrue(self.gun.controls)
+        self.assertTrue(self.gun.toggle_attachment("attachment_light"))
+        self.assertFalse(self.gun.light)
+        self.assertNotIn(PISTOL, self.run.fittings)
+        self.gun.reload()
+        self.gun.tick(RELOAD_SECONDS / 2)
+        self.assertTrue(self.gun.reloading)
+        self.run.in_office = False
+        self.gun.sync()
+        self.assertTrue(self.gun.fire())
+        self.run.in_office = True
+        self.gun.tick(RELOAD_SECONDS)
+        self.assertFalse(self.gun.reloading)
+        self.assert_counts(0, 9)
+        self.finish_reload()
+        self.assertEqual(self.gun.fire(), "")
+        self.assert_counts(7, 1)
+        restored = ExpeditionRun(self.path)
+        self.assertFalse(restored.in_office)
+        self.assertEqual(restored._inventory.carried.quantity(AMMO), 8)
+
     def test_field_pack_load_unload_cycle_cannot_mint_ammo(self):
         self.give(PISTOL)
         self.give(AMMO, 10)

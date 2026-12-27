@@ -21,5 +21,8 @@ weapon_service_pistol,weapon_service_pistol,Service Pistol,Weapon,Rare,False,1,1
 weapon_pipe_shotgun,weapon_pipe_shotgun,Pipe Shotgun,Weapon,VeryRare,False,1,2.8,350,True,True,WallRack,,A battered single-shot emergency weapon. Takes one Crude Shell.
 weapon_sawed_off,weapon_sawed_off,Sawed-Off,Weapon,Rare,False,1,1.9,105,True,True,WallRack,,"A short, salt-stained shotgun with a cracked walnut grip. Takes two Crude Shells."
 weapon_survey_rifle,weapon_survey_rifle,Survey Rifle,Weapon,VeryRare,False,1,3.3,185,True,True,WallRack,,A numbered rifle from a missing field team. Holds 12 Crude Rifle Rounds.
+attachment_reflex,attachment_reflex,Reflex Sight,Attachment,Rare,False,1,0.16,32,True,False,,,Open-window sight for the Survey Rifle or Pipe Shotgun. Stays in your pack while fitted.
+attachment_scope,attachment_scope,Survey Scope,Attachment,VeryRare,False,1,0.42,55,True,False,,,Magnified optic for the Survey Rifle only. Stays in your pack while fitted.
+attachment_light,attachment_light,Field Light,Attachment,Uncommon,False,1,0.22,20,True,False,,,"Fits the Survey Rifle, Pipe Shotgun or Sawed-Off. Stays in your pack while fitted."
 armor_scrap_padded_vest,armor_scrap_padded_vest,Scrap-Padded Vest,Armor,Rare,False,1,3.5,140,True,True,ArmorHook,,Improvised early armor with poor comfort and modest protection.
 relic_golden_admit_one_ticket,relic_golden_admit_one_ticket,Golden Admit-One Ticket,Relic,RelicClass,False,1,0.01,10000,True,True,GlassCase,,A pristine gold ticket stamped with an unreadable theater name.

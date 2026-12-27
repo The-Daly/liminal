@@ -126,6 +126,9 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 | Survey Rifle | Weapon / VeryRare | Twelve rounds, optional reflex sight or scope. | `weapon_survey_rifle` |
 | Sawed-Off | Weapon / Rare | Two shells and fixed sights. | `weapon_sawed_off` |
 | Pipe Shotgun | Weapon / VeryRare | A crude, loud emergency weapon best treated as a last resort. Display: WallRack. | `weapon_pipe_shotgun` |
+| Field Light | Attachment / Uncommon | Mountable light, distinct from the handheld Flashlight. | `attachment_light` |
+| Reflex Sight | Attachment / Rare | Sight for the Survey Rifle or Pipe Shotgun. | `attachment_reflex` |
+| Survey Scope | Attachment / VeryRare | Magnified sight for the Survey Rifle. Replaces the reflex sight. | `attachment_scope` |
 | Scrap-Padded Vest | Armor / Rare | Improvised early armor with poor comfort and modest protection. Display: ArmorHook. | `armor_scrap_padded_vest` |
 | Golden Admit-One Ticket | Relic / RelicClass | A pristine gold ticket stamped with an unreadable theater name. Display: GlassCase. | `relic_golden_admit_one_ticket` |
 
@@ -141,7 +144,7 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 - **Craft Crude 9mm Rounds**: Basic ammo crafting recipe for the V0.1 economy framework.
 - **Craft Crude Shells**: Workshop-gated shell recipe for later hub progression.
 
-**PIE:** Service Pistol uses Crude 9mm. Hold right mouse to aim down sights (ADS); release for point firing. See the [weapon breakdown](WEAPON_PRESENTATION.md) for ergonomics, recoil, ballistic and mounting terminology. The [Survey Rifle, Pipe Shotgun and Sawed-Off](GUNS.md#current-expedition) are usable on deployment. Crowbar combat remains planned. Acquisition tags do not guarantee a working gameplay path.
+**PIE:** Service Pistol uses Crude 9mm. Hold right mouse to aim down sights (ADS); release for point firing. See the [weapon breakdown](WEAPON_PRESENTATION.md) for ergonomics, recoil, ballistic and mounting terminology. [Carried guns](GUNS.md#current-expedition) work in the Level 0 offices and on deployment. Each [mounted part](ATTACHMENTS.md#field-kits) reserves a real pack item. Crowbar combat remains planned. Acquisition tags do not guarantee a working gameplay path.
 
 ## People and services
 

@@ -14,6 +14,7 @@ from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
 from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
+from field_attachments import FittingMixin
 from inventory_model import InventoryError, build_player_inventory
 from item_registry import load_registry
 from loot_model import roll_loot
@@ -55,6 +56,19 @@ ARMED_CASES = {
     (2, "annex-2-3-1"): {"weapon_pipe_shotgun": 1, SHELLS: 3},
     (3, "annex-3-2-2"): {"weapon_sawed_off": 1, SHELLS: 4},
 }
+# Existing case actors are candidate sites, not a stocked shelf in every bay.
+# Keep the close landing case for each descent and put specialist finds farther in.
+PART_CASES = {
+    (2, "annex-2-1-2"): "attachment_light",
+    (3, "annex-3-0-1"): "attachment_reflex",
+    (3, "annex-3-1-3"): "attachment_scope",
+}
+OFFICE_CASES = frozenset({
+    *ARMED_CASES, *PART_CASES,
+    (1, "zero-1-0"), (2, "zero-2-0"), (3, "zero-3-0"),
+    (3, "zero-3-2"), (3, "annex-3-3-3"),
+})
+
 # Emergency supplies are separate from the random cache in each optional wing.
 RESUPPLY = {
     "Sump Gallery": {WATER: 1, AMMO: 2, SCRAP: 1, RIFLE_AMMO: 6},
@@ -70,7 +84,7 @@ OFFICE_LAYERS = {
 }
 
 
-class ExpeditionRun:
+class ExpeditionRun(FittingMixin):
     def __init__(self, save_path: Path):
         self._path = Path(save_path)
         self._registry = load_registry()
@@ -94,6 +108,8 @@ class ExpeditionRun:
         cycle = data.get("cycle", 0)
         self.cycle = max(0, cycle) if type(cycle) is int else 0
         self._active = False
+        # Updated from the pawn position, never restored as a raid flag.
+        self.in_office = False
         self.pouch: dict[str, int] = {}
         self.finds: list[str] = []
         pouch = data.get("pouch")
@@ -125,6 +141,7 @@ class ExpeditionRun:
                 self._inventory.carried.add_item(self._registry, stack["item_id"], stack["quantity"])
             except InventoryError:
                 self.recovery.append(stack)
+        self.fittings = self.valid_fittings(data.get("fittings", {}))
         self._kit = resolve_starting_loadout(self._registry, self._profile.faction_id)
         self._offers = {row["item_id"]: row for row in self._registry.traders[TURNSTILE]["stock"]}
         self._bought: Counter[str] = Counter()
@@ -154,6 +171,7 @@ class ExpeditionRun:
         # Preserve individual stacks: two non-stackable relics cannot load as a pair.
         data["personal_storage"] = [asdict(s) for s in self._profile.personal.stacks]
         if not self.active:
+            data["fittings"] = self.valid_fittings(self.fittings)
             data["backpack"] = self._inventory.backpack.key
             data["pack_positions"] = self.pack_positions
             data["wear_vest"] = self._wear_vest
@@ -166,6 +184,15 @@ class ExpeditionRun:
             temp = Path(directory) / "profile.json"
             temp.write_text(json.dumps(data), encoding="utf-8")
             temp.replace(self._path)
+        # Storing or losing the last matching item releases its reservation.
+        # Wait for the atomic save so a failed transfer cannot detach a part.
+        if not self.active:
+            self.fittings = data["fittings"]
+
+    def commit_office_pack(self, pack) -> bool:
+        """Office shots spend from the saved pack, not the temporary raid kit."""
+        return self.in_office and not self.active and self._commit(
+            _inventory=replace(self._inventory, carried=pack))
 
     def _commit(self, **changes) -> bool:
         """Publish staged replacements together; callers leave the originals untouched."""
@@ -225,11 +252,14 @@ class ExpeditionRun:
         """Only disposable items may leave the pack. Extraction retires the issue kit."""
         pack = deepcopy(self._inventory.carried)
         reserved = self._kit.item_ids.count(item_id) if self.active else 0
+        if self.fitted_count(item_id) and pack.quantity(item_id) <= self.fitted_count(item_id):
+            return "Remove the attachment before discarding it."
         if pack.quantity(item_id) <= reserved:
             return "Issued equipment cannot be discarded." if reserved else "Item unavailable."
         pack.remove_item(item_id)
         if self.active:
             self._inventory.carried = pack
+            self.fittings = self.valid_fittings(self.fittings)
         elif not self._commit(_inventory=replace(self._inventory, carried=pack)):
             return "Could not save. Item retained."
         return "Discarded " + self._registry.item(item_id)["display_name"] + "."
@@ -364,7 +394,12 @@ class ExpeditionRun:
         # buy_item debits before checking capacity. Commit both changes or neither.
         pack = deepcopy(self._inventory.carried)
         try:
-            buy_item(self._registry, TURNSTILE, item_id, qty, pack)
+            # Individual fittings need separate grid cells, even in one order.
+            if self._registry.item(item_id).get("stackable"):
+                buy_item(self._registry, TURNSTILE, item_id, qty, pack)
+            else:
+                for _ in range(qty):
+                    buy_item(self._registry, TURNSTILE, item_id, 1, pack)
         except InventoryError:
             return "Backpack full or overweight. No tickets spent."
         self._inventory.carried = pack
@@ -461,6 +496,7 @@ class ExpeditionRun:
         if not self._commit(_active=True, cycle=self.cycle+1, home=home, pouch=pouch):
             return "Could not save. Deployment cancelled."
         self._office_opened.clear()
+        self.in_office = False
         self._inventory.carried = pack
         self._bought.clear()
         self._opened.clear()
@@ -499,7 +535,11 @@ class ExpeditionRun:
         cache_id = cache_id.strip()
         if cache_id in self._office_opened:
             return "Cache already looted."
+        if cache_id.startswith(("annex-", "zero-")) and (layer, cache_id) not in OFFICE_CASES:
+            return "No supplies here."
         items = {**OFFICE_LAYERS[layer][1], **ARMED_CASES.get((layer, cache_id), {})}
+        if part := PART_CASES.get((layer, cache_id)):
+            items[part] = 1
         return self._collect(cache_id, items, depth=layer)
 
     def search_party(self, i: int, member) -> str:

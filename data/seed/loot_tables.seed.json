@@ -45,7 +45,11 @@
       },
       {
         "item_id": "item_spent_casings",
-        "weight": 7
+        "weight": 5.5
+      },
+      {
+        "item_id": "attachment_light",
+        "weight": 1.5
       },
       {
         "item_id": "ammo_shell_crude",
@@ -78,7 +82,15 @@
       },
       {
         "item_id": "item_scrap_metal",
-        "weight": 16.6
+        "weight": 15.35
+      },
+      {
+        "item_id": "attachment_reflex",
+        "weight": 0.75
+      },
+      {
+        "item_id": "attachment_scope",
+        "weight": 0.5
       },
       {
         "item_id": "ammo_rifle_crude",

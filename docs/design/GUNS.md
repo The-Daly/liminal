@@ -9,10 +9,11 @@ materials and markings rather than copying another game's assets.
 
 ## Current expedition
 
-**V0.1, active expedition only.** The [scripted PIE drill](#pie-evidence)
-exercised all three found long guns. The Service Pistol remains the sidearm.
-The older [mixed kit](PLAYER_EQUIPMENT.png) predates field use; its
-"Salvage only" description no longer applies.
+**V0.1 contract | Level 0 offices and Level 1 Service Halls.** A carried
+firearm can be used in the offices before deployment. The station hub and
+personal quarters remain safe. No weapon is required to travel or extract.
+The [scripted PIE drill](#pie-evidence) passed from the office searches
+through Service Halls extraction and reloading the saved inventory.
 
 | Platform / model | Carried item | Pack footprint | Capacity | Loose ammo |
 |---|---|---:|---:|---|
@@ -23,29 +24,52 @@ The older [mixed kit](PLAYER_EQUIPMENT.png) predates field use; its
 
 ### Find and resupply
 
-These are guaranteed **additions** to [ordinary case contents](../../scripts/expedition_run.py),
-not loaded weapons. Carry the finds into a deployment to use them. The offices
-remain a place to search, not a combat range.
+**No surface supply cases.** The [placement brief](LEVEL_ZERO_LOOT.md#playable-baseline)
+keeps the upper offices empty. Each lower floor has 19 [candidate sites](../../scripts/threshold_stack.py), not 19
+stocked cases. Only the [selected sites](../../scripts/expedition_run.py)
+can pay out. Inactive sites must be invisible, passable and offer no action.
+The deeper floors offer more supplies at a higher sanity cost.
+
+| Lower depth | Active sites | Ordinary / gun / part cases | Tickets per case | Sanity drain vs base |
+|---|---:|---:|---:|---:|
+| 1 | 2 of 19 | 1 / 1 / 0 | 2 | 1.5x |
+| 2 | 4 of 19 | 1 / 2 / 1 | 4 | 2x |
+| 3 | 7 of 19 | 3 / 2 / 2 | 7 | 3x |
+
+The following are guaranteed **additions** to each listed case. Guns
+come with loose ammunition, not a loaded magazine. The three
+[attachments](ATTACHMENTS.md#field-kits) have their own cases, not extra
+rolls in a gun case.
 
 | Location | Case | Added contents |
 |---|---|---|
 | Level 0, depths 1 / 2 / 3 | `annex-1-3-0`, `annex-2-2-1`, `annex-3-1-2` respectively | One Survey Rifle and six rifle rounds **each** |
 | Level 0, depth 2 | `annex-2-3-1` | One Pipe Shotgun and three shells |
+| Level 0, depth 2 | `annex-2-1-2` | One Field Light |
 | Level 0, depth 3 | `annex-3-2-2` | One Sawed-Off and four shells |
+| Level 0, depth 3 | `annex-3-0-1` | One Reflex Sight |
+| Level 0, depth 3 | `annex-3-1-3` | One Survey Scope |
 | Level 1, Sump Gallery | Resupply | Six rifle rounds |
 | Level 1, Relay Choir | Resupply | Three shells |
 
-Office cases reset on successful deployment. Field resupply is once per site
-per expedition. A full pack should leave the whole case available for retry.
+An office case can be claimed once, even across restarts, until a successful
+deployment resets claims. Field resupply is once per site per expedition.
+A full pack should leave the whole case available for retry.
 Separate from these guarantees, [Level 1 containers](../../data/seed/loot_tables.seed.json)
 roll loot and the [Turnstile](../../data/seed/traders.seed.json) sells all three
-long guns and compatible loose ammo while stock lasts.
+long guns, compatible loose ammo and individual attachments while stock lasts.
 
-### Use during deployment
+### Field controls
 
 1. With menus closed, select a carried weapon: **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. Alternatively open **I**, right-click the weapon and choose **Equip**. Right-click the equipped model for [load, unload and kit actions](../../scripts/expedition_panel.py). Sling and Back are storage positions, not the active selection.
 2. With the pack closed, **L** reloads compatible loose ammo. Hold **right mouse** to aim, release for point firing and use **left mouse** to fire. **R** remains route guidance.
-3. **K** cycles compatible optics, **F** fits or removes the light and **G** powers the existing handheld beam. A fitted light boosts that beam. See [kit limits](ATTACHMENTS.md#field-kits).
+3. **K** cycles available compatible optics. **F** fits an available Field Light or removes the fitted one. **G** controls power. In the offices the weapon must be out with its light fitted. See [owned fittings](ATTACHMENTS.md#field-kits).
+
+An [office shot](../../scripts/expedition_firearm.py) must save the ammo
+change before it takes effect. A failed save cancels the shot. The
+[combat adapter](../../Content/Python/ld_expedition_combat.py) skips Level 1
+hit resolution and range scoring in the offices. This does not introduce a
+new office enemy or a deployment requirement.
 
 Switching models cancels a pending reload and returns the previous load to
 reserve. Loaded plus reserve equals the carried total of that ammo type.
@@ -55,29 +79,36 @@ and refitting spend none. A closed 9mm box is not loose rifle ammunition.
 The [three-rifle view](PLAYER_THREE_RIFLES.png) shows why this distinction
 matters: three carried copies are three physical items, not three independently
 loaded magazines or three kits. A change of selection within the same model
-must not mint ammo. Fits are remembered by model for this deployment only.
-Normal extraction, storage and hard loss still govern the carried items.
+must not mint ammo. A model's fittings stay reserved through extraction
+and restart while the weapon and parts remain together in the pack.
+Removing a fitting releases the same copy. Death still costs carried
+weapons, loose ammunition and parts, including mounted ones.
 
 ## PIE evidence
 
-The lead's `Saved/Logs/LongGunDrill-45212.log` records 46 passing checks on
-`LD_ServiceHalls_Expedition`. This [rendered drill](EXPEDITION_GALLERY.md#field-weapons)
-used scripted input and repositioned the tester, not a continuous walk or a physical mouse.
+**Pass | Level 0 to Service Halls.** The lead reported 429 tests passing.
+`Saved/Logs/LongGunDrill-36920.log` contains 82 `LD: PASS` checks and
+`LD: LONG GUN DRILL PASSED` at line 1410. The [drill](../../scripts/unreal_long_gun_drill.py)
+used scripted input and a disposable profile on `LD_ServiceHalls_Expedition`.
 
-- **Acquisition (1246-1259):** Picked up `annex-1-3-0`, `annex-2-3-1` and `annex-3-2-2` once each. Repeat searches failed. The gate carried six rifle rounds and seven shells into Service Halls. The other two rifle cases and wing resupplies were not part of this run.
-- **Range (1260-1330):** The empty rifle could not fire. Each long gun equipped without the sidearm showing, loaded from the pack on a timer, entered aim, hit lane 2, spent exactly one round or shell and left aim. The rifle loaded six, not twelve.
-- **Switch and loan (1331-1341):** Switching cancelled a reload, the divider blocked shotgun spread and an open pack blocked firing. Returning the practice loan via **1** preserved the field magazine.
-- **Field and extraction (1342-1347):** One Survey Rifle shot interrupted the Flicker Stalker's pursuit and spent one round. The [drill](../../scripts/unreal_long_gun_drill.py) reopened the save after extraction and checked for all three guns, four rifle rounds and four shells.
+| Stage | Verified outcome |
+|---|---|
+| Cases (1246-1281) | Visibility and footprint collision matched the 2/4/7 distribution. Eight searches yielded one of each long gun and attachment, six rifle rounds, seven shells and 45 tickets. The three gun cases refused repeat collection. |
+| [Office aim](PLAYER_FIELD_OFFICE_ADS.png) (1296-1324) | Survey Rifle on the surface and depth 1, Pipe Shotgun at depth 2 and Sawed-Off at depth 3. Each aimed shot removed one round from both the live pack and saved profile. No Service Halls noise timer or range plate was triggered. The station sample blocked combat. |
+| [Deployment](PLAYER_FIELD_FITTINGS.png) (1326-1335) | The depth-3 gate carried four rifle rounds and five shells into Service Halls. A second light cost 40 tickets, leaving five. Equipping on the new field controller restored the rifle's Reflex and light, not a free load. |
+| [Reload](PLAYER_FIELD_RELOAD.png) and [ready rifle](PLAYER_FIELD_DISPLAYCARBINE.png) (1337-1392) | The empty rifle refused fire. All three weapons loaded on a timer, entered aim, hit lane 2, spent one round or shell and left aim. The rifle loaded its four remaining rounds, not twelve. |
+| Switch and loan (1394-1403) | Switching cancelled a reload. A lane divider stopped the next Pipe shot, which still cost a shell. The open pack blocked shooting. Returning the practice pistol via **1** left three rifle rounds loaded. |
+| Extraction (1404-1410) | A rifle shot staggered the Flicker Stalker outside the range. After stable extraction the reopened profile contained **one of each long gun, two rifle rounds and two shells**, with the [saved fittings](ATTACHMENTS.md#field-checks-in-pie) intact. |
 
-Current [repeat command](../../scripts/run_v01_smoke_check.ps1) from the repo root:
+Repeat with the [smoke runner](../../scripts/run_v01_smoke_check.ps1) from the repo root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -LongGuns -WithAudio
 ```
 
-Look for `LD: LONG GUN DRILL PASSED` and the mixer hum check in the new log.
-The [capture review](LIMINALITY_REVIEW.md#field-weapons) compares the pack
-layout and reload feedback with the earlier, smaller editor frames.
+The runner checks the mixer hum and completion marker. It repositions the tester;
+it does not establish a continuous walk, physical mouse handling or a packaged
+build. See the [visual verdict and limits](LIMINALITY_REVIEW.md#field-weapons).
 
 ## Separate contexts
 

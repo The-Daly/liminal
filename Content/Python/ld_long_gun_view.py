@@ -72,7 +72,7 @@ class LongGunView:
     def show(self, gun, camera, aim, kick, lower):
         """Place the whole assembly in camera space and return the world FX pose."""
         profile = PROFILES.get(gun.item_id)
-        if profile is None or not self.session.run.active:
+        if profile is None or not (self.session.run.active or self.session.run.in_office):
             self.hide()
             return None
         optic = gun.optic if gun.optic in gun.optics else "None"

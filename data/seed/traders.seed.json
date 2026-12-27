@@ -73,6 +73,21 @@
         "item_id": "ammo_shell_crude",
         "price_tickets": 8,
         "max_quantity": 8
+      },
+      {
+        "item_id": "attachment_reflex",
+        "price_tickets": 65,
+        "max_quantity": 2
+      },
+      {
+        "item_id": "attachment_scope",
+        "price_tickets": 110,
+        "max_quantity": 1
+      },
+      {
+        "item_id": "attachment_light",
+        "price_tickets": 40,
+        "max_quantity": 3
       }
     ],
     "description": "Ticket-operated survival trader that sells basics and rare early combat gear at painful prices."

@@ -120,7 +120,7 @@ class InventoryContainer:
         category = item.get("category")
         if category == "Resource":
             return "BulkSalvage"
-        if category == "Weapon":
+        if category in ("Weapon", "Attachment"):
             return "Weapons"
         if category == "Armor":
             return "ArmorPlates"

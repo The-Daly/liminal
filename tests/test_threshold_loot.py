@@ -7,7 +7,10 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_locker import contents, transfer
-from expedition_run import BATTERY, SCRAP, TICKET, WATER, ExpeditionRun
+from expedition_run import ARMED_CASES, BATTERY, OFFICE_CASES, PART_CASES, SCRAP, TICKET, WATER, ExpeditionRun
+from field_attachments import LIGHT, REFLEX, SCOPE
+from starter_packs import ISSUE
+from threshold_stack import fixtures
 
 
 class ThresholdLootTests(unittest.TestCase):
@@ -16,6 +19,75 @@ class ThresholdLootTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "meg.json"
         self.run = ExpeditionRun(self.path)
+
+    def test_stocked_sites_match_the_depth_budget_and_preserve_travel(self):
+        sites = set()
+        for depth, expected in enumerate((0, 2, 4, 7)):
+            cases = {(depth, key) for kind, key, *_ in fixtures(depth) if kind == "case"}
+            sites.update(cases)
+            self.assertEqual(len(cases & OFFICE_CASES), expected)
+            self.assertEqual(sum(kind == "gate" for kind, *_ in fixtures(depth)), depth)
+            for site in cases - OFFICE_CASES:
+                self.assertEqual(self.run.search_office(*site), "No supplies here.")
+        self.assertEqual(len(sites - OFFICE_CASES), 44)
+        self.assertTrue(OFFICE_CASES <= sites)
+        self.assertTrue(set(ARMED_CASES).isdisjoint(PART_CASES))
+        self.assertEqual(self.run.pack, [])
+
+    def test_parts_are_separate_single_claims_even_after_a_full_pack_or_restart(self):
+        self.assertCountEqual(PART_CASES.values(), (LIGHT, REFLEX, SCOPE))
+        for site, part in PART_CASES.items():
+            run = ExpeditionRun(self.path)
+            run._inventory.carried.max_slots = 0
+            self.assertIn("full", run.search_office(*site))
+            self.assertFalse(run.office_searched(site[1]))
+            run = ExpeditionRun(self.path)
+            self.assertIn("Looted", run.search_office(*site))
+            saved = ExpeditionRun(self.path)
+            self.assertEqual(saved._inventory.carried.quantity(part), 1)
+            self.assertIn("already", saved.search_office(*site))
+
+    def test_storing_the_last_mounted_part_releases_the_fitting_only_on_success(self):
+        run = self.run
+        run.in_office = True
+        rifle = "weapon_survey_rifle"
+        run.search_office(1, "annex-1-3-0")
+        run.search_office(2, "annex-2-1-2")
+        self.assertIn("mounted", run.set_attachment(rifle, LIGHT, True))
+        with patch.object(Path, "replace", side_effect=OSError):
+            self.assertIn("cancelled", transfer(run, LIGHT, withdraw=False))
+        self.assertEqual(run.fittings, {rifle: (LIGHT,)})
+        self.assertIn("Stored", transfer(run, LIGHT, withdraw=False))
+        self.assertFalse(run.fittings)
+        saved = ExpeditionRun(self.path)
+        self.assertFalse(saved.fittings)
+        self.assertEqual(saved._inventory.personal.quantity(LIGHT), 1)
+
+    def test_each_starter_can_carry_the_drill_route_and_bank_both_lights(self):
+        route = [(1, "annex-1-3-0"), (2, "annex-2-3-1"), (3, "annex-3-2-2"),
+                 *PART_CASES, (3, "zero-3-0"), (3, "zero-3-2")]
+        for team in ISSUE:
+            with self.subTest(team=team):
+                path = self.path.with_name(team + ".json")
+                run = ExpeditionRun(path)
+                run.in_office = True
+                for site in route:
+                    self.assertIn("Looted", run.search_office(*site))
+                self.assertEqual(run._inventory.carried.quantity(TICKET), 45)
+                self.assertIn("mounted", run.set_attachment("weapon_survey_rifle", LIGHT, True))
+                self.assertIn("Deployed", run.deploy())
+                self.assertIn("Bought", run.buy(LIGHT))
+                self.assertIn("Extracted", run.extract(False))
+                saved = ExpeditionRun(path)
+                self.assertEqual(saved._inventory.carried.quantity(TICKET), 5)
+                for remaining in (1, 0):
+                    self.assertIn("Stored", transfer(saved, LIGHT, withdraw=False))
+                    self.assertEqual(saved.fitted_count(LIGHT), remaining)
+                self.assertIn("died", saved.office_tick(4000, 3))
+                after_loss = ExpeditionRun(path)
+                self.assertFalse(after_loss.fittings)
+                self.assertEqual(after_loss._inventory.personal.quantity(LIGHT), 2)
+                self.assertEqual(after_loss._inventory.carried.quantity(SCOPE), 0)
 
     def test_increasing_guarantees_and_deposit_before_first_deploy(self):
         expected = (

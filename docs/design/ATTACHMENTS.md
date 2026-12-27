@@ -7,11 +7,28 @@ Compatibility here is a game rule, not physical interchangeability. The
 
 ## Field kits
 
-**Active expedition only.** Open **I** and
-right-click the owned weapon to equip it. Reopen its actions when not
-reloading for **Cycle optic** and **Mount light** or **Remove light** where supported. These
-removable options are built into the model's field kit. They do not require
-attachment drops, consume inventory cells or create parts to sell or store.
+**Owned equipment.** Find parts in loot or buy
+them with Movie Tickets. Neither owning a gun nor opening **U** supplies
+its fittings. Each copy is a non-stackable **1 x 1** item. It remains in
+the carried pack and occupies the same space while mounted.
+
+| Inventory ID | Item | Guaranteed Level 0 find | Level 1 random pool | Tickets each / stock |
+|---|---|---|---|---:|
+| `attachment_light` | Field Light | Depth 2, `annex-2-1-2` | Survival cabinet | 40 / 3 |
+| `attachment_reflex` | Reflex Sight | Depth 3, `annex-3-0-1` | Security locker | 65 / 2 |
+| `attachment_scope` | Survey Scope | Depth 3, `annex-3-1-3` | Security locker | 110 / 1 |
+
+Each [office find](GUNS.md#find-and-resupply) is separate from the gun
+cases. The [Level 1 loot pools](../../data/seed/loot_tables.seed.json) are
+not guarantees. The [Turnstile](../../data/seed/traders.seed.json) sells
+individual copies during a Service Halls expedition. Stock is per expedition,
+not the number of parts received per purchase.
+
+In the offices or Service Halls, open **I** and equip a carried weapon.
+When not reloading, right-click a compatible part and choose **Mount** or
+**Remove**. The [inspector](../../scripts/expedition_panel.py) distinguishes
+owned, fitted and free copies. The table shows combinations **with parts
+available**, not entitlements. None means the weapon's own sights.
 
 | [Field model](GUNS.md#current-expedition) | Optic choices in cycle order | Field light | Distinct fits |
 |---|---|---|---:|
@@ -20,40 +37,50 @@ attachment drops, consume inventory cells or create parts to sell or store.
 | Pipe Shotgun | None, Reflex | Independent mount / remove | 4 |
 | Sawed-Off | None (fixed) | Mount / remove only | 2 |
 
-With the pack closed, **K** cycles the active model's compatible optics,
-including back to None. Only one optic can be visible. **F** fits or removes
-the light without changing that optic. **G** controls power to the existing
-handheld beam. A fitted light boosts that beam when on; it is not a second
-beam or an independent power switch. Check that cycling optics preserves
-the mount, and that switching to the pistol removes the boost, not the
-handheld control. No new damage bonus or ballistic simulation is implied.
+With the pack closed, **K** cycles compatible, available optics and None.
+Only one optic can be fitted at a time. **F** fits an available Field Light
+or removes the current one without changing the optic. **G** controls
+[one beam](../../Content/Python/ld_field.py), not the mount. In Level 0
+offices it requires a visible weapon with a fitted light. In Service Halls
+the handheld beam also works on its own; the fitted light boosts it.
+The starter Flashlight is not an `attachment_light` copy.
 
-**Integration contract:** Keep the existing [Firearm(run)](../../scripts/expedition_firearm.py)
-instance. Read `item_id` and `name` for the active model, `optics` for the
-compatible tuple, `optic` for the current string (including `"None"`) and
-`light` for the mounted boolean. `equip(item_id)`, `cycle_optic()` and
-`toggle_light()` return user messages. Refresh from state, not from message
-text. Keep one fit per model across switches during a deployment, not one
-per copy, pack cell or mount. Do not carry it into a new deployment, the
-practice loan or **U**.
+### Ownership and persistence
+
+- **One copy per fitted model.** Two Survey Rifles share one kit. With the only Reflex Sight fitted to the rifle, switching to a Pipe Shotgun does not free it. Remove it first or obtain another. The same rule applies independently to the light.
+- **Reserve, do not duplicate.** A mounted part still counts once toward carried space. Removing it frees that reservation, not a cell. Moving the item or changing the selected weapon is not a source of parts.
+- **Keep the pair together.** A valid fit persists through extraction and restart. Storing the last matching gun or part releases the fit. Withdrawing it does not automatically refit it. Only spare parts can be discarded. The practice loan and inspection prop never inherit a field kit.
+- **Storage and loss.** Attachments and weapons share the [personal locker cap](../../data/seed/storage.seed.json) of 18 items. A stored part cannot power a carried weapon. On death, carried parts are lost even when mounted.
+
+Check [reservations](../../scripts/field_attachments.py), [carried inventory](../../scripts/expedition_run.py)
+and [firearm](../../scripts/expedition_firearm.py) together. The equipped model,
+actual fit and free count must agree; a compatible slot or a saved grid
+position is not proof of ownership.
 
 ### Field checks in PIE
 
-The [recorded drill](GUNS.md#pie-evidence) sampled these combinations, not
-every permutation in the matrix. The [field views](EXPEDITION_GALLERY.md#field-weapons)
-are from `Saved/GunReview-0_3whso0/`. In the 1280 x 720 editor frame the
-complete inspector fits beside the pack, including the optic and light states.
+**Pass for the tested combinations.** The [final drill](GUNS.md#pie-evidence)
+used real case contents. Before collecting any parts the rifle could not fit
+a light or sight. Removing its light kept one copy in the pack. After remounting,
+the Pipe could not borrow either of the rifle's reserved parts.
 
-| Model | Observed fit and scripted check |
-|---|---|
-| Survey Rifle | `FITTINGS` shows Reflex and light fitted through pack actions. `REFLEX` has an open window; `DISPLAYCARBINE_ADS` shows the round scope instead. The drill checked Reflex was hidden, live field of view narrowed, and Scope plus light returned on reselect without reloading the rifle. |
-| Pipe Shotgun | `PIPESHOTGUN` shows Iron and no mount fitted. `PIPESHOTGUN_ADS` shows Reflex and Fitted. The active components included the light. |
-| Sawed-Off | The optic request was rejected. `SAWEDOFF_ADS` retains the open iron sights and shows Fitted, with no optic action. The active components included the light. |
+The [office inspector](PLAYER_FIELD_OFFICE_PARTS.png) shows the Field Light
+in a single cell, assigned to Survey Rifle: **1 owned / 1 fitted / 0 free**.
+The corrected **Base value 20 T** is not the purchase price. The Turnstile
+charged **40 tickets** for a second light. The [deployed pack](PLAYER_FIELD_FITTINGS.png)
+shows five tickets, both lights and the rifle's Reflex and light still fitted.
 
-**Power is separate.** The drill checked that **G** raised the fitted rifle's
-beam intensity above the handheld baseline, then switched it off before
-the range views. **F Fitted** alongside **G Light OFF** is consistent.
-These images do not compare beam spill or establish physical mouse input.
+| Model | Observed change | Fittings verified after extraction and profile reload |
+|---|---|---|
+| Survey Rifle | [Reflex](PLAYER_FIELD_REFLEX.png) was replaced by the [Survey Scope](PLAYER_FIELD_DISPLAYCARBINE_ADS.png), narrowing the field of view and freeing the Reflex. | Survey Scope + Field Light |
+| Pipe Shotgun | [Bare](PLAYER_FIELD_PIPESHOTGUN.png) to [Reflex and light](PLAYER_FIELD_PIPESHOTGUN_ADS.png). The drill then removed the light for the Sawed-Off. | Reflex Sight only |
+| Sawed-Off | [Fixed sights](PLAYER_FIELD_SAWEDOFF.png) rejected the optic; [light fitted](PLAYER_FIELD_SAWEDOFF_ADS.png) without adding an optic. | Field Light only |
+
+The reopened profile had **two Field Lights** across three models, not three
+simultaneous light mounts. The saved assignments account for one Reflex Sight
+and one Survey Scope. **G** raised beam intensity in both areas. The drill
+switched it off before the aiming captures, so Fitted and Light OFF agree.
+This checks the recorded combinations, not every permutation or beam spill.
 See [Overwatch findings](LIMINALITY_REVIEW.md#field-weapons).
 
 ## Display pieces

@@ -5,6 +5,7 @@ from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
+from field_attachments import ATTACHMENTS, LIGHT, OPTICS
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 
 
@@ -102,11 +103,20 @@ class Terminal:
         self.context_index = 0
         self._target = None
 
+    def _menu_target(self, anchor, row):
+        # A part's row can stay put while its target weapon changes.
+        return anchor, row, self.equipped_id if row and row.key in ATTACHMENTS else None
+
+    @property
+    def _field_controls(self):
+        gun = self.field_gun
+        return self.mode == "pack" and gun is not None and gun.controls and not gun.practice
+
     @property
     def equipped_id(self):
         """A field selection is per model, not a transfer to a carry mount."""
         gun = self.field_gun
-        if self.mode == "pack" and gun and self.run.active and gun.owned:
+        if self._field_controls and gun.owned:
             return gun.item_id
         return None
 
@@ -131,11 +141,59 @@ class Terminal:
                 fit = f"Optic: {gun.optic}   /   {fit}"
         return ammo, fit
 
+    def _compatible_parts(self):
+        if self.equipped_id not in LONG_GUNS:
+            return ()
+        sights = (key for key, name in OPTICS.items() if name in self.field_gun.optics)
+        return (*sights, LIGHT)
+
+    def weapon_stock(self):
+        """Only list suitable parts, not fittings for unrelated guns."""
+        lines = []
+        for key in self._compatible_parts():
+            owned = self.run._inventory.carried.quantity(key)
+            free = owned - self.run.fitted_count(key)
+            state = f"{free} free" if free else "in use" if owned else "not owned"
+            if key in self.run.fittings.get(self.equipped_id, ()):
+                state = "fitted"
+            lines.append(f"{OPTICS.get(key, 'Light')}: {state}")
+        return "\n".join(lines)
+
+    def attachment_status(self, key):
+        """Short rows for the existing inspector; reservations are per model."""
+        owned = self.run._inventory.carried.quantity(key)
+        fitted = self.run.fitted_count(key)
+        stock = f"{owned} owned / {fitted} fitted / {owned-fitted} free"
+        models = [model for model, parts in self.run.fittings.items() if key in parts]
+        names = [self.run._registry.item(model)["display_name"] for model in models]
+        owners = "Fitted to: " + ", ".join(names) if names else ""
+        gun = self.field_gun
+        if not self._field_controls:
+            status = "Office or expedition only"
+        elif not self.equipped_id:
+            status = "Equip a weapon first"
+        elif self.equipped_id in models:
+            status = f"Fitted: {gun.name}"
+        elif key not in self._compatible_parts():
+            status = f"Incompatible: {gun.name}"
+        else:
+            status = f"Fits {gun.name}" + (" / in use" if fitted == owned else "")
+        return status, stock, owners
+
     def _description(self, row, data):
+        if self.mode == "pack" and row.key in ATTACHMENTS:
+            return "   /   ".join(filter(None, self.attachment_status(row.key)))
         ammo, fit = self.weapon_status(row.key)
         if ammo:
             return "   /   ".join(part for part in ("EQUIPPED", ammo, fit) if part)
         return data["description"]
+
+    def _can_discard(self, key):
+        reserved = self.run._kit.item_ids.count(key) if self.run.active else 0
+        if key in ATTACHMENTS:
+            reserved = max(reserved, self.run.fitted_count(key))
+        return (self.run._registry.item(key)["can_be_lost_on_death"]
+                and self.run._inventory.carried.quantity(key) > reserved)
 
     def _actions_for(self, row):
         data = self.run._registry.item(row.key)
@@ -144,7 +202,11 @@ class Terminal:
             actions.append("Drink")
         if row.key in AMMO_BOXES:
             actions.append("Unpack")
-        if row.key in FIELD_WEAPONS and self.field_gun and self.run.active:
+        if (row.key in ATTACHMENTS and self.equipped_id and not self.field_gun.reloading
+                and self.run.can_fit(self.equipped_id, row.key)):
+            mounted = row.key in self.run.fittings.get(self.equipped_id, ())
+            actions.append("Remove" if mounted else "Mount")
+        if row.key in FIELD_WEAPONS and self._field_controls:
             if row.key != self.equipped_id:
                 actions.append("Equip")
             else:
@@ -154,9 +216,10 @@ class Terminal:
                 if not busy and loaded:
                     actions.append("Unload magazine")
                 if not busy and row.key in LONG_GUNS:
-                    if len(self.field_gun.optics) > 1:
+                    if any(self.run.can_fit(row.key, part) for part in OPTICS):
                         actions.append("Cycle optic")
-                    actions.append("Remove light" if self.field_gun.light else "Mount light")
+                    if self.run.can_fit(row.key, LIGHT):
+                        actions.append("Remove light" if self.field_gun.light else "Mount light")
         if row.key in LONG_GUNS:
             for slot, index in self.layout.mounts.items():
                 if self.layout.cursor != index:
@@ -165,8 +228,7 @@ class Terminal:
                 actions.append("Stow in pack")
         if data["category"] == "Armor" and row.key == VEST:
             actions.append("Unequip" if self.run.vest_equipped else "Equip")
-        reserved = self.run._kit.item_ids.count(row.key) if self.run.active else 0
-        if data["can_be_lost_on_death"] and self.run._inventory.carried.quantity(row.key) > reserved:
+        if self._can_discard(row.key):
             actions.append("Discard one")
         return tuple(actions)
 
@@ -195,10 +257,12 @@ class Terminal:
                 return "No space. Move the other gun first."
             grid.select(target)
             return grid.handle({"E"})
-        if row.key in FIELD_WEAPONS and action != "Confirm discard":
+        if (row.key in FIELD_WEAPONS or row.key in ATTACHMENTS) and action != "Confirm discard":
             # The live selection or reload may have changed while the menu was open.
             if action not in self._actions_for(row):
                 return "Weapon changed. Reopen actions."
+            if action in ("Mount", "Remove"):
+                return self.field_gun.toggle_attachment(row.key)
             if action == "Equip":
                 return self.field_gun.equip(row.key)
             if action == "Load magazine":
@@ -212,6 +276,8 @@ class Terminal:
         if action in ("Equip", "Unequip"):
             return self.run.set_vest_equipped(action == "Equip")
         if action == "Confirm discard":
+            if not self._can_discard(row.key):
+                return "Item reserved. Discard cancelled."
             before = self.run._inventory.carried.quantity(row.key)
             result = self.run.discard(row.key)
             if row.quantity == 1 and self.run._inventory.carried.quantity(row.key) < before:
@@ -227,7 +293,7 @@ class Terminal:
         if self.context_actions:
             # Do not apply a pending confirmation to a moved or replenished stack.
             if (pressed.intersection({"Q", "RightMouseButton"}) or
-                    self._target != (anchor, row) or grid.held is not None):
+                    self._target != self._menu_target(anchor, row) or grid.held is not None):
                 self._close_context()
                 return ""
             if "Up" in pressed or "Down" in pressed:
@@ -253,7 +319,7 @@ class Terminal:
             if grid.held is not None:
                 return grid.handle({"Q"})
             if row:
-                self._target = (anchor, row)
+                self._target = self._menu_target(anchor, row)
                 self.context_actions = self._actions_for(row)
             return ""
         if "J" in pressed or "K" in pressed:
@@ -330,7 +396,7 @@ class Terminal:
             anchor = self.layout.origin(self.layout.cursor)
             focus = self.layout.cells[anchor] if anchor is not None else None
             self.index = sum(r is not None for r in self.layout.cells[:anchor]) if focus else 0
-            if self.context_actions and self._target != (anchor, focus):
+            if self.context_actions and self._target != self._menu_target(anchor, focus):
                 self._close_context()
         registry = self.run._registry
         bag = self.run._inventory.carried

@@ -155,6 +155,7 @@ def check_references():
     menu_routes = load_json(SEED_DIR / "menu_routes.seed.json")
 
     item_ids = {item["item_id"] for item in items}
+    attachment_ids = {item["item_id"] for item in items if item["category"] == "Attachment"}
     faction_ids = {faction["faction_id"] for faction in factions}
     entity_ids = {entity["entity_id"] for entity in entities}
     storage_ids = {entry["storage_id"] for entry in storage}
@@ -175,6 +176,8 @@ def check_references():
         for item_id in faction.get("starting_items", []):
             if item_id not in item_ids:
                 missing.append(f"Faction {faction['faction_id']} references missing item {item_id}")
+            elif item_id in attachment_ids:
+                missing.append(f"Faction {faction['faction_id']} issues free attachment {item_id}")
 
     for table in loot_tables:
         for entry in table.get("entries", []):
@@ -217,6 +220,8 @@ def check_references():
         for stock in trader.get("stock", []):
             if stock["item_id"] not in item_ids:
                 missing.append(f"Trader {trader['trader_id']} references missing stock item {stock['item_id']}")
+            elif stock["item_id"] in attachment_ids and stock["price_tickets"] <= 0:
+                missing.append(f"Trader {trader['trader_id']} offers free attachment {stock['item_id']}")
 
     for npc in npcs:
         for quest_id in npc.get("quest_ids", []):
@@ -242,6 +247,8 @@ def check_references():
     for weapon in weapons:
         if weapon["item_id"] not in item_ids:
             missing.append(f"Weapon {weapon['weapon_id']} references missing item {weapon['item_id']}")
+        elif weapon["item_id"] in attachment_ids:
+            missing.append(f"Weapon {weapon['weapon_id']} uses attachment {weapon['item_id']} as its base item")
         ammo_type_id = weapon.get("ammo_type_id")
         if ammo_type_id is None:
             continue

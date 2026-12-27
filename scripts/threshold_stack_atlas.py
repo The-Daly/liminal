@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 import threshold as floor
 import threshold_maze as maze
 import threshold_stack as stack
+from expedition_run import OFFICE_CASES
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +69,8 @@ def panel(layer, x, y):
     number = layer + 1
     title = "Home" if not layer else f"Lower {layer}"
     height = -layer * floor.DEPTH
-    fixtures = list(stack.fixtures(layer))
+    fixtures = [site for site in stack.fixtures(layer)
+                if site[0] != "case" or (layer, site[1]) in OFFICE_CASES]
     cases = sum(k == "case" for k, *_ in fixtures)
     gates = len(fixtures) - cases
     down = layer < len(stack.RAMPS)

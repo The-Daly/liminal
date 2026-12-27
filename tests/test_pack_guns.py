@@ -18,6 +18,9 @@ PIPE = "weapon_pipe_shotgun"
 SHORT = "weapon_sawed_off"
 ROUNDS = "ammo_rifle_crude"
 SHELLS = "ammo_shell_crude"
+REFLEX = "attachment_reflex"
+SCOPE = "attachment_scope"
+LIGHT = "attachment_light"
 
 
 class PackGunTests(unittest.TestCase):
@@ -54,6 +57,8 @@ class PackGunTests(unittest.TestCase):
         self.give(AMMO, 10)
         self.give(RIFLE)
         self.give(ROUNDS, 15)
+        for part in (REFLEX, SCOPE, LIGHT):
+            self.give(part)
         before = self.session.pack, self.grid.snapshot()["stacks"]
         self.assertEqual(self.open_menu(PISTOL)[1], "Load magazine")
         self.panel.handle({"Down"})
@@ -84,7 +89,7 @@ class PackGunTests(unittest.TestCase):
         self.assertEqual((self.session.pack, self.grid.snapshot()["stacks"]), before)
 
     def test_shotguns_without_a_pistol_and_compatible_fittings_only(self):
-        for key in (PIPE, SHORT):
+        for key in (PIPE, SHORT, REFLEX, LIGHT):
             self.give(key)
         self.give(SHELLS, 4)
         self.assertIsNone(self.panel.magazine())
@@ -130,6 +135,7 @@ class PackGunTests(unittest.TestCase):
     def test_no_stale_or_offline_weapon_actions(self):
         self.give(PIPE)
         self.give(RIFLE)
+        self.give(LIGHT)
         self.choose(PIPE, "Equip")
         self.panel.context_index = self.open_menu(PIPE).index("Mount light")
         self.gun.equip(RIFLE)
@@ -142,9 +148,99 @@ class PackGunTests(unittest.TestCase):
             self.assertFalse({"Equip", "Cycle optic", "Mount light"}.intersection(actions))
             self.panel.handle({"Q"})
 
+    def test_office_uses_carried_parts_and_safe_hub_disables_controls(self):
+        self.session.extract(False)
+        self.session.in_office = True
+        self.give(RIFLE)
+        self.give(ROUNDS, 4)
+        self.choose(RIFLE, "Equip")
+        self.assertFalse({"Cycle optic", "Mount light"}.intersection(self.open_menu(RIFLE)))
+        self.panel.handle({"Q"})
+        self.give(SCOPE)
+        self.give(LIGHT)
+        before = self.session.pack, self.grid.snapshot()["stacks"]
+        self.choose(RIFLE, "Cycle optic")
+        self.assertEqual(self.gun.optic, "Scope")
+        self.choose(LIGHT, "Mount")
+        self.choose(RIFLE, "Load magazine")
+        self.gun.tick(RELOAD_SECONDS)
+        self.assertEqual(self.panel.magazine(), (4, 12, 0, False))
+        self.choose(RIFLE, "Unload magazine")
+        self.choose(SCOPE, "Remove")
+        self.choose(LIGHT, "Remove")
+        self.assertEqual((self.gun.optic, self.gun.light), ("None", False))
+        self.assertEqual((self.session.pack, self.grid.snapshot()["stacks"]), before)
+        self.session.in_office = False
+        self.assertIsNone(self.panel.magazine())
+        self.assertNotIn("Mount", self.open_menu(SCOPE))
+        self.panel.handle({"Q"})
+        self.assertNotIn("Equip", self.open_menu(RIFLE))
+
+    def test_reserved_parts_are_shared_per_model_not_across_models(self):
+        for key in (RIFLE, RIFLE, PIPE, REFLEX, SCOPE):
+            self.give(key)
+        self.choose(RIFLE, "Equip")
+        self.choose(REFLEX, "Mount")
+        self.assertEqual(self.session.fitted_count(REFLEX), 1)
+        self.assertEqual(self.open_menu(REFLEX), ("Inspect", "Remove"))
+        self.panel.handle({"Q"})
+        self.choose(PIPE, "Equip")
+        self.assertNotIn("Cycle optic", self.open_menu(PIPE))
+        self.panel.handle({"Q"})
+        self.assertEqual(self.open_menu(REFLEX), ("Inspect",))
+        info = self.panel.display()[3][3]
+        for text in ("Survey Rifle", "1 fitted", "0 free"):
+            self.assertIn(text, info)
+        self.panel.handle({"Q"})
+        self.assertNotIn("Mount", self.open_menu(SCOPE))
+        self.panel.handle({"Q"})
+        self.give(REFLEX)
+        self.choose(REFLEX, "Mount")
+        self.assertEqual(self.session.fitted_count(REFLEX), 2)
+        self.choose(REFLEX, "Remove")
+        self.panel.context_index = self.open_menu(REFLEX).index("Discard one")
+        self.panel.handle({"Enter"})
+        self.panel.handle({"Down"})
+        self.panel.handle({"Enter"})
+        self.assertEqual(self.session._inventory.carried.quantity(REFLEX), 1)
+        self.choose(RIFLE, "Equip")
+        self.assertEqual(self.gun.optic, "Reflex")
+        self.choose(SCOPE, "Mount")
+        self.assertEqual(self.gun.optic, "Scope")
+        self.assertEqual(self.session.fitted_count(REFLEX), 0)
+
+    def test_pending_attachment_actions_recheck_target_and_last_copy(self):
+        for key in (RIFLE, PIPE, LIGHT):
+            self.give(key)
+        self.choose(RIFLE, "Equip")
+        self.panel.context_index = self.open_menu(LIGHT).index("Mount")
+        self.gun.equip(PIPE)
+        self.panel.handle({"Enter"})
+        self.assertFalse(self.gun.light)
+        self.panel.context_index = self.open_menu(LIGHT).index("Discard one")
+        self.panel.handle({"Enter"})
+        self.gun.toggle_light()
+        self.panel.handle({"Down"})
+        with patch.object(self.session, "discard") as discard:
+            self.panel.handle({"Enter"})
+            discard.assert_not_called()
+        self.assertTrue(self.gun.light)
+        self.assertEqual(self.session._inventory.carried.quantity(LIGHT), 1)
+
+    def test_practice_loan_cannot_fit_carried_parts(self):
+        for key in (RIFLE, PISTOL, LIGHT):
+            self.give(key)
+        self.panel.field_gun = Firearm(self.session, practice=True)
+        self.assertIsNone(self.panel.magazine())
+        self.assertNotIn("Equip", self.open_menu(RIFLE))
+        self.panel.handle({"Q"})
+        self.assertNotIn("Mount", self.open_menu(LIGHT))
+
     def test_full_menu_hit_targets_and_ammo_art_fallback_without_editor(self):
         self.give(RIFLE)
         self.give(ROUNDS, 15)
+        self.give(REFLEX)
+        self.give(LIGHT)
         self.choose(RIFLE, "Equip")
         self.choose(RIFLE, "Load magazine")
         self.gun.tick(RELOAD_SECONDS)
@@ -157,7 +253,9 @@ class PackGunTests(unittest.TestCase):
         with patch.dict(sys.modules, unreal=ue):
             spec.loader.exec_module(module)
         view = module.PackViewMixin()
-        view._image = view.line = view.set = view._shade = MagicMock()
+        view.line = MagicMock(side_effect=range(2000))
+        view._image = view._shade = MagicMock()
+        view.set = MagicMock()
         view.widgets = MagicMock()
         view.pc = MagicMock()
         view.make_pack(self.grid)
@@ -186,3 +284,18 @@ class PackGunTests(unittest.TestCase):
         view.picture(image, ROUNDS)
         ue.load_asset.assert_called_with("/Game/Expedition/PackIcons/" + AMMO)
         image.set_brush_from_texture.assert_called_once_with(ue.load_asset.return_value, False)
+        for key in (REFLEX, LIGHT, SCOPE):
+            view.picture(image, key)
+            ue.load_asset.assert_called_with("/Game/Expedition/PackIcons/" + key)
+
+        self.panel.handle({"Q"})
+        self.assertIn("Scope: not owned", self.panel.weapon_stock())
+        self.open_menu(REFLEX)
+        view._inspection(self.panel, self.grid.cursor)
+        view.set.assert_any_call(view.item_type, "Fits Survey Rifle")
+        view.set.assert_any_call(view.item_value, "1 owned / 0 fitted / 1 free")
+        self.panel.context_index = self.panel.context_actions.index("Mount")
+        self.panel.handle({"Enter"})
+        view._inspection(self.panel, self.grid.cursor)
+        view.set.assert_any_call(view.item_type, "Fitted: Survey Rifle")
+        view.set.assert_any_call(view.item_value, "1 owned / 1 fitted / 0 free")

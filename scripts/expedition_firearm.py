@@ -1,8 +1,10 @@
-"""One active field magazine and model-specific fittings per deployment."""
+"""One active magazine. The run owns all field ammo and mounted parts."""
 
 import math
+from copy import deepcopy
 from typing import TYPE_CHECKING
 
+from field_attachments import LIGHT, OPTICS
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
 from weapon_model import ammo_for_weapon, consume_round, roll_noise_response
@@ -18,6 +20,7 @@ _OPTICS = {
     "weapon_pipe_shotgun": ("None", "Reflex"),
     "weapon_sawed_off": ("None",),
 }
+_SIGHTS = {name: part for part, name in OPTICS.items()}
 _ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 
@@ -25,16 +28,15 @@ RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 class Firearm:
     def __init__(self, run: "ExpeditionRun", *, practice=False):
         self._run = run
-        self._cycle = run.cycle
-        self._fitted = {}
-        self._lights = {}
+        self._cycle = (run.cycle, run.active)
         self._select(PISTOL)
         registry = run._registry
         self._loan = None
         if practice:
             self._loan = InventoryContainer("range_only", max_slots=1 + self.capacity * 2)
-            self._loan.add_item(registry, self._weapon["item_id"])
-            self._loan.add_item(registry, self._ammo_id, self.capacity * 2)
+            if run.active:
+                self._loan.add_item(registry, self.item_id)
+                self._loan.add_item(registry, self._ammo_id, self.capacity * 2)
         self._noise_id = next(
             key for key, table in registry.noise_responses.items()
             if table["level_id"] == run._run["level_id"] and table["source_type"] == "Gunshot"
@@ -71,12 +73,26 @@ class Firearm:
         return _OPTICS[self.item_id]
 
     @property
+    def practice(self) -> bool:
+        return self._loan is not None
+
+    @property
+    def controls(self) -> bool:
+        return self._run.active or (not self.practice and getattr(self._run, "in_office", False))
+
+    @property
+    def _parts(self) -> tuple[str, ...]:
+        if self.item_id == PISTOL:
+            return ()
+        return self._run.fittings.get(self.item_id, ())
+
+    @property
     def optic(self) -> str:
-        return self._fitted.get(self.item_id, "None")
+        return next((OPTICS[part] for part in self._parts if part in OPTICS), "None")
 
     @property
     def light(self) -> bool:
-        return self._lights.get(self.item_id, False)
+        return LIGHT in self._parts
 
     @property
     def aim_zoom(self) -> float:
@@ -106,7 +122,7 @@ class Firearm:
     @property
     def loaded(self) -> int:
         # Loaded rounds are a subset of the pack, never a second ammo pool.
-        if not self._run.active or not self.owned:
+        if not self.controls or not self.owned:
             return 0
         return min(self._loaded, self._total)
 
@@ -116,7 +132,7 @@ class Firearm:
 
     @property
     def reloading(self) -> bool:
-        return self._remaining > 0 and self._run.active and self.owned
+        return self._remaining > 0 and self.controls and self.owned
 
     @property
     def noise(self) -> str:
@@ -124,7 +140,7 @@ class Firearm:
 
     def _blocked(self) -> str:
         self.sync()
-        if not self._run.active:
+        if not self.controls:
             return "No active expedition."
         if not self.owned:
             return f"No {self.name} in pack."
@@ -134,9 +150,9 @@ class Firearm:
 
     def equip(self, item_id: str) -> str:
         self.sync()
-        if not self._run.active:
+        if not self.controls:
             return "No active expedition."
-        if self._loan is not None:
+        if self.practice:
             return "Practice loan: Service Pistol only."
         if not isinstance(item_id, str) or item_id not in _OPTICS:
             return "Not a field firearm."
@@ -153,16 +169,26 @@ class Firearm:
         choices = self.optics
         if len(choices) == 1:
             return f"{self.name} has no optic mount."
-        self._fitted[self.item_id] = choices[(choices.index(self.optic) + 1) % len(choices)]
-        return f"{self.name} optic: {self.optic}."
+        current = self.optic
+        for name in choices[choices.index(current) + 1:]:
+            part = _SIGHTS[name]
+            if self._run.can_fit(self.item_id, part):
+                # Replacing the previous optic must be a single saved operation.
+                return self._run.set_attachment(self.item_id, part, True)
+        if current != "None":
+            return self._run.set_attachment(self.item_id, _SIGHTS[current], False)
+        return "No spare compatible sight in pack."
 
     def toggle_light(self) -> str:
+        return self.toggle_attachment(LIGHT)
+
+    def toggle_attachment(self, attachment_id: str) -> str:
         if reason := self._blocked():
             return reason
-        if self.item_id == PISTOL:
-            return "Service Pistol has no field light mount."
-        self._lights[self.item_id] = not self.light
-        return f"{self.name} field light {'mounted' if self.light else 'removed'}."
+        if self.practice:
+            return "Practice loan cannot be modified."
+        enabled = attachment_id not in self._parts
+        return self._run.set_attachment(self.item_id, attachment_id, enabled)
 
     def reload(self) -> str:
         if reason := self._blocked():
@@ -197,14 +223,12 @@ class Firearm:
 
     def tick(self, dt: float) -> None:
         # A reused controller may not have ticked between exit and redeploy.
-        ended = not self._run.active or self._cycle != self._run.cycle
-        if ended:
-            self._cycle = self._run.cycle
-            self._fitted.clear()
-            self._lights.clear()
-            if self._loan is not None:
-                self._loan.stacks.clear()
-        if ended or not self.owned:
+        cycle = (self._run.cycle, self._run.active)
+        reset = not self.controls or self._cycle != cycle
+        self._cycle = cycle
+        if reset and self.practice:
+            self._loan.stacks.clear()
+        if reset or not self.owned:
             if self.item_id != PISTOL:
                 self._select(PISTOL)
             else:
@@ -229,9 +253,15 @@ class Firearm:
         loaded = self.loaded
         if not loaded:
             return "Reload required." if self.reserve else "Out of ammo."
-        consume_round(self._run._registry, self._weapon["weapon_id"], self._pack)
+        # Office loot is already safe. A failed save must not spend a round
+        # or authorize a hit. Field inventory and practice remain transient.
+        office = not self._run.active
+        pack = deepcopy(self._pack) if office else self._pack
+        consume_round(self._run._registry, self._weapon["weapon_id"], pack)
+        if office and not self._run.commit_office_pack(pack):
+            return "Could not save. Shot cancelled."
         self._loaded = loaded - 1
-        if self._loan is not None:
+        if self.practice or office:
             return ""
         response = roll_noise_response(self._run._registry, self._noise_id)
         self._noise = response["response_type"]

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import unreal as u
 
 from field_sites import DENS, marker
+from expedition_run import OFFICE_CASES
 from hall_encounters import Encounter
 from ld_expedition_combat import hittable
 
@@ -83,13 +84,13 @@ class Field:
                 self.s.actors[marker("Tag", p.key)].set_actor_hidden_in_game(run.searched(p.key))
             elif p.action == "resupply":
                 self.s.actors[marker("Ration", p.key)].set_actor_hidden_in_game(run.resupplied(p.key))
-        for fixtures in self.s.offices.values():
-            for action, key, _, _ in fixtures:
+        for layer in self.s.offices:
+            for action, key, _, _ in self.s.offices[layer]:
                 if action == "case":
-                    self.office(key)
+                    self.office(key, stocked=(layer, key) in OFFICE_CASES)
 
-    def office(self, key):
-        used = self.s.run.office_searched(key)
+    def office(self, key, *, stocked=True):
+        used = not stocked or self.s.run.office_searched(key)
         self.s.actors["LD_Supply_" + key].set_actor_hidden_in_game(used)
         self.s.actors["LD_Supply_" + key + "_Footprint"].set_actor_enable_collision(not used)
 
@@ -145,9 +146,14 @@ class Field:
         self.cores[kind].set_actor_location_and_rotation(
             u.Vector(x, y, core_z * 100), u.Rotator(yaw=creature.yaw), False, True)
 
-    def tick(self, dt, x, y, pressed):
+    def update_torch(self, pressed):
         s = self.s
         mounted = s.combat.visible and s.combat.weapon.light
+        if not s.run.active and not (s.run.in_office and mounted):
+            if self.light_on or self.mounted:
+                self.lens.set_intensity(0.)
+                self.light_on = self.mounted = False
+            return
         if "G" in pressed:
             self.light_on = not self.light_on
         if mounted != self.mounted or "G" in pressed:
@@ -163,6 +169,9 @@ class Field:
             self.torch.set_actor_location_and_rotation(
                 origin, camera.get_camera_rotation(), False, True)
 
+    def tick(self, dt, x, y, pressed):
+        s = self.s
+        self.update_torch(pressed)
         self.warning = ""
         noisy = s.time < self.noise_until or s.pawn.get_velocity().length() > 145.
         yaw = s.pc.get_control_rotation().yaw

@@ -3,6 +3,7 @@ from textwrap import fill
 
 import unreal as u
 from expedition_run import AMMO, AMMO_BOXES
+from field_attachments import ATTACHMENTS, OPTICS
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
@@ -130,7 +131,7 @@ class PackViewMixin:
         if key:
             if key not in self.icons:
                 path = "/Game/Expedition/PackIcons/" + key
-                if (key in AMMO_BOXES or key == AMMO) and not (
+                if (key in AMMO_BOXES or key == AMMO or key in ATTACHMENTS) and not (
                         u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path)):
                     self.icons[key] = None
                 else:
@@ -323,6 +324,9 @@ class PackViewMixin:
             quantity = "..." if busy else f"{loaded}/{capacity}"
         self.set(badge, quantity)
         show_name = width >= 220 or row.key == RIFLE_AMMO
+        if row.key in ATTACHMENTS and not self.icons.get(row.key):
+            caption = OPTICS.get(row.key, "Light")
+            show_name = True
         self.set(name, caption if show_name and not ghost else "")
         self.widgets[name][0].set_render_translation(u.Vector2D((x+width-71)*self._fit, (y+12)*self._fit))
 
@@ -392,14 +396,21 @@ class PackViewMixin:
             w, h = grid.size(focus)
             self.set(self.item_name, f"{row.name}    x{row.quantity}")
             self.set(self.item_type, f"{item['category']}    /    {item['rarity']}    /    {w} x {h}".upper())
-            self.set(self.item_value, f"{item['weight']:g} kg each     /     {item['value_tickets']} T each")
+            value = f"{item['weight']:g} kg  /  Base value {item['value_tickets']} T"
+            self.set(self.item_value, value)
+            description = fill(item["description"], 26)
             ammo, fit = terminal.weapon_status(row.key)
             if ammo:
                 self.set(self.inspect_title, "03     /     EQUIPPED")
                 self.set(self.item_value, ammo)
                 if fit:
                     self.set(self.item_type, fit)
-            description = fill(item["description"], 26)
+                    description += "\n\n" + terminal.weapon_stock()
+            elif row.key in ATTACHMENTS:
+                status, stock, owners = terminal.attachment_status(row.key)
+                self.set(self.item_type, status)
+                self.set(self.item_value, stock)
+                description = "\n".join(filter(None, (fill(owners, 26), description, value)))
         else:
             self.set(self.item_name, "Empty cell")
             self.set(self.item_type, " ")
@@ -440,6 +451,7 @@ class PackViewMixin:
         copies = [i for i, row in enumerate(grid.cells) if row and row.key == active]
         self._armed_anchor = copies[0] if len(copies) == 1 else None
         state = (header, prompt, active, terminal.weapon_status(active), self.last_magazine,
+                 tuple(terminal.run.fittings.items()),
                  tuple(grid.cells), origins, grid.cursor, grid.held,
                  tuple(grid.rotated(i) for i, row in enumerate(grid.cells) if row),
                  terminal.context_actions, terminal.context_index, tuple(equipment.items()),

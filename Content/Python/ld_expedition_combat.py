@@ -145,11 +145,15 @@ class Combat:
         profile = model.HANDLING[weapon.item_id]
         self.cooldown = profile.cycle
         self.sound.play("shot", pitch=profile.pitch)
-        self.s.noise_until = self.s.time + .6
         self.kick = .17
         # Collect before mutating targets: a falling plate must still block every
         # ray of this shell. A target with several hit proxies gets one response.
         rays = [self.sightline(*offset) for offset in model.pattern(weapon, self.aim)]
+        # Office shots stop at the first surface. Do not dispatch hits, alerts
+        # or practice scores into another region of the shared PIE map.
+        if not self.s.run.active:
+            return
+        self.s.noise_until = self.s.time + .6
         feedback = self.resolve_hits(rays, annex.inside(x,y))
         if feedback:
             self.hit = .2
@@ -207,7 +211,8 @@ class Combat:
                 self.flash.set_intensity(0)
                 self.burst.set_actor_hidden_in_game(True)
                 self.s.hud.set(self.s.hud.reticle, "")
-                self.s.hud.set(self.s.hud.weapon, "")
+                if not self.s.inspect.view:
+                    self.s.hud.set(self.s.hud.weapon, "")
             self.visible = False
             self.aim = self.kick = self.hit = 0.
             return
@@ -266,7 +271,7 @@ class Combat:
         self.field.tick(dt)
         if self.loan:
             self.loan.tick(dt)
-        controls = self.s.run.active and not panel
+        controls = (self.s.run.active or self.s.run.in_office) and not panel
         selection = next((key for key in model.WEAPON_KEYS if key in pressed), None)
         if controls and selection:
             item = model.WEAPON_KEYS[selection]
@@ -276,7 +281,7 @@ class Combat:
             self.s.notify(self.field.equip(item))
         usable = controls and self.weapon.owned
         if usable and not selection:
-            if "V" in pressed and annex.inside(x,y):
+            if "V" in pressed and self.s.run.active and annex.inside(x,y):
                 self.s.notify("Armor dummy reset: " + self.dummy.reset())
                 self.dress_dummy()
             if "K" in pressed:
