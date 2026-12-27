@@ -2,14 +2,16 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import struct
+from urllib.parse import quote
 
 from armory_catalog import PORTABLE, STUDIES
 from armory_models import MESHES, RACK
 
 
-def captures(folder):
+def captures(folder, baseline=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -27,6 +29,12 @@ def captures(folder):
         width, height = struct.unpack(">II", header[16:])
         shots.append(dict(file=path.name, name=name, family=family, portable=portable,
                           width=width, height=height))
+        if baseline is not None:
+            prior = baseline / path.name
+            with prior.open("rb") as stream:
+                if stream.read(24) != header:
+                    raise ValueError(f"Comparison needs matching PNG dimensions: {prior}")
+            shots[-1]["before"] = quote(Path(os.path.relpath(prior, folder)).as_posix())
     if len({shot["file"] for shot in shots}) != len(rows):
         raise ValueError("Duplicate floor capture in catalog")
     return shots
@@ -86,6 +94,8 @@ h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.
   border:1px solid #505253; border-radius:5px; background:#25282a }
 .control:enabled:hover { border-color:var(--amber); color:var(--amber) }
 #expand { width:42px; padding:0 }
+#compare { padding:0 9px; font:12px var(--mono) }
+#compare[aria-pressed=true] { color:var(--amber); border-color:currentColor }
 #next { border-color:var(--amber); color:#20190f; background:var(--amber) }
 #next:enabled:hover { background:#ffcb83; color:#151410 }
 #next:focus-visible { outline-color:#101214; outline-offset:-5px }
@@ -229,6 +239,7 @@ body:not(.expanded) #shrink { display:none }
           <h1 id="name"></h1>
         </div>
         <div class="tools row">
+          <button id="compare" class="control" hidden aria-pressed="false" title="Toggle previous capture (B)">Before</button>
           <a id="original" class="row" target="_blank" rel="noopener" aria-label="Open full-size PNG in a new tab">
             <span id="dimensions"></span> PNG
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
@@ -272,6 +283,7 @@ body:not(.expanded) #shrink { display:none }
 </main>
 <script>
 const catalog = __CAPTURES__;
+let before = false;
 const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
@@ -302,16 +314,17 @@ function show(pos) {
   row.setAttribute("aria-current", "true");
   if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
     list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
-  $("#name").textContent = item.name;
+  $("#name").textContent = item.name + (before ? " (before)" : "");
   $("#kind").textContent = item.portable ? "Portable" : "Display only";
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
-  $("#original").href = item.file;
-  photo.alt = item.name + " on the Level 0 floor";
+  const src = before ? item.before : item.file;
+  $("#original").href = src;
+  photo.alt = item.name + " on the Level 0 floor" + (before ? " (previous)" : "");
   photo.width = item.width;
   photo.height = item.height;
-  if (photo.getAttribute("src") !== item.file) photo.src = item.file;
+  if (photo.getAttribute("src") !== src) photo.src = src;
   $("#position").textContent = number(pos+1);
   $("#length").textContent = number(matches.length);
   $("#progress").style.width = (pos+1)/matches.length*100 + "%";
@@ -344,6 +357,14 @@ function expand() {
 }
 
 const step = direction => show(matches.indexOf(current)+direction);
+const compare = $("#compare");
+compare.hidden = !catalog[0].before;
+compare.onclick = () => {
+  before = !before;
+  compare.setAttribute("aria-pressed", String(before));
+  compare.textContent = before ? "After" : "Before";
+  show(matches.indexOf(current));
+};
 $("#prev").onclick = () => step(-1);
 $("#next").onclick = () => step(1);
 $("#expand").onclick = $(".frame").onclick = expand;
@@ -362,6 +383,7 @@ document.addEventListener("keydown", event => {
   else if (key === "ArrowLeft" || key === "ArrowUp") step(-1);
   else if (key === "Home") show(0);
   else if (key === "End") show(matches.length-1);
+  else if (key.toLowerCase() === "b" && !compare.hidden && matches.length) compare.click();
   else if (key === "Escape" && document.body.classList.contains("expanded")) expand();
   else if (key === "/" && !document.body.classList.contains("expanded")) search.focus();
   else return;
@@ -377,8 +399,10 @@ refresh();
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
-    folder = parser.parse_args().folder
-    shots = captures(folder)
+    parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
+    args = parser.parse_args()
+    folder = args.folder
+    shots = captures(folder, args.baseline)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

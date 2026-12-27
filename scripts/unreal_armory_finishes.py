@@ -5,6 +5,16 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 
 _PREFIX = "M_LD_Armory_"
+# Blender reuses clothing swatches as part IDs. Only the sealed prop library
+# receives these moulded, non-metallic variants; never edit M_Field_* here.
+_POLYMER = {
+    "meg":          (.026, .034, .022),
+    "bntg":         (.029, .038, .043),
+    "canvas":       (.066, .055, .032),
+    "khaki":        (.116, .085, .048),
+    "neutral":      (.058, .052, .043),
+    "neutral_trim": (.045, .045, .039),
+}
 # UV frequency, roughness range, relief and exposed substrate on worn edges.
 _LOOKS = {
     "gunmetal": (1., .31, .51, .25),
@@ -13,6 +23,7 @@ _LOOKS = {
     "rubber":   (1.3, .15, .46, .022),
     "leather":  (.76, .24, .50, .065),
     "glove":    (.92, .17, .57, .035),
+    **{key: (1.05, .29, .68, .046) for key in _POLYMER},
 }
 _BOUND = {}
 
@@ -55,10 +66,12 @@ def _material(key, maps):
                              texture=maps[source], sampler_type=sampler), "UVs")
 
     rgb, roughness, metal = FINISHES[key]
+    if key in _POLYMER:
+        rgb, roughness, metal = _POLYMER[key], .59, 0.
     frequency, span, strength, abrasion = _LOOKS[key]
     mul, add = u.MaterialExpressionMultiply, u.MaterialExpressionAdd
     st = u.MaterialSamplerType
-    family = "grip" if key in ("rubber","leather","glove") else "alloy"
+    family = "grip" if key in _POLYMER or key in ("rubber","leather","glove") else "alloy"
     coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
                  u_tiling=frequency, v_tiling=frequency)
     mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
@@ -106,7 +119,7 @@ def _material(key, maps):
 
 
 def build():
-    """Create or refresh the six study finishes without modifying M_Field_ assets."""
+    """Create or refresh study finishes without modifying M_Field_ assets."""
     from unreal_expedition_media import SAVED, imported
     maps = {}
     codecs = u.TextureCompressionSettings
@@ -114,15 +127,22 @@ def build():
         for kind, codec in (("mask", codecs.TC_MASKS), ("normal", codecs.TC_NORMALMAP)):
             key = family+"_"+kind
             tex = imported("Surfaces", SAVED/"LevelSurfaces"/f"ld_armory_{key}.png")
-            tex.set_editor_properties(dict(srgb=False, compression_settings=codec))
-            if not ASSETS.save_loaded_asset(tex, False):
-                raise RuntimeError("Cannot save "+key)
+            if tex.get_editor_property("srgb") or tex.get_editor_property("compression_settings") != codec:
+                tex.set_editor_properties(dict(srgb=False, compression_settings=codec))
+                if not ASSETS.save_loaded_asset(tex, False):
+                    raise RuntimeError("Cannot save "+key)
             maps[key] = tex
     for key, texture in maps.items():
         if not isinstance(texture, u.Texture2D):
             raise RuntimeError("Missing armory texture: " + key)
     _BOUND.clear()
-    _BOUND.update({key: _material(key, maps) for key in _LOOKS})
+    polymer_only = "-LDPolymerOnly" in u.SystemLibrary.get_command_line()
+    for key in _LOOKS:
+        path = FOLDER + "/" + _PREFIX + key
+        if polymer_only and key not in _POLYMER and ASSETS.does_asset_exist(path):
+            _BOUND[key] = ASSETS.load_asset(path)
+        else:
+            _BOUND[key] = _material(key, maps)
     return dict(_BOUND)
 
 
@@ -145,7 +165,10 @@ def apply(mesh):
             if not isinstance(target, u.Material):
                 raise RuntimeError("Run armory build() before applying " + key)
             _BOUND[key] = target
-        replacements[i] = expected[i] = _BOUND[key]
+        if expected[i] != _BOUND[key]:
+            replacements[i] = expected[i] = _BOUND[key]
+    if not replacements and any(mat in _BOUND.values() for mat in expected):
+        return mesh
     if not replacements:
         raise ValueError(mesh.get_name() + ": no supported armory slots")
     for i, mat in replacements.items():
