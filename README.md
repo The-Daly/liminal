@@ -15,8 +15,12 @@
 
 **Carry three rifles:** [Two long guns mount beside the operator and a third fits inside the pack](docs/design/PLAYER_THREE_RIFLES.png). Each faction starts at 48 cells plus eight pockets. At the Turnstile press **I**, then **R** for [six pack upgrades per faction](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md#field-packs). Extract to keep the new bag. Weight slows both walking and sprinting.
 
+**Operator roster:** Outside a raid on the upper floor or at the station, press **O**.
+Click one of 25 portraits or use the arrows. **Q** swaps portrait and full body;
+hold **J/K** to turn. **E** or **Enter** saves, **O** cancels. Faction and kit stay put.
+
 **Play from Level 0:** use the launcher above rather than accepting a C++ rebuild.
-Hold **Shift** to sprint. Look at an object for its amber action. After a fall,
+Hold **Shift** to sprint. Look at an object for its mint survey tag. After a fall,
 find the striped ladder, face it within two metres and hold **E** until clear.
 Hold **Z** for the zone reader (right-click to focus), or **U** for a display-only carbine.
 If you already have the project open in UE 5.7 on Windows,
@@ -27,6 +31,11 @@ the amber gate deploys into Level 1. Turn left at spawn to explore the drops ins
 
 Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your pack.
 Near the personal locker or The Turnstile, **I** opens that station instead.
+
+Look down and press **E** to take loose supplies. **I > right-click > Drop stack**
+sets an eligible carried stack on the floor; **Discard one** destroys an item.
+Office drops last until deployment, field drops until the run ends.
+[Where to test](docs/design/LEVEL_ZERO_LOOT.md) | [Character production guide](docs/technical/CHARACTER_PIPELINE.md)
 Explore Sump Gallery, Lost Parcel Bay, Relay Choir and the new Condensate Court.
 
 **Try shooting:** after deployment press **T** to find the training annex. Press **E** at

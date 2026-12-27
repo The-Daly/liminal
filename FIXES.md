@@ -19,7 +19,7 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 | F07 | P1 Newton + Gauss | Review | No moving pools, floating hotspots or lamps switching with distance. Inspect an actual diffuser on a ramp, landing, annex and upper floor. Bright, one-bank, fault, dead; only fault modulates. Match the lens and emitted spill. |
 | F08 | P1 Dirac + Lead | Review | Look along exposed wall ends near the court and in the annex. Base trim must wrap both jamb faces with no co-planar wallpaper shimmer. Check multiple approach angles and walkable gaps. |
 | F09 | P1 Dirac + Anscombe | Review | Sprint at chair stack, sofa, desk, chest, cot, range props and storage tiers. Stop at their footprints. A shot above low furniture must stay clear. Pick up a case and walk through its former footprint. Include dynamic gear swaps. |
-| F10 | P1 Goodall + Lead | Review | Look at an item: small amber reticle, action above actual name, no opaque banner. Look away, open pack, or walk out of reach: dismiss. No stale pickup after looting or interaction through a wall. Check HUD at 720p and 1080p. |
+| F10 | P1 Goodall + Lead | Review | [Mint anchored tag](docs/design/L0_SEARCH_TAG.png) replaces amber. Verify look-away, pack, distance and both sides of corners. Check 720p/1080p and remapped keycaps. |
 | F11 | P2 Ampere + Newton | Open | Compare gallery distance, repeated pools, floor response and curtain wall with the approved yellow office and courtyard references. Preserve dark stretches, remove clipped highlights, add restrained fluorescent bloom and grounding shadows around props. |
 | F12 | P2 Ampere + Dirac | Review | Detached house and brick dead end must not return. Check integrated window, atrium stair return, low tunnel and intentionally too-thin side slit. No stranded player at the crossing. |
 | F13 | P2 Gauss + Ampere | Open | [Playable field gun views](docs/design/EXPEDITION_GALLERY.md#field-weapons) added. Blocky heads, hands, kit, monsters, cabinets and guns remain an art gap. Review silhouette and closeups in engine, including neck attachment, animation and shadow contact. Do not label studies production art. |
@@ -34,6 +34,15 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 | F21 | P1 Lead + Newton | Review | [Daily Anchor](docs/design/CONVERGENCE.md): exercise all three profiles, premature return, calibration, single payment, re-entry and reload. Ensure no new travel gate or compass. |
 
 ## Verification ledger
+
+- F10 / F18: [staged UE views](docs/design/EXPEDITION_GALLERY.md#level-0-finds).
+  PIE verified two independent loose outpost pickups alongside 13 case claims.
+  [Review follow-up](docs/design/LIMINALITY_REVIEW.md#n02--f18-lower-annexes):
+  Goodall, move both corner prompt anchors onto the objects. Lead, soften the
+  stain edges into the carpet weave without moving the trail through the doorway.
+  The first pass uses a tied generic parcel where a dropped model is unavailable.
+- F13: character quality on hold. Use [one external pilot](docs/technical/CHARACTER_PIPELINE.md#external-artist-brief)
+  rather than multiplying procedural variations. The 25 presets test selection, not art fidelity.
 
 - F17 / N04 / N09: [82 rendered checks](docs/design/GUNS.md#pie-evidence) and
   [reviewed attachments](docs/design/ATTACHMENTS.md#field-checks-in-pie) cover

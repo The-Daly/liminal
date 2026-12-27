@@ -43,9 +43,10 @@ def player_views(s):
     from field_sites import DENS, ration_sites
 
     s.operator.handle(s, {"O"}, set(), 0)
+    s.operator.handle(s, {"Q"}, set(), 0)
     for index, role in enumerate(live.scene.PRESETS):
         if index:
-            s.operator.handle(s, {"E"}, set(), 0)
+            s.operator.handle(s, {"Right"}, set(), 0)
         for label, angle in (("FRONT", 18.), ("PACK", 157.)):
             s.operator.angle = angle
             yield role + "_" + label

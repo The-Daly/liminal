@@ -83,19 +83,33 @@ plus pockets before other supplies. Drags between pack and mounts do not
 change weight. Drag a supply to a shortcut or pick it up and press **1-4**.
 Press that number again in the pack to open its actions. Right-click the
 shortcut to clear it. Light, vest and pistol tiles reference carried stacks;
-they are not extra capacity. The live portrait is a faction fitting model,
+they are not extra capacity. The live portrait uses the saved roster model,
 not a socketed representation of every item. No insured or nested bags.
 
 The three lower Level 0 annexes each have one Survey Rifle in a supply
-case. From top to bottom their XY centres (metres) are **(-54, -291)**,
+claim. From top to bottom their XY targets (metres) are **(-50.92, -289.76)**,
 **(-198, -435)** and **(-342, -579)**. Search once per deployment cycle.
 Each rifle case includes six rounds. Find a Pipe Shotgun and three shells
-at **(-54, -435)** on depth 2, a Sawed-Off and four shells at **(-198, -579)**
+at **(-62.15, -426.76)** on depth 2, a Sawed-Off and four shells at **(-198, -579)**
 on depth 3. There is also a rare security locker roll in Level 1 Utilities.
 
-The Field Light is at **(-342, -579)** on depth 2. The Reflex Sight is at
-**(-486, -435)** and the Survey Scope at **(-342, -723)** on depth 3.
+The Field Light is at **(-337.50, -570.59)** on depth 2. The Reflex Sight is at
+**(-491, -426.57)** and the trunk's Survey Scope at **(-336, -717.88)** on depth 3.
 These are metres, not Unreal centimetres. See the [depth budget](../design/LEVEL_ZERO_LOOT.md).
+
+The outpost doorway is at **(-383.45, -251.08)** on depth 3. Look down to take
+loose items. **Drop stack** is recoverable. **Discard one** is destructive.
+The field controller reserves fitted parts, equipped weapons, loaded ammunition
+and issued gear. Office drops survive a local reload until deployment; raid drops
+are not safe storage and disappear on extraction, death or an interrupted run.
+
+Rebuild with Blender Python from the repo root: run the `model_*.py` modules
+for office_imprint, office_spill, office_overlap, locker_phases, loot_arrangements,
+living_ingress, absorbed_car, street_ingress, crash_trunk, abandoned_outpost and
+ground_loot. Import with the legacy static FBX importer in UE 5.7: run
+`unreal_office_traces.py`, `unreal_ingress_assets.py`, then `unreal_outpost_assets.py`
+after the normal expedition materials exist. The dressing lives in the play world.
+See the [character pilot](CHARACTER_PIPELINE.md) before replacing any shared rig.
 
 At the Level 1 Turnstile: **I**, **R** (Packs), **J/K** (select), **E**
 (buy and fit). Spend carried Movie Tickets. You may skip tiers but not buy

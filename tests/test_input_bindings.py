@@ -26,6 +26,10 @@ def load(data, defaults=DEFAULTS):
 
 
 class InputBindingsTests(unittest.TestCase):
+    def test_prompt_keycaps_use_the_physical_button(self):
+        caps = load({"E": "ThumbMouseButton", "C": "X", "I": "Tab"}).keycaps()
+        self.assertEqual((caps["E"], caps["C"], caps["I"]), ("M4", "X", "Tab"))
+
     def test_missing_file_preserves_live_controls_and_edges(self):
         with patch.object(Path, "open", side_effect=FileNotFoundError):
             bindings = InputBindings("missing.json", DEFAULTS)

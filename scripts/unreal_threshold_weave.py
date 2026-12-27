@@ -24,7 +24,7 @@ def build_return(layer):
     return weave(maps, ROOT, "M_Threshold_Depth"+(str(layer) if layer else ""), layer)
 
 
-def weave(maps, folder, name, layer=None):
+def weave(maps, folder, name, layer=None, *, pigment=None):
     ref = folder+"/"+name
     if ASSETS.does_asset_exist(ref):
         mat = ASSETS.load_asset(ref)
@@ -141,15 +141,23 @@ def weave(maps, folder, name, layer=None):
     signed = combine(brush,-.5,-995,1040,u.MaterialExpressionAdd)
     direction = combine(view,signed,-805,1060)
     response = combine(combine(direction,.16,-620,1060),.89,-420,1060,u.MaterialExpressionAdd)
-    # Linear honey/tan dye. Narrow the yarn contrast and retain just a trace
-    # of the old stain field; the actual fixtures supply the light pools.
-    dye = node(u.MaterialExpressionLinearInterpolate,-570,-475,const_alpha=.31)
-    link(albedo,dye,"A")
-    link(node(u.MaterialExpressionConstant3Vector,-840,-590,
-              constant=u.LinearColor(.349,.287,.103,1)),dye,"B")
-    worn = combine(combine(stain,.22,-600,400),.78,-385,400,u.MaterialExpressionAdd)
-    tinted = combine(dye,worn,-365,-470)
+    # At standing distance the 3 mm loops average away. Let groups of fibres
+    # share a dye lot (roughly 12 mm), without enlarging normals or parallax.
+    clump_uv = combine(medium_uv,drift,-800,-1450,u.MaterialExpressionAdd)
+    clump = channel(sample("diff",clump_uv,-570,-1450),"r",-340,-1450)
+    lot = combine(combine(clump,1.52,-140,-1450),.43,80,-1450,u.MaterialExpressionAdd)
+    # Preserve broken seams of compressed pile and old damp patches between
+    # the light pools. Reuse the two wear samples, including on the returns.
+    worn = combine(combine(stain,.88,-600,400),.12,-385,400,u.MaterialExpressionAdd)
+    track = combine(combine(flat,-.17,-335,830),1.045,-125,830,u.MaterialExpressionAdd)
+    local = combine(channel(medium,"r",-620,1510),.55,-400,1510)
+    patch = combine(local,.45,-190,1510,u.MaterialExpressionAdd)
+    nap_color = combine(combine(track,patch,80,1120),worn,290,1040)
+    tinted = combine(combine(albedo,lot,-340,-530),nap_color,-105,-570)
     fibers = combine(tinted,response,-280,-440)
+    if pigment:
+        dye = node(u.MaterialExpressionConstant3Vector,-125,-1150,constant=u.LinearColor(*pigment,1))
+        fibers = combine(fibers,dye,90,-930)
     if fade is not None:
         fibers = combine(fibers,fade,0,-410)
     output(fibers,"BASE_COLOR")
@@ -167,3 +175,5 @@ def weave(maps, folder, name, layer=None):
 
 if __name__=="__main__":
     build()
+    for layer in range(3):
+        build_return(layer)

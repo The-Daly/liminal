@@ -24,8 +24,9 @@ class Terminal:
     MODES = {"pack": ("Inspect",), "locker": ("Withdraw", "Store"), "trade": ("Buy", "Sell")}
     PAGE = 7
 
-    def __init__(self, run, mode, layout=None, *, field_gun=None):
+    def __init__(self, run, mode, layout=None, *, field_gun=None, drop_stack=None):
         self.run = run
+        self.drop_stack = drop_stack
         self.field_gun = field_gun
         self.mode = mode
         self.actions = self.MODES[mode]
@@ -230,6 +231,8 @@ class Terminal:
             actions.append("Unequip" if self.run.vest_equipped else "Equip")
         if self._can_discard(row.key):
             actions.append("Discard one")
+        if self.drop_stack and self.run.can_drop(row.key, row.quantity, gun=self.field_gun):
+            actions.append("Drop stack")
         return tuple(actions)
 
     def _choose(self, row):
@@ -245,6 +248,12 @@ class Terminal:
             return self.run.drink() if self.run.active else self.run.office_drink()
         if action == "Unpack":
             return self.run.unpack_ammo(row.key)
+        if action == "Drop stack":
+            before = self.run._inventory.carried.quantity(row.key)
+            result = self.drop_stack(row)
+            if self.run._inventory.carried.quantity(row.key) < before:
+                self.layout.retire(self.layout.cursor)
+            return result
         if action.startswith("Move to ") or action == "Stow in pack":
             grid = self.layout
             source = grid.cursor

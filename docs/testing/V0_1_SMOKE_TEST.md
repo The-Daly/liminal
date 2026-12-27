@@ -15,7 +15,7 @@ The editor writes `Saved/ServiceHalls/meg.json` separately from other prototypes
 
 ### Operator, quarters and surveys
 
-1. Outside a run, press O. Use Q for portrait, E to cycle kits, Left/Right to rotate, Up/Down to choose a detail, J/K to adjust. Confirm 5 ft 5 to 6 ft 3 stops, close with O and reopen after restarting. The kit is a preview, not a faction switch.
+1. On the upper floor, press O. Check all 25 photos. Click a different card and use the arrows, Q for the full body and J/K to turn. Cancel with O: the prior appearance should remain. Repeat and confirm with E or Enter. Check the operator in I, restart and reopen O. Check the same faction, kit and loot. Try at 888x500 and 1920x1080.
 2. At the station walk west into Quarters C through the opening near the locker. Press C inside. This banks eligible finds. E confirms, Left/Right changes category, Up/Down selects, J/K pages, C closes. On a new save buy the first storage tier (+4), first cooker and a meal batch (two portions). Check furniture and persistence after reload. Check that a print found on office depth 2 or 3 must be banked before display.
 3. With paint available, face a nearby wall and press P. Confirm the mark uses one paint and expires after 35 minutes of session time. The automated check advances the session clock rather than waiting in real time.
 4. A field expedition may contain no patrol. If encountered, check same-faction protection, the rival weapon warning and cover. Search a fallen rival once with E. Verify the extraction route remains usable without meeting a patrol.
@@ -35,6 +35,23 @@ Select-String -Path .\Saved\Logs\ld_drill.log -Pattern 'LD: DRILL|LogPython: Err
 Restart PIE. Check for warm carpet, visible suspended tiles, pale fluorescent lenses and the steady hum. Turn left, walk 18 m to the junction and face the bridge. Its room should have two uninterrupted drops, one on either side of a 60 cm crossing. The single shaft to the left and the nine small holes to the right are in separate rooms. There should be no ledge along the walls. Enter at X=19, turn east at Y=-136 and south at X=23. Check the shafts have straight walls fading to black with no visible landing, hinged panels or funnel. Step into the center square. The blackout should clear on another yellow floor. Find a distant striped ladder, face it within two metres and hold E for 2.75 seconds to climb. Release early to check cancellation. Verify the openings stay clear on return.
 
 Check carpet continuity where floor pieces meet around each hole, slight changes of nap with viewing direction and no sharp wet highlights. The automated test checks that all four weave textures are bound with the intended compression and color space; judge appearance in the rendered viewport.
+
+Run `powershell -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Traces -WithAudio`
+for a disposable rendered walkthrough. Look in `Saved/TraceReview-*` for the captures.
+On Layer 4 compare RUG, OVERLAP_WIDE, OVERLAP and OVERLAP_OPEN. The wallpaper and
+baseboard wrap the locker, the carpet still reads at eye level, and no loose concrete
+remains. Face away and check the mint tag vanishes. Search the front with E,
+not through the partition. Both poses should block the pawn. The surface desk
+imprint is deliberately inert; deeper bags stay in place after removing contents.
+
+On Layer 4, approach the [outpost and wreck](../technical/EXPEDITION_DEVELOPER_GUIDE.md)
+on foot. Follow the stain through the doorway. Check the bedside bulb, reach the
+gap between furniture and take each loose supply with E. In a clear space use
+I, right-click a battery, **Drop stack**, close I, look down, E. Reopen the pack
+and confirm the original count. Repeat after restarting PIE on the office floor.
+An active run is not persistent storage. Try a full pack at the sedan, then
+make room and retry from the trunk. Verify one scope, open lid, solid body and
+walkable skid marks. Check the closed side of each corner for through-wall prompts.
 
 Check all three sloped corridors in both directions using the [Level 0 guide](../technical/THRESHOLD.md). Search a supply twice, drink with Q, verify the pack, and use a blue service door. Confirm the HUD and actual position both change to Level 1.
 

@@ -19,6 +19,10 @@ from ld_body import FirstPersonBody
 from ld_troffers import Troffers
 from threshold_travel import Travel, ladder_target, WALK, SPRINT
 import threshold_stack as stack
+from ld_office_traces import OfficeTraces
+from ld_ground_loot import GroundLoot
+from office_traces import TRACES
+from ingress_sites import FINDS
 from expedition_guide import Guide
 from expedition_panel import Terminal
 from pack_layout import LONG_GUNS, PackLayout, QUICK_KEYS
@@ -95,6 +99,7 @@ class Session:
         self.move.set_plane_constraint_enabled(True)
         self.move.snap_updated_component_to_plane()
         self.hud = FieldHUD(pc)
+        self.hud.context.bindings = self.bindings.keycaps()
         self.anchor = AnchorView(self)
         self.combat = Combat(self)
         self.operator = OperatorView(self)
@@ -109,6 +114,8 @@ class Session:
             layer: tuple(site for site in sites if site[0] != "case" or (layer, site[1]) in OFFICE_CASES)
             for layer, sites in self.offices.items()
         }
+        self.traces = OfficeTraces(self)
+        self.ground = GroundLoot(self)
         self.field = Field(self)
         self.transit = None
         self.home = HomeView(self)
@@ -235,7 +242,8 @@ class Session:
                 self.close_terminal()
                 return True
             self.pack_layout = self.pack_layout.resized(self.run._inventory.carried.pack_rows)
-            self.terminal = Terminal(self.run, mode, self.pack_layout, field_gun=self.combat.field)
+            self.terminal = Terminal(self.run, mode, self.pack_layout, field_gun=self.combat.field,
+                                     drop_stack=self.ground.drop)
             if self.terminal.layout:
                 self.pointer = PackPointer()
                 self.portrait.show(self)
@@ -419,9 +427,22 @@ class Session:
         if "Q" in pressed:
             self.notify(self.run.office_drink())
         action,key,a,b = min(self.office_targets[self.layer],key=lambda p: math.dist(p[2:],(x,y)))
-        if math.dist((a,b),(x,y))<2.1 and self.facing(a-x,b-y,action=="case") and not self.inspect.active:
+        trace = TRACES.get(key)
+        find = FINDS.get(key)
+        loose = self.ground.focus(x, y)
+        if loose:
+            self.ground.interact(loose, pressed)
+        elif (math.dist((a,b),(x,y)) < 2.1 and not self.inspect.active
+                and (not find or find.accessible(x, y))
+                and (not trace or trace.accessible(y)) and self.facing(a-x,b-y,action=="case")):
             if action=="case":
-                self.hud.context.show("" if self.run.office_searched(key) else "E) Open","Survey supply case")
+                verb, label = ("E) Search", trace.label) if trace else ("E) Open", "Survey supply case")
+                if find:
+                    verb, label = "E) Search", self.traces.labels[key]
+                # Pin beside the handle or the bag's upper seam, not its contents.
+                dx, dy, height = trace.cue if trace else (0., 0., .33)
+                anchor = u.Vector((a+dx)*100, (b+dy)*100, (height-self.layer*threshold.DEPTH)*100)
+                self.hud.context.show("" if self.run.office_searched(key) else verb, label, anchor=anchor)
             else:
                 self.hud.context.show("E) Deploy","Service Halls")
             if "E" in pressed:
@@ -504,7 +525,7 @@ class Session:
             self.level(travel.visible)
         self.place_depth(x,y,depth)
         if travel.climb and not travel.cancel and not done:
-            self.hud.context.show(f"E) Climbing   {int(100*travel.progress):02d}%","Service ladder")
+            self.hud.context.show("E) Climbing","Service ladder", progress=travel.progress)
         else:
             self.hud.context.show()
         if done:
@@ -543,6 +564,7 @@ class Session:
 
     def tick(self, dt):
         self.time += dt
+        self.ground.sync()
         # The upper offices and three stacked annexes are Level 0. The station
         # and quarters north of this boundary remain safe, even with a loaded kit.
         self.run.in_office = (not self.run.active and not self.return_at and
@@ -611,8 +633,12 @@ class Session:
             self.guided = not self.guided
         active = self.run.active
         panel = modal or self.panel_input(place, pressed)
+        loose = None if panel else self.ground.focus(x, y)
+        if loose:
+            self.ground.interact(loose, pressed)
+            pressed = pressed - {"E"}
         self.anchor.tick(self, x, y, pressed)
-        if not panel and "E" in pressed:
+        if not panel and not loose and "E" in pressed:
             fallen = self.party.nearby(x,y)
             self.notify(self.party.search(fallen) if fallen is not None else self.interact(place))
         if self.run.active:
@@ -653,6 +679,8 @@ class Session:
             self.return_at = self.time + .52
         if not modal and (self.time >= self.refresh or pressed):
             self.show(x,y,place)
+            if loose and loose.id in self.ground.actors:
+                self.ground.interact(loose, set())
             self.refresh = self.time + .1
 
 

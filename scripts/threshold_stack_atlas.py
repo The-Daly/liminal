@@ -123,7 +123,7 @@ def panel(layer, x, y):
         a, b = project(entry_x, maze.NORTH)
         add(mark("join", a, b+offset))
     add(path("M28 773H491", "#536663", 1))
-    add(text(28, 815, "SUPPLY CASES", 22, MUTED))
+    add(text(28, 815, "SUPPLY SITES", 22, MUTED))
     add(text(491, 815, str(cases), 28, GOLD, "end"))
     add(text(28, 863, "TO SERVICE HALLS", 22, MUTED))
     add(text(491, 863, f"{gates} doors" if gates > 1 else "1 door" if gates else "Station", 26, BLUE, "end"))
@@ -167,7 +167,7 @@ def render():
     for x, icon, label in (
         (64, "spawn", "Home start"), (403, "drop", "Floor opening"),
         (784, "down", "Ramp down"), (1128, "up", "Ramp up"), (1435, "ladder", "Ladder up"),
-        (1768, "case", "Supply case"), (2124, "gate", "Service exit"),
+        (1768, "case", "Supply site"), (2124, "gate", "Service exit"),
         (2520, "join", "Maze door on this floor"),
     ):
         parts.extend((mark(icon, x, 208, 1.15), text(x+32, 218, label, 29, PAPER, bold=True)))

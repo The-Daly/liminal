@@ -83,13 +83,17 @@ def weights(part, x, y, z, variant=0):
     if part == "Body":
         a = abs(y)
         e,w = model_uniform._POSES[variant][int(y > 0)][4:6]
-        if z > 1.45:
+        # The planted feet and outer calves can be wider than the arm cutoff.
+        # All three rest poses keep the fingertips above this lower-leg band.
+        if z < .14:
+            part = "Footwear"
+        elif z < .62:
+            part = "Legs"
+        elif z > 1.45:
             part = "Head"
         elif a > .183 or (a > .132 and x < -.13 and z > .75):
             along = (Vector((x,a,z))-Vector(w)).dot((Vector(w)-Vector(e)).normalized())
             part = "Hands" if along >= 0 else "Sleeves"
-        elif z < .14:
-            part = "Footwear"
         elif z < .91:
             part = "Legs"
         else:
@@ -302,6 +306,10 @@ def build(variant=0, *, proof=False):
         for obj in heads(variant):
             part = "Body" if obj.name.startswith("Face") else "Iris" if obj.name=="Iris" else "Head"
             layers[obj.name] = bind(arm,part,obj,variant)
+        from model_lashes import lashes
+        fringe = lashes(variant)
+        fringe.data.materials[0] = bpy.data.materials["black"]
+        layers["Lashes"] = bind(arm, "Head", fringe, variant)
     check_pose(arm,layers["Hands"])
     if proof:
         add_guides(arm)
@@ -337,6 +345,8 @@ def build(variant=0, *, proof=False):
     if not proof:
         from crew_correctives import correctives
         print("Fitted morphs",correctives(mesh,arm))
+        from model_identity import add_identities
+        add_identities(mesh)
     arm.select_set(True)
     result = bpy.ops.export_scene.fbx(filepath=str(OUT / (name+".fbx")),use_selection=True,
         object_types={"MESH","ARMATURE"},axis_forward="-Y",axis_up="Z",

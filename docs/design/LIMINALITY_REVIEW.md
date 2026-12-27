@@ -4,11 +4,71 @@
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## Office traces and operators
+
+**2026-12-26 | N02/F18: Pass traces and lower annexes with two polish flags. N08/F13: Hold character art. Prototype only.** These are original game treatments. The [office photo](LEVEL_ZERO_REFERENCE.md#1-empty-offices), [low partition in image 8](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations) and [logbook](VIDEO_LOGBOOK.md) at 13:00 and 22:30 favor interrupted work glimpsed around a return. Keep long, empty views between traces. No bodies, route signs, reward glows or unapproved searches.
+
+### N02 / F18: Lower annexes
+
+**Pass with two polish flags.** I inspected all 24 requested 1600 x 900 frames in `Saved/TraceReview-81u64t6s/`. Each has a capture entry in the lead's `Saved/Logs/IngressFinal.log`. Lines 1378-1499 cover the [ingress checks](../../scripts/unreal_ingress_drill.py); 1500-1501 report both ingress and trace drills passed. No missing views. The drill checked model rotation across 15 cycles, not the appearance of every variant.
+
+**Claim count:** 13 existing searches (0/2/4/7 by depth), including both corner finds, the recessed locker and the wreck. Only the two loose outpost items are new: **15 claims, not 15 cases**. Recovering a dropped stack is not another supply source.
+
+| Evidence | Decision |
+|---|---|
+| Eight [intrusions](../../scripts/ingress_sites.py), `INGRESS*` | **Pass.** The sinking couch, tilted chair and lamp table sit alone, not as a furnished room. The bent streetlamp is dark; STOP and the short crossing terminate against paper, not an outdoor route. Keep them isolated per [14:30 and 27:00](VIDEO_LOGBOOK.md). The ivory nose and buckled, burnt front show no accessible trunk. All eight tested solid and inert. |
+| `PHASE01/08/13/22/25/27` | **Pass these six views.** Raised and sliced doors, two sets of vents vanishing into carpet, an upright pair and a sideways pair. The dark bars help distinguish intact doors from the searchable wallpaper locker. Keep six silent placements per deployment, not 36 simultaneous lockers. |
+| `WRECK`, `TRUNK`, `OPEN_TRUNK` | **Pass.** Short tire marks lead to the rear of the separate [crash](../../scripts/crash_site.py). The tag points at the handle; the raised lid exposes an empty lining without a search tag. Flank access failed, a full pack left the trunk closed for retry, and `annex-3-1-3` paid one Survey Scope, not a second roll. |
+| `OUTPOST_DOOR`, `OUTPOST`, `TRAIL` | **Pass placement; adjust stain.** Keep the [door offset of -1.25 m](../../scripts/outpost_site.py). From both sides the drag clears the jambs and dies out beyond the threshold. The sweep passed. The quilt, jersey and desk light suggest an abandoned bedspace, not a hub. The sharp red pool looks painted onto the carpet. Break the edges with the carpet weave and mute toward dried brown-red; keep the short path and bend. |
+| `LOOSE_WATER`, `LOOSE_BATTERY` | **Pass.** One close `E Take` leader on the bottle, then one on the pack. The bottle is absent in the second frame. Each granted one item, resisted repeat pickup and retained its claim on save readback. |
+| `FIND_WESTRETURN` / `FIND_EASTRETURN` | **Pass interaction; adjust pointers.** Lifted seam (`annex-2-3-1`) and archive carton (`annex-3-3-3`) both rejected rear and side searches and cleared collision without duplicate loot. Both diamonds land on bare carpet just below the object. Anchor each to the exposed parcel or carton lip, without moving the search volume. Recheck a tall arrangement too. |
+
+### N02 / F18: Three traces
+
+[Brief](LEVEL_ZERO_LOOT.md) / [wall pivots in metres](../../scripts/office_traces.py) / [actual claims](../../scripts/expedition_run.py). Depth 0 is HUD Layer 1. All four floors remain Level 0.
+
+**Prior sample.** I reviewed six 1600 x 900 PNGs in `Saved/TraceReview-tjf6hpsl/`: SEARCH_TAG, RUG, OVERLAP and the three FACE views below. `Saved/Logs/IngressBase.log` names this folder at line 1304 and reports `LD: TRACE DRILL PASSED` at line 1426. The marker verifies the scripted run, not art quality.
+
+**Earlier comparison.** I inspected seven trace and two roster PNGs at 1600 x 900 in `Saved/TraceReview-3h47gu4o/`. [FoldCheck drill](../../scripts/unreal_trace_drill.py): `Saved/Logs/FoldCheck.log` identifies that directory at line 1236, records 33 trace checks at lines 1246-1306 and reports `LD: TRACE DRILL PASSED` at line 1327. The user's wallpaper revision supersedes the concrete in the [original concept](LEVEL_ZERO_LOOT.md#three-ways-to-tell-the-story) and the earlier TraceTestC views.
+
+| Owner and placement | Visual decision |
+|---|---|
+| Newton: imprint, surface `(1.12, -108.08)` | **Pass: RUG / IMPRINT.** The matte tan weave continues up to the locker skirting without a separate rug outline. At the HOME turn the dry patch now blends into the surrounding pile. Three rust rings and one clean dent still suggest a missing desk. Keep that contrast. |
+| Goodall: spill, depth 1 `annex-1-3-0` at `(-50.92, -289.254)`; depth 2 `annex-2-1-2` at `(-337.50, -570.08)` | **Pass: SEARCH_TAG.** The mint leader now lands inside the bag opening. Moving the label up and right clears the front pocket, bottle and six rounds. Keep one search for the cluster. The earlier SPILLLIGHT view showed the unlit light; its new tag position was not sampled. |
+| Anscombe: overlap, depth 3 `annex-3-0-1` at `(-491, -426.08)` | **Pass: RUG / OVERLAP.** Matte carpet meets the dark skirting. Matching chevrons wrap the left side and top without exposed concrete. The diamond now lands on the brass pull, clear of the search text. The earlier OVERLAP_WIDE and OVERLAP_OPEN views showed no distant tag and an empty shelf, not a passage. |
+
+**Independent checks:** 18 tests passed across `test_office_sites`, `test_threshold_loot` and `test_operator_appearance`. A separate [fixture](../../scripts/threshold_stack.py) check found 57 unique candidates, 0/2/4/7 stocked, 44 inactive. All four pivots meet wall faces; the three replacement targets stay inside their old bays and reject the wall side in the Python predicate. Use the original IDs, never mesh names, for claims.
+
+**State mock / pass.** I exercised [field visibility](../../Content/Python/ld_field.py#L92) and [remnant swaps](../../Content/Python/ld_office_traces.py) for all 57 sites fresh, spent and reset. The 171 mocked updates retained the three solid remnants and cleared ordinary spent footprints. This checks actor calls, not UE collision or focus.
+
+**Lead PIE / claims.** The imprint had no prompt, collision or reward. All three replacements blocked searches through the wall, saved their claims and pack contents, refused repeat payment and kept their empty states on field refresh. A full pack left the first spill intact. The drill confirmed three waters, one Survey Rifle, six rifle rounds, one Field Light and one Reflex Sight across the three existing claims. Those three swaps added no sites.
+
+**Collision and limits.** The [locker footprint](../../scripts/office_traces.py) is 1.46 x 0.49 m. Front sweeps stopped 85.2 cm from the wall closed and 85.1 cm open; both bags stopped at 86.8 cm stocked and 87.2 cm spent. Empty bags were checked by actor state, not pictured. A continuous walk is still needed to judge clearance beside the curved return, carpet shimmer and tag tracking at the edge of focus.
+
+### N08 / F13: Dressed operators
+
+**Hold character art.** The user rejected the current models. Treat the earlier groom and lighting in these captures as prototype references for UI scale and equipment fit only. External authoring is under consideration. Compare one dressed operator against the [form and rig brief](../technical/CHARACTER_FORM_AND_RIG.md) and [surface handoff](../technical/CHARACTER_SURFACES.md#external-authoring-handoff) before extending a replacement across the roster.
+
+| Owner and scope | Visual decision |
+|---|---|
+| PATROL_FACE / Evan Calder, file 01 | The headset silhouette and stubble read. Pale, evenly spaced sweep marks over a solid crown make the hair look carved. Break up the part and strand groups rather than adding brighter lines. |
+| WORKER_FACE / Tobi Okoro, file 02 | The cheek mark and brow remain visible. The eye whites and bright line between the lips pull attention away from the face. Check lid contact and lip closure before adding more fill. |
+| SCOUT_FACE / Mae Sorel, file 03 | The cap, temple marks and freckles read. The temple ends in a sharp wedge and the collar forms a smooth, rigid ring, also visible on the other two operators. This frame catches a blink; it cannot establish open-eye alignment or lash clearance. |
+| Dirac: uniform and body silhouette | **Hold new tailoring.** Retain [Patrol's carrier](PLAYER_Patrol_FRONT.png), [Worker's longer hem](PLAYER_Worker_FRONT.png) and [Scout's light rig](PLAYER_Scout_FRONT.png). Break the repeated rounded knees with fabric tension at bends and compression beneath straps. Compare collar, cuff, boot and pack joins in profile and [looking down](PLAYER_BODY.png) through a [stride](PLAYER_STRIDE.png). Check foot shadows and pouch clearance in motion. Clothing changes confer no armor, reach or faction change. |
+
+**Binding check.** Gauss reports 9/9 [portrait exports](../../scripts/model_operator_portrait.py) reimported in Blender, with neutral headset and cap clearance. The [refit script](../../scripts/unreal_operator_refit.py) maps the portrait exports to existing hair asset names. Dirac reports matching bones, slots and morph names on three [tailored fits](../../scripts/model_uniform.py). These checks do not establish animated clearance in UE.
+
+**Roster / pass sampled legibility only.** The 25-card grid now separates Okoro, Baptiste and Danso from the background better than the FoldCheck frames. The selected border, file number and name agree for the three pictured selections. Many cards still read first as headset, cap or bare head rather than individual faces. These are not 25 verified likenesses.
+
+**Face detail / hold motion.** The [fitting code](../../Content/Python/ld_operator_view.py#L47) masks the original hair and brows; none of the three close-ups shows an obvious double brow. The [complexion multiplier](../../scripts/unreal_expedition_cast.py#L44) is separate from [tiled pores](../../scripts/unreal_expedition_cast.py#L81). Check the bright lip seam, marks, lashes and [lid motion](../../scripts/character_motion.py#L93) in profile through a blink. Repeat under Scout's cap and after switching kits. These stills do not verify NPC animation.
+
+**Pass the lower-leg fix; hold motion.** The [weight classifier](../../scripts/character_rig.py#L88) now handles feet and legs below 62 cm before testing arm width. At X = -0.12, Z = 0.08 m, moving Y from 0.182 to 0.184 m no longer switches skin from foot to hand. I tested 1,296 synthetic points below 62 cm across both sides and all three fits: normalized, same-side leg or foot throughout. Dirac separately reports zero wrong-side or hand weights below that height on the regenerated meshes and zero exposed boot samples under 30-degree calf flex. Verify those imports in a moving stride, not just the fitting pose.
+
 ## Field weapons
 
 **N04 / N09 / F17 | Pass the integrated scripted drill and sampled visual presentation.** The lead reported 429 passing tests. I checked all 82 `LD: PASS` entries, the completion marker at line 1410 of `Saved/Logs/LongGunDrill-36920.log` and all 11 frames in `Saved/GunReview-btgkfmmq/`. The [gallery](EXPEDITION_GALLERY.md#field-weapons) files match the reviewed PNGs byte for byte. These are 1280 x 720 editor frames, not full-screen gameplay. See the [runner and results](GUNS.md#pie-evidence) for `LD_ServiceHalls_Expedition`.
 
-**Placement / pass.** The [sparse placement brief](LEVEL_ZERO_LOOT.md#playable-baseline) keeps the surface free of survey cases. Across 57 lower candidates the drill found 2, 4 and 7 visible cases by depth, with hidden footprints disabled. Eight searches yielded three guns, three separate parts, two ordinary finds and 45 tickets. The three gun cases resisted repeat collection (1246-1281). Deeper detours carry more supplies without turning the surface into a loot trail. The imprint, spill and overlap remain proposals, not additional finds.
+**Placement / pass.** The [sparse placement brief](LEVEL_ZERO_LOOT.md#playable-baseline) keeps the surface free of survey cases. Across 57 lower candidates the drill found 2, 4 and 7 visible cases by depth, with hidden footprints disabled. Eight searches yielded three guns, three separate parts, two ordinary finds and 45 tickets. The three gun cases resisted repeat collection (1246-1281). Deeper detours carry more supplies without turning the surface into a loot trail. That drill predates the new traces; it verifies the case budget, not the replacement art.
 
 | Evidence | Visual decision |
 |---|---|
@@ -98,7 +158,7 @@ Under the [handoff rules](../../NEXTSTEPS.md#handoff), **Pass** applies only to 
 | F07 Newton + Gauss | **Pass visible alignment.** OFFICE, OPENING and WALKWAY show bright rectangles with dark tile between; CHAIRS has a dark panel. No floating round hotspot in those views. | Track lens and spill together out and back on ramp, landing, annex and upper floor. Compare bright and one-bank, only fault modulating. Isolate neighboring spill to verify zero emission and direct light from dead fixtures. |
 | F08 Dirac + Lead | **Pass pictured return.** JAMB and JAMB_SIDE show dark skirting turning around the exposed right end at the court opening (1.25, -237) m. The opposite foot is in shadow. | Inspect the opposite face and annex ends at grazing angles while moving. Check for shimmer, protruding trim and lost clearance. |
 | F09 Dirac + Anscombe | **Hold collision.** CHAIRS, SOFA, LOST_DESK and PICKUP show ground shadows and visible edges, not blocking volumes. | Sprint into each footprint, including cot, chest, range and changed storage/gear. Shoot above low furniture; loot the case and cross its former footprint. |
-| F10 Goodall + Lead | **Pass sampled layout.** PICKUP at (8, -126) m shows an amber reticle and "Open" above "Survey supply case" with carpet behind both lines. | Repeat at native 720p and 1080p. Verify dismissal on look-away, range loss, pack open and looting; reject interaction through a wall. |
+| F10 Goodall + Lead | **Earlier layout only.** PICKUP at (8, -126) m showed the amber reticle and two-line survey prompt. See [revised survey tag](#n02--f18-three-traces) for the new sampled layout. | Check the new tag at 720p and 1080p, on look-away, range loss and pack open. |
 | F12 Ampere + Dirac | **Hold for independent peer.** COURT_ENTRY and COURT show a wall fragment, no house or brick entrance. ATRIUM and ATRIUM_FLOOR show three amber curtains on a 4 x 5 far wall: (1,5), (4,3), (3,2) from bottom left. | Dirac: trace OPENING and WALKWAY through CRAWL to the right-hand stair and back. SLIT shows the broad reveal, not proof the side gap rejects the pawn safely. Check both directions for stranding. |
 
 ### Earlier fixture comparison

@@ -21,23 +21,20 @@ def views(s):
             raise AssertionError(name)
         u.log("LD: DRILL "+name)
 
-    for index,role in enumerate(("Patrol","Worker","Scout")):
-        fitting("O" if not index else "E")
-        if not index:
-            fitting("Q")
-        for key in ("Down","K","Down","K","Down","K","Down","K"):
-            fitting(key)
+    from operator_roster import ROSTER
+    fitting("O")
+    for index, role in enumerate(("Patrol", "Worker", "Scout")):
+        s.operator.preview(s, index)
         yield "PORTRAIT_"+role
-        fitting("Down")
-    for _ in range(5):
-        fitting("K")
     fitting("Q")
-    check(s.run.look.height==75,"upper height")
-    yield "TALL"
-    for _ in range(10):
-        fitting("J")
-    check(s.run.look.height==65 and ExpeditionRun(s.run._path).look==s.run.look,"lower height and saved fit")
-    yield "SHORT"
+    for height, shot in ((75, "TALL"), (65, "SHORT")):
+        index = next(i for i, p in enumerate(ROSTER) if p.look.height == height)
+        s.operator.preview(s, index)
+        yield shot
+        fitting("E")
+        check(ExpeditionRun(s.run._path).persona == ROSTER[index].key, "saved " + shot)
+        fitting("O")
+        fitting("Q")
     fitting("O")
     s.until = 0
     view(-.31,-236.82,-3,-4)

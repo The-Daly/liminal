@@ -1,7 +1,7 @@
 """Render the wearer's fitting-bay model without switching the player's camera."""
 import unreal as u
 
-from expedition_scene import FITTING, PRESETS
+from expedition_scene import FITTING
 
 
 class KitPortrait:
@@ -40,7 +40,7 @@ class KitPortrait:
             if self.capture is None:
                 self._create(s)
             view = s.operator
-            view.index = PRESETS.index(s.run._inventory.backpack.role)
+            view.index = view.equipped_index(s)
             view.dress(s)
             actor = view.models[view.index]
             actor.set_actor_hidden_in_game(False)

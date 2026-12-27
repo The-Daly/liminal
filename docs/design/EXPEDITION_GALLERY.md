@@ -74,17 +74,32 @@ links show existing stacks; these previews do not grant duplicate items.
 
 [Office HUD](PLAYER_OFFICE_HUD.png) | [Carried pack](PLAYER_INVENTORY.png) | [Receiving](PLAYER_RECEIVING.png) | [Resupply](PLAYER_RESUPPLY.png) | [Seven encounter studies](HALLS_FIELD_GUIDE.md)
 
+## Level 0 finds
+
+[From the doorway](L0_TRAIL.png) | [Inside the outpost](L0_OUTPOST.png) |
+[Recovered drop](L0_DROPPED.png) | [Corner search](L0_FIND_EASTRETURN.png)
+
+![Abandoned bedroom, two loose supplies and an interrupted trail](L0_OUTPOST.png)
+
+[Skid marks](L0_WRECK.png) | [Opened trunk](L0_OPEN_TRUNK.png) |
+[Burnt shell](L0_INGRESSBURNT.png) | [Rail crossing](L0_INGRESSCROSSING.png)
+
+![A sedan at the end of two skid marks](L0_WRECK.png)
+
+[Carpet and locker](L0_RUG.png) | [Claimed locker](L0_OVERLAP_OPEN.png) |
+[Sealed variant](L0_PHASE22.png). The [loot guide](LEVEL_ZERO_LOOT.md) distinguishes
+interactive supplies from wall fragments. These are staged PIE camera locations
+in the expedition, not separate levels or concept renders.
+
+**Interaction comparison:** [anchored tag, live](L0_SEARCH_TAG.png) |
+[focus, review only](L0_SEARCH_FOCUS.png) | [strip, review only](L0_SEARCH_STRIP.png).
+
 ## Operator fitting
 
-![Patrol fitting portrait](PLAYER_PORTRAIT_Patrol.png)
-
-| Kit | Current portrait | Earlier full-length kit | Pack |
-|---|---|---|---|
-| Patrol | [Face](PLAYER_PORTRAIT_Patrol.png) | [Front](PLAYER_Patrol_FRONT.png) | [Back](PLAYER_Patrol_PACK.png) |
-| Worker | [Face](PLAYER_PORTRAIT_Worker.png) | [Front](PLAYER_Worker_FRONT.png) | [Back](PLAYER_Worker_PACK.png) |
-| Scout | [Face](PLAYER_PORTRAIT_Scout.png) | [Front](PLAYER_Scout_FRONT.png) | [Back](PLAYER_Scout_PACK.png) |
-
-[5 ft 5](PLAYER_SHORT.png) and [6 ft 3](PLAYER_TALL.png) are the fitting limits. These are custom prototype meshes with selectable details, not photoreal scans. The saved fit is cosmetic. Choosing a preview kit does not change your faction, starter pack, reach or combat hitboxes.
+[25-card prototype](L0_PATROL_FACE.png). Press **O** on the upper office floor,
+select a named preset, then **Q** to see the full kit. Selection does not change
+faction, reach, gear or hitboxes. The three underlying rigs remain placeholders.
+[External artist brief and integration gates](../technical/CHARACTER_PIPELINE.md).
 
 ## Quarters C
 

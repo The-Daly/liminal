@@ -1,0 +1,238 @@
+"""World and pack ownership change together, including across save failures."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
+from expedition_run import AMMO, BATTERY, SCRAP, VEST, WATER, ExpeditionRun
+from field_attachments import LIGHT
+
+
+RIFLE = "weapon_survey_rifle"
+XYZ = (10.25, -23.5, -6.0)
+
+
+class RunDropsTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "meg.json"
+        self.run = ExpeditionRun(self.path)
+
+    @property
+    def pack(self):
+        return self.run._inventory.carried
+
+    def give(self, key, quantity=1):
+        self.pack.add_item(self.run._registry, key, quantity)
+
+    def drop(self, key, quantity=1, layer=0, gun=None):
+        self.assertTrue(self.run.can_drop(key, quantity, gun=gun))
+        result = self.run.drop(key, quantity, *XYZ, layer, gun=gun)
+        self.assertTrue(result.startswith("Dropped"), result)
+        return self.run.drops[-1]
+
+    def test_exact_stack_and_location_saved_once_across_reloads(self):
+        self.run.in_office = True
+        self.give(AMMO, 64)
+        row = self.drop(AMMO, 4, layer=2)
+        self.assertEqual([s.quantity for s in self.pack.stacks], [60])
+        self.assertEqual((row.item_id, row.quantity, row.layer), (AMMO, 4, 2))
+        self.assertEqual((row.x, row.y, row.z), XYZ)
+        self.run = ExpeditionRun(self.path)
+        self.assertEqual(self.run.drops, (row,))
+        self.assertEqual(self.pack.quantity(AMMO), 60)
+        self.assertTrue(self.run.pickup(row.id).startswith("Picked up"))
+        self.run = ExpeditionRun(self.path)
+        self.assertFalse(self.run.drops)
+        self.assertFalse(self.run.pickup(row.id).startswith("Picked up"))
+        self.assertEqual(self.pack.quantity(AMMO), 64)
+        again = self.drop(AMMO, 4)
+        self.assertNotEqual(again.id, row.id)
+        self.run.pickup(row.id)
+        self.assertEqual(self.run.drops, (again,))
+
+    def test_identical_drops_have_independent_claims_and_no_salvage(self):
+        for _ in range(2):
+            self.give(LIGHT)
+        first, second = self.drop(LIGHT), self.drop(LIGHT)
+        self.assertNotEqual(first.id, second.id)
+        self.run.pickup(second.id)
+        self.run.pickup(second.id)
+        self.assertEqual(self.run.drops, (first,))
+        self.assertEqual(self.pack.quantity(LIGHT), 1)
+        self.run.pickup(first.id)
+        self.assertEqual(self.pack.quantity(LIGHT), 2)
+        self.assertEqual((self.run.pouch, self.run.finds, self.run._looted), ({}, [], []))
+
+    def test_reject_invalid_stack_and_position_without_mutation(self):
+        self.give(SCRAP, 3)
+        self.run._save()
+        before = self.path.read_bytes()
+        for key, qty in (("unknown", 1), (None, 1), (SCRAP, 2), (SCRAP, 4), (SCRAP, 3.0),
+                         (SCRAP, True), (SCRAP, 0), (SCRAP, -1), (WATER, 1)):
+            self.assertFalse(self.run.can_drop(key, qty))
+            self.assertFalse(self.run.drop(key, qty, *XYZ).startswith("Dropped"))
+        for bad in (float("nan"), float("inf"), "x", 10**90, False):
+            self.run.drop(SCRAP, 3, 0, bad, 0)
+        for layer in (-1, 4, True, 1.0):
+            self.run.drop(SCRAP, 3, *XYZ, layer)
+        self.assertEqual(self.pack.quantity(SCRAP), 3)
+        self.assertFalse(self.run.drops)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_capacity_and_weight_failure_allow_whole_stack_retry(self):
+        self.give(WATER, 3)
+        row = self.drop(WATER, 3)
+        self.give(WATER, 9)
+        self.pack.max_slots = 1
+        self.run.pickup(row.id)
+        self.assertEqual(self.pack.quantity(WATER), 9)
+        self.assertEqual(self.run.drops, (row,))
+        self.run.claim_loose("battery")
+        self.assertFalse(self.run.loose_claimed("battery"))
+        self.pack.max_slots = 10
+        self.pack.max_weight = self.pack.total_weight(self.run._registry)
+        self.run.pickup(row.id)
+        self.assertEqual(self.pack.quantity(WATER), 9)
+        self.assertEqual(self.run.drops, (row,))
+        self.pack.max_weight = 40
+        self.run.pickup(row.id)
+        self.run.claim_loose("battery")
+        self.assertEqual(self.pack.quantity(WATER), 12)
+        self.assertEqual(self.pack.quantity(BATTERY), 1)
+        self.assertFalse(self.run.drops)
+
+    def test_save_failure_restores_both_sides_and_claim_state(self):
+        self.run.claim_loose("water")
+        self.give(SCRAP, 2)
+        row = self.drop(SCRAP, 2)
+        before = self.path.read_bytes()
+        original = self.pack
+        with patch.object(self.run, "_save", side_effect=OSError("disk full")):
+            for call, args in ((self.run.drop, (WATER, 1, *XYZ)), (self.run.pickup, (row.id,)),
+                               (self.run.claim_loose, ("battery",)), (self.run.deploy, ())):
+                self.assertIn("Could not save", call(*args))
+                self.assertIs(self.pack, original)
+                self.assertEqual(self.run.drops, (row,))
+                self.assertTrue(self.run.loose_claimed("water"))
+                self.assertFalse(self.run.loose_claimed("battery"))
+                self.assertFalse(self.run.active)
+                self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.pack.quantity(WATER), 1)
+        self.assertEqual(self.pack.quantity(SCRAP), 0)
+        self.assertEqual(self.pack.quantity(BATTERY), 0)
+        self.run.pickup(row.id)
+        self.assertEqual(self.pack.quantity(SCRAP), 2)
+
+    def test_outpost_is_once_per_office_cycle_not_an_office_cache(self):
+        for key in ("water", "battery"):
+            self.assertTrue(self.run.claim_loose(key).startswith("Picked up"))
+            self.assertFalse(self.run.office_searched(key))
+        self.run = ExpeditionRun(self.path)
+        for key in ("water", "battery"):
+            self.assertTrue(self.run.loose_claimed(key))
+            self.assertFalse(self.run.claim_loose(key).startswith("Picked up"))
+        self.run.claim_loose("unknown")
+        self.assertEqual((self.pack.quantity(WATER), self.pack.quantity(BATTERY)), (1, 1))
+        self.assertEqual((self.run.pouch, self.run.finds), ({}, []))
+        row = self.drop(WATER)
+        self.run.deploy()
+        self.assertTrue(self.run.active)
+        self.assertFalse(self.run.drops)
+        self.run.pickup(row.id)
+        self.run.claim_loose("water")
+        self.assertEqual(self.pack.quantity(WATER), 0)
+        self.run.extract(False)
+        self.run = ExpeditionRun(self.path)
+        self.assertFalse(self.run.loose_claimed("water"))
+        self.run.claim_loose("water")
+        self.assertEqual(self.pack.quantity(WATER), 1)
+
+    def test_issued_gear_and_equipment_protected_but_spares_can_move(self):
+        self.run.deploy()
+        gun = Firearm(self.run)
+        for item in self.run._kit.item_ids:
+            self.assertFalse(self.run.can_drop(item, 1, gun=gun))
+        for key in (VEST, PISTOL, RIFLE, LIGHT, LIGHT):
+            self.give(key)
+        self.assertIn("mounted", self.run.set_attachment(RIFLE, LIGHT, True))
+        self.drop(LIGHT, gun=gun)
+        for key in (VEST, PISTOL, RIFLE, LIGHT):
+            self.assertFalse(self.run.can_drop(key, 1, gun=gun))
+            self.assertFalse(self.run.drop(key, 1, *XYZ, gun=gun).startswith("Dropped"))
+            self.assertEqual(self.pack.quantity(key), 1)
+        self.assertEqual(self.run.fittings, {RIFLE: (LIGHT,)})
+        self.run.set_vest_equipped(False)
+        self.drop(VEST, gun=gun)
+        self.run.set_attachment(RIFLE, LIGHT, False)
+        self.drop(LIGHT, gun=gun)
+        self.drop(RIFLE, gun=gun)
+
+    def test_loaded_ammo_requires_real_field_controller_and_unload(self):
+        self.run.in_office = True
+        self.give(PISTOL)
+        self.give(AMMO, 64)
+        gun = Firearm(self.run)
+        gun.reload()
+        self.assertFalse(self.run.can_drop(AMMO, 4, gun=gun))
+        gun.tick(RELOAD_SECONDS)
+        self.assertEqual(gun.loaded, 8)
+        self.assertFalse(self.run.can_drop(PISTOL, 1))
+        self.assertFalse(self.run.can_drop(AMMO, 4))
+        self.assertFalse(self.run.can_drop(AMMO, 4, gun=Firearm(self.run, practice=True)))
+        self.assertFalse(self.run.can_drop(AMMO, 60, gun=gun))
+        self.drop(AMMO, 4, gun=gun)
+        self.assertEqual((gun.loaded, gun.reserve), (8, 52))
+        gun.unload()
+        self.drop(AMMO, 60, gun=gun)
+        self.assertEqual((gun.loaded, gun.reserve), (0, 0))
+
+    def test_raid_drops_never_become_safe_loot_or_resume_on_restart(self):
+        for batteries, survivors in ((1, 1), (2, 0)):
+            exit_run = (lambda: self.run.extract(False)) if survivors else self.run.die
+            self.run.deploy()
+            self.give(WATER, 2)
+            self.give(BATTERY)
+            row = self.drop(WATER, 2)
+            kept = self.drop(BATTERY, batteries)
+            self.run.pickup(kept.id)
+            self.assertEqual(self.pack.quantity(BATTERY), batteries)
+            self.assertFalse(ExpeditionRun(self.path).drops)
+            with patch.object(self.run, "_save", side_effect=OSError("busy")):
+                self.assertIn("Could not save", exit_run())
+            self.assertTrue(self.run.active)
+            self.assertEqual(self.run.drops, (row,))
+            exit_run()
+            self.assertFalse(self.run.active)
+            self.assertFalse(self.run.drops)
+            self.run = ExpeditionRun(self.path)
+            self.assertFalse(self.run.drops)
+            self.assertEqual(self.pack.quantity(WATER), 0)
+            self.assertEqual(self.pack.quantity(BATTERY), survivors)
+
+    def test_bad_save_rows_cannot_duplicate_or_issue_fake_items(self):
+        self.give(WATER)
+        row = self.drop(WATER)
+        data = json.loads(self.path.read_text())
+        record = data["drops"][0]
+        data["drops"].extend([record, None, {}, dict(record, id=[]),
+                              dict(record, id="a" * 32, quantity=True),
+                              dict(record, id="b" * 32, quantity=11),
+                              dict(record, id="c" * 32, item_id="fake"),
+                              dict(record, id="d" * 32, layer=-1)])
+        self.path.write_text(json.dumps(data))
+        self.run = ExpeditionRun(self.path)
+        self.assertEqual(self.run.drops, (row,))
+        self.run.pickup(row.id)
+        self.assertEqual(self.pack.quantity(WATER), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

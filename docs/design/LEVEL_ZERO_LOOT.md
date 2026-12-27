@@ -17,39 +17,33 @@ still **Level 0**, not a trip through Levels 1, 2 and 3.
 
 ## Three ways to tell the story
 
-These are **proposed visual treatments**, not additional loot rolls.
+1. **Surface imprint.** A dry rectangle and leg marks. It has no prompt or reward.
+2. **Spill.** The stranded bag stays put when the flask, rounds or lamp disappear.
+3. **Overlap.** At depth 3, wallpaper and baseboard envelop a locker. The open
+   leaf replaces the closed one only when the Reflex Sight fits in the pack.
 
-1. **The imprint, surface.** A dry patch of carpet the size of an office
-   desk. Four dents, but only three legs' worth of rust. One torn ticket
-   trapped under the skirting, or nothing at all. Put the clue in the
-   player's line of travel. No searchable empty drawers or reward for
-   checking every baseboard. Start with the empty version.
-2. **The spill, depths 1 and 2.** Faded blue webbing emerges from the wall.
-   Round the corner and the missing half of the bag is wedged under a
-   partition. A sealed drink and loose rounds on the first descent; a light
-   or a survey case farther in on the second. No body, written directions
-   or implication a squad is nearby. The strap and contents form one local
-   scene. One interaction, not a breadcrumb trail of pickups. Repeat the
-   strap on an intact survey bag in Level 1, never as directional tape.
-3. **The overlap, depth 3.** Carpet runs underneath a strip of unfinished
-   concrete. A locker is recessed where the two wall finishes meet. Its
-   handle faces the wrong room. A sight or long gun can now appear beside
-   something that could have held it. Use the same cabinet family again
-   in Service Halls, where the player can see the whole object. A seam
-   can suggest proximity to another level without promising an exit.
+## Other intrusions
 
-**Recommended flow:** Notice an absence, find a displaced object, then
-recognize its source on the other side. For a first art pass replace one
-case at each depth, keeping its claim ID and rewards. Test whether players
-recognize the find before the contextual prompt appears. Do not add map
-pins, loot glows, mandatory searches or a second currency. Empty rooms
-must still outnumber scenes. Keep the room legible even after looting.
+The [site registry](../../scripts/ingress_sites.py) scatters eight isolated
+fragments across three lower floors: couch, table lamp, chair, two vehicles,
+street lamp, stop sign and crossing rails. They are not a furnished street.
+Two sealed cabinets per descent rotate through [36 poses](../../scripts/locker_phases.py):
+wall, carpet and corner variants. The cross-straps mean scenery, not a search.
+Two existing corner claims rotate through [15 arrangements](../../scripts/loot_arrangements.py),
+from lifted carpet and conduit to a lunch tin and courier bag. Changes follow a
+successful deployment, not opening a menu, walking away or reloading.
+
+At depth 3, follow the short tire marks **toward** a crushed sedan. Search the
+rear for the Survey Scope. Its counterpart in the wall and the burnt shell are
+inert; only the wreck with skid marks opens. Elsewhere, a bed, storage, chair,
+warm lamp and blood trail frame one abandoned outpost. Its two loose items
+(Almond Water and a battery) are **additional**, not extra case rolls. Both
+can be taken independently once per office cycle. No new gate, quest, or waypoint.
 
 ## Playable baseline
 
 The HUD counts the surface as Layer 1. The third descent is Layer 4.
-The [current fixtures](../../scripts/threshold_stack.py) use existing
-survey cases, not the proposed scenery. A fixed
+The [current fixtures](../../scripts/threshold_stack.py) share original claim IDs. A fixed
 [allowlist](../../scripts/expedition_run.py) makes the route reproducible.
 This is not procedural redistribution. The [developer atlas](LEVEL_ZERO_STACK.png)
 marks occupied sites at the start of a cycle, not live player waypoints.

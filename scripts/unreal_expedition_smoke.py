@@ -383,24 +383,36 @@ def fitting(s):
     yield from tap("O")
     check(view.active and (manager.get_camera_location()-view.camera.get_actor_location()).length()<1,
           "operator inspection camera active")
-    yield from tap("Q")
-    check(view.close and abs(manager.get_camera_location().z-159.5)<1, "portrait view")
-    yield from tap("K")
-    check(s.run.look.height == 71 and ExpeditionRun(live.save_path).look==s.run.look,
-          "saved fitting adjustment")
-    yield from tap("J")
-    check(s.run.look.height == 70,"fitting back to default")
+    from operator_roster import ROSTER
+    check(view.close and len(view.panel.cards) == len(ROSTER) == 25, "25 preset portraits")
+    check(s.pc.show_mouse_cursor, "operator card pointer")
+    initial = s.run.look
     for role in scene.PRESETS:
         visible = [m for m in view.models if not m.get_editor_property("hidden")]
-        check(len(visible)==1 and visible[0] == s.actors["LD_Operator_"+role], role+" preview")
-        yield from tap("E")
-    yield from tap("Right")
+        check(visible == [s.actors["LD_Operator_"+role]], role+" preview")
+        yield from tap("Right")
+    yield from tap("Q")
+    check(not view.close, "full operator view")
+    yield from tap("K")
     yield from tap("W")
-    check(view.angle>0 and (s.pawn.get_actor_location()-origin).length()<1 and not s.run.active,
+    check(view.angle != -7 and (s.pawn.get_actor_location()-origin).length()<1 and not s.run.active,
           "operator rotates; no movement or deployment")
     yield from tap("O")
     check(not view.active and all(m.get_editor_property("hidden") for m in view.models)
-          and (manager.get_camera_location()-origin).length()<1, "returned to first person")
+          and (manager.get_camera_location()-origin).length()<1 and not s.pc.show_mouse_cursor
+          and initial == s.run.look and s.run.persona is None, "returned without saving preview")
+    yield from tap("O")
+    yield from tap("Left")
+    check(view.cursor == 24, "first to last character")
+    yield from tap("E")
+    selected = ExpeditionRun(live.save_path)
+    check(not view.active and selected.persona == ROSTER[-1].key and
+          selected.look == ROSTER[-1].look and not s.run.active, "confirmed operator persists")
+    yield from tap("O")
+    check(view.cursor == 24, "reopens saved character")
+    yield from tap("Right")
+    yield from tap("Enter")
+    check(not view.active and s.run.persona == ROSTER[0].key, "confirm with Enter")
 
 
 def pack_drill(s):
@@ -568,6 +580,9 @@ def first_session():
         assert component.get_editor_property("static_mesh").get_name() == "SM_LD_"+model
         assert any(mat.get_name().startswith("M_Halls_") for mat in component.get_materials())
     check(bool(props), f"{len(props)} service props, wood and painted metal")
+    # Let PIE take the input focus before the first press, including cold starts.
+    for _ in range(45):
+        yield
     yield from tap("R")
     check(s.guided and not s.run.active,"Level 0 station guidance")
     yield from fitting(s)
@@ -951,6 +966,20 @@ def field_drill(s):
 
 
 def test():
+    if "-LDMakeCards" in u.SystemLibrary.get_command_line():
+        from unreal_roster_cards import capture
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from capture(live.session, command, place, check)
+        return
+    if "-LDTraces" in u.SystemLibrary.get_command_line():
+        from unreal_trace_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, place, check)
+        return
     if "-LDLongGuns" in u.SystemLibrary.get_command_line():
         from unreal_long_gun_drill import exercise
         while live.session is None:
@@ -1056,14 +1085,17 @@ def step(_dt):
 
 
 level = u.get_editor_subsystem(u.LevelEditorSubsystem)
-world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-if world.get_name() != "LD_ServiceHalls_Expedition":
-    assert level.load_level("/Game/Maps/LD_ServiceHalls_Expedition")
-batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
+immersive = "-immersive" in u.SystemLibrary.get_command_line()
+if not immersive:
+    world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
+    if world.get_name() != "LD_ServiceHalls_Expedition":
+        assert level.load_level("/Game/Maps/LD_ServiceHalls_Expedition")
+    batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
 deadline = time.monotonic() + 345
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)
-level.editor_request_begin_play()
+if not immersive:
+    level.editor_request_begin_play()

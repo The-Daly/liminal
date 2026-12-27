@@ -48,7 +48,18 @@ def surface(name, eye=False, invisible=False):
             link(detail,result,"B")
             link(alpha,result,"Alpha")
             color = result
-        rough = node(u.MaterialExpressionConstant,-200,340,r=.19 if eye else .57)
+        if not eye:
+            strand = node(u.MaterialExpressionTextureCoordinate,-850,20)
+            value = node(u.MaterialExpressionComponentMask,-670,20,r=True,g=False,b=False,a=False)
+            link(strand,value,"")
+            yarn = node(u.MaterialExpressionMultiply,-430,140)
+            link(color,yarn,"A")
+            link(value,yarn,"B")
+            color = yarn
+            # Break the waxy highlight along the hand-combed strand normals.
+            sheen = node(u.MaterialExpressionConstant,-200,460,r=.23)
+            lib.connect_material_property(sheen,"",prop.MP_SPECULAR)
+        rough = node(u.MaterialExpressionConstant,-200,340,r=.19 if eye else .76)
         lib.connect_material_property(rough,"",prop.MP_ROUGHNESS)
         lib.connect_material_property(color,"",prop.MP_BASE_COLOR)
     lib.recompile_material(mat)
@@ -64,7 +75,8 @@ def prepare():
     for role in ("Patrol","Worker","Scout"):
         for family,count in (("Hair",3),("Mark",2)):
             for n in range(1,count+1):
-                mesh,slots = import_mesh(f"SM_LD_{family}{role}{n}")
+                source = f"SM_LD_Portrait{role}{n}" if family == "Hair" else None
+                mesh,slots = import_mesh(f"SM_LD_{family}{role}{n}", source_name=source)
                 for i,key in enumerate(slots):
                     mat = hair if key=="fabric" else ASSETS.load_asset(FOLDER+"/M_Field_"+key)
                     if not mat:
@@ -75,5 +87,13 @@ def prepare():
 
 
 if __name__=="__main__":
-    prepare()
+    if "-LDHairOnly" in u.SystemLibrary.get_command_line():
+        surface("M_LD_Fibre")
+    elif "-LDPortraitMaterials" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_cast import portrait
+        surface("M_LD_Fibre")
+        for index in range(3):
+            portrait("Face"+str(index))
+    else:
+        prepare()
     u.log("LD: OPERATOR ASSETS READY")

@@ -1,8 +1,6 @@
 """Rendered PIE input checks. Fixtures reposition the tester, never grant loot."""
 import math
-from time import monotonic
-from pathlib import Path
-from tempfile import mkdtemp
+from unreal_play_review import controls, warmup
 
 import unreal as u
 
@@ -15,57 +13,8 @@ from expedition_viewmodel import WEAPON_KEYS
 
 
 def exercise(s, command, place, check):
-    root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))
-    review = Path(mkdtemp(prefix="GunReview-", dir=root))
-    u.log("LD: GUN REVIEW " + str(review))
-
-    def settle(seconds=.3):
-        end = s.time + seconds
-        while s.time < end:
-            yield
-
-    def input_state(key, down):
-        # Slate can tick repeatedly before the next PIE input sample.
-        command(f"Input.+key {key} 1" if down else f"Input.-key {key}")
-        deadline = monotonic() + 4
-        while (key in s.held) != down:
-            if monotonic() >= deadline:
-                raise AssertionError(f"Input timeout: {key}, down={down}, held={s.held}, depth={s.layer}")
-            yield
-
-    def press(key):
-        yield from input_state(key, True)
-        yield from input_state(key, False)
-        # Keep successive clicks outside the editor's double-click window.
-        yield from settle(.38)
-
-    def photo(name):
-        yield from settle(.45)
-        shots = root / "Screenshots" / "WindowsEditor"
-        before = set(shots.glob("ScreenShot*.png"))
-        command("Shot ShowUI")
-        for _ in range(150):
-            yield
-            latest = set(shots.glob("ScreenShot*.png")) - before
-            if not latest:
-                continue
-            assert len(latest) == 1
-            try:
-                data = latest.pop().read_bytes()
-            except PermissionError:
-                continue
-            if data.endswith(b"IEND\xaeB`\x82"):
-                (review / (name+".png")).write_bytes(data)
-                u.log("LD: GUN CAPTURE " + name)
-                return
-        raise TimeoutError("Missing " + name)
-
-    command("r.ScreenPercentage 100")
-    # During PIE startup a single Slate tick can span the whole warmup time.
-    for _ in range(45):
-        yield
-    if "-AudioMixer" in u.SystemLibrary.get_command_line():
-        check(s.combat.sound.office and s.combat.sound.office.is_playing(), "audio mixer playing hum")
+    settle, input_state, press, photo = controls(s, command, "GUN")
+    yield from warmup(s, command, check)
     count = lambda key: s.run._inventory.carried.quantity(key)
     rifle, pipe, short, _ = WEAPON_KEYS.values()
     c = s.combat

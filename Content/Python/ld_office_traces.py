@@ -1,0 +1,128 @@
+"""Dress existing survey cases and place sparse landmarks in the play world."""
+import unreal as u
+
+from expedition_scene import EYE
+from ingress_sites import FINDS, LOCKERS, SCENES
+from locker_phases import phase
+from loot_arrangements import arrangement
+from office_traces import IMPRINT, TRACES
+from threshold import DEPTH
+
+
+def _model(actor, name, pivot):
+    asset = u.load_asset("/Game/Expedition/Models/SM_LD_" + name)
+    if not asset:
+        raise RuntimeError("Missing Level 0 model: " + name)
+    part = actor.get_component_by_class(u.StaticMeshComponent)
+    part.set_mobility(u.ComponentMobility.MOVABLE)
+    part.set_collision_profile_name("NoCollision")
+    part.set_static_mesh(asset)
+    part.set_cast_shadow(name != "Imprint")
+    part.set_cull_distance(5500)
+    actor.set_actor_location(pivot, False, True)
+    actor.set_actor_enable_collision(False)
+    return actor
+
+
+def _spawn(world, pivot):
+    call = u.get_default_object(u.GameplayStatics).call_method
+    transform = u.Transform(location=pivot)
+    scale = u.SpawnActorScaleMethod.MULTIPLY_WITH_ROOT
+    actor = call("BeginDeferredActorSpawnFromClass", (
+        world, u.StaticMeshActor.static_class(), transform,
+        u.SpawnActorCollisionHandlingMethod.ALWAYS_SPAWN, None, scale))
+    if not actor:
+        raise RuntimeError("Could not spawn office scenery")
+    call("FinishSpawningActor", (actor, transform, scale))
+    return actor
+
+
+def _scenery(world, name, pivot):
+    return _model(_spawn(world, pivot), name, pivot)
+
+
+def _pivot(site):
+    return u.Vector(site.x*100, site.y*100, -site.layer*DEPTH*100)
+
+
+def _blocker(world):
+    actor = _spawn(world, u.Vector())
+    part = actor.get_component_by_class(u.StaticMeshComponent)
+    part.set_mobility(u.ComponentMobility.MOVABLE)
+    part.set_static_mesh(u.load_asset("/Engine/BasicShapes/Cube"))
+    part.set_collision_profile_name("BlockAll")
+    part.set_collision_response_to_all_channels(u.CollisionResponseType.ECR_IGNORE)
+    part.set_collision_response_to_channel(u.CollisionChannel.ECC_PAWN, u.CollisionResponseType.ECR_BLOCK)
+    part.set_visibility(False)
+    part.set_cast_shadow(False)
+    actor.set_actor_hidden_in_game(True)
+    return actor
+
+
+# Ground footprint only. The projecting lamp arm and low rails are passable.
+POSTS = {
+    "IngressLamp": (.54, -.21, .53, .43),
+    "IngressStop": (.05, -.19, .71, .38),
+    "IngressCrossing": (.525, -.18, .74, .36),
+}
+
+
+def _fit(block, actor, footprint=None):
+    if footprint:
+        x, y, width, depth = footprint
+    else:
+        bounds = actor.get_component_by_class(u.StaticMeshComponent).get_editor_property("static_mesh").get_bounds()
+        x, y = bounds.origin.x/100, bounds.origin.y/100
+        width, depth = bounds.box_extent.x/50, bounds.box_extent.y/50
+    center = actor.get_actor_location() + u.Vector(x*100, y*100, EYE*100)
+    block.set_actor_location(center, False, True)
+    block.set_actor_scale3d(u.Vector(width, depth, .22))
+    block.set_actor_enable_collision(True)
+
+
+class OfficeTraces:
+    def __init__(self, session):
+        self.imprint = _scenery(session.world, "Imprint", u.Vector(IMPRINT[0]*100, IMPRINT[1]*100, 0))
+        self.remnants = {}
+        self.landmarks = {}
+        self.lockers = []
+        self.labels = {}
+        self.cycle = None
+        for site in SCENES:
+            actor = _scenery(session.world, site.name, _pivot(site))
+            block = _blocker(session.world)
+            _fit(block, actor, POSTS.get(site.name))
+            self.landmarks[site.name] = actor, block
+        for site in LOCKERS:
+            self.lockers.append((_spawn(session.world, _pivot(site)), _blocker(session.world)))
+        for key, site in TRACES.items():
+            tag = "LD_Supply_" + key
+            floor = -site.layer * DEPTH
+            pivot = u.Vector(site.x*100, site.wall_y*100, floor*100)
+            _model(session.actors[tag], site.stocked, pivot)
+            self.remnants[key] = _scenery(session.world, site.remnant, pivot)
+
+            # As with the other cases, collision meets the eye-height flying pawn.
+            # Preserve it after a search: the solid bag or cabinet is still there.
+            block = session.actors[tag + "_Footprint"]
+            center = u.Vector(site.x*100, (site.wall_y - site.depth/2)*100, (floor + EYE)*100)
+            block.set_actor_location(center, False, True)
+            block.set_actor_scale3d(u.Vector(site.width, site.depth, .22))
+
+    def arrange(self, session, cycle):
+        if self.cycle == cycle:
+            return
+        for slot, (site, (actor, block)) in enumerate(zip(LOCKERS, self.lockers)):
+            _model(actor, phase(slot, cycle), _pivot(site))
+            _fit(block, actor)
+        for slot, (key, site) in enumerate(FINDS.items()):
+            name, self.labels[key] = arrangement(slot, cycle)
+            tag = "LD_Supply_" + key
+            actor = _model(session.actors[tag], name, _pivot(site))
+            _fit(session.actors[tag+"_Footprint"], actor)
+        self.cycle = cycle
+
+    def refresh(self, key, used):
+        # The bags stay put. The locker and wreck swap to their open pose.
+        if key in self.remnants:
+            self.remnants[key].set_actor_hidden_in_game(TRACES[key].remnant != "Spill" and not used)

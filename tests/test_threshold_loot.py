@@ -11,6 +11,8 @@ from expedition_run import ARMED_CASES, BATTERY, OFFICE_CASES, PART_CASES, SCRAP
 from field_attachments import LIGHT, REFLEX, SCOPE
 from starter_packs import ISSUE
 from threshold_stack import fixtures
+from office_traces import TRACES
+from threshold_maze import scenery
 
 
 class ThresholdLootTests(unittest.TestCase):
@@ -33,6 +35,19 @@ class ThresholdLootTests(unittest.TestCase):
         self.assertTrue(OFFICE_CASES <= sites)
         self.assertTrue(set(ARMED_CASES).isdisjoint(PART_CASES))
         self.assertEqual(self.run.pack, [])
+
+    def test_traces_still_touch_a_partition_and_face_the_playable_side(self):
+        self.assertEqual({site.layer for site in TRACES.values()}, {1, 2, 3})
+        for key, site in TRACES.items():
+            with self.subTest(key=key):
+                self.assertIn((site.layer, key), OFFICE_CASES)
+                self.assertIn(("case", key, *site.target), fixtures(site.layer))
+                self.assertFalse(site.accessible(site.wall_y + .1))
+                self.assertTrue(site.accessible(site.target[1] - 1))
+                self.assertTrue(any(mat == "wallpaper" and h > 2.7
+                                    and abs(y - depth/2 - site.wall_y) < .001
+                                    and abs(x - site.x) + site.width/2 <= width/2
+                                    for x, y, _, width, depth, h, mat in scenery(site.layer)))
 
     def test_parts_are_separate_single_claims_even_after_a_full_pack_or_restart(self):
         self.assertCountEqual(PART_CASES.values(), (LIGHT, REFLEX, SCOPE))

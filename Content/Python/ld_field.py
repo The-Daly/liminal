@@ -79,6 +79,7 @@ class Field:
         for creature in self.encounters.values():
             self.pose(creature)
         run = self.s.run
+        self.s.traces.arrange(self.s, run.cycle)
         for p in self.s.places:
             if p.action == "loot":
                 self.s.actors[marker("Tag", p.key)].set_actor_hidden_in_game(run.searched(p.key))
@@ -92,7 +93,9 @@ class Field:
     def office(self, key, *, stocked=True):
         used = not stocked or self.s.run.office_searched(key)
         self.s.actors["LD_Supply_" + key].set_actor_hidden_in_game(used)
-        self.s.actors["LD_Supply_" + key + "_Footprint"].set_actor_enable_collision(not used)
+        solid = not used or key in self.s.traces.remnants
+        self.s.actors["LD_Supply_" + key + "_Footprint"].set_actor_enable_collision(solid)
+        self.s.traces.refresh(key, used)
 
     def search(self, p):
         run = self.s.run

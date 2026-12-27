@@ -3,6 +3,8 @@ import math
 import threshold as t
 import threshold_furniture
 import threshold_maze
+from office_traces import TRACES
+from ingress_sites import FINDS
 
 # Each descending corridor exits the east side, drops 5 m over 8 m, then
 # doubles back on the deeper layer through the next opening to the north.
@@ -20,8 +22,10 @@ def fixtures(layer):
         yield "case", f"zero-{layer}-{i}", x,y
     for j in range(4):
         for i in range(4):
-            x,y = threshold_maze.center((3+i*8,3+j*8))
-            yield "case", f"annex-{layer}-{i}-{j}", x,y
+            key = f"annex-{layer}-{i}-{j}"
+            site = TRACES.get(key) or FINDS.get(key)
+            x,y = site.target if site else threshold_maze.center((3+i*8,3+j*8))
+            yield "case", key, x,y
     for i,(x,y) in enumerate(GATES[:layer]):
         yield "gate", str(i), x,y
 

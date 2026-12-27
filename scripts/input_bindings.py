@@ -95,6 +95,12 @@ class InputBindings:
         self._down = set()
         self._pending = {}
 
+    def keycaps(self):
+        short = {"LeftMouseButton": "M1", "RightMouseButton": "M2", "MiddleMouseButton": "M3",
+                 "ThumbMouseButton": "M4", "ThumbMouseButton2": "M5", "BackSpace": "BK",
+                 "LeftShift": "LS", "RightShift": "RS", "LeftControl": "LC", "RightControl": "RC"}
+        return {action: short.get(key, key) for key, (action, _) in self._bindings.items()}
+
     def update(self, raw_held: set[str], dt: float) -> tuple[set[str], set[str]]:
         """Take a physical snapshot and elapsed seconds. Only triggers depend on mode."""
         down = self._bindings.keys() & raw_held

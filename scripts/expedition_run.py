@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from convergence import Dispatch, ORDERS, utc_day
 from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
+from expedition_drops import DropMixin, load_drops
 from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
@@ -19,6 +20,7 @@ from inventory_model import InventoryError, build_player_inventory
 from item_registry import load_registry
 from loot_model import roll_loot
 from operator_appearance import Look
+from operator_roster import by_key
 from persistence_model import inventory_records, new_local_profile, profile_from_dict, profile_to_dict
 from playable_loop_model import LoopOutcome, move_all_carried_to_personal
 from project_board_model import contribute_all_possible, contribution_statuses, is_upgrade_complete
@@ -84,7 +86,9 @@ OFFICE_LAYERS = {
 }
 
 
-class ExpeditionRun(FittingMixin):
+class ExpeditionRun(FittingMixin, DropMixin):
+    loose_items = {"water": WATER, "battery": BATTERY}
+
     def __init__(self, save_path: Path):
         self._path = Path(save_path)
         self._registry = load_registry()
@@ -97,7 +101,9 @@ class ExpeditionRun(FittingMixin):
         exists = self._path.exists()
         data = json.loads(self._path.read_text(encoding="utf-8")) if exists else {}
         self.home = Home.from_dict(data.get("home", {}))
-        self.look = Look.load(data.get("appearance"))
+        selected = by_key(data.get("persona"))
+        self.persona: str | None = selected.key if selected else None
+        self.look = selected.look if selected else Look.load(data.get("appearance"))
         slot = self._path.stem
         team = slot if slot in ORDERS else "meg"
         self._profile = (profile_from_dict(self._registry, data, extra_slots=self.home.bonus_slots)
@@ -148,6 +154,10 @@ class ExpeditionRun(FittingMixin):
         self.injuries = Injuries()
         self._sanity = self._new_sanity()
         self._office_opened = set(data.get("office_opened", []))
+        self.drops = load_drops(self._registry, data.get("drops")) if not data.get("active") else ()
+        claims = data.get("loose_claims")
+        self._loose_claims = {k for k in self.loose_items if k in claims} if (
+            not data.get("active") and isinstance(claims, list)) else set()
         self._opened: set[str] = set()
         self._resupplied: set[str] = set()
         self._cache_rolls: dict[str, str] = {}
@@ -164,6 +174,7 @@ class ExpeditionRun(FittingMixin):
         data = profile_to_dict(self._profile)
         data["home"] = self.home.to_dict()
         data["appearance"] = asdict(self.look)
+        data["persona"] = self.persona
         if self.recovery:
             data["recovery"] = self.recovery
         data["cycle"] = self.cycle
@@ -179,6 +190,8 @@ class ExpeditionRun(FittingMixin):
             data["finds"] = self.finds
             data["returned_loot"] = [asdict(s) for s in self._inventory.carried.stacks]
             data["office_opened"] = sorted(self._office_opened)
+            data["drops"] = [asdict(d) for d in self.drops]
+            data["loose_claims"] = sorted(self._loose_claims)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=self._path.parent) as directory:
             temp = Path(directory) / "profile.json"
@@ -437,8 +450,17 @@ class ExpeditionRun(FittingMixin):
         return (f"Tickets {count(TICKET)}  Scrap {count(SCRAP)}  Water {count(WATER)}  9mm {count(AMMO)}"
                 f" | Storage {stored}" + (f" | Lamp {board}" if progress else ""))
 
+    def select_operator(self, key: str) -> bool:
+        selected = by_key(key)
+        if self.active or selected is None:
+            return False
+        return self._commit(look=selected.look, persona=selected.key)
+
     def fit(self, key, delta):
-        return not self.active and self._commit(look=self.look.changed(key,delta))
+        if self.active:
+            return False
+        look = self.look.changed(key, delta)
+        return look == self.look or self._commit(look=look, persona=None)
 
     def craft(self, key: str) -> str:
         if self.active:
@@ -493,7 +515,8 @@ class ExpeditionRun(FittingMixin):
             home.stock["paint"] -= 1
             pouch["paint"] = 1
         # Retire safe claims and any loaded paint in the same save as the cycle.
-        if not self._commit(_active=True, cycle=self.cycle+1, home=home, pouch=pouch):
+        if not self._commit(_active=True, cycle=self.cycle+1, home=home, pouch=pouch,
+                            drops=(), _loose_claims=set()):
             return "Could not save. Deployment cancelled."
         self._office_opened.clear()
         self.in_office = False
@@ -697,7 +720,7 @@ class ExpeditionRun(FittingMixin):
             completed_upgrades=tuple(sorted(self._profile.hub_progress.completed_upgrades)),
             remaining_sanity=self.sanity,
         ))
-        return self._commit(_active=False, _profile=profile, _inventory=inventory,
+        return self._commit(_active=False, _profile=profile, _inventory=inventory, drops=(),
                             pack_positions=self.pack_positions if exit_id else None,
                             _wear_vest=self._wear_vest if exit_id else True,
                             convergence=self.convergence if exit_id else self.convergence.failed(),

@@ -27,7 +27,7 @@ def _spawn(s):
     mesh.set_cast_shadow(False)
     mesh.set_only_owner_see(True)
 
-    role = s.run._inventory.backpack.role
+    role = PRESETS[s.operator.equipped_index(s)]
     source = s.actors["LD_Operator_"+role].get_component_by_class(u.SkeletalMeshComponent)
     mesh.set_skinned_asset_and_update(source.get_skeletal_mesh_asset(), True)
     for i, material in enumerate(source.get_materials()):
