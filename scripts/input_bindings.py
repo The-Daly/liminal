@@ -18,7 +18,7 @@ _KEYS = {
     *ascii_uppercase, *_DIGITS, *("NumPad" + digit for digit in _DIGITS),
     *(f"F{i}" for i in range(1, 9)), "F12",
     "Left", "Right", "Up", "Down", "Home", "End", "PageUp", "PageDown",
-    "Insert", "Delete", "BackSpace", "Enter", "Tab", "CapsLock",
+    "Insert", "Delete", "BackSpace", "Enter", "Tab", "SpaceBar", "CapsLock",
     "LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt",
     "LeftMouseButton", "RightMouseButton", "MiddleMouseButton",
     "ThumbMouseButton", "ThumbMouseButton2",
@@ -91,6 +91,13 @@ class InputBindings:
                 pass
             except (OSError, ValueError, RecursionError) as exc:
                 self.error = f"Using default keys: {exc}"
+        # Add direct pack access only after resolving custom assignments. Tab
+        # bound to I (or any other action) keeps its original name and trigger.
+        self._pack_keys = set()
+        if "I" in defaults and "Tab" not in defaults and "Tab" not in self._bindings:
+            self._bindings["Tab"] = ("Tab", "Press")
+            self._pack_keys = {key for key, (action, mode) in self._bindings.items()
+                               if action in ("Tab", "I") and mode == "Press"}
         self.keys = tuple(self._bindings)
         self._down = set()
         self._pending = {}
@@ -129,5 +136,12 @@ class InputBindings:
                         pressed.add(name)
                     else:
                         self._pending[key] = 0.
+        # Keep held names distinct for UI routing and drills. Two overlapping
+        # press shortcuts toggle once; direct pack wins a simultaneous press.
+        if len(self._pack_keys) == 2:
+            if not self._pack_keys.isdisjoint(self._down):
+                pressed.difference_update(("I", "Tab"))
+            elif "Tab" in pressed:
+                pressed.discard("I")
         self._down = down
         return held, pressed

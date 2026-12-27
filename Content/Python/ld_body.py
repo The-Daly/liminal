@@ -5,6 +5,7 @@ import unreal as u
 
 from expedition_scene import EYE, PRESETS
 from threshold import DEPTH
+from meg_plan import DECK
 
 
 def _spawn(s):
@@ -82,12 +83,13 @@ class FirstPersonBody:
         scale = max(225., speed)
         self.forward += ((v.x*c+v.y*sn)/scale-self.forward)*blend
         self.right += ((v.y*c-v.x*sn)/scale-self.right)*blend
-        amount = math.hypot(self.forward, self.right)
+        airborne = s.takeoff is not None
+        amount = 0. if airborne else math.hypot(self.forward, self.right)
         self.phase = (self.phase + math.tau*dt*min(speed/133., 2.6)) % math.tau
         breath = .65*math.sin(s.time*1.8)
         for side, sign in (("_l", 1.), ("_r", -1.)):
-            swing = sign*math.sin(self.phase)
-            lift = amount*max(0., sign*math.cos(self.phase))**2
+            swing = 0. if airborne else sign*math.sin(self.phase)
+            lift = (.56 + .19*sign) if airborne else amount*max(0., sign*math.cos(self.phase))**2
             reach = self.forward*swing
             lateral = self.right*swing
             self._rotate("thigh"+side, -15*reach-12*lift, 9*lateral)
@@ -111,8 +113,8 @@ class FirstPersonBody:
         standing = (EYE+s.elevation-s.layer*DEPTH)*100
         blocked = (s.terminal or s.operator.active or s.inspect.active
                    or s.menu.page or s.settings.is_open or s.preferences.is_open or s.return_at
-                   or s.transit or s.ramp is not None or s.elevation not in (0., -6.)
-                   or abs(eye.z-standing) > 5.)
+                   or s.transit or s.ramp is not None or s.elevation not in (0., -6., DECK)
+                   or (s.takeoff is None and abs(eye.z-standing) > 5.))
         show = not blocked and pitch < (-44. if self.visible else -48.)
         if show:
             yaw = math.radians(view.yaw)

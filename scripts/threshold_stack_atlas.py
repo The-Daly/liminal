@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 
 import threshold as floor
 import threshold_maze as maze
+import threshold_suites as suites
 import threshold_stack as stack
 from expedition_run import OFFICE_CASES
 
@@ -51,7 +52,7 @@ def partitions(rows, project, scale, elevation):
     # Sample at eye height: omit skirting, ceiling beams and slabs.
     runs = []
     for x, y, z, w, d, h, key in rows:
-        if key != "wallpaper" or not z - h/2 < elevation + 1.58 < z + h/2:
+        if key not in ("wallpaper", "paper_pale") or not z - h/2 < elevation + 1.58 < z + h/2:
             continue
         a, b = project(x, y)
         u, v = max(1.55, w*scale), max(1.55, d*scale)
@@ -98,6 +99,7 @@ def panel(layer, x, y):
                 add(box(*landing(a-w/2, b+d/2), w*LAND, d*LAND, "#393b2d"))
         add(box(*landing(RIGHT, up+1.6), 8*LAND, 3.2*LAND, "#655335"))
         add(partitions(stack.landing(layer), landing, LAND, height))
+        add(partitions(suites.pieces(layer), landing, LAND, height))
         add(mark("up", *landing(RIGHT+5, up+6), .86))
     else:
         add(partitions(floor.walls(), landing, LAND, 0))

@@ -51,16 +51,12 @@ class RosterPanel:
     def _photo(self, person, rect):
         image = u.new_object(u.Image, outer=self.pc)
         self.cards.append(image)
-        texture = u.load_asset("/Game/Expedition/Roster/T_LD_Card_" + person.key)
-        if not texture:
-            return  # Leave the initials on the underlying frame.
-        image.set_brush_from_texture(texture, False)
         point = u.Vector2D(*CENTER)
         slot = u.GameViewportWidgetSlot()
         slot.set_editor_property("anchors", u.Anchors(point, point))
         x, y, w, h = rect
         slot.set_editor_property("offsets", u.Margin(left=x, top=y, right=w, bottom=h))
-        image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+        image.set_visibility(u.SlateVisibility.COLLAPSED)
         if not self.hud.viewport.add_widget(image, slot):
             raise RuntimeError("Could not mount operator portrait: " + person.key)
         self._track(image, rect)
@@ -121,6 +117,14 @@ class RosterPanel:
         if self._state is None:
             for widget, _, _ in self._nodes:
                 widget.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+            # The contact sheet shows every card. Rebind once per opening,
+            # never on cursor movement or changes to the live camera.
+            for image, person in zip(self.cards, ROSTER):
+                texture = u.load_asset("/Game/Expedition/Roster/T_LD_Card_" + person.key)
+                if texture:
+                    image.set_brush_from_texture(texture, False)
+                else:
+                    image.set_visibility(u.SlateVisibility.COLLAPSED)  # Show initials.
         self._state = state
         saved_name = ""
         for j, (frame, caption) in enumerate(self._frames):
@@ -143,6 +147,8 @@ class RosterPanel:
         if self._state is not None:
             for widget, _, _ in self._nodes:
                 widget.set_visibility(u.SlateVisibility.COLLAPSED)
+            for image in self.cards:
+                image.set_brush(u.SlateBrush())
             self._state = None
 
     def hit(self):

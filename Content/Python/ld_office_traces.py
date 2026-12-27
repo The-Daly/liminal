@@ -11,6 +11,9 @@ from office_traces import IMPRINT, TRACES
 from threshold import DEPTH
 
 
+CULL_CM = 5500
+
+
 def _model(actor, name, pivot):
     asset = u.load_asset("/Game/Expedition/Models/SM_LD_" + name)
     if not asset:
@@ -20,7 +23,7 @@ def _model(actor, name, pivot):
     part.set_collision_profile_name("NoCollision")
     part.set_static_mesh(asset)
     part.set_cast_shadow(name != "Imprint")
-    part.set_cull_distance(5500)
+    part.set_cull_distance(CULL_CM)
     actor.set_actor_location(pivot, False, True)
     actor.set_actor_enable_collision(False)
     return actor
@@ -82,22 +85,46 @@ def _fit(block, actor, footprint=None):
     block.set_actor_enable_collision(True)
 
 
+class _FloorProps(dict):
+    """Only keep the current annex's scenery and pawn blockers in the play world.
+
+    A direct lookup can also request a particular pair before travelling there.
+    """
+    def __init__(self, world, sites):
+        super().__init__()
+        self.world = world
+        self.sites = sites
+        self.cycle = None
+
+    def __missing__(self, key):
+        site = self.sites[key]
+        name = site.name if self.cycle is None else phase(key, self.cycle)
+        actor = _scenery(self.world, name, _pivot(site))
+        block = _blocker(self.world)
+        _fit(block, actor, POSTS.get(name))
+        self[key] = actor, block
+        return self[key]
+
+    def set_layer(self, layer):
+        for key, site in self.sites.items():
+            if site.layer == layer:
+                if key not in self:
+                    self.__missing__(key)
+            elif key in self:
+                for actor in self.pop(key):
+                    actor.destroy_actor()
+
+
 class OfficeTraces:
     def __init__(self, session):
         self.imprint = _scenery(session.world, "Imprint", u.Vector(IMPRINT[0]*100, IMPRINT[1]*100, 0))
         self.remnants = {}
-        self.landmarks = {}
-        self.lockers = []
+        self.landmarks = _FloorProps(session.world, {s.name: s for s in SCENES})
+        self.lockers = _FloorProps(session.world, dict(enumerate(LOCKERS)))
+        self.lockers.cycle = session.run.cycle
         self.labels = {}
         self._pins = {}
         self.cycle = None
-        for site in SCENES:
-            actor = _scenery(session.world, site.name, _pivot(site))
-            block = _blocker(session.world)
-            _fit(block, actor, POSTS.get(site.name))
-            self.landmarks[site.name] = actor, block
-        for site in LOCKERS:
-            self.lockers.append((_spawn(session.world, _pivot(site)), _blocker(session.world)))
         for key, site in TRACES.items():
             tag = "LD_Supply_" + key
             floor = -site.layer * DEPTH
@@ -112,11 +139,16 @@ class OfficeTraces:
             block.set_actor_location(center, False, True)
             block.set_actor_scale3d(u.Vector(site.width, site.depth, .22))
 
+    def set_layer(self, layer):
+        self.landmarks.set_layer(layer)
+        self.lockers.set_layer(layer)
+
     def arrange(self, session, cycle):
         if self.cycle == cycle:
             return
-        for slot, (site, (actor, block)) in enumerate(zip(LOCKERS, self.lockers)):
-            _model(actor, phase(slot, cycle), _pivot(site))
+        self.lockers.cycle = cycle
+        for slot, (actor, block) in self.lockers.items():
+            _model(actor, phase(slot, cycle), _pivot(LOCKERS[slot]))
             _fit(block, actor)
         for slot, (key, site) in enumerate(FINDS.items()):
             name, self.labels[key] = arrangement(slot, cycle)

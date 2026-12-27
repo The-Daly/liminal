@@ -1,7 +1,7 @@
 """Keyboard personal-room terminal. The run owns all transactions and saves."""
 
 from room_catalog import CATALOG
-from room_model import COOKER, STORAGE
+from room_model import COOKER, LOFT_PRICE, STORAGE
 
 
 KINDS = ("bedding", "print", "lamp", "lights", "coat", "sweater", "hat", "curio")
@@ -12,6 +12,7 @@ BENCH = {
     "cook": "Cook meals",
     "eat": "Eat a meal",
     "refine": "Refine scrap",
+    "loft": "Loft",
 }
 BY_KIND = {kind: tuple(k for k, entry in CATALOG.items() if entry.kind == kind)
            for kind in KINDS}
@@ -31,7 +32,8 @@ class RoomPanel:
     def rows(self):
         tab = TABS[self.tab]
         if tab == "workbench":
-            return tuple(BENCH)
+            home = self.run.home
+            return tuple(k for k in BENCH if k != "loft" or home.loft_kit or home.loft)
         if tab == "collection":
             # Stable category order even when a save restores an unordered set.
             return tuple(k for keys in BY_KIND.values() for k in keys if k in self.run.home.owned)
@@ -67,6 +69,11 @@ class RoomPanel:
 
     def _bench_details(self, key, action, cost):
         home = self.run.home
+        if key == "loft":
+            if home.loft:
+                return ["Quarters C", "Sleeping loft", action, "Permanent room upgrade.", "Installed"]
+            return ["Quarters C", "Loft kit secured", action,
+                    "Uses the kit and banked room stock only.", f"Cost: {cost}"]
         if key == "storage":
             name = STORAGE[home.storage_tier]
             state = f"Storage {home.storage_tier}/{len(STORAGE)-1}   /   +{home.bonus_slots} slots"
@@ -121,6 +128,8 @@ class RoomPanel:
                  f"{self.index+1 if keys else 0}/{len(keys)}")
         if len(keys) > self.PAGE:
             title += f"    Page {page+1}/{(len(keys)-1)//self.PAGE+1}"
+        if TABS[self.tab] == "workbench" and "loft" not in keys and getattr(self.run, "team", "") == "meg":
+            title += f"    Loft kit: Turnstile {LOFT_PRICE} T"
         items = []
         if not keys:
             details = ["Collection empty", f"0/{len(CATALOG)} owned",
@@ -132,6 +141,8 @@ class RoomPanel:
             if key in BENCH:
                 name = BENCH[key]
                 tag = cost or ("1 meal" if key == "eat" and home.meals else "-")
+                if key == "loft" and home.loft:
+                    tag = "Installed"
             else:
                 item = CATALOG[key]
                 name = item.label

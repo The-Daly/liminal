@@ -53,7 +53,7 @@ class Inspection:
 
     def tick(self,s,pressed,held,x,y,dt):
         blocked = (s.terminal or s.transit or s.operator.active or s.ramp is not None
-                   or pressed.intersection({"C","I","O","F"}))
+                   or pressed.intersection({"C","I","Tab","O","F"}))
         if blocked or s.run.active:
             self.view = False
         elif "U" in pressed:

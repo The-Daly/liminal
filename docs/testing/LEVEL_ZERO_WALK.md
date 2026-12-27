@@ -8,10 +8,54 @@ player, **Default Player Start**. Click the viewport. No console or deployment n
 Use **WASD** to walk (2.5 m/s), mouse to look. Hold **either Shift** while
 moving to sprint (5.5 m/s). Release it before narrow crossings. **R** toggles
 directions **to M.E.G.**, not to the court. Leave it off on the way out.
-Hold **Z** for the zone reader. **I** opens or closes the pack. **Esc** opens the field menu.
+Hold **Z** for the zone reader. **Space** jumps once per press. **Tab** opens
+the backpack even at storage. **I** retains contextual access. **Esc** opens the field menu.
 In the offices, stop sprinting and hold **Q** to lean left or **E** to lean right.
 Release to centre. **F** interacts with the focused object. With the pack closed,
 **X** fits or removes a carried Field Light on a compatible equipped gun; **G** toggles the beam.
+
+## M.E.G. headquarters
+
+Open [Play Liminal - MEG Station.cmd](../../Play%20Liminal%20-%20MEG%20Station.cmd)
+to start on the ring in the [approved layout](../design/MEG_HQ_PLAN.png).
+The regular launcher still begins in Level 0. From the shared station, face
+the deployment gate and use **F** on the small **M.E.G. / HQ** panel to its left.
+This transfer is available to M.E.G. characters only.
+
+- Facing north from spawn: range, armory and personal storage are left.
+  Aim at the west lockers: **I** opens storage, **F** deposits. The range's
+  small amber console transfers to the existing practice counter. The
+  **01 / DEPLOY** panel by the armory goes to Receiving. Both start a raid;
+  extracting from either returns you to the west lockers.
+- Aim down at the near end of the briefing table and press **F** for dispatch.
+  Comms and research are north. Water and the mess are east.
+- Walk down the yellow west hall for Level 0, or go through research to
+  containment. Stand on the north lip, look down the rails and hold **F**
+  until the descent completes. Neither route spends a ticket or starts a raid.
+- The south hall has six rooms. In this single-player slice only C is your
+  customizable room. **C** opens the bench. Buy the **Quarters C loft kit**
+  at the B.N.T.G. Turnstile in the Service Halls for **40 Movie Tickets**.
+  Extract alive, then build the Loft with **8 scrap, 3 wire and 2 cloth**.
+  Use the arrows and **E** to confirm in the workbench. The cot moves up,
+  freeing the lower floor for a desk and storage. Hold **F** on the ladder
+  to climb either way. The loft does not increase the storage cap.
+
+Run `scripts/run_v01_smoke_check.ps1 -Headquarters` for the disposable PIE
+drill. It stages the kit and materials to check installation and reload;
+the separate `test_loft_economy.py` suite covers purchases and death. Captures
+are written to `Saved/MegReview-*/`. The drill positions the camera for each
+interaction; `tests/test_meg_plan.py` checks connectivity from the spawn.
+
+## Short routes from the station
+
+Facing the amber gate, use **F** on the lit **Range / Deploy** panel beside it
+to arrive facing the loan counter. Use **F** again to borrow the practice pistol.
+For ordinary loot, use **F** at the center gate instead and walk across the
+threshold to Receiving. Both options start a real expedition. Extract normally
+to bring loot home; the range is not a safe return shortcut.
+
+For Level 0, go the opposite way. The two side aisles now open into the
+offices and loop back toward the taped route without requiring deployment.
 
 ## Find the court
 

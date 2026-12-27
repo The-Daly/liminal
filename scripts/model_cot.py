@@ -67,7 +67,8 @@ def _pillow(m):
 
 
 def _mattress(m):
-    m.box((0, 0, .656), (1.145, 2.350, .164), "reflect", .068)
+    # Keep the pad below the fitted sheet, including around the rolled edges.
+    m.box((0, 0, .646), (1.132, 2.330, .144), "white", .062)
 
     def sheet(u, v, face):
         x = .571*u*(1-.037*v**12)
@@ -76,7 +77,9 @@ def _mattress(m):
         if face < 0:
             return x, y, .704-.012*fullness
         creases = .004*(u**6*sin(59*v+7*u) + v**8*sin(23*u-6*v))
-        return x, y, .720+.048*fullness-.011*exp(-5*u*u-7*v*v)+creases
+        # Pull the fabric toward the seams rather than dimpling the middle.
+        tension = .0025*u**4*sin(13*v+2*u)+.0015*v**4*cos(18*u+3*v)
+        return x, y, .728+.038*fullness+creases+tension
 
     _cloth(m, sheet, _soft_axis(24), _soft_axis(50), "white")
     for s in (-1, 1):

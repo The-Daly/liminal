@@ -36,7 +36,7 @@ def exercise(s, command, place, check):
         _, _, x, y = next(item for item in s.offices[depth] if item[1] == key)
         s.level(depth)
         s.place_depth(x, y-1, depth)
-        s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-45))
+        s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-50))
         yield from settle(.55)
         yield from press("F")
         check(s.run.office_searched(key), "picked up " + key + ": " + s.message)

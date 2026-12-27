@@ -7,6 +7,7 @@ from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
 from field_attachments import ATTACHMENTS, LIGHT, OPTICS
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
+from room_model import LOFT_COST, LOFT_KIT, LOFT_PRICE
 from starter_packs import ISSUE
 
 
@@ -375,7 +376,10 @@ class Terminal:
             return [Row(s.item_id, self.run._registry.item(s.item_id)["display_name"], s.quantity)
                     for s in self.run._inventory.carried.stacks]
         if self.action == "Buy":
-            return [Row(key,name,count,price) for key,name,price,count in self.run.stock]
+            stock = [Row(key,name,count,price) for key,name,price,count in self.run.stock]
+            if self.run.team == "meg":
+                stock.append(Row(LOFT_KIT, "Quarters C loft kit", int(self.run.loft_available), LOFT_PRICE))
+            return stock
         if self.action == "Sell":
             return [Row(key,name,count,self.run._registry.item(key)["value_tickets"])
                     for key,name,count in self.run.pack if key in (SCRAP, BATTERY)]
@@ -482,6 +486,15 @@ class Terminal:
         elif not rows:
             empty = {"Sell": "No scrap or batteries.", "Withdraw": "No banked items."}
             details = [empty.get(self.action,"Your pack is empty.")]
+        elif rows[self.index].key == LOFT_KIT:
+            selected = rows[self.index]
+            home = self.run.home
+            status = ("Loft installed" if home.loft else "Kit secured" if home.loft_kit else
+                      "Extract to secure" if not selected.quantity else "One per room")
+            materials = ", ".join(f"{n} {k}" for k,n in LOFT_COST.items())
+            details = [selected.name, "Room upgrade    /    " + status, "Bank: " + materials,
+                       "Extract with the order, then use C in Quarters C. Death voids an unclaimed order.",
+                       f"BUY   x1    /    {selected.price} T" if selected.quantity else status]
         else:
             selected = rows[self.index]
             data = registry.item(selected.key)

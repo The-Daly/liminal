@@ -15,6 +15,8 @@ HUB = (0, -72)
 COOLER = (-3.59, -70.58)
 START = threshold.START
 DOOR_Y = -60
+RANGE_CALL = (2.62, DOOR_Y-.43)
+RECEIVING_ENTRY = (0., -5.)
 EYE = 1.58
 ZONES = {name: (x*CELL, y*CELL) for name, (x, y) in build_plan()[1].items()}
 ZONES.update({name: (x*CELL, y*CELL) for name, (x, y) in WINGS.items()})
@@ -60,6 +62,7 @@ class Station:
 def stations():
     yield Station("practice", "range", *annex.BENCH, "Borrow range pistol / 16 practice rounds")
     yield Station("deploy", "gate", 0, DOOR_Y, "Cycle bulkhead / deploy")
+    yield Station("deploy", "training", *RANGE_CALL, "Deploy to training range")
     yield Station("deposit", "locker", -8, -75, "Deposit carried items")
     yield Station("refill", "cooler", *COOLER, "Refill bottle")
     yield Station("contribute", "board", -5, -65, "Fund Signal Lamp from storage")
@@ -104,7 +107,7 @@ def door_site(i, j, a, b):
     return ((i*23 + j*43) % 19 + a - b) % 5 == 1
 
 
-OPENINGS = {(0,-10,0,-1), (-1,-9,-1,0)}  # Level 0 and private quarters
+OPENINGS = {(-1,-10,0,-1), (0,-10,0,-1), (1,-10,0,-1), (-1,-9,-1,0)}
 
 
 def service_doors():
@@ -194,7 +197,18 @@ def structure(*, collision_only=False):
         yield sign*1.7,DOOR_Y-.34,1.55,.18,.08,3.1,"amber"
         yield sign*1.38,-55,.012,.08,15,.02,"ochre"
     yield 0,DOOR_Y,3.75,3.2,.6,1.3,"ink"
-    yield -4,-81,2.2,.2,6,4.4,"blue"
+    x,y = RANGE_CALL
+    yield x,y+.05,1.53,.66,.14,.98,"ink"
+    yield x,y-.03,1.54,.58,.04,.88,"blue"
+    yield x,y-.06,1.69,.42,.025,.085,"mint"
+    yield x,y-.07,1.42,.19,.042,.14,"metal"
+    # Concrete backs to the two wallpapered side exits. Keep the outer
+    # doorways in line with the office aisles, not the wider concourse grid.
+    for side in (-1, 1):
+        yield side*8,-83.96,3.33,8,.16,2.14,"cement"
+        yield side*4.5,-83.96,1.13,1,.16,2.26,"cement"
+        yield side*9.5,-83.96,1.13,5,.16,2.26,"cement"
+    yield -4,-79.45,2.2,.2,2.9,4.4,"blue"
     yield -4,-71,2.2,.2,3,4.4,"blue"
     yield -5,-65,1.45,3,.38,2.9,"ink"
     for n in range(5):

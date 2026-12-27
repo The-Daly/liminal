@@ -20,5 +20,6 @@ if /i "%~1"=="bntg" set "faction=bntg"
 if /i "%~1"=="clippers" set "faction=clippers"
 set "spawn="
 if /i "%~2"=="station" set "spawn=-LDStationStart"
+if /i "%~2"=="station" if /i "%faction%"=="meg" set "spawn=-LDStationStart -LDHeadquarters"
 rem The editor-only prototype uses the installed engine target, not a local C++ target.
 start "Liminal Dominion" /D "%root%." "%editor%" "%root%LiminalDominion.uproject" /Game/Maps/LD_ServiceHalls_Expedition -LDFaction=%faction% %spawn% -immersive -unattended -NoSourceControl -NoAutoReimport -NoPluginChanges -nop4 -NoRestoreOpenAssetTabs -NoLiveCoding -noraytracing -log=LDExplore.log

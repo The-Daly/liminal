@@ -15,12 +15,12 @@ from threshold import DEPTH
 def exercise(s, check, view, verify, visible, press, photo, settle):
     traces = s.traces
     for site in SCENES:
-        actor, block = traces.landmarks[site.name]
-        verify(actor, site.name)
         x, y = site.x, site.y
         far = site.name in ("IngressSedan", "IngressBurnt", "IngressCrossing")
         pitch = -18 if site.name in ("IngressChair", "IngressCouch", "IngressTable") else -9
         yield from view(x-1.6, y-(4.5 if far else 3.45), site.layer, 65, pitch)
+        actor, block = traces.landmarks[site.name]
+        verify(actor, site.name)
         check(not s.hud.context._last[0] and block.get_actor_enable_collision(), site.name+" inert")
         yield from photo(site.name.upper())
         target = block.get_actor_location()

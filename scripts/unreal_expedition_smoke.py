@@ -33,6 +33,10 @@ def tap(key):
     # The editor can tick Slate several times before PIE samples an input.
     # Hold each edge across actual game frames, including after a camera cut.
     world = live.session.world
+    if key in ("F", "I"):
+        previous = u.GameplayStatics.get_time_seconds(world)
+        while u.GameplayStatics.get_time_seconds(world) == previous:
+            yield
     for event in (f"Input.+key {key} 1", f"Input.-key {key}"):
         command(event)
         for _ in range(3):
@@ -51,12 +55,12 @@ def deposit_after_return(s):
     yield from tap("F")
 
 
-def place(x, y, yaw=None):
+def place(x, y, yaw=None, pitch=0):
     s = live.session
     s.move.stop_movement_immediately()
     s.pawn.set_actor_location(u.Vector(x*100,y*100,scene.EYE*100),False,True)
     if yaw is not None:
-        s.pc.set_control_rotation(u.Rotator(yaw=yaw))
+        s.pc.set_control_rotation(u.Rotator(yaw=yaw, pitch=pitch))
 
 
 def walk_graph(s):
@@ -258,6 +262,9 @@ def range_drill(s):
     place(0,0)
     yield from walk_to(s, 0, annex.BENCH[0], 0)
     yield from walk_to(s, 90, *annex.BENCH)
+    s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-25))
+    yield
+    yield
     check(s.nearby(*annex.BENCH).action == "practice", "walked from Receiving to the loan counter")
     yield from tap("F")
     check(c.loan and c.visible and c.loan.reserve == 16, "loan issued, pistol visible")
@@ -494,6 +501,47 @@ def check_sets(s):
         check(True, family+" color, normal and packed mask bindings")
 
 
+def verify_banks(s):
+    """Check every physical source against its lens, including shared actors."""
+    from unreal_light_banks import PREFIX, SIZE
+    from collections import Counter
+
+    # Component order may change across reloads. Compare the complete
+    # multiset in millimetres instead of relying on editor-only indices.
+    def position(v):
+        return round(v.x, 1), round(v.y, 1), round(v.z, 1)
+
+    fixtures = Counter()
+    grouped = 0
+    for tag, owner in s.actors.items():
+        if tag.startswith(PREFIX):
+            components = owner.get_components_by_class(u.RectLightComponent)
+            assert len(components) == SIZE, tag
+            for comp in components:
+                assert not comp.get_editor_property("cast_shadows"), tag
+            grouped += SIZE
+        elif tag.startswith("LD_Bank_"):
+            components = [owner.get_component_by_class(u.RectLightComponent)]
+        else:
+            continue
+        for lamp in components:
+            assert lamp.get_editor_property("intensity") > 0, tag
+            fixtures[position(lamp.get_world_location())] += 1
+    check(grouped > 10000 and s.troffers.banks, f"{grouped} fixed sources share owners")
+    for state in ("Half","Bright","Flicker","Dead"):
+        mesh = s.actors["LD_Troffer_"+state].get_component_by_class(u.InstancedStaticMeshComponent)
+        count = 0 if state == "Dead" else mesh.get_instance_count()
+        for i in range(count):
+            panel = mesh.get_instance_transform(i, True)
+            local = u.Vector(0,-13.7 if state=="Half" else 0,-2.7)
+            origin = position(u.MathLibrary.transform_location(panel, local))
+            if fixtures[origin] < 1:
+                raise AssertionError(f"{state} {i} missing source at {origin}")
+            fixtures[origin] -= 1
+        check(True, f"verified all {count} {state} sources at their live banks")
+    check(not any(fixtures.values()), "no extra lights or duplicate banks")
+
+
 def first_session():
     while live.session is None:
         yield
@@ -507,8 +555,10 @@ def first_session():
     expected = (sum(1 for _ in scene.furnished(panels)) + 3*sum(1 for _ in threshold.darkness())
                 + sum(1 for _ in stack.ramp_parts()) + sum(1 for _ in scene.service_doors()))
     import threshold_returns
-    expected += sum(1 for layer in threshold.LAYERS for _ in threshold_returns.pieces(layer))
+    expected += sum(1 for layer in threshold.LAYERS for _ in threshold_returns.partitions(layer))
     expected += len(threshold.OPENINGS)*3
+    import meg_plan
+    expected += sum(1 for _ in meg_plan.shell()) + meg_plan.RING_SEGMENTS
     feet = s.actors["LD_PawnFootprints"].get_component_by_class(u.InstancedStaticMeshComponent)
     check(feet.get_instance_count()>0 and feet.get_collision_response_to_channel(
         u.CollisionChannel.ECC_VISIBILITY)==u.CollisionResponseType.ECR_IGNORE,"low props do not block shots above them")
@@ -517,21 +567,7 @@ def first_session():
     check(beacon > 0 and s.anchor.mesh.state == s.run.convergence.state,
           f"runtime anchor has {beacon} pieces")
     check(count-beacon == expected+feet.get_instance_count(), f"reloaded {count-beacon} map instances")
-    check(len(s.troffers.banks)>0 and not any(k.startswith("LD_OfficePool") for k in s.actors),
-          "permanent fixture lights, no player pool")
-    for state in ("Half","Bright","Flicker","Dead"):
-        mesh = s.actors["LD_Troffer_"+state].get_component_by_class(u.InstancedStaticMeshComponent)
-        lamps = [k for k in s.actors if k.startswith("LD_Bank_"+state+"_")]
-        check(len(lamps)==(0 if state=="Dead" else mesh.get_instance_count()),f"one source per live {state} panel")
-        for i in range(len(lamps)):
-            panel = mesh.get_instance_transform(i,True)
-            # Bank A is 13.7 cm off centre before the fixture is scaled and pitched.
-            local = u.Vector(0,-13.7 if state=="Half" else 0,-2.7)
-            origin = u.MathLibrary.transform_location(panel,local)
-            lamp = s.actors[f"LD_Bank_{state}_{i}"]
-            if (origin-lamp.get_actor_location()).length()>.1:
-                raise AssertionError(f"{state} {i} source at {lamp.get_actor_location()}, lens {origin}")
-        check(True,f"verified all {len(lamps)} {state} sources at their live banks")
+    verify_banks(s)
     check_sets(s)
     surfaces = {b.get_component_by_class(u.InstancedStaticMeshComponent).get_material(0).get_name()
                 for b in batches}
@@ -623,6 +659,12 @@ def first_session():
     place(0,-79)
     yield
     yield from animated_crew(s)
+    return (yield from station_leg(s))
+
+
+def station_leg(s):
+    """Resume checks at the crew and gate without replaying every shaft."""
+    position = s.pawn.get_actor_location
     for row,x,y in scene.residents():
         place(x-1,y,0)
         yield from tap("F")
@@ -655,7 +697,8 @@ def first_session():
     while s.time-start < 1.5:
         yield
     command("Input.-key W")
-    check(not s.open and position().y > -5880, "crossed and resealed")
+    check(not s.open and position().y >= scene.RECEIVING_ENTRY[1]*100-1,
+          "crossed, resealed and arrived at Receiving")
     yield from range_drill(s)
     return (yield from transactions(s))
 
@@ -670,7 +713,7 @@ def transactions(s):
     yield from tap("F")
     check(s.run.active and "requires" in s.message,
           f"hidden booth rejects empty pack: {s.message}, menu={s.menu.page}, keys={s.held}")
-    place(-2,-3.5,90)
+    place(-2,-3.5,90,-35)
     yield from tap("F")
     check("Tickets 5" in s.run.status and s.run.sanity < 100, "arrival loot and drain")
     yield from tap("F")
@@ -729,7 +772,7 @@ def transactions(s):
     for hidden in (True,False):
         place(0,scene.DOOR_Y-1,90)
         yield from tap("F")
-        place(-2,-3.5,90)
+        place(-2,-3.5,90,-35)
         yield from tap("F")
         if hidden:
             x,y = scene.ZONES[scene.BOOTH]
@@ -782,7 +825,7 @@ def transactions(s):
             check(s.terminal is None, "cancel when leaving trade range")
             for zone in (*scene.WINGS,"fogged_storage_bay","utility_room_cluster"):
                 x,y = scene.ZONES[zone]
-                place(x-2,y-3.5,90)
+                place(x-2,y-3.5,90,-30)
                 yield from tap("F")
                 check("Looted" in s.message, "loot " + zone)
                 yield from tap("F")
@@ -821,7 +864,7 @@ def transactions(s):
         place(0,scene.DOOR_Y-1,90)
         yield from tap("F")
         assert not s.run.vest and not s.run.injuries.health.bleeding
-        place(-2,-3.5,90)
+        place(-2,-3.5,90,-35)
         yield from tap("F")
         x,y = scene.ZONES[scene.STABLE]
         place(x+scene.EXIT_OFFSET,y+6,90)
@@ -888,8 +931,8 @@ def field_drill(s):
     tags = [p for p in s.places if p.action == "loot"]
     for p in tags:
         check_model(s.actors[marker("Tag",p.key)], tag_model(p.key))
-    check_model(s.actors["LD_TradePlate"], "TagTrade")
-    check(len(tags) == 20, "20 standard cache tags and trade plate")
+    check(len(tags) == 20 and "LD_TradePlate" not in s.actors,
+          "20 physical cache tags; no floating trade plate")
     sites = {p.key:p for p in ration_sites()}
     for zone in scene.WINGS:
         yield from tap("B")
@@ -898,7 +941,7 @@ def field_drill(s):
         case = s.actors[marker("Ration",zone)]
         check_model(case, "RationCase")
         check_model(s.actors[marker("Stand",zone)], "RationStand")
-        place(p.x,p.y+1.6,-90)
+        place(p.x,p.y+1.6,-90,-21)
         before = count()
         yield from tap("F")
         check(case.get_editor_property("hidden") and count() == before + RESUPPLY[zone][AMMO]
@@ -906,7 +949,7 @@ def field_drill(s):
         pack = s.run.pack
         yield from tap("F")
         check("already" in s.message and s.run.pack == pack, "no duplicate " + zone)
-    place(p.x-4,p.y+1.6,-90)
+    place(p.x-4,p.y+1.6,-90,-35)
     yield from tap("F")
     check(s.run.searched(zone) and s.actors[marker("Tag",zone)].get_editor_property("hidden"),
           "regular cache still usable, search tag cleared")
@@ -975,7 +1018,7 @@ def field_drill(s):
     yield from tap("F")
     check(s.run.active and not any(s.actors[marker("Ration",key)].get_editor_property("hidden")
                                    for key in sites), "redeploy rearms emergency cases")
-    place(p.x,p.y+1.6,-90)
+    place(p.x,p.y+1.6,-90,-21)
     yield from tap("F")
     remaining = count()
     x,y = scene.ZONES[scene.STABLE]
@@ -990,12 +1033,19 @@ def field_drill(s):
 
 
 def test():
+    if "-LDHQReview" in u.SystemLibrary.get_command_line():
+        from unreal_meg_drill import exercise
+        while live.session is None:
+            yield
+        assert live.session.run._path == live.save_path
+        yield from exercise(live.session, command, check)
+        return
     if "-LDHubViews" in u.SystemLibrary.get_command_line():
         from unreal_hub_drill import exercise
         while live.session is None:
             yield
         assert live.session.run._path == live.save_path
-        yield from exercise(live.session, command, place, check)
+        yield from exercise(live.session, command, place, check, verify_banks)
         return
     if "-LDLean" in u.SystemLibrary.get_command_line():
         from unreal_lean_drill import exercise
@@ -1042,7 +1092,14 @@ def test():
         yield from field_drill(live.session)
         u.log("LD: FIELD DRILL PASSED")
         return
-    stored = yield from first_session()
+    if "-LDStationLeg" in u.SystemLibrary.get_command_line():
+        while live.session is None:
+            yield
+        for _ in range(30):
+            yield
+        stored = yield from station_leg(live.session)
+    else:
+        stored = yield from first_session()
     check(bool(stored), "left supplies in the locker")
     level.editor_request_end_play()
     while level.is_in_play_in_editor() or live.session is not None:
@@ -1076,7 +1133,7 @@ def test():
         initial = s.run.sanity
         x,y = stack.CACHE[0]
         s.place_depth(x,y-1,i+1)
-        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-45))
+        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-53))
         yield from tap("F")
         check("Looted" in s.message and s.run.sanity<initial,f"office loot and sanity {i+2}")
         check(s.actors[f"LD_Supply_zero-{i+1}-0"].get_editor_property("hidden"), "empty office case removed")
@@ -1100,7 +1157,8 @@ def test():
     yield from tap("F")
     check(s.layer==0 and s.run.active and s.pawn.get_actor_location().y>-6000,"deep service entry")
     yield from field_drill(s)
-    u.log("LD: EXPEDITION SMOKE PASSED")
+    u.log("LD: STATION LEG PASSED" if "-LDStationLeg" in u.SystemLibrary.get_command_line()
+          else "LD: EXPEDITION SMOKE PASSED")
 
 
 def step(_dt):

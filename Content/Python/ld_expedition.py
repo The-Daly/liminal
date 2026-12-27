@@ -6,6 +6,8 @@ from pathlib import Path
 import unreal as u
 
 import expedition_scene as scene
+import meg_plan as hq
+import expedition_range as training
 import threshold
 import threshold_atrium as atrium
 from threshold_fluorescence import gallery_exposure
@@ -18,10 +20,11 @@ from ld_accessibility import Preferences
 from ld_settings import Settings
 from ld_body import FirstPersonBody
 from ld_troffers import Troffers
-from threshold_travel import Travel, ladder_target, WALK, SPRINT
+from threshold_travel import Travel, ladder_target, WALK, SPRINT, JUMP_HEIGHT, JUMP_TIME, jump_height
 import threshold_stack as stack
 from ld_office_traces import OfficeTraces
 from ld_ground_loot import GroundLoot
+from ld_focus import Sight
 from ld_lean import ShoulderLean
 from office_traces import TRACES
 from ingress_sites import FINDS
@@ -52,7 +55,7 @@ def key(name):
 KEYS = {name: key(name) for name in (
     "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "C", "P", "Z", "U",
     "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B", "Up", "Down",
-    "LeftShift", "RightShift", "M", "X", "F9", "F10", "BackSpace", *QUICK_KEYS, *MENU_KEYS)}
+    "LeftShift", "RightShift", "SpaceBar", "M", "X", "F9", "F10", "BackSpace", *QUICK_KEYS, *MENU_KEYS)}
 
 
 def profile_path():
@@ -76,11 +79,15 @@ class Session:
         self.run = ExpeditionRun(save_path)
         self.bindings = InputBindings(save_path.parent / "input_bindings.json", tuple(KEYS))
         self.physical_keys = {name: key(name) for name in self.bindings.keys}
+        caps = self.bindings.keycaps()
+        self.pack_key = caps.get("Tab", caps["I"])
+        self.jump_key = caps["SpaceBar"].replace("SpaceBar", "Space")
         if self.bindings.error:
             u.log_warning(self.bindings.error)
         self.guide = Guide({kind: den.cell for kind, den in DENS.items()})
         self.target = scene.GATE
         self.places = (*scene.stations(), *ration_sites())
+        self.last_focus = None
         self.held = set()
         self.terminal = None
         self.pack_layout = PackLayout(self.run._inventory.carried.pack_rows, mounts=True)
@@ -103,8 +110,12 @@ class Session:
         self.move.set_plane_constraint_enabled(True)
         self.move.snap_updated_component_to_plane()
         station_start = not self.run.active and "-ldstationstart" in u.SystemLibrary.get_command_line().lower().split()
+        self.hq_return = (station_start and self.run.team=="meg" and
+                          "-ldheadquarters" in u.SystemLibrary.get_command_line().lower().split())
+        self.hq_sites = hq.stations(scene.Station) if self.run.team=="meg" else ()
+        self.climbing = None
         if station_start:
-            x, y, yaw = STATION_START
+            x, y, yaw = (hq.X, 0., -90) if self.hq_return else STATION_START
             self.move.stop_movement_immediately()
             self.place_depth(x, y, 0)
             pc.set_control_rotation(u.Rotator(yaw=yaw))
@@ -117,6 +128,7 @@ class Session:
         self.operator = OperatorView(self)
         self.inspect = Inspection(self)
         self.elevation = 0.
+        self.takeoff = None
         self.guided = False
         self.layer = 0
         self.troffers = Troffers(self)
@@ -138,7 +150,9 @@ class Session:
         self.preferences = Preferences(self)
         self.menu = FieldMenu(self)
         self.body = FirstPersonBody(self)
-        if station_start:
+        if self.hq_return:
+            self.notify("M.E.G. HQ    /    Left: storage    /    Right: briefing    /    Behind: quarters")
+        elif station_start:
             start = pawn.get_actor_location()
             end = u.Vector(start.x, (threshold.EDGE - 3.) * 100, start.z)
             hit = u.SystemLibrary.sphere_trace_single_by_profile(
@@ -147,9 +161,9 @@ class Session:
                 u.log_warning(f"LD: Threshold aisle obstruction: {hit}")
             else:
                 u.log("LD: Threshold aisle clear from spawn into Level 0")
-            self.notify("Turn left for 00 / THRESHOLD    /    F  Interact    /    I  Pack    /    Shift  Sprint")
+            self.notify(f"Turn left for 00 / THRESHOLD    /    F  Interact    /    {self.pack_key}  Pack    /    {self.jump_key}  Jump")
         else:
-            self.notify("Q/E  Lean   /   F  Interact   /   I  Pack   /   Shift  Sprint   /   R  Station   /   Esc  Menu")
+            self.notify(f"Q/E  Lean   /   F  Interact   /   {self.pack_key}  Pack   /   {self.jump_key}  Jump   /   Shift  Sprint   /   R  Station")
         u.log("LD: EXPLORATION READY / Level 0")
 
     def door(self, opened):
@@ -157,6 +171,20 @@ class Session:
         door = self.actors["LD_Bulkhead"]
         door.set_actor_enable_collision(not opened)
         door.set_actor_hidden_in_game(opened)
+
+    def transfer(self, training_lane=False):
+        """The bulkhead folds the empty approach, not the raid itself."""
+        self.door(False)
+        self.move.stop_movement_immediately()
+        self.level(0)
+        if training_lane:
+            x, y = training.BENCH
+            self.place_depth(x, y-1.45, 0)
+            self.target = "range"
+        else:
+            self.place_depth(*scene.RECEIVING_ENTRY, 0)
+        self.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-14 if training_lane else 0))
+        self.fade(1., 0.)
 
     def notify(self, message):
         self.message, self.until = message, self.time + 6
@@ -172,24 +200,69 @@ class Session:
                 (-89 if low else -64)<rot.pitch<(8 if low else 42))
 
     def nearby(self, x, y):
+        candidates = []
+        if self.hq_sites and not (self.run.active or self.below):
+            for site in self.hq_sites:
+                if math.hypot(x-site.x, y-site.y) > 2.5:
+                    continue
+                if site.key in ("hq_up", "hq_down") and (
+                        not self.run.home.loft or bool(self.elevation) != (site.key=="hq_down")):
+                    continue
+                candidates.append(site)
         if not self.run.active and at_desk(x, y):
-            # Face the nearest point along the counter, not through the divider.
-            target = PIVOT[1] + max(-1.35, min(1.35, y-PIVOT[1]))
-            if self.facing(PIVOT[0]-x, target-y):
-                return scene.Station("dispatch", "workbay", *PIVOT, self.hub.bay.name)
-        candidates = (p for p in self.places
-                      if abs(p.x-x)<=2.9 and abs(p.y-y)<=2.9 and
-                      (p.action != "refill" or (x > p.x and math.hypot(p.x-x, p.y-y) <= 2.)) and
-                      not (self.run.active and p.action in ("deploy","deposit","contribute","refill")) and
-                      self.facing(p.x-x,p.y-y,p.action in ("loot","resupply") and not scene.cabinet(p.key)))
-        spot = min(candidates,key=lambda p:math.hypot(p.x-x,p.y-y),default=None)
-        if spot and math.hypot(spot.x-x,spot.y-y)<=2.9:
-            return spot
+            candidates.append(scene.Station("dispatch", "workbay", *PIVOT, self.hub.bay.name))
+        for p in self.places:
+            if abs(p.x-x) > 2.9 or abs(p.y-y) > 2.9:
+                continue
+            if self.run.active and p.action in ("deploy", "deposit", "contribute", "refill"):
+                continue
+            reach = 2. if p.action == "refill" else 2.9
+            if math.hypot(p.x-x, p.y-y) <= reach and (p.action != "refill" or x > p.x):
+                candidates.append(p)
+        if candidates:
+            return Sight(self).station(candidates, scene.cabinet)
+
+    def cross(self, x, y, yaw, rise=0., pitch=0.):
+        self.lean.reset()
+        self.move.stop_movement_immediately()
+        self.elevation = rise
+        self.place_depth(x, y, -rise/threshold.DEPTH)
+        self.pc.set_control_rotation(u.Rotator(yaw=yaw, pitch=pitch))
+        self.hud.context.show()
+        self.anchor.open = False
+        self.fade(1., 0.)
+        self.refresh = self.until = 0.
+
+    def climb_hq(self, place, enabled):
+        """Hold on the actual rails. Looking away or opening a menu cancels the climb."""
+        if not (enabled and place and place.action=="ladder" and "F" in self.held):
+            if self.climbing:
+                self.climbing = None
+                self.refresh = 0.
+            return False
+        if not self.climbing or self.climbing[0] != place.key:
+            self.climbing = place.key, self.time
+        progress = (self.time-self.climbing[1]) / .85
+        if progress < 1.:
+            self.hud.context.show("F) Climbing", place.prompt, progress=progress)
+        else:
+            self.climbing = None
+            if place.key=="hq_shaft":
+                self.cross(*threshold.START, 90)
+            elif place.key=="hq_up":
+                self.cross(hq.X+hq.LADDER[0],9.38,-90,hq.DECK,-48)
+            else:
+                self.cross(hq.X+hq.LADDER[0],7.55,-90)
+        return True
 
     def interact(self, place):
         if not place:
             return "Move closer to a marked station, cache or crew member."
         action = place.action
+        if action=="headquarters":
+            self.hq_return = True
+            self.cross(hq.X,0.,-90)
+            return "M.E.G. / Field Station 01"
         if action == "deploy":
             result = self.run.deploy()
             if self.run.active:
@@ -199,8 +272,14 @@ class Session:
                 self.field.reset()
                 self.party.start()
                 self.target = scene.GATE
+                self.hq_return = place.key.startswith("hq_")
+                if place.key == "hq_halls":
+                    self.transfer()
+                elif place.key in ("training", "hq_range"):
+                    self.transfer(training_lane=True)
+                    result = "Training range / deployed. Borrow a practice pistol at the counter."
                 if any(self.run._inventory.carried.quantity(item) for item in LONG_GUNS):
-                    result += "  [1] Rifle   [2] Pipe   [3] Sawed-Off   [4] Pistol   /   [I] Pack"
+                    result += f"  [1] Rifle   [2] Pipe   [3] Sawed-Off   [4] Pistol   /   [{self.pack_key}] Pack"
             return result
         if action == "practice":
             return self.combat.borrow()
@@ -260,19 +339,22 @@ class Session:
                     self.notify(result)
                     self.home.refresh()
             else:
-                self.notify("Visit quarters C through the west door by storage.")
+                self.notify("Visit Quarters C in the south hallway." if hq.inside(p.x/100,p.y/100)
+                            else "Visit quarters C through the west door by storage.")
                 return True
             self.hud.show_terminal(self.terminal)
             return True
         if "P" in pressed and not self.terminal:
             self.notify(self.home.spray())
             return True
-        mode = self.terminal_mode(place)
+        # Tab addresses carried gear even when standing at the locker or trader.
+        direct_pack = "Tab" in pressed or (self.terminal and self.terminal.layout)
+        mode = "pack" if direct_pack else self.terminal_mode(place)
         if self.terminal and self.terminal.mode != mode:
             self.close_terminal()
             self.notify("Station closed. Move closer and press I to reopen.")
             return True
-        if "I" in pressed:
+        if pressed.intersection(("I", "Tab")):
             if self.terminal:
                 self.close_terminal()
                 return True
@@ -306,11 +388,11 @@ class Session:
         return self.terminal is not None
 
     def return_home(self):
-        self.move.stop_movement_immediately()
-        self.pawn.set_actor_location(u.Vector(-800,-7230,scene.EYE*100),False,True)
-        self.pc.set_control_rotation(u.Rotator(yaw=-90))
+        if self.hq_return:
+            self.cross(hq.X-6.9,-.3,180)
+        else:
+            self.cross(-8,-72.3,-90)
         self.door(False)
-        self.fade(1,0)
         self.return_at = 0
 
     def threat(self, dt, x, y):
@@ -348,7 +430,7 @@ class Session:
             return
         if self.run.active:
             lamp = "ON" if self.field.light_on else "OFF"
-            title = f"01 / SANITY {self.run.sanity:.1f}  [I] Pack  [G] Light {lamp}  [H] Scan  [B] Cases"
+            title = f"01 / SANITY {self.run.sanity:.1f}  [G] Light {lamp}  [H] Scan  [B] Cases"
             route = self.guide.hint(x,y,self.pc.get_control_rotation().yaw,self.target)
             label = scene.LABELS.get(self.target, "TRACE / " + self.target.upper())
             guide = f"{label}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
@@ -362,15 +444,21 @@ class Session:
             alert = self.party.warning or self.field.warning or self.hunter.warning
         else:
             title = station_name(self.run.team) + "    [O] Operator"
-            guide = f"Quarters C west of storage   /   {board(self.run.team)} by gate   /   Deploy under amber lights"
+            guide = f"Quarters C west of storage   /   {board(self.run.team)} by gate   /   Range panel beside gate"
+            if hq.inside(x,y):
+                guide = "M.E.G. HQ    /    West: storage, armory, range    /    East: water, containment    /    South: quarters"
             alert = ""
-        self.hud.set(self.hud.header, title + "    [I] Pack" + self.load_warning())
+        self.hud.set(self.hud.header, title + f"    [{self.pack_key}] Pack" + self.load_warning())
         self.hud.set(self.hud.inventory, self.run.status)
         self.hud.set(self.hud.guide, guide)
         health = self.run.injuries.summary(self.run.vest) if self.run.active else ""
         self.hud.set(self.hud.health, self.preferences.health(health))
         action = name = ""
-        if self.home.inside(x,y):
+        if place and place.action == "ladder":
+            action,name = "F) Hold to climb",place.prompt
+        elif place and place.action == "headquarters":
+            action,name = "F) Enter",place.prompt
+        elif self.home.inside(x,y):
             action,name = "C) Customize","Personal quarters"
         elif self.party.nearby(x,y) is not None:
             action,name = "F) Search","Fallen surveyor"
@@ -386,7 +474,8 @@ class Session:
             elif kind=="talk":
                 action,name = ("F) Talk    I) Trade" if key==scene.TRADER else "F) Talk"),place.prompt
             elif kind=="deploy":
-                action,name = "F) Deploy","Service Halls"
+                action = "F) Deploy"
+                name = "Range / loan counter" if key in ("training","hq_range") else "Service Halls / Receiving"
                 if not self.run.pouch.get("paint") and self.run.home.stock["paint"]:
                     name += "  /  1 paint at risk"
             elif kind=="refill":
@@ -434,9 +523,34 @@ class Session:
         self.hud.set(self.hud.info,"")
 
     def place_depth(self,x,y,depth):
+        self.takeoff = None
         pos = u.Vector(x*100,y*100,(scene.EYE-depth*threshold.DEPTH)*100)
         self.move.set_plane_constraint_origin(pos)
         self.pawn.set_actor_location(pos,False,True)
+
+    def jump(self, requested):
+        """Sweep the real pawn vertically; native movement still handles the horizontal path."""
+        if self.takeoff is None and not requested:
+            return
+        pos = self.pawn.get_actor_location()
+        now = u.GameplayStatics.get_time_seconds(self.world)
+        if self.takeoff is None:
+            if (self.terminal or self.transit or self.return_at or self.operator.active
+                    or self.inspect.active or self.ramp is not None or self.elevation
+                    or stack.ramp_at(pos.x/100, pos.y/100, self.layer) is not None):
+                return
+            head = pos + u.Vector(0, 0, JUMP_HEIGHT*100)
+            if u.SystemLibrary.sphere_trace_single_by_profile(
+                    self.world, pos, head, 35., "Pawn", False, [self.pawn], u.DrawDebugTrace.NONE, True):
+                return
+            self.takeoff = now, pos.z
+        start, floor_z = self.takeoff
+        elapsed = now - start
+        goal = u.Vector(pos.x, pos.y, floor_z + 100*jump_height(elapsed))
+        self.pawn.set_actor_location(goal, True, True)
+        self.move.set_plane_constraint_origin(self.pawn.get_actor_location())
+        if elapsed >= JUMP_TIME:
+            self.takeoff = None
 
     def stow_weapon(self):
         """Hide the field rig during transitions without changing ownership."""
@@ -470,20 +584,18 @@ class Session:
         trace = TRACES.get(key)
         find = FINDS.get(key)
         loose = self.ground.focus(x, y)
-        pin = self.traces.find_anchor(self, key) if find else None
         if loose:
             self.ground.interact(loose, pressed)
         elif (math.dist((a,b),(x,y)) < 2.1 and not self.inspect.active
-                and (not find or (find.accessible(x, y) and pin is not None))
-                and (not trace or trace.accessible(y)) and self.facing(a-x,b-y,action=="case")):
+                and (not find or (find.accessible(x, y) and self.traces.find_anchor(self, key) is not None))
+                and (not trace or trace.accessible(y))
+                and (Sight(self).prop(self.actors["LD_Supply_"+key]) if action == "case"
+                     else self.facing(a-x, b-y))):
             if action=="case":
                 verb, label = ("F) Search", trace.label) if trace else ("F) Open", "Survey supply case")
                 if find:
                     verb, label = "F) Search", self.traces.labels[key]
-                # Pin beside the handle or the bag's upper seam, not its contents.
-                dx, dy, height = trace.cue if trace else (0., 0., .33)
-                anchor = pin if find else u.Vector((a+dx)*100, (b+dy)*100, (height-self.layer*threshold.DEPTH)*100)
-                self.hud.context.show("" if self.run.office_searched(key) else verb, label, anchor=anchor)
+                self.hud.context.show("" if self.run.office_searched(key) else verb, label)
             else:
                 self.hud.context.show("F) Deploy","Service Halls")
             if "F" in pressed:
@@ -491,18 +603,15 @@ class Session:
                     self.notify(self.run.search_office(self.layer,key))
                     self.field.office(key)
                 else:
-                    msg = self.interact(next(p for p in self.places if p.action=="deploy"))
+                    msg = self.interact(next(p for p in self.places if p.action=="deploy" and p.key=="gate"))
                     if self.run.active:
-                        self.level(0)
-                        self.move.stop_movement_immediately()
-                        self.place_depth(0,scene.DOOR_Y+2,0)
-                        self.pc.set_control_rotation(u.Rotator(yaw=90))
+                        self.transfer()
                     self.notify(msg)
                     return
         else:
             self.hud.context.show()
         if self.time>=self.refresh:
-            self.hud.set(self.hud.header,f"00    /    LAYER {self.layer+1}     SANITY {self.run.sanity:.1f}    [I] Pack" + self.load_warning())
+            self.hud.set(self.hud.header,f"00    /    LAYER {self.layer+1}     SANITY {self.run.sanity:.1f}    [{self.pack_key}] Pack" + self.load_warning())
             self.hud.set(self.hud.info,self.message if self.time<self.until else "")
             self.refresh = self.time+.1
 
@@ -528,7 +637,8 @@ class Session:
                 self.ramp = None
             rot = self.pc.get_control_rotation()
             ladder = ladder_target(self.layer,x,y,rot.yaw,rot.pitch) if (
-                self.below and not self.terminal and not self.inspect.active and "I" not in pressed) else None
+                self.below and self.takeoff is None and not self.terminal and not self.inspect.active
+                and not pressed.intersection(("I", "Tab"))) else None
             if ladder:
                 a,b = ladder
                 if "F" not in self.held:
@@ -538,7 +648,7 @@ class Session:
                     return True
             else:
                 target = None
-                if self.layer<3:
+                if self.layer<3 and self.takeoff is None:
                     offset = threshold.OFFSETS[self.layer]
                     target = threshold.fall_target(x-offset,y)
                 if not target:
@@ -619,14 +729,16 @@ class Session:
         raw = {name for name,k in self.physical_keys.items() if self.pc.is_input_key_down(k)}
         # Merge short clicks into the held state before detecting the rising edge.
         for name, button in self.physical_keys.items():
-            if (name.endswith("MouseButton") or name in ("Escape", "BackSpace", "E", "F")) and self.pc.was_input_key_just_pressed(button):
+            if (name.endswith("MouseButton") or name in ("Escape", "BackSpace", "E", "F", "Tab", "SpaceBar")) and self.pc.was_input_key_just_pressed(button):
                 raw.add(name)
         held, pressed = self.bindings.update(raw, dt)
         self.held = held
         if self.menu.page or self.preferences.is_open or self.settings.is_open:
             pressed = menu_pressed(pressed)
         modal = self.modal_input(pressed, held, dt)
+        self.jump(not modal and "SpaceBar" in pressed and not pressed.intersection(("I", "Tab", "O", "C", "F")))
         if modal:
+            self.climbing = None
             self.hud.context.show()
             self.anchor.hide()
             self.refresh = 0
@@ -665,6 +777,7 @@ class Session:
                 return
         closing = self.operator.active
         if self.operator.handle(self,pressed,held,dt):
+            self.climbing = None
             self.stow_weapon()
             self.anchor.hide()
             self.hud.context.show()
@@ -679,7 +792,12 @@ class Session:
             self.guided = not self.guided
         active = self.run.active
         panel = modal or self.panel_input(place, pressed)
+        if not panel and hq.inside(x,y) and x < hq.X-13.45 and 1.85 < y < 4.1:
+            self.cross(0.,threshold.EDGE-1.65,-90)
+            return
         loose = None if panel else self.ground.focus(x, y)
+        if self.climb_hq(place, not (panel or loose or self.inspect.active)):
+            return
         if loose:
             self.ground.interact(loose, pressed)
             pressed = pressed - {"F"}
@@ -689,7 +807,13 @@ class Session:
             self.notify(self.party.search(fallen) if fallen is not None else self.interact(place))
         if self.run.active:
             if self.open and y > scene.DOOR_Y + 1.2:
-                self.door(False)
+                # Only a real crossing takes the shortcut. Moving straight
+                # to another site (e.g. a saved spawn) must not redirect it.
+                if y < scene.DOOR_Y + 5. and abs(x) < 2:
+                    self.transfer()
+                    x,y = scene.RECEIVING_ENTRY
+                else:
+                    self.door(False)
             if not panel and "N" in pressed:
                 self.target = self.guide.next_target(self.target)
             if not panel and "R" in pressed:
@@ -714,6 +838,8 @@ class Session:
         if self.run.active:
             self.party.tick(dt,x,y,self.time < self.noise_until or self.pawn.get_velocity().length() > 90)
         if active and not self.run.active:
+            if self.takeoff is not None:
+                self.place_depth(x, y, 0)
             self.lean.reset()
             self.cancel_menus()
             self.party.stop()
@@ -722,7 +848,11 @@ class Session:
             self.close_terminal(save=False)
             self.fade(0,1)
             self.return_at = self.time + .52
-        if not modal and (self.time >= self.refresh or pressed):
+        # Clear stale prompts immediately on aim changes, without updating
+        # the rest of the HUD at render frequency when the view is steady.
+        focus = (place, loose, blocked)
+        if not modal and (focus != self.last_focus or self.time >= self.refresh or pressed):
+            self.last_focus = focus
             self.show(x,y,place)
             if loose and loose.id in self.ground.actors:
                 self.ground.interact(loose, set())

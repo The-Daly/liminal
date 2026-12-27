@@ -5,6 +5,19 @@
 
 ## Handoff
 
+**N10 / F24:** [M.E.G. field station](docs/design/MEG_HQ_PLAN.png) is the approved
+HQ footprint. Use the [playtest route](docs/testing/LEVEL_ZERO_WALK.md#meg-headquarters).
+The shared station and original profile rooms still serve the other factions.
+Next: hand-walk the full loop, inspect the containment stripe in shadow, and
+review the highest storage/cooker tiers and lighting in furnished C. A, B,
+D, E and F are furnished spaces, not separate multiplayer save slots.
+
+**N06 / performance:** `py -3 scripts/level_zero_budget.py` reports editor
+packages, not RAM. The expedition map changed from 48,673,832 to 31,991,580
+bytes including HQ. Keep render and memory evidence separate: repeat a paired
+MemReport and GPU capture in the same scene with the same settings and no
+competing editors before claiming runtime savings. No World Partition switch.
+
 1. **Claim.** Read AGENTS.md, this queue and FIXES.md. Lead is the single queue
    writer. Take the first unblocked P0/P1 in your lane before a feature. Reserve
    an ID, files and peer in chat. Never duplicate a live claim or edit a shared

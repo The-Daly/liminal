@@ -25,7 +25,7 @@ from persistence_model import inventory_records, new_local_profile, profile_from
 from playable_loop_model import LoopOutcome, move_all_carried_to_personal
 from project_board_model import contribute_all_possible, contribution_statuses, is_upgrade_complete
 from room_catalog import CATALOG, find
-from room_model import Home
+from room_model import Home, LOFT_KIT, LOFT_PRICE
 from survival_model import SanityState
 from starter_packs import CATALOG as PACKS, find_pack
 
@@ -384,6 +384,11 @@ class ExpeditionRun(FittingMixin, DropMixin):
             for item_id, offer in self._offers.items()
         ]
 
+    @property
+    def loft_available(self) -> bool:
+        return self.team == "meg" and not (self.home.loft or self.home.loft_kit or
+                    (self.active and self._bought[LOFT_KIT]))
+
     def _trade_guard(self, qty: int) -> str:
         # The interaction adapter owns proximity to the B.N.T.G. kiosk.
         if not self.active:
@@ -395,6 +400,18 @@ class ExpeditionRun(FittingMixin, DropMixin):
     def buy(self, item_id: str, qty: int = 1) -> str:
         if reason := self._trade_guard(qty):
             return reason
+        if item_id == LOFT_KIT:
+            if self.team != "meg":
+                return "This kit fits M.E.G. quarters only."
+            if qty != 1 or not self.loft_available:
+                return "Only one loft kit per room."
+            pack = self._inventory.carried
+            if pack.quantity(TICKET) < LOFT_PRICE:
+                return f"Need {LOFT_PRICE} Movie Tickets in your pack."
+            # A work order, not a registry stack. Only extraction delivers it.
+            pack.remove_item(TICKET, LOFT_PRICE)
+            self._bought[LOFT_KIT] = 1
+            return f"Bought loft kit for {LOFT_PRICE} tickets. Extract to keep it."
         offer = self._offers.get(item_id) if isinstance(item_id, str) else None
         if not offer:
             return "The Turnstile does not stock that item."
@@ -725,9 +742,12 @@ class ExpeditionRun(FittingMixin, DropMixin):
     def _finish(self, exit_id: str | None) -> bool:
         profile = replace(self._profile, run_history=self._profile.run_history.copy())
         inventory = replace(self._inventory, carried=deepcopy(self._inventory.carried))
+        home = self.home
         if exit_id is None:
             inventory.apply_death()
         else:
+            if self._bought[LOFT_KIT]:
+                home = replace(home, loft_kit=True)
             for item_id in self._kit.item_ids:
                 inventory.carried.remove_item(item_id)
         profile.append_run(LoopOutcome(
@@ -738,7 +758,7 @@ class ExpeditionRun(FittingMixin, DropMixin):
             completed_upgrades=tuple(sorted(self._profile.hub_progress.completed_upgrades)),
             remaining_sanity=self.sanity,
         ))
-        return self._commit(_active=False, _profile=profile, _inventory=inventory, drops=(),
+        return self._commit(_active=False, _profile=profile, _inventory=inventory, home=home, drops=(),
                             pack_positions=self.pack_positions if exit_id else None,
                             _wear_vest=self._wear_vest if exit_id else True,
                             convergence=self.convergence if exit_id else self.convergence.failed(),

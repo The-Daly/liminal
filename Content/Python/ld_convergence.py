@@ -6,6 +6,7 @@ Level 1 gate or the maze graph. All coordinates below are in metres.
 from math import dist
 
 import unreal as u
+import meg_plan
 
 from convergence_sites import RETURN, route_hint
 from ld_anchor_card import AnchorCard
@@ -69,7 +70,7 @@ class AnchorView:
 
         if "M" in pressed:
             self.open = not self.open
-        at_station = dist((x, y), RETURN) <= RETURN_RADIUS
+        at_station = dist((x, y), RETURN) <= RETURN_RADIUS or meg_plan.inside(x,y)
         if at_station and not self.at_station and mission.stage == "return":
             s.notify(s.run.extract_dispatch())
             mission = s.run.convergence

@@ -34,6 +34,8 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 | F21 | P1 Lead + Newton | Review | [Daily Anchor](docs/design/CONVERGENCE.md): exercise all three profiles, premature return, calibration, single payment, re-entry and reload. Ensure no new travel gate or compass. |
 | F22 | P1 Lead + Anscombe | Review | Q/E move the camera and sight line, not the pawn. F is the world action, X fits the light. [Corner drill](scripts/unreal_lean_drill.py) checks both jambs, return, ADS, blocked barrel and wall limits. Check a physical mouse while moving across a jamb. |
 | F23 | P1 Goodall + Newton | Review | [Drink and refill](docs/testing/V0_1_SMOKE_TEST.md#drinking-and-refilling) passed in PIE with a scripted cursor and disposable saves. Verify physical drag at ultrawide. Level 37 contact tested with its separate map in an isolated copy, not a live travel link. |
+| F24 | P1 Lead + Ampere | PIE pass | [HQ](docs/testing/LEVEL_ZERO_WALK.md#meg-headquarters): six room entrances, private C bench, loft reload and both ladder directions, Level 0 routes, range and return locker. Compare LOFT and STARTER in the rendered HQ drill. The sheet now clears the pad without a dark central oval. |
+| F25 | P1 Lead + Goodall | PIE pass | Focus the body, not a label over the head. Include eye-height crew collision in the aim volume; all 21 direct talks passed in the station leg. Check distant silhouettes and partial cover manually. |
 
 ## Verification ledger
 

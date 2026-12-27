@@ -140,6 +140,15 @@ def _bays(layer):
                        rng.uniform(-.18, .51), rng.uniform(-.09, .09))
 
 
+def partitions(layer):
+    """All office partitions, in stable map build order."""
+    from threshold_suites import pieces as suites
+
+    if layer:
+        yield from suites(layer)
+    yield from pieces(layer)
+
+
 def pieces(layer):
     """Yield world (x,y,z,width,depth,height,finish); no extra Z offset."""
     from threshold import DEPTH

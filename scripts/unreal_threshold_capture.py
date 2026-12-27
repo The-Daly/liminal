@@ -57,7 +57,7 @@ def player_views(s):
     s.interact(next(p for p in s.places if p.action == "deploy"))
     assert s.run.active
     s.place_depth(-1.,-4.,0)
-    s.pc.set_control_rotation(u.Rotator(yaw=115, pitch=-16))
+    s.pc.set_control_rotation(u.Rotator(yaw=115, pitch=-28))
     yield "RECEIVING"
     s.interact(s.nearby(-1.,-4.))
     site = next(ration_sites())
@@ -116,7 +116,7 @@ def capture():
                  ("Filing", 1, -.8, -117, 85, -9),
                  ("Approach", 0, -.31, -236.82, -3, -4),
                  ("House", 0, 1.64, -237.58, 6, -5),
-                 ("Chairs", 1, 2.74, -116.55, 90, -4),
+                 ("Secretary", 1, -2.17, -116.55, 90, -8),
                  ("Tape", 0, .3, -100., 101, -21),
                  ("Locker", 0, -7.26, -72.8, -110, -17),
                  ("Crate", 0, -1.35, -3.89, 98, -28),

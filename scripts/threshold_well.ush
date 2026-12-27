@@ -1,0 +1,47 @@
+// Unlit camera-space illusion confined to the 4 cm ceiling backing.
+// Keep the down-facing view from the carpet above entirely opaque.
+if (ToEye.z >= -0.0001) return float3(0,0,0);
+
+float2 extent = max(float2(HalfX, HalfY), .01);
+float2 centre = float2(MidX, MidY);
+float2 origin = clamp(Surface.xy * .01 - centre, -extent, extent);
+float2 slope = ToEye.xy / ToEye.z;
+float rise = clamp(min(extent.x, extent.y) * 10., 18., 48.);
+
+// Intersect the upward ray with four slightly converging walls. A ray
+// parallel to a face never hits it. Depth and positions are in metres.
+float2 taper = extent * (.38 / rise);
+float2 plusHit = (extent - origin) / max(slope + taper, .00001);
+float2 minusHit = (extent + origin) / max(-slope + taper, .00001);
+float2 hit = min(plusHit, minusHit);
+float z = min(rise, min(hit.x, hit.y));
+float2 p = origin + slope * z;
+float2 unfolded = p / (1. - .38 * z / rise);
+bool side = hit.x < hit.y;
+float along = side ? unfolded.y + centre.y : unfolded.x + centre.x;
+float2 rim = side ? float2(sign(p.x) * extent.x, unfolded.y)
+                  : float2(unfolded.x, sign(p.y) * extent.y);
+float2 normal = side ? float2(sign(p.x),0) : float2(0,sign(p.y));
+// Fold the existing mineral tile over the edge, gradually drawing out
+// the courses as they rise. Far lines dissolve before subpixel shimmer.
+float run = 6. * log(1. + z / 6.);
+float2 uv = (centre + rim + normal * run) / 1.22;
+float3 pulp = Texture2DSample(Tile, TileSampler, uv).rgb;
+float2 cells = float2(along,run) / .60;
+float2 border = abs(frac(cells + .5) - .5);
+float2 aa = max(fwidth(cells), .002);
+float2 joint = saturate((.013 - border) / aa + .5) * saturate(1. - aa * 2.);
+float panel = 1. - max(joint.x, joint.y * .78) * .54;
+float seat = side ? extent.y - abs(unfolded.y) : extent.x - abs(unfolded.x);
+float contact = .53 + .47 * smoothstep(0., .58, seat);
+float orientation = side ? .75 : 1.;
+float light = .19 * exp(-z * .35) + .046 * exp(-z * .105);
+float3 wall = pulp * float3(1.,.84,.51) * panel * orientation * contact * light;
+
+// Diffuse the last traces of light into haze without a visible end panel.
+float2 farUV = unfolded / extent;
+float edge = max(abs(farUV.x), abs(farUV.y));
+float haze = smoothstep(.42, 1., z / rise);
+float3 amber = float3(1., .79, .42);
+float3 distant = amber * (.0028 + .003 * (1. - smoothstep(.0, 1., edge)));
+return lerp(wall + amber * .0014, distant, haze);

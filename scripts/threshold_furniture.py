@@ -18,11 +18,14 @@ def offices(layer):
         yield "ChairKnot", 6.96, -121.65, 14
         yield "Sofa", -2.92, -135.1, 0
     else:
-        # The two sides of the plaster disagree about the floor height.
-        yield "OfficeDesk", -2.17, -113.83, -90
-        yield "FileCabinet", -.61, -113.56, -90
-        yield "FileCabinet", .24, -113.37, -85
-        yield "Chairs", 2.71, -113.82, -90
+        # Leave the far end of this wall empty. The tea setting belongs
+        # only in the isolated annex, never in a row of office furniture.
+        desk = ("OfficeSecretary", "OfficeDrafting", "OfficeTyping")[layer-1]
+        yield desk, -2.17, -113.83, -90
+        if layer <= 2:
+            yield "FileCabinet", -.61, -113.56, -90
+        if layer == 1:
+            yield "FileCabinet", .24, -113.37, -85
         yield "BlindDoor", -5.8, -102., 12
 
     # One occupied quadrant at most per pool. Leave whole districts stripped
@@ -31,8 +34,8 @@ def offices(layer):
     dressing = (
         (
             # One position missing from a row of workstations.
-            (0, "OfficeDesk", -4.86, -6.80, 0),
-            (0, "OfficeDesk", -4.73, -2.52, -5),
+            (0, "OfficeSecretary", -4.86, -6.80, 0),
+            (0, "OfficeTyping", -4.73, -2.52, -5),
             # The pier swallows the far end of the desk, stopping short of the CRT.
             (1, "OfficeDesk", -5.49, 5.35, 0),
             (3, "FileCabinet", 6., 5.08, -90),
@@ -42,12 +45,12 @@ def offices(layer):
             (1, "FileCabinet", -5.05, 6., 0),
             (1, "FileCabinet", -4.74, 4.94, 12),
             (2, "OfficeDesk", 3.52, -4.44, 180),
-            (2, "OfficeDesk", 5.40, -4.37, 0),
+            (2, "OfficeDrafting", 5.40, -4.37, 0),
         ),
         (
             # Chairs is a complete upended tea setting, not a repeatable seat.
             (0, "Chairs", 4.72, 3.37, -32),
-            (3, "OfficeDesk", 4.58, 5.86, 180),
+            (3, "OfficeTyping", 4.58, 5.86, 180),
         ),
         (
             (1, "FileCabinet", -3.27, -5.81, 107),
@@ -62,7 +65,7 @@ def offices(layer):
     if not layer:
         yield "InsetHouse", maze.EAST-.09, maze.center(maze.ENTRY)[1], 180
     else:
-        yield "OfficeDesk", -4., -236.7, 0
+        yield ("OfficeTyping", "OfficeSecretary", "OfficeDrafting")[layer-1], -4., -236.7, 0
         yield "FileCabinet", -4.43, -238.18, 0
 
 
@@ -85,6 +88,9 @@ def waymarks(zones):
 BLOCKS = {
     "FileCabinet": ((-.09, 0, .68, .74, 1.42), (.31, 0, .24, .68, 1.08)),
     "OfficeDesk": ((-.43, 0, .90, 1.96, 1.2), (.39, 0, .89, .71, 1.04)),
+    "OfficeSecretary": ((-.43, 0, .90, 1.96, 1.20),),
+    "OfficeDrafting": ((-.43, 0, .90, 1.96, 1.30),),
+    "OfficeTyping": ((-.43, 0, .90, 1.96, 1.10),),
     "Chairs": ((.06, 0, 1.18, 1.78, 1.55),),
     "BlindDoor": ((0, .608, .17, .21, 1.85), (0, -.608, .17, .21, 1.85),
                   (.25, -.43, .49, .13, 1.81), (.75, -.23, .49, .13, 1.81)),

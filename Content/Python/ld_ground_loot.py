@@ -7,11 +7,14 @@ from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATE
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
 from ld_anchor_signal import _point
-from ld_office_traces import _blocker, _fit, _pivot, _scenery
+from ld_focus import Sight
+from ld_office_traces import CULL_CM, _blocker, _fit, _pivot, _scenery
 from outpost_site import DOOR_X, FURNITURE, LOOSE, SITE, WALLS
 import threshold
 
 FLOOR = -SITE.layer * threshold.DEPTH
+REFRESH_M = 12.
+LOAD_M = CULL_CM / 100 + REFRESH_M + 5.
 MODELS = {WATER: "Flask", EMPTY_BOTTLE: "Flask", BATTERY: "Battery", AMMO: "Rounds",
           RIFLE_AMMO: "Rounds", SHELLS: "Rounds"}
 
@@ -27,46 +30,85 @@ def _wall(world, x, y, width, depth, base=0., height=2.78):
         part.set_visibility(True)
         part.set_cast_shadow(True)
         actor.set_actor_hidden_in_game(False)
+        return actor
 
-    slab("Surfaces/M_Halls_wallpaper", width, depth, base, height)
+    yield slab("Surfaces/M_Halls_wallpaper", width, depth, base, height)
     if not base:
-        slab("M_Station_skirting", width+.03, depth+.03, 0., .108)
+        yield slab("M_Station_skirting", width+.03, depth+.03, 0., .108)
 
 
 def _outpost(world):
-    for wall in WALLS:
-        _wall(world, *wall)
-    _wall(world, DOOR_X, -5., 2., .16, 2.21, .57)
+    actors = [actor for wall in WALLS for actor in _wall(world, *wall)]
+    actors.extend(_wall(world, DOOR_X, -5., 2., .16, 2.21, .57))
     room = _scenery(world, "Outpost", _pivot(SITE))
     trail = _scenery(world, "OutpostTrail", _pivot(SITE))
     trail.get_component_by_class(u.StaticMeshComponent).set_cast_shadow(False)
     for footprint in FURNITURE:
-        _fit(_blocker(world), room, footprint)
+        block = _blocker(world)
+        _fit(block, room, footprint)
+        actors.append(block)
     bulb = _point(world, SITE.x-1.242, SITE.y-.425, FLOOR+1.145, (1., .57, .28), 235., 4.)
     bulb.set_intensity(24.)
     bulb.set_visibility(True)
-    return room, trail, bulb
+    return room, trail, bulb, (*actors, room, trail, bulb.get_owner())
 
 
 class GroundLoot:
     def __init__(self, session):
         self.session = session
-        self.room, self.trail, self.bulb = _outpost(session.world)
+        self.room = self.trail = self.bulb = None
+        self._outpost = ()
         self.fixed = tuple(WorldDrop(key, session.run.loose_items[key], 1,
                                      SITE.x+dx, SITE.y+dy, FLOOR, SITE.layer)
                            for key, (dx, dy) in LOOSE.items())
         self.actors = {}
         self.rows = ()
-        self.signature = None
+        self._fixed = self._local = ()
+        self._layer = self._drops = self._origin = None
         self.sync()
 
-    def sync(self):
-        run = self.session.run
-        outpost = tuple(row for row in self.fixed if not run.active and not run.loose_claimed(row.id))
-        if self.signature == (outpost, run.drops):
+    def sync(self, pos=None):
+        """Accept an optional pawn location in UE cm. Only actors are transient."""
+        s = self.session
+        run = s.run
+        changed = self._layer != s.layer
+        if changed:
+            s.traces.set_layer(s.layer)
+            for actor in self._outpost:
+                actor.destroy_actor()
+            self._outpost = ()
+            self.room = self.trail = self.bulb = None
+            if s.layer == SITE.layer:
+                self.room, self.trail, self.bulb, self._outpost = _outpost(s.world)
+            self._layer = s.layer
+
+        # DropMixin replaces its immutable tuple on a successful transaction.
+        # Empty layers need neither a pawn location nor a scan of saved drops.
+        if changed or self._drops is not run.drops:
+            self._drops = run.drops
+            self._local = tuple(row for row in run.drops if row.layer == s.layer)
+            self._origin = None
+            changed = True
+        fixed = ()
+        if self._outpost and not run.active:
+            fixed = tuple(row for row in self.fixed if not run.loose_claimed(row.id))
+        if not changed and self._fixed == fixed and not self._local:
             return
-        self.signature = outpost, run.drops
-        self.rows = outpost + run.drops
+
+        rows = fixed
+        if self._local:
+            if pos is None:
+                pos = s.pawn.get_actor_location()
+            xy = pos.x/100, pos.y/100
+            if self._fixed == fixed and self._origin and math.dist(xy, self._origin) < REFRESH_M:
+                return
+            self._origin = xy
+            # Preload outside mesh draw range and retain an extra band on exit.
+            rows += tuple(row for row in self._local
+                          if math.hypot(row.x-xy[0], row.y-xy[1]) <=
+                          LOAD_M + (REFRESH_M if row.id in self.actors else 0))
+        self._fixed = fixed
+        self.rows = rows
         for key in self.actors.keys() - {row.id for row in self.rows}:
             self.actors.pop(key).destroy_actor()
         for row in self.rows:
@@ -107,21 +149,24 @@ class GroundLoot:
 
     def focus(self, x, y):
         s = self.session
-        if s.terminal or s.inspect.active or s.transit or s.pc.get_control_rotation().pitch > -15:
+        if not self.rows or s.terminal or s.inspect.active or s.transit:
             return None
-        yaw = math.radians(s.pc.get_control_rotation().yaw)
-        choices = []
+        sight = None
+        best, score = None, math.inf
         for row in self.rows:
             if row.layer != s.layer:
                 continue
             dx, dy = row.x-x, row.y-y
             distance = math.hypot(dx, dy)
-            if distance > 1.95 or not s.facing(dx, dy, True):
+            if distance > 1.95:
                 continue
-            across = abs(dx*math.sin(yaw)-dy*math.cos(yaw))
+            if sight is None:
+                sight = Sight(s)
+            if distance >= score or not sight.prop(self.actors[row.id], .065):
+                continue
             if self.clear(row.x, row.y, row.z):
-                choices.append((across+.13*distance, row))
-        return min(choices, key=lambda pair: pair[0])[1] if choices else None
+                best, score = row, distance
+        return best
 
     def interact(self, row, pressed):
         s = self.session
@@ -134,4 +179,4 @@ class GroundLoot:
                 return
         name = s.run._registry.item(row.item_id)["display_name"]
         label = name if row.quantity == 1 else f"{name} x{row.quantity}"
-        s.hud.context.show("F) Take", label, anchor=u.Vector(row.x*100, row.y*100, row.z*100+7))
+        s.hud.context.show("F) Take", label)

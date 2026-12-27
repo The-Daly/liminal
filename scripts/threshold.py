@@ -88,7 +88,7 @@ def patch(i,j):
 
 
 @lru_cache(maxsize=1)
-def layout():
+def _original_layout():
     rng = Random(11739)
     graph = {p:set() for p in sorted(CELLS)}
 
@@ -154,13 +154,31 @@ def layout():
     return {p:frozenset(v) for p,v in graph.items()}
 
 
+# In wall-emission order within each pair: east or south from the first cell.
+# Detour west of the desk and east of the taped bend, not through the pit rooms.
+_STATION_LINKS = (
+    ((-1,0),(-1,1)), ((-2,1),(-1,1)), ((-3,3),(-3,4)), ((-1,6),(-1,7)),
+    ((0,0),(1,0)), ((3,2),(3,3)), ((2,3),(2,4)), ((2,5),(2,6)),
+)
+
+
+@lru_cache(maxsize=1)
+def layout():
+    graph = _original_layout().copy()
+    for a,b in _STATION_LINKS:
+        graph[a] = graph[a] | {b}
+        graph[b] = graph[b] | {a}
+    return graph
+
+
 @lru_cache(maxsize=1)
 def route_home():
+    # Keep the signed return via the original dogleg; the new loops are optional.
     parent = {LANDING:None}
     todo = deque([LANDING])
     while todo:
         p = todo.popleft()
-        for q in sorted(layout()[p]):
+        for q in sorted(_original_layout()[p]):
             if q not in parent and not cuts(q):
                 parent[q] = p
                 todo.append(q)
@@ -201,9 +219,29 @@ def partition(x,y,w,d):
     yield x,y,HEIGHT-.029,w+.026,d+.026,.058,"trim_zero"
 
 
+def _bay(p,q):
+    x,y = center(p)
+    u,v = center(q)
+    return (x+u)/2, (y+v)/2, .16 if x!=u else 6.16, .16 if y!=v else 6.16
+
+
+def removed_bays():
+    """Original full wall bays (centre X, centre Y, width, depth), world metres."""
+    for p,q in _STATION_LINKS:
+        yield _bay(p,q)
+
+
+def removed_walls():
+    """Exact (x,y,z,w,d,h,finish) instances to retire from the upper floor only."""
+    for bay in removed_bays():
+        yield from partition(*bay)
+
+
 def walls():
     rng = Random(5101)
-    for (i,j),neighbors in layout().items():
+    # Branch on the original topology: treating a cut as an old opening would
+    # roll a random partial return and shift every subsequent decoration.
+    for (i,j),neighbors in _original_layout().items():
         x,y = center((i,j))
         if j==0:
             if i==0:
@@ -211,6 +249,11 @@ def walls():
                     yield from partition(k*2.55,EDGE,2.92,.19)
                 yield 0,EDGE,3.39,8.03,.24,2.04,"wallpaper"
                 yield 0,EDGE,1.36+1.02,2.32,.24,.03,"trim_zero"
+            elif abs(i)==1:
+                # Two metres of clear width, matching the station shell.
+                yield from partition(4.5*i,EDGE,1.,.16)
+                yield from partition(8.04*i,EDGE,2.08,.16)
+                yield x,EDGE,2.52,2.,.16,.52,"paper_pale"
             else:
                 yield from partition(x,EDGE,6.16,.16)
         if i==-9:
@@ -220,8 +263,10 @@ def walls():
                 continue  # The room perimeter owns both sides of the wall.
             if (i,j,a) in ((9,11,1),(9,6,1)) or (i,j,b)==(0,23,1):
                 continue
-            if (i+a,j+b) not in neighbors:
-                yield from partition(x+3*a,y-3*b,.16 if a else 6.16,6.16 if a else .16)
+            p,q = (i,j),(i+a,j+b)
+            if q not in neighbors:
+                if (p,q) not in _STATION_LINKS:
+                    yield from partition(*_bay(p,q))
             elif patch(i,j) in ("tangle","suites") and rng.random()<.63:
                 k = rng.choice((-1,1))
                 span = rng.choice((1.2,1.72,2.03))
@@ -332,7 +377,7 @@ def ladders(layer):
 
 
 def soffits(layer):
-    """Black backing above each suspended ceiling cut, never under the player's feet."""
+    """Receding tile wells above each ceiling cut, never under the player's feet."""
     for w,e,s,n in OPENINGS:
         yield ((w+e)*.5+OFFSETS[layer-1], (s+n)*.5, HEIGHT+.045-layer*DEPTH,
                e-w+.04, n-s+.04, .04)

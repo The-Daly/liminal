@@ -4,6 +4,38 @@
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## M.E.G. headquarters
+
+**2026-12-27 | N10 / F18: Pass the integrated playable HQ.** Reviewed all 13 UE stills in `Saved/MegReview-e9imz4py/` against the [approved floor plan](MEG_HQ_PLAN.png). This is one staffed area outside the Threshold offices, reached from the M.E.G. station panel. The [layout](../../scripts/meg_plan.py) places it separately in the resident map. No exposed world edge, unrelated display set or distant station dressing is visible in these views. The plan's labels describe functions, not signs to reproduce everywhere.
+
+| Views | Decision |
+|---|---|
+| SPAWN / BRIEFING / COMMS / RANGE | **Pass.** From the mint ring, storage and the caged armory sit left, radio desks ahead, maps and briefing papers right. The central aisle stays open. Divided target lanes and task lights distinguish practice from deployment. Keep the ring inside HQ. |
+| RESEARCH / MESS | **Pass.** Paired pressure vessels, sample racks and a bench light distinguish research from the stove, thermos and used table. Water equipment is visible beyond briefing, not a dedicated inspection of the water room. |
+| CONTAINMENT / LADDER | **Pass.** The guardrail break, exposed rungs and low amber spill give the opening depth. The hold-F pin lands on a rung. Minor polish: the stepped hazard band reads brown in shadow. Bring the paint closer to the plan's yellow without brightening the whole room. |
+| QUARTERS / STARTER / WORKSHOP / LOFT | **Pass.** Repeated doors lead to a sparse private cot. The upgraded C room puts a work surface below the sleeping deck. This is a player upgrade, not six furnished lofts. |
+| THRESHOLD | **Pass the separation.** After descent, patterned returns, empty carpet and offset low partitions replace the equipment. No HQ marker, crew or exterior void appears in this frame. Preserve that abrupt return to the [empty office](LEVEL_ZERO_REFERENCE.md#1-empty-offices). |
+
+**Evidence limits.** The lead's [disposable-profile drill](../../scripts/unreal_meg_drill.py) in `Saved/Logs/HQPlay.log` records 27 passes and `MEG HQ PASSED`: safe spawn, A-F entries, storage and dispatch, loft persistence and climb, containment descent, station-panel entry, west exit, practice deployment, loan availability and extraction back to HQ storage. Water and regular Service Halls were focus checks. The drill repositions between checks; it does not prove an uninterrupted walk, NPC schedules, every sightline or packaged play.
+
+## Ramp ends and office loops
+
+**2026-12-27 | F04 / F08 / F18: Pass the pictured wells, glazing, side aisles, first ramp, rooms and desks.** The recheck resolves both visual adjustments. Under `Saved/OfficeReviewBuild/Saved/`, reviewed seven 1280 x 720 views in `OfficeReview-61s2d9b0` and `HubReview-p2hu96dy/meg_RANGE.png`. RETURN, CONFERENCE, SCREENS and desks retain their earlier `OfficeReview-kijbbvlt` decisions. References: [office photograph](LEVEL_ZERO_REFERENCE.md#1-empty-offices), [images 8, 9, 11 and 14](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations) and [logbook B, 35:11-15](VIDEO_LOGBOOK.md).
+
+| Evidence | Decision |
+|---|---|
+| EXITS | **Pass.** Two unsigned side openings flank the marked Threshold. The centre remains the only taped approach. No new queue or stall. [Eight links](../../scripts/threshold.py) reduce one-exit cells from 11 to 8 of 39 near (0,-123) and 8 to 5 of 25 near (0,-87). Same full-graph degree check within four Manhattan steps, excluding pit rooms. The original HOME bend remains. |
+| RAMP / RETURN | **Pass the first switchback, Y -153.** The protruding tilted wall ends are gone. Upright paper meets the [X 57 and 65 jambs](../../scripts/threshold_stack.py); the dark base follows the carpet back uphill. Check oblique movement for trim shimmer at the crest and repeat at Y -171 and -189. |
+| WELL / RIM / SMALL | **Pass the upward views on lower layer 1.** At (33,-118.5) and (24,-119) the former bright three-column array is gone. [Tile courses](../../scripts/threshold_well.ush) narrow into darkness without revealing the upper deck. The smaller opening at (18,-117) holds the effect at an angle. This is not a fall-camera sequence or a round shaft. |
+| RECEPTION / GLAZING | **Pass.** The yellow sill and mullions frame a second empty bay. The [new panes](../../scripts/threshold_suites.py) are nearly clear head-on; the [grazing tint](../../scripts/unreal_threshold_well.py) stays subtle. The offset view keeps the aisle beside the partition visible without a mirror or a vendor cue. |
+| CONFERENCE / SCREENS | **Pass.** Low beams and interrupted chair rails give the second floor a different scale; pale blades recede behind a patterned near edge on the third. |
+| SECRETARY / DRAFTING / TYPING | **Pass.** At the reported desk bay near (2.71,-113.82), filing trays and twin cabinets, an inclined board with rolls, then a spare typewriter table distinguish depths 1, 2 and 3. No inverted tea set visible. |
+| meg_RANGE | **Pass the practice deployment control** at (2.62,-60.43). The mint pin lands on the panel beside the amber gate. The HUD covers part of the wall sign at this distance, but `Range / loan counter` and `F Deploy` remain clear. Keep the prompt explicit: this starts a deployment, not a loan in the station. |
+
+**Reload evidence.** The lead's `Logs/BankSafePlay.log` records 14,736 fixed sources sharing 921 [16-component banks](../../scripts/unreal_light_banks.py). Across all owners: 14,265 Bright, 1,994 Half, 435 Flicker, zero Dead emitters and no duplicates. EXITS and RAMP retain the clear openings and dark middle fixture respectively. This verifies source placement, not frame time, memory savings or flicker in motion.
+
+**Limits.** The same [office drill](../../scripts/unreal_office_drill.py) and [hub drill](../../scripts/unreal_hub_drill.py) logged both directions at X +/-6, `OFFICE PASSED`, deployment beside the loan counter with the gate sealed, practice pistol loan and return, stable extraction, deposit reload and `HUB PASSED meg`. Not a new three-profile sweep, test of all ramps in motion or independent PIE run. **Hold** the separate loose chair cluster, carpet terraces and round shaft for actual views. Keep ordinary bays between them; check the visible rim against diagonal fall triggers and preserve a walkable bypass.
+
 ## Profile field station
 
 **2026-12-27 | N10 / N02: Pass all three workbays. No additional art needed.** The work identifies each profile from the aisle before the HUD names it. One Level 0 station takes one profile interior, not three adjacent capitals or a shortcut to Level 1. The cool concrete shell and open floor keep detail at the counter ([logbook B, 22:33](VIDEO_LOGBOOK.md)). The [nine-minute minimum between future major entrances](FACTION_BASE_STYLE_GUIDE.md#first-playable-priority) remains a separate travel test.

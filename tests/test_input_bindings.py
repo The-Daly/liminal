@@ -14,7 +14,7 @@ from input_bindings import InputBindings, MENU_KEYS, menu_pressed
 DEFAULTS = (
     "E", "Q", "N", "I", "J", "K", "F", "T", "L", "C", "P",
     "Z", "U", "LeftMouseButton", "V", "O", "G", "H", "B",
-    "LeftShift", "RightShift", "M", "X", "F9", "F10", *MENU_KEYS,
+    "LeftShift", "RightShift", "M", "X", "SpaceBar", "F9", "F10", *MENU_KEYS,
 )
 
 
@@ -34,7 +34,7 @@ class InputBindingsTests(unittest.TestCase):
         with patch.object(Path, "open", side_effect=FileNotFoundError):
             bindings = InputBindings("missing.json", DEFAULTS)
         self.assertFalse(bindings.error)
-        self.assertEqual(bindings.keys, DEFAULTS)
+        self.assertEqual(bindings.keys, (*DEFAULTS, "Tab"))
         raw = set(DEFAULTS)
         held, pressed = bindings.update(raw, .01)
         self.assertEqual((held, pressed), (raw, raw))
@@ -44,6 +44,60 @@ class InputBindingsTests(unittest.TestCase):
         raw.clear()
         self.assertEqual(bindings.update(raw, .01), (set(), set()))
         self.assertEqual(bindings.update({"E", "MouseX"}, .01), ({"E"}, {"E"}))
+
+    def test_tab_is_an_independent_direct_pack_action(self):
+        for bindings in (InputBindings(None, DEFAULTS), load({}), load({"F": "Y"})):
+            self.assertEqual(bindings.keys.count("Tab"), 1)
+            self.assertEqual(bindings.keycaps()["I"], "I")
+            self.assertEqual(bindings.keycaps()["Tab"], "Tab")
+            raw = {"Tab"}
+            self.assertEqual(bindings.update(raw, .01), ({"Tab"}, {"Tab"}))
+            self.assertEqual(raw, {"Tab"})
+            self.assertEqual(bindings.update(raw, .01), ({"Tab"}, set()))
+            self.assertEqual(bindings.update(set(), .01), (set(), set()))
+            self.assertEqual(bindings.update({"I"}, .01), ({"I"}, {"I"}))
+
+    def test_inventory_aliases_share_one_edge_until_both_released(self):
+        for first in ({"I"}, {"Tab"}, {"Tab", "I"}):
+            bindings = load({})
+            self.assertEqual(bindings.update(first, .01), (first, {"Tab"} if "Tab" in first else {"I"}))
+            for keys in ({"Tab", "I"}, {"Tab"}, {"I"}, {"I", "Tab"}):
+                self.assertEqual(bindings.update(keys, .01), (keys, set()))
+            self.assertEqual(bindings.update(set(), .01), (set(), set()))
+            self.assertEqual(bindings.update({"Tab"}, .01), ({"Tab"}, {"Tab"}))
+
+    def test_explicit_tab_or_inventory_bindings_take_priority(self):
+        for config, action in (({"I": "Tab"}, "I"), ({"Enter": "Tab"}, "Enter")):
+            bindings = load(config)
+            self.assertFalse(bindings.error)
+            self.assertEqual(bindings.keys.count("Tab"), 1)
+            self.assertEqual(bindings.update({"Tab"}, .01), ({action}, {action}))
+            self.assertEqual(bindings.keycaps()[action], "Tab")
+            self.assertNotIn("Tab", bindings.keycaps())
+        for config in ({"I": "Y"}, {"I": {"key": "I", "mode": "Release"}},
+                       {"I": "U", "U": "I"}):
+            bindings = load(config)
+            self.assertEqual(bindings.update({"Tab"}, .01), ({"Tab"}, {"Tab"}))
+        separate = load({}, (*DEFAULTS, "Tab"))
+        both = {"I", "Tab"}
+        self.assertEqual(separate.update(both, .01), (both, both))
+        moved = load({"Tab": "Y"}, (*DEFAULTS, "Tab"))
+        self.assertNotIn("Tab", moved.keys)
+        self.assertEqual(moved.update({"Y"}, .01), ({"Tab"}, {"Tab"}))
+
+    def test_spacebar_is_remappable_and_conflicts_still_fail_atomically(self):
+        bindings = load({"SpaceBar": "F", "F": "SpaceBar"})
+        self.assertFalse(bindings.error)
+        self.assertEqual(bindings.update({"SpaceBar"}, .01), ({"F"}, {"F"}))
+        self.assertEqual(bindings.update({"F"}, .01), ({"SpaceBar"}, {"SpaceBar"}))
+        bindings = load({"SpaceBar": "Tab"})
+        self.assertFalse(bindings.error)
+        self.assertEqual(bindings.update({"Tab"}, .01), ({"SpaceBar"}, {"SpaceBar"}))
+        self.assertNotIn("Tab", bindings.keycaps())
+        bad = load({"I": "SpaceBar"})
+        self.assertIn("conflicts", bad.error)
+        both = {"SpaceBar", "Tab"}
+        self.assertEqual(bad.update(both, .01), (both, both))
 
     def test_documented_example_and_held_semantics(self):
         doc = (ROOT / "docs/technical/INPUT_BINDINGS.md").read_text(encoding="utf-8")
@@ -136,8 +190,8 @@ class InputBindingsTests(unittest.TestCase):
             with self.subTest(config=str(bad)[:60]):
                 bindings = load(bad)
                 self.assertTrue(bindings.error)
-                self.assertEqual(bindings.keys, DEFAULTS)
-                self.assertEqual(bindings.update({"I", "Tab"}, .1), ({"I"}, {"I"}))
+                self.assertEqual(bindings.keys, (*DEFAULTS, "Tab"))
+                self.assertEqual(bindings.update({"I", "Tab"}, .1), ({"I", "Tab"}, {"Tab"}))
 
     def test_unreadable_file_and_settings_not_in_defaults(self):
         with patch.object(Path, "open", side_effect=PermissionError):

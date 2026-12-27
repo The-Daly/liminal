@@ -1,6 +1,7 @@
 """Only the actual station footprint and personal quarters are safe to sign out in."""
 from expedition_scene import DOOR_Y, HUB, CELL
 from threshold import EDGE
+import meg_plan
 
 
 def shelter(x, y, *, active, layer, private_room):
@@ -8,7 +9,7 @@ def shelter(x, y, *, active, layer, private_room):
         return ""
     if private_room:
         return "Private quarters"
-    if abs(x - HUB[0]) <= 1.5 * CELL and EDGE <= y <= DOOR_Y:
+    if meg_plan.inside(x,y) or (abs(x - HUB[0]) <= 1.5 * CELL and EDGE <= y <= DOOR_Y):
         return "Field station"
     return ""
 

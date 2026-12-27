@@ -357,9 +357,6 @@ def field_sites(scene, movable):
         if p.action == "loot":
             depth,z = (.31,1.63) if scene.cabinet(p.key) else (.425,.48)
             model_actor(marker("Tag",p.key),tag_model(p.key),p.x,p.y+depth,z,90)
-        elif p.key == scene.TRADER:
-            model_actor("LD_TradePlate","TagTrade",p.x,p.y-.76,2.37,180)
-            sign("LIVE 9MM    /    RESERVE A BOOTH TICKET",p.x,p.y,2.63,180,11)
 
 
 def build():
@@ -407,13 +404,14 @@ def build():
     contacts = list(furniture_footprints(scene))
     for layer in threshold.LAYERS:
         floor = -layer * threshold.DEPTH
-        for piece in threshold_returns.pieces(layer):
+        for piece in threshold_returns.partitions(layer):
             instance(*piece)
             x,y,z,w,d,h,key = piece
             # The eye-height pawn would otherwise float through waist-high screens.
             if .72 < z+h/2-floor < 1.35 and h > .5:
                 contacts.append((x,y,floor+scene.EYE,w+.07,d+.07,0))
-    groups["PawnFootprints"] = [u.Transform(location=[x*100,y*100,z*100],scale=[w,d,.22],
+    # Keep the pawn-only proxies at eye level throughout a 40 cm jump.
+    groups["PawnFootprints"] = [u.Transform(location=[x*100,y*100,z*100],scale=[w,d,.90],
                                             rotation=u.Rotator(yaw=yaw)) for x,y,z,w,d,yaw in contacts]
     groups["ServiceDoor"] = [u.Transform(location=[x*100,y*100,0],rotation=u.Rotator(yaw=yaw))
                              for x,y,yaw in scene.service_doors()]
@@ -444,10 +442,13 @@ def build():
             proxy.get_owner().set_actor_hidden_in_game(True)
             continue
         if key=="void":
-            shadow = batch(kind,mesh,mats[key],key,items)
-            shadow.set_collision_profile_name("NoCollision")
-            shadow.set_cast_shadow(False)
-            shadow.get_owner().tags = ["LD_CeilingVoids"]
+            import unreal_threshold_well as well
+            well.configure(batch(kind,mesh,well.material(),key,items))
+            continue
+        if key == "office_glass":
+            from unreal_threshold_well import glazing
+            panes = batch(kind,mesh,glazing(),key,items)
+            panes.set_cast_shadow(False)
             continue
         if key.startswith("SM_LD_Troffer_"):
             fixture = assets.load_asset(lighting+"/"+key)
@@ -548,7 +549,7 @@ def build():
     light(*annex.BENCH)
     light(*annex.FIRING_LINE)
     light(51,32,color=(1,.82,.62),intensity=680)
-    sign("RANGE    /    LOANS   [ F ]",24,41.30,2.64,-90,25)
+    sign("RANGE    /    LOANS",24,41.30,2.64,-90,25)
     sign("TRAINING    /    RANGE",24,20,3.25,-90,32)
     sign("L    LOAD     /     LMB    FIRE",37.025,32,3.36,180,17)
     sign("RANGE    /    LOANS    >",24,12,3.18,-90,25)
@@ -584,13 +585,13 @@ def build():
             sign(scene.LABELS[zone], x,y+.10,3.12,90,34)
             sign(scene.LABELS[zone], x,y-.10,3.12,-90,34)
     sign("01   /   SERVICE HALLS",0,-60.4,3.44)
-    sign("DEPLOY    [ F ]",0,-60.42,3.12,-90,26)
-    sign("STORAGE    [ F ]",-8,-75,2.22,90,29)
+    sign("DEPLOY",0,-60.42,3.12,-90,26)
+    sign("RANGE    /    DEPLOY", *scene.RANGE_CALL,2.27,-90,16)
     sign("STATION NOTICES",-5,-65.29,2.54,-90,24)
     sign("PERSONAL   /   01",-4,-71.1,2.56,0,28)
     for exit_id in (scene.STABLE, scene.BOOTH):
         x,y = scene.ZONES[exit_id]
-        sign("RETURN   [ F ]",x+scene.EXIT_OFFSET,y+4.76,3.76)
+        sign("RETURN",x+scene.EXIT_OFFSET,y+4.76,3.76)
     ox,oy = scene.FITTING
     for index,role in enumerate(scene.PRESETS):
         row = next(r for r,_,_ in scene.residents() if r["model"]==role)
@@ -617,9 +618,6 @@ def build():
         # Match the hall strips. Shadowed point lights faulted the DX12 VSM pass here.
     for ordinal,(row,x,y) in enumerate(scene.residents()):
         crew(row,x,y,ordinal)
-        sign(row["name"],x,y,2.04,180,16)
-        if row["id"] == scene.TRADER:
-            sign("[I]   TRADE",x,y,2.32,180,17)
     for x,y,z,yaw,text,_ in panels:
         angle = math.radians(yaw)
         sign(text, x+.05*math.cos(angle),y+.05*math.sin(angle),z,yaw,24)
@@ -652,21 +650,10 @@ def build():
             if nearest:
                 shadows.add(nearest[1:])
     u.log(f"LD: SHADOW BANKS {len(shadows)} / PAWN BLOCKERS {len(contacts)}")
-    for state,bank in sources.items():
-        for i,(x,y,z,pitch,power,tint,reach,w,d) in enumerate(bank):
-            tag = f"LD_Bank_{state}_{i}"
-            lamp = actors.spawn_actor_from_class(u.RectLight,u.Vector(x*100,y*100,z*100),
-                                                  u.Rotator(pitch=pitch))
-            lamp.tags = [tag]
-            rect = lamp.get_component_by_class(u.RectLightComponent)
-            rect.set_mobility(u.ComponentMobility.MOVABLE)
-            rect.set_cast_shadows((state,i) in shadows)
-            rect.set_light_color(u.LinearColor(*tint,1.))
-            rect.set_editor_properties(dict(intensity_units=u.LightUnits.CANDELAS,
-                intensity=power,attenuation_radius=reach,specular_scale=.08,
-                source_width=d*(45 if state=="Half" else 91),source_height=w*94))
-            if i%1500==0:
-                u.log(f"LD: EMITTERS {state} {i}/{len(bank)}")
+    import unreal_light_banks
+    unreal_light_banks.build(sources, shadows)
+    from unreal_meg_build import place as place_headquarters
+    place_headquarters(kind, mesh, mats, model_actor, sign, light, movable, batch)
     actors.set_selected_level_actors([])
     if not u.EditorLoadingAndSavingUtils.save_map(world, MAP):
         raise RuntimeError("Map not saved")
@@ -674,6 +661,10 @@ def build():
 
 
 if __name__ == "__main__":
+    if "-LDOfficeDesks" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_models import import_field_mesh
+        for name in ("OfficeSecretary", "OfficeDrafting", "OfficeTyping"):
+            import_field_mesh("SM_LD_" + name, "DESK")
     if "-LDOfficeFinish" in u.SystemLibrary.get_command_line():
         from unreal_threshold_media import office_paper
         from unreal_threshold_weave import weave

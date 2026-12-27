@@ -7,6 +7,9 @@ from room_catalog import CATALOG
 
 STORAGE = ("Room shelf", "Patched footlocker", "Rolling trunk", "Riveted locker", "Freight safe")
 COOKER = ("Mess tin", "Tin-can stove", "Enamel hotplate", "Twin-coil oven", "Night shift range")
+LOFT_KIT = "loft_kit"
+LOFT_PRICE = 40
+LOFT_COST = {"scrap": 8, "wire": 3, "cloth": 2}
 _SLOTS = (0, 4, 10, 18, 30)
 _CAP = 25
 _START = {"scrap": 6, "wire": 2, "cloth": 3, "food": 2, "paint": 0}
@@ -40,6 +43,8 @@ class Home:
     storage_tier: int = 0
     cooker_tier: int = 0
     meals: int = 0
+    loft_kit: bool = False
+    loft: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "Home":
@@ -60,6 +65,8 @@ class Home:
         home.storage_tier = min(_count(data.get("storage_tier")), len(STORAGE) - 1)
         home.cooker_tier = min(_count(data.get("cooker_tier")), len(COOKER) - 1)
         home.meals = _count(data.get("meals"))
+        home.loft = data.get("loft") is True
+        home.loft_kit = not home.loft and data.get("loft_kit") is True
         return home
 
     def to_dict(self) -> dict:
@@ -67,6 +74,7 @@ class Home:
             "stock": self.stock.copy(), "owned": sorted(self.owned),
             "equipped": self.equipped.copy(), "storage_tier": self.storage_tier,
             "cooker_tier": self.cooker_tier, "meals": self.meals,
+            "loft_kit": self.loft_kit, "loft": self.loft,
         }
 
     @property
@@ -94,6 +102,12 @@ class Home:
 
     def _plan(self, key: str):
         """None blocks an action; an empty cost is a free action, not a failure."""
+        if key == "loft":
+            if self.loft:
+                return "Loft already built.", None
+            if not self.loft_kit:
+                return "Extract a Turnstile loft kit first.", None
+            return "Build the sleeping loft", LOFT_COST
         if key == "storage":
             tier = self.storage_tier
             if tier == len(STORAGE) - 1:
@@ -139,6 +153,10 @@ class Home:
         for material, amount in cost.items():
             self.stock[material] -= amount
 
+        if key == "loft":
+            self.loft_kit = False
+            self.loft = True
+            return "Built the Quarters C loft."
         if key == "storage":
             self.storage_tier += 1
             return f"Built {STORAGE[self.storage_tier]}. +{self.bonus_slots} slots total."

@@ -8,6 +8,15 @@ WALK = 250.
 SPRINT = 550.
 FALL_TIME = 1.35
 CLIMB_TIME = 2.75
+# Leave the 35 cm pawn overlapping the low-prop collision rails at the apex.
+JUMP_HEIGHT = .40
+JUMP_TIME = .58
+
+
+def jump_height(seconds):
+    """Height in metres since take-off, independent of frame rate."""
+    t = min(1., max(0., seconds / JUMP_TIME))
+    return 4 * JUMP_HEIGHT * t * (1. - t)
 
 
 def smooth(t):

@@ -32,14 +32,34 @@ def fixtures(layer):
 
 def ramp_parts():
     # Pitch in Unreal: positive local X points up for a positive pitch.
+    run = 8.
+    c, s = run/LENGTH, t.DEPTH/LENGTH
+    reveal = .09
+    # A pitched slab's vertical half-depth at fixed X is half-height / cos.
+    # Start the visible top edge on the flat sill and bury the toe 12 mm.
+    carpet = -.11+.09/c
+    sill = .096
+    crest = sill+reveal*s/c
+    height = (crest-carpet+.012)*c
+    # Translate from the top edge midpoint to the centre along its normal.
+    skirt_x = 61+(reveal-height*s)/2
+    skirt_z = (sill+crest-height*c)/2
     for layer,y in enumerate(RAMPS):
         base = -layer*t.DEPTH
         mid = base-t.DEPTH/2
         for z,key in ((-.11,"carpet"),(2.95,"acoustic")):
             yield 61,y,mid+z,LENGTH+.15,3.4,.18,key,PITCH
         for k in (-1,1):
-            yield 61,y+k*1.6,mid+1.4,LENGTH+2,.16,2.65,"wallpaper",PITCH
-            yield 61,y+k*1.51,mid+.065,LENGTH,.055,.1,"skirting",PITCH
+            # Vertical paper ends at the jambs, not on a tilted plane. The
+            # carpet and ceiling hide the unused triangles of the rectangle.
+            bottom, top = base-t.DEPTH-.03, base+2.95
+            yield 61,y+k*1.6,(bottom+top)/2,run,.16,top-bottom,"wallpaper",0.
+            yield skirt_x,y+k*1.516,mid+skirt_z,LENGTH-reveal/c,.052,height,"skirting",PITCH
+            # Project the flat ends 3 mm past the sloped face. Both cut
+            # planes fit inside these returns without coincident faces.
+            yield 57+reveal/2,y+k*1.5035,base+(sill-reveal)/2,reveal,.033,sill+reveal,"skirting",0.
+            yield (65-reveal/2,y+k*1.5035,base-t.DEPTH+(crest-.02)/2,
+                   reveal,.033,crest+.02,"skirting",0.)
         # All the cross-tees follow the slope. Measure the reveal normal to
         # the ceiling, not along world Z, to keep the lenses flush.
         tile = LENGTH / 16

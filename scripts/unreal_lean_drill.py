@@ -51,7 +51,7 @@ def exercise(s, command, place, check):
     _, _, x, y = next(p for p in s.offices[1] if p[1] == case)
     s.level(1)
     s.place_depth(x, y-1, 1)
-    s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-45))
+    s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-50))
     yield from settle(.55)
     yield from hold("E")
     check(not s.run.office_searched(case), "E does not search")

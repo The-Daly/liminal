@@ -4,6 +4,7 @@ from math import atan2, degrees
 import unreal as u
 
 from room_catalog import CATALOG
+import meg_plan
 
 
 # The fitting bay needs skeletal-compatible cloth, not the static station paints.
@@ -29,6 +30,8 @@ TAG_SECONDS = 2100
 class HomeView:
     def __init__(self, session):
         self.s = session
+        self.suite = {k.removeprefix("LD_Suite_"): a for k,a in session.actors.items()
+                      if k.startswith("LD_Suite_")}
         self.room = {k.removeprefix("LD_Home_"): a for k,a in session.actors.items()
                      if k.startswith("LD_Home_")}
         self.hat = session.actors["LD_WornHat"]
@@ -44,7 +47,8 @@ class HomeView:
 
     def inside(self, x, y) -> bool:
         return (not self.s.run.active and not self.s.below
-                and -20 <= x <= -12 and -76 <= y <= -68)
+                and ((-20 <= x <= -12 and -76 <= y <= -68)
+                     or (self.s.run.team == "meg" and meg_plan.private(x,y))))
 
     def _tint(self, mesh, slot, entry, *, cloth=False):
         index = mesh.get_material_index(slot)
@@ -68,8 +72,36 @@ class HomeView:
         if mesh.get_material(index) != material:
             mesh.set_material(index, material)
 
+    def _suite(self, home):
+        self.loft = home.loft
+        art = CATALOG.get(home.equipped.get("print"))
+        for tag, actor in self.suite.items():
+            key = tag.removesuffix("_Footprint")
+            if key.startswith("Loft"):
+                active = home.loft
+            elif key.startswith("Starter"):
+                active = not home.loft
+            elif key.startswith("Storage"):
+                active = key == "Storage"+str(home.storage_tier)
+            elif key.startswith("Cooker"):
+                active = key == "Cooker"+str(home.cooker_tier)
+            elif key.startswith("Frame"):
+                active = bool(art and key == "Frame"+str(art.pattern))
+            else:
+                active = DECOR[key][0] in home.equipped
+            if tag.endswith("_Footprint"):
+                actor.set_actor_enable_collision(active)
+                continue
+            actor.set_actor_hidden_in_game(not active)
+            decor = "Cot" if key.endswith("Cot") else key
+            if active and (decor in DECOR or key.startswith("Frame")):
+                kind, slot = DECOR.get(decor, ("print", "bntg"))
+                self._tint(actor.get_component_by_class(u.StaticMeshComponent), slot,
+                           CATALOG.get(home.equipped.get(kind)))
+
     def refresh(self):
         home = self.s.run.home
+        self._suite(home)
         self.equipped = home.equipped.copy()
         self.tiers = home.storage_tier, home.cooker_tier
         self.layer = self.s.layer
@@ -153,7 +185,7 @@ class HomeView:
     def tick(self):
         home = self.s.run.home
         self._expire()
-        if (self.layer != self.s.layer or self.equipped != home.equipped
+        if (self.layer != self.s.layer or self.equipped != home.equipped or self.loft != home.loft
                 or self.tiers != (home.storage_tier, home.cooker_tier)):
             self.refresh()
         self._preview()

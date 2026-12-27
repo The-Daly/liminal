@@ -123,18 +123,17 @@ class PackViewMixin:
         image.set_visibility(u.SlateVisibility.COLLAPSED)
         if not self.viewport.add_widget(image, slot):
             raise RuntimeError("Could not mount field kit image")
-        self.pack_images.append(image)
         self._pack_centres.append((image, x+w/2, y+h/2))
         return image
 
     def picture(self, image, key):
         empty = key == EMPTY_BOTTLE
-        image.set_color_and_opacity(u.LinearColor(.48, .53, .55, .8) if empty else u.LinearColor(1, 1, 1, 1))
         if empty:
             key = WATER
         if key == RIFLE_AMMO:
             key = AMMO  # Shared loose-round art; the stack keeps its rifle label.
         if key:
+            self._used_icons.add(key)
             if key not in self.icons:
                 path = "/Game/Expedition/PackIcons/" + key
                 if (key in AMMO_BOXES or key == AMMO or key in ATTACHMENTS) and not (
@@ -145,17 +144,47 @@ class PackViewMixin:
             if key in AMMO_BOXES and not self.icons[key]:
                 return self.picture(image, AMMO)
             if self.icons[key]:
+                if self._bound_icons.get(image) == (key, empty):
+                    return
+                tint = (.48, .53, .55, .8) if empty else (1, 1, 1, 1)
+                image.set_color_and_opacity(u.LinearColor(*tint))
                 image.set_brush_from_texture(self.icons[key], False)
                 image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+                self._bound_icons[image] = (key, empty)
                 return
         image.set_visibility(u.SlateVisibility.COLLAPSED)
+        if self._bound_icons.pop(image, None) is not None:
+            image.set_brush(u.SlateBrush())
 
     def _shade(self, index, color):
         self.widgets[index][0].set_brush_color(u.LinearColor(*color, .99))
 
+    def _pack_line(self, x, y, w, h, size=15, tint=PAPER, base=LINER):
+        index = self.line(self.pc, x, y, w, h, size, tint, (.5, .5))
+        self.pack_text.append(index)
+        self._pack_centres.append((self.widgets[index][0], x+w/2, y+h/2))
+        self._shade(index, base)
+        return index
+
+    def _new_sprite(self):
+        tile = self._pack_line(-40, -40, 80, 80, 1)
+        image = self._image(-128, -90, 256, 180)
+        badge = self._pack_line(-26, -11, 52, 22, 12, PAPER, INK)
+        name = self._pack_line(-68, -10, 136, 20, 12, PAPER)
+        # These labels may join after the viewport has already been fitted.
+        for index, align in ((badge, u.HorizontalAlignment.H_ALIGN_CENTER),
+                             (name, u.HorizontalAlignment.H_ALIGN_RIGHT)):
+            panel = self.widgets[index][0]
+            panel.set_padding(u.Margin())
+            panel.set_horizontal_alignment(align)
+            panel.set_render_scale(u.Vector2D(self._fit, self._fit))
+        self.widgets[name][0].set_brush_color(u.LinearColor(0, 0, 0, 0))
+        return image, badge, tile, name
+
     def make_pack(self, grid):
         self._size_grid(grid)
-        self.pack_text, self.pack_images, self.icons = [], [], {}
+        self.pack_text, self.icons = [], {}
+        self._bound_icons, self._used_icons = {}, set()
         self._pack_centres = []
         self._fit = 1.
         self._first_action = self._action_count = 0
@@ -163,13 +192,7 @@ class PackViewMixin:
         self.last_magazine = None
         self._portrait_source = None
 
-        def line(x, y, w, h, size=15, tint=PAPER, base=LINER):
-            index = self.line(self.pc, x, y, w, h, size, tint, (.5, .5))
-            self.pack_text.append(index)
-            self._pack_centres.append((self.widgets[index][0], x+w/2, y+h/2))
-            self._shade(index, base)
-            return index
-
+        line = self._pack_line
         self.pack_bg = line(-858, -460, 1716, 902, 1, PAPER, INK)
         self.kit_label = line(-840, -442, 206, 52, 20, INK, AMBER)
         self.pack_title = line(-630, -442, 1470, 52, 18, PAPER, WEBBING)
@@ -191,26 +214,12 @@ class PackViewMixin:
             image = self._image(x+w/2-128, y+(h+27)/2-90, 256, 180)
             self.gear_tiles[key] = (panel, label, image)
 
-        # The same widget pool supports changing backpacks in a single PIE session.
+        # Mount all cell backgrounds below the sprites, including future bag rows.
         rows = max(b.rows for offers in CATALOG.values() for b in offers)
         capacity = (rows+1)*self._columns
         self.cells = [line(-40, -40, 80, 80, 14, AMBER) for _ in range(capacity)]
         self._sprites = []
-        for _ in range(capacity):
-            # One continuous backing per occupied rectangle. Interior cell
-            # boundaries reappear as soon as the player picks up the stack.
-            tile = line(-40, -40, 80, 80, 1)
-            image = self._image(-128, -90, 256, 180)
-            badge = line(-26, -11, 52, 22, 12, PAPER, INK)
-            panel = self.widgets[badge][0]
-            panel.set_padding(u.Margin())
-            panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
-            name = line(-68, -10, 136, 20, 12, PAPER)
-            caption = self.widgets[name][0]
-            caption.set_padding(u.Margin())
-            caption.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_RIGHT)
-            caption.set_brush_color(u.LinearColor(0,0,0,0))
-            self._sprites.append((image, badge, tile, name))
+        self._drawn_sprites = 0
 
         self.pack_side = line(498, -338, 342, 210, 1, ASH, LINER)
         self.inspected = self._image(522, -336, 294, 206)
@@ -381,14 +390,17 @@ class PackViewMixin:
         draws = [(i, i) for i, row in enumerate(grid.cells[:grid.SLOTS]) if row and i != held]
         if moving and grid.cursor < grid.SLOTS:
             draws.append((held, grid.cursor))
-        for i, pair in enumerate(self._sprites):
-            if i < len(draws):
-                source, dest = draws[i]
-                self._sprite(pair, grid, source, dest, source == held)
-            else:
-                self.picture(pair[0], None)
-                for label in pair[1:]:
-                    self.set(label, "")
+        # One display per actual stack, not per possible cell. The last draw
+        # can be a ghost from a mount even when the bag is completely full.
+        for i, (source, dest) in enumerate(draws):
+            if i == len(self._sprites):
+                self._sprites.append(self._new_sprite())
+            self._sprite(self._sprites[i], grid, source, dest, source == held)
+        for image, *labels in self._sprites[len(draws):self._drawn_sprites]:
+            self.picture(image, None)
+            for label in labels:
+                self.set(label, "")
+        self._drawn_sprites = len(draws)
 
     def _inspection(self, terminal, focus):
         grid = terminal.layout
@@ -464,6 +476,7 @@ class PackViewMixin:
                  tickets, rounds, self.highlight, self.operator_portrait)
         if self._pack_state == state:
             return
+        self._used_icons.clear()
         self.set(self.pack_bg, " ")
         self.set(self.kit_label, "FIELD KIT")
         speed = terminal.run.speed_factor
@@ -474,12 +487,25 @@ class PackViewMixin:
         self._operator(terminal, tickets, rounds)
         self._grid(grid, origins, focus)
         self._inspection(terminal, focus)
+        for key in self.icons.keys() - self._used_icons:
+            del self.icons[key]
         self._pack_state = state
 
-    def hide_pack(self):
+    def clear_portrait(self):
+        self.operator_portrait = None
         self._pack_state = None
+        if getattr(self, "_portrait_source", None) is not None:
+            self.portrait_image.set_visibility(u.SlateVisibility.COLLAPSED)
+            self.portrait_image.set_brush(u.SlateBrush())
+            self._portrait_source = None
+
+    def hide_pack(self):
+        self.clear_portrait()
+        self._drawn_sprites = 0
         self._action_count = 0
         for index in self.pack_text:
             self.set(index, "")
-        for image in self.pack_images:
+        for image in tuple(self._bound_icons):
             self.picture(image, None)
+        self.icons.clear()
+        self._used_icons.clear()

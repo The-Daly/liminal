@@ -11,6 +11,7 @@ SURFACES = {
     ("SupplyBox", "bntg_trim"): "case", ("FileCabinet", "neutral"): "enamel",
 }
 PROPS = ("Locker", "Crate", "SupplyBox", "FileCabinet", "OfficeDesk",
+         "OfficeSecretary", "OfficeDrafting", "OfficeTyping",
          "Chairs", "BlindDoor", "InsetHouse", "HomeTape", "WallTape",
          "ChairKnot", "Sofa", "ZoneReader", "Atrium", "AtriumFloor",
          "DisplayCarbine", "SurveyMagazine", "Reflex", "Scope", "FieldLight")
@@ -32,6 +33,8 @@ def prepare(sets=False):
         names = ("DisplayCarbine", "SurveyMagazine")
     if "-LDTouchups" in u.SystemLibrary.get_command_line():
         names = ("Quarters","ReadingRoom","Cart","Cot","ServiceDoor")
+    if "-LDCotOnly" in u.SystemLibrary.get_command_line():
+        names = ("Cot",)
     for name in names:
         mesh, slots = import_mesh("SM_LD_" + name)
         for i, key in enumerate(slots):
