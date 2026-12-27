@@ -37,6 +37,7 @@ TICKET = CURRENCY_ITEM_ID
 BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
+EMPTY_BOTTLE = "item_empty_bottle"
 AMMO = "ammo_9mm_crude"
 RIFLE_AMMO = "ammo_rifle_crude"
 SHELLS = "ammo_shell_crude"
@@ -651,17 +652,34 @@ class ExpeditionRun(FittingMixin, DropMixin):
             return "No Almond Water."
         if self.sanity >= self._sanity.maximum:
             return "Sanity already full."
-        if self.active:
-            self._inventory.carried.remove_item(WATER)
-            self._sanity.consume_almond_water()
-        else:
-            pack = deepcopy(self._inventory.carried)
-            pack.remove_item(WATER)
-            sanity = replace(self._sanity)
+        if error := self._swap_bottle(WATER, EMPTY_BOTTLE):
+            return error
+        return f"Drank Almond Water. Sanity {self.sanity:.0f}. Empty bottle retained."
+
+    def refill(self, source: str) -> str:
+        """The scene verifies dispenser reach or actual water contact before use."""
+        if source not in ("hub", "poolrooms") or self.active or self.in_office:
+            return "Visit a faction dispenser or the Poolrooms."
+        if not self._inventory.carried.quantity(EMPTY_BOTTLE):
+            return "Carry an empty bottle to refill."
+        return self._swap_bottle(EMPTY_BOTTLE, WATER) or "Refilled one bottle of Almond Water."
+
+    def _swap_bottle(self, old, new):
+        # Splitting a stack needs another 1x2 footprint; refilling adds weight.
+        pack = deepcopy(self._inventory.carried)
+        pack.remove_item(old)
+        try:
+            pack.add_item(self._registry, new)
+        except InventoryError:
+            return "Check pack space and weight. Bottle unchanged."
+        sanity = replace(self._sanity)
+        if old == WATER:
             sanity.consume_almond_water()
-            if not self._commit(_inventory=replace(self._inventory, carried=pack), _sanity=sanity):
-                return "Could not save. Water not used."
-        return f"Drank Almond Water. Sanity {self.sanity:.0f}."
+        if self.active:
+            self._inventory.carried, self._sanity = pack, sanity
+        elif not self._commit(_inventory=replace(self._inventory, carried=pack), _sanity=sanity):
+            return "Could not save. Bottle unchanged."
+        return ""
 
     def office_tick(self, seconds: float, layer: int) -> str:
         if self.active or type(layer) is not int or layer not in OFFICE_LAYERS:

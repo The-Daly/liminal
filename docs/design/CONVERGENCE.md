@@ -19,7 +19,7 @@ The **Anchor** is a single survey beacon on the upper floor of Level 0. The oper
 | Clippers (`clippers`) | Broken Signal: destroy the Anchor | Could someone follow this route back out? | 160 |
 
 1. **Read:** `M` toggles assignment notes. Describe the place by recognizable features and state the task, reward and return condition. No compass, live bearing, distance ticker, objective pin or plotted trail.
-2. **Visit:** Walk to the assigned Level 0 site. Use `E` at the beacon for each required action. B.N.T.G. still owes calibration after installation. Distinguish **return required** from **paid**. Reading notes, passing nearby or interacting through a wall must not complete the task.
+2. **Visit:** Walk to the assigned Level 0 site. Press `F` at the beacon for each required action. B.N.T.G. still owes calibration after installation. Distinguish **return required** from **paid**. Reading notes, passing nearby or interacting through a wall must not complete the task.
 3. **Extract:** Return on foot to the **station threshold** after the site work. Credit the personal locker once. The beacon is not an exit. Repeated interaction, recrossing the threshold or reloading must not duplicate payment. The next UTC date, not a new session or a rolling 24-hour timer, defines the next daily opportunity.
 
 **Review coordinates, not HUD directions:** The [site rotation](../../scripts/convergence_sites.py) selects one wall bay per date for all three factions: Blind Bay (-13.1, -119.1), Square Lights (14.1, -97.9) or Long Turn (-8.1, -154.1). The return point is (0, -87). All positions are world X, Y in metres.

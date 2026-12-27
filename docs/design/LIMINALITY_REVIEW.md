@@ -1,16 +1,46 @@
 # Liminal Dominion | Liminality and lore review
 
-**Review date: 2026-12-26 | Ampere, Overwatch.** Reviewed the [14 private references](INVENTORY_AND_OFFICE_REFERENCES.md), earlier player and traversal stills, and selected refreshed equipment captures. The earlier 12/12 drill covers a prior build. Neither these stills nor model tests are an independent PIE run or packaged test.
+**Review date: 2026-12-27 | Ampere, Overwatch.** Reviewed the [14 private references](INVENTORY_AND_OFFICE_REFERENCES.md), earlier player and traversal stills, and selected refreshed equipment captures. The earlier 12/12 drill covers a prior build. Neither these stills nor model tests are an independent PIE run or packaged test.
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## Level 0 overhaul: reference gate
+
+**2026-12-27 | N02 / F18: Pass the pictured office and court. F11: Pass the .68 gallery still.** I reviewed the 11 initial environment frames at 1600 x 900 in `Saved/LeanReview-fl45r4vl/` against the [two user photographs](LEVEL_ZERO_REFERENCE.md) and [images 7, 8, 13 and 14](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations). These decisions supersede the older stills for the named views only.
+
+| Frames | Visual decision |
+|---|---|
+| ENTRY, `L0_OFFICE.png`, PARALLAX | **Pass: Dirac / lead.** The pale capped return and shallow beam interrupt the [old solid front wall](THRESHOLD_OFFICE.png). Moving 0.8 m sideways at fixed heading shifts the near cap farther than the recess and changes the view into the vacant left bay. This matches image 8 and [logbook B](VIDEO_LOGBOOK.md) 35:11-35:15. Keep the repeated caps local to this approach. This is a camera pair, not evidence of weapon lean. |
+| `L0_RADIATOR.png` | **Pass: Gauss.** The small pale ribs, valve, pipe clips and separate outlet read against quiet paper. The shadow behind the unit and gap above the carpet give it scale as in image 13. No use tag in this view. |
+| `L0_RETURNS.png`, OFFSET | **Pass: architecture and contrast.** The dark near pier, low wall and staggered cream and patterned faces leave a second clear sightline. The bright rear face in OFFSET still has a visible base and a gap beside it. Keep these bays empty. |
+| CARPET | **Pass: standing view.** The tan pile now shows broad matte wear in front of the chair knot. The narrow crossing remains distinct against black. The right wall still has stronger chevrons than the photo; retain quieter adjacent faces rather than increasing contrast. This view at pitch -18 is not a repeat of the [28 cm texture check](THRESHOLD_CARPET.png). |
+| GALLERY, TEST68, TEST75 | **Pass TEST68 for publication as `L0_GALLERY.png`.** Both grades replace the white patch with a continuation of the same office. At .68 the near carpet separates from the wall and the side opening remains visible. At .75 too much of that foreground disappears. |
+| `L0_ATRIUM.png`, FLOOR | **Pass: Window Court composition.** The sealed ceiling, rear-right twin fan, open green insets and pale paths identify the [optional court](LEVEL_ZERO_REFERENCE.md#2-enclosed-atrium). Both angles show exactly three warm curtains on the 4 x 5 rear wall: top left, middle right and third from left on row two from the bottom. Sides stay dark. The wood strips contrast more than in the photo; keep them subordinate to the windows. Still Level 0. |
+
+**F11 comparison.** In `Saved/LeanReview-gfqhcbp5/`, TEST68 and TEST75 both show the distant skirting, pier edges and floor beyond the low ceiling. In the same 60 x 32 pixel patch at (850,445), 892 of 1,920 pixels in the original `fl45r4vl/GALLERY` had all RGB channels at least 250; neither new frame has any. The near carpet (x 800-1039, y 655-799) retains a median grayscale value of 19/255 at .68 versus 8/255 at .75. Keep .68 for the clearer floor edge and right-hand wallpaper, not as a global office grade.
+
+**Separate controls.** In `Saved/LeanReview-uv3oxs4j/`, REVERSE keeps a dark passage between lit bays with a faint far floor line, consistent with [logbook B, 18:03](VIDEO_LOGBOOK.md). LOST_DESK keeps the chair and drawers grounded against the carpet. Distant pools still form regular bands; soften one interval locally if revisiting the desk, without filling the shadow aisle. Neither control is a .68 comparison shot.
+
+**Motion pending:** In `LD_ServiceHalls_Expedition`, walk both ways between [GALLERY and REVERSE](../../scripts/unreal_lean_drill.py) at `(-512.35,-309.45)` and `(-468,-309)` m. Check that the floor stays readable as exposure changes. These stills do not establish adaptation, fixture timing or dead-bank output.
+
+**Evidence boundary.** `Saved/Logs/LeanFull.log` lines 1299 and 1313-1337 identify this directory and all 11 frames. That run later failed the E lean assertion (1348-1358). The separate `Saved/Logs/ExpeditionSmoke-41888.log` has 344 pass entries and the smoke pass marker at 1964. See the later Lean3 check below. ENTRY and OFFICE show Q/E lean and F interact; earlier E prompts below are historical. The [corner pins passed recheck](#n02--f18-lower-annexes); the outpost stain remains separate.
+
+**Preflight only:** 16 Python tests passed across `test_threshold_maze`, `test_threshold_fluorescence`, `test_office_sites` and `test_ingress_sites`. Overwatch reviewed the lead's evidence, not an independent Unreal run.
+
+### Lean and reusable water
+
+**2026-12-27 | N09 / N03: Pass the sampled views and scripted interactions.** I inspected COVER, RIGHT, LEFT, COOLER and DRINK at 1600 x 900 in `Saved/LeanReview-lf_4e_va/`. `Saved/Logs/Lean3.log` identifies the folder at 1257, contains 25 pass entries and ends the [drill](../../scripts/unreal_lean_drill.py) with `LD: LEAN DRILL PASSED` at 1313. This supersedes the earlier lean failure for the tested positions.
+
+- **COVER / RIGHT / LEFT.** The neutral reticle rests on wallpaper. The two peeks reveal the narrow crossing and far opening past opposite jambs, with the rifle low and the HUD level. These are pre-ADS views. At E `(20,-124.23)` and Q `(20,-121.77)` m the capsule stayed fixed within each test. The eye moved 42 cm sideways and 4 cm down, rolled +11 or -11 degrees and returned on release. Each clear ADS shot spent one round. Separate checks recorded a 50% wall clamp, cancellation with both keys and no ammo loss at a blocked muzzle (1274-1297).
+- **COOLER / DRINK.** The dispenser's mint leader ends between the taps beside `F Refill bottle`. The pack shows one selected Almond Water bottle and `Drink` highlighted above the discard options. The drill recorded one drink and increased sanity after dragging to the portrait, a retained empty bottle after reload, a station refill, then right-click menu selection and Enter to drink again (1300-1312). The test supplied cursor positions. Neither a portrait-drop prompt nor physical mouse use is verified.
+
 ## Office traces and operators
 
-**2026-12-26 | N02/F18: Pass traces and lower annexes with two polish flags. N08/F13: Hold character art. Prototype only.** These are original game treatments. The [office photo](LEVEL_ZERO_REFERENCE.md#1-empty-offices), [low partition in image 8](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations) and [logbook](VIDEO_LOGBOOK.md) at 13:00 and 22:30 favor interrupted work glimpsed around a return. Keep long, empty views between traces. No bodies, route signs, reward glows or unapproved searches.
+**2026-12-26 | N02/F18: Pass traces and lower annexes. Of two initial polish flags, only the stain remains. N08/F13: Hold character art. Prototype only.** These are original game treatments. The [office photo](LEVEL_ZERO_REFERENCE.md#1-empty-offices), [low partition in image 8](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations) and [logbook](VIDEO_LOGBOOK.md) at 13:00 and 22:30 favor interrupted work glimpsed around a return. Keep long, empty views between traces. No bodies, route signs, reward glows or unapproved searches.
 
 ### N02 / F18: Lower annexes
 
-**Pass with two polish flags.** I inspected all 24 requested 1600 x 900 frames in `Saved/TraceReview-81u64t6s/`. Each has a capture entry in the lead's `Saved/Logs/IngressFinal.log`. Lines 1378-1499 cover the [ingress checks](../../scripts/unreal_ingress_drill.py); 1500-1501 report both ingress and trace drills passed. No missing views. The drill checked model rotation across 15 cycles, not the appearance of every variant.
+**Initial pass with two polish flags.** I inspected all 24 requested 1600 x 900 frames in `Saved/TraceReview-81u64t6s/`. Each has a capture entry in the lead's `Saved/Logs/IngressFinal.log`. Lines 1378-1499 cover the [ingress checks](../../scripts/unreal_ingress_drill.py); 1500-1501 report both ingress and trace drills passed. No missing views. The drill checked model rotation across 15 cycles, not the appearance of every variant.
 
 **Claim count:** 13 existing searches (0/2/4/7 by depth), including both corner finds, the recessed locker and the wreck. Only the two loose outpost items are new: **15 claims, not 15 cases**. Recovering a dropped stack is not another supply source.
 
@@ -21,7 +51,9 @@
 | `WRECK`, `TRUNK`, `OPEN_TRUNK` | **Pass.** Short tire marks lead to the rear of the separate [crash](../../scripts/crash_site.py). The tag points at the handle; the raised lid exposes an empty lining without a search tag. Flank access failed, a full pack left the trunk closed for retry, and `annex-3-1-3` paid one Survey Scope, not a second roll. |
 | `OUTPOST_DOOR`, `OUTPOST`, `TRAIL` | **Pass placement; adjust stain.** Keep the [door offset of -1.25 m](../../scripts/outpost_site.py). From both sides the drag clears the jambs and dies out beyond the threshold. The sweep passed. The quilt, jersey and desk light suggest an abandoned bedspace, not a hub. The sharp red pool looks painted onto the carpet. Break the edges with the carpet weave and mute toward dried brown-red; keep the short path and bend. |
 | `LOOSE_WATER`, `LOOSE_BATTERY` | **Pass.** One close `E Take` leader on the bottle, then one on the pack. The bottle is absent in the second frame. Each granted one item, resisted repeat pickup and retained its claim on save readback. |
-| `FIND_WESTRETURN` / `FIND_EASTRETURN` | **Pass interaction; adjust pointers.** Lifted seam (`annex-2-3-1`) and archive carton (`annex-3-3-3`) both rejected rear and side searches and cleared collision without duplicate loot. Both diamonds land on bare carpet just below the object. Anchor each to the exposed parcel or carton lip, without moving the search volume. Recheck a tall arrangement too. |
+| `FIND_WESTRETURN` / `FIND_EASTRETURN` | **Pass interaction in the earlier drill.** Lifted seam (`annex-2-3-1`) and archive carton (`annex-3-3-3`) both rejected rear and side searches and cleared collision without duplicate loot. Both original pins missed onto bare carpet; see recheck below. |
+
+**2026-12-27 | F10 / F18: Pass both corrected pins.** In [FIND_EASTRETURN](L0_PIN_EAST.png) the mint diamond lands on the front lip of the open archive carton. In [FIND_WESTRETURN](L0_PIN_WEST.png) it sits on the exposed parcel under the lifted carpet seam. Both object names and `F Search` labels are legible without obscuring the pin. The published images match the 1600 x 900 captures in `Saved/TraceReview-tvbozxkv/` byte for byte. This resolves the placement flag for these two views only, not tracking in motion or other arrangements.
 
 ### N02 / F18: Three traces
 
@@ -163,7 +195,7 @@ Under the [handoff rules](../../NEXTSTEPS.md#handoff), **Pass** applies only to 
 
 ### Earlier fixture comparison
 
-Paired `THRESHOLD_<VIEW>.png` stills in `Saved/LightingReview-lec3pvgo` and `Saved/TraversalReview/Saved/LightingReview-43pv0hq9`. The round hotspots disappeared in the second set. The latest GALLERY still has a near-white far opening; retain the local adjustment below, separate from F07.
+Paired `THRESHOLD_<VIEW>.png` stills in `Saved/LightingReview-lec3pvgo` and `Saved/TraversalReview/Saved/LightingReview-43pv0hq9`. The round hotspots disappeared in the second set. The white endpoint in that earlier GALLERY comparison is superseded by the [F11 recheck](#level-0-overhaul-reference-gate).
 
 | Views | Verdict | What the frames show and what to keep or change |
 |---|---|---|

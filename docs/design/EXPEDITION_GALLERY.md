@@ -1,5 +1,21 @@
 # Level 0 and Service Halls | Unreal field photographs
 
+### Level 0 office pass
+
+Unedited UE 5.7 Play In Editor captures, 1600 x 900. The [camera list and input drill](../../scripts/unreal_lean_drill.py)
+use a temporary character. They reposition the player for comparisons, not during normal play.
+
+| View | Compare |
+| --- | --- |
+| [Capped partition](L0_OFFICE.png) | [80 cm sidestep](L0_PARALLAX.png), [staggered returns](L0_RETURNS.png) |
+| [Radiator and riser](L0_RADIATOR.png) | [Standing carpet detail](L0_CARPET.png), [Window Court](L0_ATRIUM.png) |
+| [Unlit gallery approach](L0_GALLERY.png) | [Reverse view](L0_REVERSE.png) |
+| [Behind cover](L0_COVER.png) | [E, right](L0_RIGHT.png) at the same position; [Q, left](L0_LEFT.png) from the opposite jamb |
+| [Drink menu](L0_DRINK.png) | [Refill at the hub](L0_COOLER.png) |
+| [East return](L0_PIN_EAST.png) | [West return](L0_PIN_WEST.png), [corner prompt drill](../../scripts/unreal_ingress_drill.py) |
+
+See [Overwatch](LIMINALITY_REVIEW.md#level-0-overhaul-reference-gate) for visual decisions.
+
 ### Field weapons
 
 ![Survey Rifle with field light and reflex at the Service Halls firing line](PLAYER_FIELD_DISPLAYCARBINE.png)

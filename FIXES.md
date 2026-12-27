@@ -14,7 +14,7 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 | F02 | P0 Lead + Gauss | Blocked | Importing DT_Items with transient Python rows crashed UE. Keep the unsafe path disabled. Author persistent editor structs, import the loop CSVs, close, reopen and read typed rows in a Blueprint. Do not activate dormant C++. See N11. |
 | F03 | P1 Lead + Goodall | Open | Default Play bypasses the previous frontend. Preserve direct explore mode, restore a separate menu entry, no pawn or movement behind it, fill ultrawide and 16:9 without a framed inset. Check missing widget references and exit/back. See N12. |
 | F04 | P1 Lead + Anscombe | Review | Fall from a bridge edge, 3x3 grid or isolated shaft. Look UP at black ceiling aperture, no underside, beams, lower deck preview or adjacent geometry; restore camera and movement after arrival. Check all three depths. |
-| F05 | P1 Anscombe + Lead | Review | No automatic escape at impact. Find distant steel rails. Face either side within 2 m, hold E through climb; early release returns to foot. No hint from behind or across the room. Test six ladders, solid landings and reverse trip. |
+| F05 | P1 Anscombe + Lead | Review | No automatic escape at impact. Find distant steel rails. Face either side within 2 m, hold F through climb; early release returns to foot. No hint from behind or across the room. Test six ladders, solid landings and reverse trip. |
 | F06 | P1 Lead + Anscombe | Review | Hold left or right Shift while walking, release to walk. Compare actual pawn velocity; no speed gain in inspection, menus or transit. |
 | F07 | P1 Newton + Gauss | Review | No moving pools, floating hotspots or lamps switching with distance. Inspect an actual diffuser on a ramp, landing, annex and upper floor. Bright, one-bank, fault, dead; only fault modulates. Match the lens and emitted spill. |
 | F08 | P1 Dirac + Lead | Review | Look along exposed wall ends near the court and in the annex. Base trim must wrap both jamb faces with no co-planar wallpaper shimmer. Check multiple approach angles and walkable gaps. |
@@ -32,13 +32,24 @@ returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#hando
 | F19 | P2 Anscombe + lead | Review | Check the first-person body in motion and the faction fitting capture while the pack is open. Equipment names must match inventory. Check clipping, lighting and missing socket-specific gear separately. |
 | F20 | P1 Dirac + lead | Review | Check Escape, alternate Backspace, settings, focus and the unsafe-exit guard. Verify a physical key on Windows with and without a user Stop shortcut; automation alone is insufficient. |
 | F21 | P1 Lead + Newton | Review | [Daily Anchor](docs/design/CONVERGENCE.md): exercise all three profiles, premature return, calibration, single payment, re-entry and reload. Ensure no new travel gate or compass. |
+| F22 | P1 Lead + Anscombe | Review | Q/E move the camera and sight line, not the pawn. F is the world action, X fits the light. [Corner drill](scripts/unreal_lean_drill.py) checks both jambs, return, ADS, blocked barrel and wall limits. Check a physical mouse while moving across a jamb. |
+| F23 | P1 Goodall + Newton | Review | [Drink and refill](docs/testing/V0_1_SMOKE_TEST.md#drinking-and-refilling) passed in PIE with a scripted cursor and disposable saves. Verify physical drag at ultrawide. Level 37 contact tested with its separate map in an isolated copy, not a live travel link. |
 
 ## Verification ledger
 
+- F05 / F11 / F18 / F22 / F23: [reference views and interaction frames](docs/design/EXPEDITION_GALLERY.md#level-0-office-pass).
+  The 344-check expedition run includes ladder release, hold, extraction and storage.
+  The separate 31-check [corner drill](scripts/unreal_lean_drill.py) with audio
+  passed left/right ADS, cover, sprint, opening the pack, portrait drop, save
+  reload, cooler refill and clicking Drink. It also stops both crossfaded loops
+  in turn and checks the station and office hum resume after changing areas.
+  Cursor coordinates are scripted. Check physical input and ultrawide separately.
+
 - F10 / F18: [staged UE views](docs/design/EXPEDITION_GALLERY.md#level-0-finds).
   PIE verified two independent loose outpost pickups alongside 13 case claims.
-  [Review follow-up](docs/design/LIMINALITY_REVIEW.md#n02--f18-lower-annexes):
-  Goodall, move both corner prompt anchors onto the objects. Lead, soften the
+  The 111-check trace and ingress run passed; Overwatch approved the corrected
+  [east](docs/design/L0_PIN_EAST.png) and [west](docs/design/L0_PIN_WEST.png) anchors.
+  [Review follow-up](docs/design/LIMINALITY_REVIEW.md#n02--f18-lower-annexes): soften the
   stain edges into the carpet weave without moving the trail through the doorway.
   The first pass uses a tied generic parcel where a dropped model is unavailable.
 - F13: character quality on hold. Use [one external pilot](docs/technical/CHARACTER_PIPELINE.md#external-artist-brief)

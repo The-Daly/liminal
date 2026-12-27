@@ -240,6 +240,9 @@ def furniture_footprints(scene):
     from threshold import DEPTH, LAYERS
     from threshold_furniture import offices, BLOCKS
     from field_sites import ration_sites
+    import radiator_sites
+    yield from radiator_sites.footprints(scene.EYE)
+    yield *scene.COOLER, scene.EYE, .46, .42, 0
     for layer in LAYERS:
         z = scene.EYE-layer*DEPTH
         for model,x,y,yaw in offices(layer):
@@ -259,12 +262,17 @@ def furniture_footprints(scene):
 
 
 def office_sites(scene):
+    import radiator_sites
+    from threshold_fluorescence import atrium_lamps
     from expedition_sets import SETS, placements
     from service_halls_plan import RANGE, CELL
     from threshold import DEPTH, LAYERS
     import threshold_atrium as atrium
     from threshold_furniture import BLOCKS, offices, waymarks
 
+    model_actor("LD_Dispenser", "RefillCooler", *scene.COOLER, 0)
+    for index, (model, x, y, yaw) in enumerate(radiator_sites.radiators()):
+        model_actor(f"LD_Radiator_{index}", model, x, y, 0, yaw)
     for zone in SETS:
         x,y = (RANGE[0]*CELL, RANGE[1]*CELL) if zone == "range" else scene.ZONES[zone]
         for i,(name,dx,dy,yaw) in enumerate(placements(zone)):
@@ -290,7 +298,7 @@ def office_sites(scene):
         model_actor(f"LD_Waymark_{i}", name, x, y, z, yaw)
     for name in ("Atrium","AtriumFloor"):
         model_actor("LD_"+name,name,atrium.HALL,atrium.MID,0)
-    for x,y,z,power,color,radius in atrium.lamps():
+    for x,y,z,power,color,radius in atrium_lamps(atrium.lamps()):
         lamp = light(x,y,"Office",color,power)
         lamp.set_actor_location(u.Vector(x*100,y*100,z*100),False,True)
         lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
@@ -359,6 +367,7 @@ def build():
     import expedition_scene as scene
     import threshold
     import threshold_stack as stack
+    import threshold_returns
     from threshold_fluorescence import fixture_state, house_lighting, emitter
     from unreal_threshold_troffers import FOLDER as lighting
     import expedition_range as annex
@@ -396,6 +405,14 @@ def build():
         for cap in threshold.soffits(layer):
             instance(*cap,"void")
     contacts = list(furniture_footprints(scene))
+    for layer in threshold.LAYERS:
+        floor = -layer * threshold.DEPTH
+        for piece in threshold_returns.pieces(layer):
+            instance(*piece)
+            x,y,z,w,d,h,key = piece
+            # The eye-height pawn would otherwise float through waist-high screens.
+            if .72 < z+h/2-floor < 1.35 and h > .5:
+                contacts.append((x,y,floor+scene.EYE,w+.07,d+.07,0))
     groups["PawnFootprints"] = [u.Transform(location=[x*100,y*100,z*100],scale=[w,d,.22],
                                             rotation=u.Rotator(yaw=yaw)) for x,y,z,w,d,yaw in contacts]
     groups["ServiceDoor"] = [u.Transform(location=[x*100,y*100,0],rotation=u.Rotator(yaw=yaw))
@@ -442,7 +459,7 @@ def build():
             component.set_cast_shadow(False)
             u.log(f"LD: {key}: {len(items)} fixtures")
             continue
-        mat = assets.load_asset(ROOT + "/Surfaces/M_Halls_" + key) if key in FINISH or key in ("wallpaper","carpet","acoustic") else mats[key]
+        mat = assets.load_asset(ROOT + "/Surfaces/M_Halls_" + key) if key in FINISH or key in ("wallpaper","paper_pale","carpet","acoustic") else mats[key]
         if not mat:
             raise RuntimeError("Missing surface: " + key)
         batch(kind, mesh, mat, key, items)
@@ -531,7 +548,7 @@ def build():
     light(*annex.BENCH)
     light(*annex.FIRING_LINE)
     light(51,32,color=(1,.82,.62),intensity=680)
-    sign("RANGE    /    LOANS   [ E ]",24,41.30,2.64,-90,25)
+    sign("RANGE    /    LOANS   [ F ]",24,41.30,2.64,-90,25)
     sign("TRAINING    /    RANGE",24,20,3.25,-90,32)
     sign("L    LOAD     /     LMB    FIRE",37.025,32,3.36,180,17)
     sign("RANGE    /    LOANS    >",24,12,3.18,-90,25)
@@ -567,13 +584,13 @@ def build():
             sign(scene.LABELS[zone], x,y+.10,3.12,90,34)
             sign(scene.LABELS[zone], x,y-.10,3.12,-90,34)
     sign("M.E.G.     /     01   SERVICE HALLS",0,-60.4,3.44)
-    sign("DEPLOY    [ E ]",0,-60.42,3.12,-90,26)
-    sign("STORAGE    [ E ]",-8,-75,2.22,90,29)
+    sign("DEPLOY    [ F ]",0,-60.42,3.12,-90,26)
+    sign("STORAGE    [ F ]",-8,-75,2.22,90,29)
     sign("SIGNAL LAMP   /   PROJECT",-5,-65.29,2.54,-90,24)
     sign("PERSONAL   /   01",-4,-71.1,2.56,0,28)
     for exit_id in (scene.STABLE, scene.BOOTH):
         x,y = scene.ZONES[exit_id]
-        sign("RETURN   [ E ]",x+scene.EXIT_OFFSET,y+4.76,3.76)
+        sign("RETURN   [ F ]",x+scene.EXIT_OFFSET,y+4.76,3.76)
     ox,oy = scene.FITTING
     for index,role in enumerate(scene.PRESETS):
         row = next(r for r,_,_ in scene.residents() if r["model"]==role)
@@ -622,6 +639,9 @@ def build():
     shadows = set()
     for layer in threshold.LAYERS:
         targets = [(x,y) for _,x,y,_ in offices(layer)] + list(threshold.ladders(layer))
+        if not layer:
+            from radiator_sites import SITES
+            targets.extend((x,y) for x,y,_ in SITES)
         targets.extend((x,y) for kind,_,x,y in stack.fixtures(layer) if kind=="case")
         for tx,ty in targets:
             candidates = ((math.hypot(x-tx,y-ty),state,i) for state,bank in sources.items()
@@ -654,6 +674,13 @@ def build():
 
 
 if __name__ == "__main__":
+    if "-LDOfficeFinish" in u.SystemLibrary.get_command_line():
+        from unreal_threshold_media import office_paper
+        from unreal_threshold_weave import weave
+        office_paper()
+        folder = ROOT + "/Surfaces"
+        weave({key: assets.load_asset(folder + "/ld_weave_" + key + "_1k")
+               for key in ("diff","mask","nor_dx","wear")}, folder, "M_Halls_carpet")
     if "-LDRefreshLevelZero" in u.SystemLibrary.get_command_line():
         from unreal_threshold_weave import build as carpet
         from unreal_office_props import prepare

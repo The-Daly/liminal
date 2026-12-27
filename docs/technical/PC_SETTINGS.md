@@ -52,7 +52,7 @@ nor CPU/GPU time separately. It cannot establish F15 by itself.
 Construct `Settings(session)` after pc, run, HUD and world exist. Route
 `settings.tick(dt, pressed, held)` before inspection and other gameplay input
 when eligible. The return value is true on opening, every menu frame and the
-closing key, so Q cannot also consume water. Keep calling while open.
+closing key. Treat **Q** as cancel on that frame, not a left lean. Keep calling while open.
 Call `settings.close()` on session replacement, PIE exit and failure, ideally
 before releasing the controller. No background saving or engine tick is registered.
 

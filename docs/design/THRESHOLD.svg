@@ -789,7 +789,7 @@
 <text x="1194" y="239" font-size="24" class="note">Follow the amber route</text>
 <text x="1194" y="271" font-size="24" class="note">north from marker 1.</text>
 <text x="1194" y="318" font-size="21" class="small">R   /   Toggle guidance</text>
-<text x="1194" y="351" font-size="21" class="small">E   /   Deploy at the gate</text>
+<text x="1194" y="351" font-size="21" class="small">F   /   Deploy at the gate</text>
 <text x="1194" y="455" font-size="26" class="">1    Home</text>
 <text x="1194" y="495" font-size="23" class="note">Start on the carpet.</text>
 <text x="1194" y="527" font-size="23" class="note">No active expedition.</text>
@@ -807,7 +807,7 @@
 <text x="1194" y="1203" font-size="23" class="note">and weaker lights.</text>
 <rect x="1195" y="1244" width="22" height="25" fill="#091522" stroke="#75dadb" stroke-width="3"/>
 <text x="1235" y="1265" font-size="23" class="">Lower gallery  /  -5 m</text>
-<text x="1194" y="1300" font-size="18" class="small">H   /   Below: hold E to climb</text>
+<text x="1194" y="1300" font-size="18" class="small">H   /   Below: hold F to climb</text>
 <text x="1194" y="1344" font-size="20" class="small">East: sloped descent</text>
 <text x="1194" y="1374" font-size="20" class="small">South: 558 m maze wing</text>
 <path d="M612 1497L599 1478H625Z M1149 798L1130 785V811Z" fill="#75dadb"/>

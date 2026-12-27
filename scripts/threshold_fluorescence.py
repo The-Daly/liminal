@@ -1,5 +1,6 @@
 """Level 0 troffer states, permanent diffuser lights and the east-wall grade."""
 
+from functools import cache
 from math import cos, radians, sin, tau
 from random import Random
 
@@ -61,6 +62,51 @@ def fault_gain(bank_b):
     return (68. + 60.*bank_b) / 128.
 
 
+@cache
+def _gallery_frame(layer):
+    """Use the same seeded passage axis as the annex, once per floor."""
+    import threshold_maze as maze
+
+    cell = maze._PASSAGES[layer]
+    _, halls, _ = maze._plan(layer, Random(maze._SEEDS[layer]))
+    return *maze.center(cell), halls[cell]
+
+
+def gallery_exposure(x, y, layer):
+    """Stop the dark foreground lifting the far passage into a white portal."""
+    if layer != 0 or y > -285 or x > -440:
+        return 0.
+    cx, cy, _ = _gallery_frame(0)
+    # Two unlit bays, feathered into the brighter crossing and side aisles.
+    distance = max(0., cx-9-x, x-cx-24, abs(y-cy)-4)
+    return .68 * max(0., 1.-distance/12)
+
+
+def _gallery_output(x, y, layer):
+    from threshold_maze import STEP
+
+    cx, cy, east = _gallery_frame(layer)
+    along, across = (x-cx, y-cy) if east else (cy-y, x-cx)
+    if abs(across) >= STEP/2 or not 1.5*STEP <= along < 3.5*STEP:
+        return None
+    # Leave the two recessed bays to their real outages. Break up the first
+    # bright opening across the offset piers, then recover over the next bay.
+    row = int((along-1.5*STEP) / (STEP/2))
+    gain, reach = ((.23, 795), (.32, 830), (.49, 860), (.72, 900))[row]
+    power = (925.-68*layer) * gain * (.90 if across > 0 else 1.)
+    return power, (.932, 1., .895), reach
+
+
+def _office_output(x, y, layer, power, tint, reach):
+    # Long replacement runs share a cast; individual tubes lose a little
+    # output. Sample at the fixed panel, never the offset of a live bank.
+    run = .62*sin(.21*x + .28*y + 2.2*layer) + .38*cos(.37*x - .13*y - layer)
+    wear = Random(f"wear:{layer}:{x:.2f}:{y:.2f}").random()
+    gain = .99 + .16*run - .11*wear
+    rgb = (tint[0] - .018 - .012*run, 1., .5*tint[2] + .51 + .068*run - .024*wear)
+    return power*gain, rgb, round(reach*(.96 + .04*run))
+
+
 def emitter(x, y, z, w, d, pitch, state):
     """From a real troffer pivot to (metres XYZ, UE pitch, cd, RGB, reach cm).
 
@@ -84,21 +130,31 @@ def emitter(x, y, z, w, d, pitch, state):
     elif layer == 0 and (x, y) in _COURT:
         power, tint, reach = _COURT[x, y][1], _TUBE_RGB, 1030
     elif y < NORTH:
-        power, tint, reach = 925.-68*layer, (.95, 1., .77), 960
+        power, tint, reach = _gallery_output(x, y, layer) or _office_output(
+            x, y, layer, 925.-68*layer, (.95, 1., .77), 960)
     elif x > 57:
         # Sparse link fixtures above the atrium approach and ramp landings.
         power, tint, reach = 275., PIT_RGB, 620
     elif layer:
-        power, tint, reach = 460.-32*layer, (.95, 1., .72), 750
+        power, tint, reach = _office_output(x, y, layer, 460.-32*layer, (.95, 1., .72), 750)
     else:
         # Reuse the original bay's wear and colour, never its light position.
         i = round(x / floor.STEP)
         j = int((floor.EDGE-y) // floor.STEP)
         bay, tint, _, reach = bulb(i, j, floor.patch(i, j))
         power = bay * .36 * (.84 if w < .8 else 1.)
+        if not (2 <= i <= 9 and 2 <= j <= 10):
+            power, tint, reach = _office_output(x, y, layer, power, tint, reach)
 
     fraction = {"Bright": 1., "Half": .5, "Flicker": 128./136.}[state]
     return *position, pitch-90., power*fraction, tint, reach
+
+
+def atrium_lamps(lamps):
+    """Rebalance only the two close side-wall washes, not the three curtains."""
+    gains = {(83, -120, 4): .58, (94, -135, 4): .79}
+    for x, y, z, power, tint, reach in lamps:
+        yield x, y, z, power*gains.get((x, y, z), 1.), tint, reach
 
 
 def house_lighting(spawn):

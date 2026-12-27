@@ -3,6 +3,7 @@ param(
     [switch]$WithAudio,
     [switch]$LongGuns,
     [switch]$Traces,
+    [switch]$Lean,
     [switch]$Rendered,
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.7"
 )
@@ -31,8 +32,10 @@ if ($LASTEXITCODE) { throw "Unit tests failed" }
 
 Write-Host ""
 Write-Host "Smoke-check prerequisites passed." -ForegroundColor Green
-if ($Unreal -or $LongGuns -or $Traces) {
-    if ($LongGuns -and $Traces) { throw "Run -Traces and -LongGuns as separate PIE sessions." }
+if ($Unreal -or $LongGuns -or $Traces -or $Lean) {
+    if (($LongGuns -and $Traces) -or ($Lean -and ($Traces -or $LongGuns))) {
+        throw "Run -Traces, -Lean and -LongGuns as separate PIE sessions."
+    }
     $editor = Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
     $project = Join-Path $repoRoot "LiminalDominion.uproject"
     $smoke = Join-Path $PSScriptRoot "unreal_expedition_smoke.py"
@@ -41,6 +44,10 @@ if ($Unreal -or $LongGuns -or $Traces) {
     if ($Traces) {
         $suite = "TraceDrill"
         $success = "LD: TRACE DRILL PASSED"
+    }
+    if ($Lean) {
+        $suite = "LeanDrill"
+        $success = "LD: LEAN DRILL PASSED"
     }
     $filename = "$suite-$PID.log"
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
@@ -57,14 +64,17 @@ if ($Unreal -or $LongGuns -or $Traces) {
     )
     if ($LongGuns) { $arguments += '-LDLongGuns' }
     if ($Traces) { $arguments += '-LDTraces' }
+    if ($Lean) { $arguments += '-LDLean' }
     Write-Host "Running Play In Editor with a disposable profile. Log: $log"
     $process = Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
-    if (-not $process.WaitForExit(380000)) {
+    # The Python drill enforces its own 345 s timeout once the editor is ready.
+    # On a cold cache shader compilation alone may take several minutes.
+    if (-not $process.WaitForExit(900000)) {
         $process.Kill()
-        throw "Unattended editor exceeded 380 seconds. See $log"
+        throw "Unattended editor exceeded 900 seconds including startup. See $log"
     }
     $result = Get-Content -LiteralPath $log
-    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION", "LD: GUN", "LD: LONG GUN", "LD: TRACE"
+    $result | Select-String -SimpleMatch "LD: PASS", "LD: EXPEDITION", "LD: GUN", "LD: LONG GUN", "LD: TRACE", "LD: LEAN"
     if ($process.ExitCode -ne 0 -or -not ($result -match $success) -or
         ($WithAudio -and -not ($result -match "LD: PASS audio mixer playing hum")) -or
         ($result -match "LogPython: Error:|LD: EXPEDITION SMOKE FAILED|Fatal error:")) {
@@ -75,10 +85,11 @@ Write-Host ""
 Write-Host "Next Unreal manual test:"
 Write-Host "1. Open Play Liminal.cmd (UE 5.7 immersive editor)"
 Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
-Write-Host "3. R guides from Level 0 to the station. Hold Shift to sprint. Below: face a remote ladder and hold E."
-Write-Host "   E deploys at the amber gate and interacts. Q drinks, N cycles, R guides to stable extraction."
-Write-Host "4. T guides to training. E borrows a pistol, L loads, hold right click to aim, left click fires."
-Write-Host "   1 Rifle, 2 Pipe Shotgun, 3 Sawed-Off, 4 Pistol. K cycles optics, F fits light, G powers it."
+Write-Host "3. R guides from Level 0 to the station. Hold Shift to sprint. Below: face a remote ladder and hold F."
+Write-Host "   F interacts and deploys. Hold Q/E to lean. N cycles, R guides to stable extraction."
+Write-Host "4. T guides to training. F borrows a pistol, L loads, hold right click to aim, left click fires."
+Write-Host "   1 Rifle, 2 Pipe Shotgun, 3 Sawed-Off, 4 Pistol. K cycles optics, X fits light, G powers it."
+Write-Host "   I opens the pack: right-click water > Drink or drag to your portrait. F refills at the station cooler."
 Write-Host "5. In Service Halls: B cycles supply wings, H cycles entity traces, G toggles the flashlight."
 Write-Host ""
 Write-Host "Checklist doc:"

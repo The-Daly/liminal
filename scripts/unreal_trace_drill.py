@@ -43,7 +43,7 @@ def exercise(s, command, place, check):
     check(visible(s.traces.imprint) and not s.traces.imprint.get_actor_enable_collision()
           and not s.hud.context._last[0], "surface trace has no prompt or collision")
     yield from photo("IMPRINT")
-    yield from press("E")
+    yield from press("F")
     check(not s.run.pack and not s.run._office_opened, "no search or reward at dry carpet")
     for key, site in TRACES.items():
         if key == TRUNK:
@@ -55,7 +55,7 @@ def exercise(s, command, place, check):
         check(visible(stock) and visible(remnant) == (site.remnant == "Spill"), "initial pose " + key)
         x, y = site.target
         yield from view(x, site.wall_y + 1, site.layer, -90, -40)
-        yield from press("E")
+        yield from press("F")
         check(not s.hud.context._last[0] and not s.run.office_searched(key), "no search through wall " + key)
         locker = site.layer == 3
         if locker:
@@ -69,7 +69,7 @@ def exercise(s, command, place, check):
             yield from photo("OVERLAP_WIDE")
         yield from view(x-.55, y-1.85 if locker else y-.68, site.layer, 74 if locker else 60,
                         -13 if locker else -56)
-        check(s.hud.context._last == ("E) Search", site.label), "focused prompt " + key)
+        check(s.hud.context._last == ("F) Search", site.label), "focused prompt " + key)
         yield from photo(site.stocked.upper())
         if site.layer == 1:
             from unreal_search_options import SearchOptions
@@ -80,24 +80,24 @@ def exercise(s, command, place, check):
             for style in ("FOCUS", "STRIP"):
                 s.hud.context.select(style)
                 yield from photo("SEARCH_" + style)
-                check(s.hud.context._last[0] == "E) Search", "search preview " + style)
+                check(s.hud.context._last[0] == "F) Search", "search preview " + style)
             s.hud.context.show()
             s.hud.context = cue
             pack = s.run._inventory.carried
             original = pack.max_slots
             pack.max_slots = 0
-            yield from press("E")
+            yield from press("F")
             pack.max_slots = original
             check("full" in s.message and visible(stock) and not s.run.office_searched(key),
                   "full pack leaves spill untouched")
         sweep(site)
         yield from view(x, y-1, site.layer, 90, -20 if locker else -46)
-        yield from press("E")
+        yield from press("F")
         check(s.run.office_searched(key) and not visible(stock) and visible(remnant)
               and not s.hud.context._last[0], "empty pose " + key)
         saved = ExpeditionRun(s.run._path)
         check(saved.office_searched(key) and saved.pack == s.run.pack, "saved claim and loot " + key)
-        yield from press("E")
+        yield from press("F")
         check("already" in s.message and saved.pack == s.run.pack, "no duplicate search " + key)
         if locker:
             yield from photo("OVERLAP_OPEN")

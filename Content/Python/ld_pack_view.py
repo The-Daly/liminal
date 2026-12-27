@@ -2,7 +2,7 @@
 from textwrap import fill
 
 import unreal as u
-from expedition_run import AMMO, AMMO_BOXES
+from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, WATER
 from field_attachments import ATTACHMENTS, OPTICS
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
@@ -40,6 +40,8 @@ class PackViewMixin:
            for i, key in enumerate(("Light", "Vest", "Pack", "Sidearm"))},
         **{key: (-840+i*166, 256, 160, 102) for i, key in enumerate(QUICK_KEYS)},
     }
+    # The portrait accepts actions, but is not a gear tile or storage slot.
+    GEAR_TARGETS = {**GEAR, "Operator": (-660, -338, 298, 408)}
 
     def _size_grid(self, grid):
         self._columns, self._rows = grid.COLUMNS, grid.ROWS
@@ -56,7 +58,7 @@ class PackViewMixin:
     def pack_gear_hit(self):
         point = self._mouse()
         if point:
-            for key, (x, y, w, h) in self.GEAR.items():
+            for key, (x, y, w, h) in self.GEAR_TARGETS.items():
                 if x <= point[0] < x+w and y <= point[1] < y+h:
                     return key
 
@@ -126,6 +128,10 @@ class PackViewMixin:
         return image
 
     def picture(self, image, key):
+        empty = key == EMPTY_BOTTLE
+        image.set_color_and_opacity(u.LinearColor(.48, .53, .55, .8) if empty else u.LinearColor(1, 1, 1, 1))
+        if empty:
+            key = WATER
         if key == RIFLE_AMMO:
             key = AMMO  # Shared loose-round art; the stack keeps its rifle label.
         if key:
@@ -172,7 +178,7 @@ class PackViewMixin:
         self.grid_title = line(-166, -384, 654, 40, 15, AMBER)
         self.inspect_title = line(498, -384, 342, 40, 15, ASH)
         self.pouch_title = line(-166, 0, 654, 32, 13, ASH)
-        self.portrait_panel = line(-660, -338, 298, 408, 1, PAPER, WEBBING)
+        self.portrait_panel = line(*self.GEAR_TARGETS["Operator"], 1, PAPER, WEBBING)
         self.portrait_image = self._image(-654, -338, 286, 408)
         self.portrait_fallback = self._image(-654, -234, 286, 201)
         self.quick_label = line(-840, 222, 658, 30, 13, ASH)
@@ -293,7 +299,7 @@ class PackViewMixin:
         height = min(h, limit-r)*self.CELL_H-self.CELL_GAP
         # PackIcons use a 256 x 180 display canvas. Allow narrow upright
         # silhouettes to use the full length of their two-cell footprint.
-        art_width = {"consumable_almond_water": 100, "tool_meg_entity_scanner": 122,
+        art_width = {WATER: 100, EMPTY_BOTTLE: 100, "tool_meg_entity_scanner": 122,
                      "armor_scrap_padded_vest": 160}.get(row.key, 232)
         art_height = 160
         caption = ""

@@ -42,7 +42,7 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 
 **Condensate Court**: two winding approaches to a heat-exchanger bay off the Spine, 744 m from Receiving by the shortest grid route. An optional wing, not a faction foothold or a new extraction.
 
-**Training annex** is a local detour, not a new seed zone. From Receiving: 24 m east, then 36 m north to the loan counter. Press T for the approach, E to borrow. The [range drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire) is separate from progression. Visual and audio references: [Level 1 research and sources](../research/LEVEL1_ART_AUDIO.md).
+**Training annex** is a local detour, not a new seed zone. From Receiving: 24 m east, then 36 m north to the loan counter. Press T for the approach, F to borrow. The [range drill](../testing/V0_1_SMOKE_TEST.md#training-and-field-fire) is separate from progression. Visual and audio references: [Level 1 research and sources](../research/LEVEL1_ART_AUDIO.md).
 
 | Slice landmark | Center x, y | Meaning | Zone key |
 |---|---:|---|---|

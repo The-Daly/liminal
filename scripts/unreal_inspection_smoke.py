@@ -82,7 +82,7 @@ def views(s):
         yaw = math.degrees(math.atan2(site.y-ay, site.x-ax))
         s.place_depth(ax, ay, 0)
         s.pc.set_control_rotation(u.Rotator(yaw=yaw, pitch=-31))
-        press("E")
+        press("F")
         yield "ANCHOR"
         assert s.run.convergence.stage == "return"
         release()
@@ -129,9 +129,9 @@ def views(s):
         yield "ARMORY_BARE"
         assert s.inspect.active == {"DisplayCarbine"}, "J should remove the reflex"
         release()
-        press("F")
+        press("X")
         yield "FIELD_LIGHT"
-        assert s.inspect.active == {"DisplayCarbine", "FieldLight"}, "F should fit the light"
+        assert s.inspect.active == {"DisplayCarbine", "FieldLight"}, "X should fit the light"
         release()
         press("J")
         yield "SCOPE"

@@ -38,7 +38,7 @@ def exercise(s, command, place, check):
         s.place_depth(x, y-1, depth)
         s.pc.set_control_rotation(u.Rotator(yaw=90, pitch=-45))
         yield from settle(.55)
-        yield from press("E")
+        yield from press("F")
         check(s.run.office_searched(key), "picked up " + key + ": " + s.message)
 
     for depth, expected in enumerate((2, 4, 7), 1):
@@ -55,10 +55,10 @@ def exercise(s, command, place, check):
     for depth, weapon in enumerate((rifle, pipe, short), 1):
         key = next(k for (d,k), bundle in ARMED_CASES.items() if d == depth and weapon in bundle)
         yield from search(depth, key)
-        yield from press("E")
+        yield from press("F")
         check(count(weapon) == 1, "cannot duplicate " + key)
         if depth == 1:
-            for key in ("One", "K", "F"):
+            for key in ("One", "K", "X"):
                 yield from press(key)
             check(gun.item_id == rifle and not gun.light and gun.optic == "None", "no free fittings")
 
@@ -91,7 +91,7 @@ def exercise(s, command, place, check):
         yield from press(key)
         check(gun.item_id == WEAPON_KEYS[key] and view.active, f"Level 0 depth {depth} equip")
         if key == "Two":
-            yield from press("F")
+            yield from press("X")
             yield from press("K")
             check(not gun.light and gun.optic == "None", "no sharing reserved rifle parts")
         before = count(ammo)
@@ -123,7 +123,7 @@ def exercise(s, command, place, check):
     s.place_depth(x+1,y,3)
     s.pc.set_control_rotation(u.Rotator(yaw=180))
     yield from settle()
-    yield from press("E")
+    yield from press("F")
     check(s.run.active and count(RIFLE_AMMO)==4 and count(SHELLS)==5, "entered Service Halls with remaining ammo")
     gun = c.field  # Deploy creates a fresh controller for the expedition.
     trader = next(p for p in s.places if p.key == scene.TRADER)
@@ -174,7 +174,7 @@ def exercise(s, command, place, check):
         if key != "One":
             yield from press("K")
             check(gun.optic == ("Reflex" if key=="Two" else "None"), mesh+" attachment compatibility")
-            yield from press("F")
+            yield from press("X")
             check("FieldLight" in view.active, mesh+" fitted light visible")
         yield from input_state("RightMouseButton", True)
         yield from settle(.6)
@@ -193,7 +193,7 @@ def exercise(s, command, place, check):
         yield from settle(.4)
         check(c.aim==0, mesh+" left ADS")
         if key == "Two":
-            yield from press("F")  # release the second light for the sawed-off
+            yield from press("X")  # release the second light for the sawed-off
     yield from press("One")
     check(gun.loaded==0 and gun.reserve==3 and gun.optic=="Scope" and gun.light, "saved fittings, not free ammo")
     yield from press("L")
@@ -216,7 +216,7 @@ def exercise(s, command, place, check):
     check(not view.active and gun.loaded==3 and count(RIFLE_AMMO)==3, "pack hides rifle and blocks shooting")
     yield from press("I")
     place(*annex.BENCH,90)
-    yield from press("E")
+    yield from press("F")
     check(c.loan and not view.active, "practice pistol replaced rifle")
     yield from press("One")
     check(not c.loan and c.weapon is gun and gun.loaded==3, "loan returned, field magazine unchanged")
@@ -229,7 +229,7 @@ def exercise(s, command, place, check):
           "live rifle shot interrupted pursuit and consumed one round")
     x,y = scene.ZONES[scene.STABLE]
     place(x+scene.EXIT_OFFSET,y+6,90)
-    yield from press("E")
+    yield from press("F")
     disk = ExpeditionRun(s.run._path)
     saved = disk._inventory.carried
     check(disk.fittings == {rifle: (SCOPE, LIGHT), pipe: (REFLEX,), short: (LIGHT,)}

@@ -9,9 +9,13 @@
 
 [Game captures and maps](docs/design/EXPEDITION_GALLERY.md) | [Playtest instructions](docs/testing/V0_1_SMOKE_TEST.md) | [Reference logbook](docs/design/VIDEO_LOGBOOK.md)
 
-**Choose a local profile:** [M.E.G.](Play%20Liminal.cmd), [B.N.T.G.](Play%20Liminal%20-%20BNTG.cmd) or [Clippers](Play%20Liminal%20-%20Clippers.cmd). Press **M** for the optional [daily Anchor assignment](docs/design/CONVERGENCE.md). Face the site and use **E** (twice for B.N.T.G.), then walk back to the station for payment before entering Level 1.
+**Choose a local profile:** [M.E.G.](Play%20Liminal.cmd), [B.N.T.G.](Play%20Liminal%20-%20BNTG.cmd) or [Clippers](Play%20Liminal%20-%20Clippers.cmd). Press **M** for the optional [daily Anchor assignment](docs/design/CONVERGENCE.md). Face the site and press **F** (twice for B.N.T.G.), then walk back to the station for payment before entering Level 1.
+
+**World controls:** Press **F** to interact. In the Level 0 offices and on expeditions, hold **Q** to lean left or **E** to lean right. Release to centre. Sprinting and open panels cancel lean. Panel shortcuts are separate.
 
 **Field kit:** Press **I** away from a terminal. Drag a stack or use **arrows + E**, **R** to rotate, **Q** to cancel. Right-click or press **Enter** for actions. Loose rounds fit a single cell; cartons need four or six cells. **Escape** or **Backspace** opens the field menu. It does not pause the world. [Controls, sizes and developer guide](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md)
+
+**Almond Water:** When sanity is below full, open **I** and right-click Almond Water > **Drink**, or drag it onto the operator portrait. Each drink leaves an empty bottle. Keep it in your pack, face the M.E.G. station cooler within 2 m and press **F** to refill one bottle. The [optional Level 37 test](docs/testing/V0_1_SMOKE_TEST.md#optional-level-37-refill) also accepts **F** while standing in water.
 
 **Carry three rifles:** [Two long guns mount beside the operator and a third fits inside the pack](docs/design/PLAYER_THREE_RIFLES.png). Each faction starts at 48 cells plus eight pockets. At the Turnstile press **I**, then **R** for [six pack upgrades per faction](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md#field-packs). Extract to keep the new bag. Weight slows both walking and sprinting.
 
@@ -21,28 +25,28 @@ hold **J/K** to turn. **E** or **Enter** saves, **O** cancels. Faction and kit s
 
 **Play from Level 0:** use the launcher above rather than accepting a C++ rebuild.
 Hold **Shift** to sprint. Look at an object for its mint survey tag. After a fall,
-find the striped ladder, face it within two metres and hold **E** until clear.
+find the striped ladder, face it within two metres and hold **F** until clear.
 Hold **Z** for the zone reader (right-click to focus), or **U** for a display-only carbine.
 If you already have the project open in UE 5.7 on Windows,
 Play `LD_ServiceHalls_Expedition` in **Selected Viewport**, one player, default Player Start.
-You start in the yellow offices, not the old menu. **R** shows the way to M.E.G.; **E** at
+You start in the yellow offices, not the old menu. **R** shows the way to M.E.G.; **F** at
 the amber gate deploys into Level 1. Turn left at spawn to explore the drops instead.
 [Level 0 guide](docs/technical/THRESHOLD.md) | [Approach map](docs/design/THRESHOLD.svg)
 
 Press **N** to cycle destinations, **R** for Stable, and **I** to inspect your pack.
 Near the personal locker or The Turnstile, **I** opens that station instead.
 
-Look down and press **E** to take loose supplies. **I > right-click > Drop stack**
+Look down and press **F** to take loose supplies. **I > right-click > Drop stack**
 sets an eligible carried stack on the floor; **Discard one** destroys an item.
 Office drops last until deployment, field drops until the run ends.
 [Where to test](docs/design/LEVEL_ZERO_LOOT.md) | [Character production guide](docs/technical/CHARACTER_PIPELINE.md)
 Explore Sump Gallery, Lost Parcel Bay, Relay Choir and the new Condensate Court.
 
-**Try shooting:** after deployment press **T** to find the training annex. Press **E** at
+**Try shooting:** after deployment press **T** to find the training annex. Press **F** at
 the blue loan counter, turn toward the three lanes, **L** to load, hold **right click** to aim and **left click** to fire.
 Practice gear stays in the annex. In Level 0 offices or Service Halls, use **I > right-click > Equip** or **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. **L** loads matching rounds, hold **right mouse** to aim and click **left mouse** to fire. The station and personal room remain safe.
 
-**Find and fit parts:** Search [lower office cases](docs/design/LEVEL_ZERO_LOOT.md#playable-baseline) or Level 1 cabinets and lockers, or buy parts at the Turnstile. With a gun equipped, right-click a compatible part in **I** and choose **Mount** or **Remove**. With the pack closed, **K** cycles available sights, **F** fits/removes a carried Field Light, **G** powers the beam. **R** still guides home.
+**Find and fit parts:** Search [lower office cases](docs/design/LEVEL_ZERO_LOOT.md#playable-baseline) or Level 1 cabinets and lockers, or buy parts at the Turnstile. With a gun equipped, right-click a compatible part in **I** and choose **Mount** or **Remove**. With the pack closed, **K** cycles available sights, **X** fits or removes a carried Field Light on a compatible gun, and **G** toggles the beam. **R** still guides home.
 
 [Find guns and ammo](docs/design/GUNS.md#find-and-resupply) | [Field attachments](docs/design/ATTACHMENTS.md#field-kits) |
 [Weapon handling](docs/design/WEAPON_PRESENTATION.md) | [Model sources](docs/technical/EXPEDITION_MODELS.md)

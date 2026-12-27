@@ -3,7 +3,7 @@ import math
 
 import unreal as u
 
-from expedition_run import AMMO, BATTERY, RIFLE_AMMO, SHELLS, WATER
+from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATER
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
 from ld_anchor_signal import _point
@@ -12,7 +12,8 @@ from outpost_site import DOOR_X, FURNITURE, LOOSE, SITE, WALLS
 import threshold
 
 FLOOR = -SITE.layer * threshold.DEPTH
-MODELS = {WATER: "Flask", BATTERY: "Battery", AMMO: "Rounds", RIFLE_AMMO: "Rounds", SHELLS: "Rounds"}
+MODELS = {WATER: "Flask", EMPTY_BOTTLE: "Flask", BATTERY: "Battery", AMMO: "Rounds",
+          RIFLE_AMMO: "Rounds", SHELLS: "Rounds"}
 
 
 def _wall(world, x, y, width, depth, base=0., height=2.78):
@@ -124,7 +125,7 @@ class GroundLoot:
 
     def interact(self, row, pressed):
         s = self.session
-        if "E" in pressed:
+        if "F" in pressed:
             result = s.run.claim_loose(row.id) if row.id in LOOSE else s.run.pickup(row.id)
             s.notify(result)
             self.sync()
@@ -133,4 +134,4 @@ class GroundLoot:
                 return
         name = s.run._registry.item(row.item_id)["display_name"]
         label = name if row.quantity == 1 else f"{name} x{row.quantity}"
-        s.hud.context.show("E) Take", label, anchor=u.Vector(row.x*100, row.y*100, row.z*100+7))
+        s.hud.context.show("F) Take", label, anchor=u.Vector(row.x*100, row.y*100, row.z*100+7))

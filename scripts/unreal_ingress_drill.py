@@ -61,11 +61,11 @@ def exercise(s, check, view, verify, visible, press, photo, settle):
         item = s.run.loose_items[key]
         before = count(item)
         yield from view(x+dx, y+dy-1.19, layer, 90, -53)
-        check(s.hud.context._last[0] == "E) Take", "loose prompt "+key)
+        check(s.hud.context._last[0] == "F) Take", "loose prompt "+key)
         yield from photo("LOOSE_"+key.upper())
-        yield from press("E")
+        yield from press("F")
         check(count(item) == before+1 and key not in s.ground.actors, "take "+key)
-        yield from press("E")
+        yield from press("F")
         check(count(item) == before+1 and ExpeditionRun(s.run._path).loose_claimed(key), "once "+key)
 
     yield from view(x, y-3.95, layer, 90, -55)
@@ -84,7 +84,7 @@ def exercise(s, check, view, verify, visible, press, photo, settle):
     yield from press("I")
     check(ExpeditionRun(s.run._path).drops == (drop,) and drop.id in s.ground.actors, "drop saved")
     yield from photo("DROPPED")
-    yield from press("E")
+    yield from press("F")
     check(count(BATTERY) == before and not s.ground.actors and not ExpeditionRun(s.run._path).drops,
           "drop recovered exactly once")
 
@@ -97,35 +97,35 @@ def exercise(s, check, view, verify, visible, press, photo, settle):
     yield from view(x-2.5, y-4., site.layer, 66, -10)
     yield from photo("WRECK")
     yield from view(x-1.7, y+1., site.layer, -30, -24)
-    yield from press("E")
+    yield from press("F")
     check(not s.run.office_searched(TRUNK) and not visible(opened), "trunk inaccessible from flank")
     yield from view(x, y-1.42, site.layer, 90, -27)
-    check(s.hud.context._last == ("E) Search", site.label), "trunk prompt")
+    check(s.hud.context._last == ("F) Search", site.label), "trunk prompt")
     yield from photo("TRUNK")
     bag = s.run._inventory.carried
     limit = bag.max_slots
     bag.max_slots = 0
-    yield from press("E")
+    yield from press("F")
     bag.max_slots = limit
     check(visible(closed) and not visible(opened) and not s.run.office_searched(TRUNK), "trunk retry")
-    yield from press("E")
+    yield from press("F")
     check(count(SCOPE) == 1 and visible(opened) and not visible(closed), "scope from trunk: "+s.message)
-    yield from press("E")
+    yield from press("F")
     check(count(SCOPE) == 1 and ExpeditionRun(s.run._path).office_searched(TRUNK), "one scope")
     yield from photo("OPEN_TRUNK")
     for slot, (key, site) in enumerate(FINDS.items()):
         x, y = site.target
         for dx, dy, yaw in ((0, 1.5, -90), (1.5*site.side, 0, 180 if site.side == 1 else 0)):
             yield from view(x+dx, y+dy, site.layer, yaw, -35)
-            yield from press("E")
+            yield from press("F")
             check(not s.hud.context._last[0] and not s.run.office_searched(key), "no through-wall "+key)
         yield from view(x, y-1., site.layer, 90, -49)
-        check(s.hud.context._last == ("E) Search", traces.labels[key]), "corner prompt "+key)
+        check(s.hud.context._last == ("F) Search", traces.labels[key]), "corner prompt "+key)
         yield from photo("FIND_"+site.name.upper())
-        yield from press("E")
+        yield from press("F")
         check(s.run.office_searched(key) and not visible(s.actors["LD_Supply_"+key]), "claimed "+key+": "+s.message)
         saved = s.run.pack
-        yield from press("E")
+        yield from press("F")
         check(saved == s.run.pack and not s.actors["LD_Supply_"+key+"_Footprint"].get_actor_enable_collision(),
               "no duplicate or ghost collision "+key)
     u.log("LD: INGRESS DRILL PASSED")

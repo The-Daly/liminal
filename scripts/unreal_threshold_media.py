@@ -3,12 +3,22 @@ from unreal_expedition_media import ASSETS, SAVED, imported, surface, texture, u
 from unreal_threshold_weave import build as build_carpet
 
 FINISH = {
-    "wallpaper": ("ld_wallpaper",244,(1.,.98,.94),.97),
     "acoustic": ("ld_tile",122,(.95,.96,.98),1.),
 }
 
 
+def office_paper():
+    # Two print runs: the second has almost lost its ink beside the older leaf.
+    surface("wallpaper", "ld_wallpaper", 182, (.99, 1.05, 1.35), .98,
+            paper_ground=((.61,.50,.165), .27))
+    surface("paper_pale", "ld_wallpaper", 154, (1.,1.1,1.37), .99,
+            paper_ground=((.72,.62,.285), .79))
+
+
 if __name__=="__main__":
+    for channel in ("diff","rough","nor_dx"):
+        texture("ld_wallpaper",channel)
+    office_paper()
     for key,args in FINISH.items():
         for channel in ("diff","rough","nor_dx"):
             texture(args[0],channel)

@@ -37,7 +37,7 @@ class SearchOptions:
 
     def _focus(self):
         self._pin(0, 0, WHITE)
-        self._piece(26, -17, 34, 34, WHITE, "E", 15, INK, True)
+        self._piece(26, -17, 34, 34, WHITE, "F", 15, INK, True)
         self.action = self._piece(71, -20, 190, 36, CLEAR, size=18)
         self.name = self._piece(71, 13, 280, 27, CLEAR, size=13)
 
@@ -46,7 +46,7 @@ class SearchOptions:
         self._piece(-1, -5, 2, 10, WHITE)
         self._piece(-224, 0, 448, 62, INK)
         self._piece(-224, 0, 4, 62, ORANGE)
-        self._piece(-207, 13, 36, 36, ORANGE, "E", 16, INK, True)
+        self._piece(-207, 13, 36, 36, ORANGE, "F", 16, INK, True)
         self.action = self._piece(-157, 0, 102, 62, CLEAR, size=15, color=ORANGE)
         self._piece(-46, 15, 1, 32, (.28, .29, .24, .9))
         self.name = self._piece(-25, 0, 246, 62, CLEAR, size=15)
@@ -60,7 +60,7 @@ class SearchOptions:
 
     def show(self, action="", name="", **kwargs):
         self._last = (action, name)
-        action = action.removeprefix("E) ")
+        action = action.removeprefix("F) ")
         if not self.style:
             return
         visible = bool(action)

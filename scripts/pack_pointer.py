@@ -31,6 +31,19 @@ class PackPointer:
         target = index if index is not None else slot
         changed = self.last != target
         self.last = target
+        if slot == "Operator":
+            # A right-click over the portrait never uses the selected item or
+            # opens the menu of the last grid cell the pointer crossed.
+            if "RightMouseButton" in keys or "RightMouseButton" in held:
+                keys.discard("RightMouseButton")
+                if grid.held is not None:
+                    keys.add("Q")
+                self.down_at = None
+            elif click or (self.down_at is not None and "LeftMouseButton" not in held):
+                if grid.held is not None:
+                    keys.add("Gear:Operator")
+                self.down_at = None
+            return keys, changed or bool(keys)
         if index is not None and (changed or click or "RightMouseButton" in keys):
             grid.select(index)
         if click and index is not None:

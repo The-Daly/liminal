@@ -63,7 +63,8 @@ long guns, compatible loose ammo and individual attachments while stock lasts.
 
 1. With menus closed, select a carried weapon: **1** Survey Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. Alternatively open **I**, right-click the weapon and choose **Equip**. Right-click the equipped model for [load, unload and kit actions](../../scripts/expedition_panel.py). Sling and Back are storage positions, not the active selection.
 2. With the pack closed, **L** reloads compatible loose ammo. Hold **right mouse** to aim, release for point firing and use **left mouse** to fire. **R** remains route guidance.
-3. **K** cycles available compatible optics. **F** fits an available Field Light or removes the fitted one. **G** controls power. In the offices the weapon must be out with its light fitted. See [owned fittings](ATTACHMENTS.md#field-kits).
+3. Hold **Q** to lean left or **E** to lean right, including while aiming. Release to centre. **F** interacts with the focused object.
+4. **K** cycles available compatible optics. **X** fits an available Field Light or removes the fitted one. **G** controls power. In the offices the weapon must be out with its light fitted. See [owned fittings](ATTACHMENTS.md#field-kits).
 
 An [office shot](../../scripts/expedition_firearm.py) must save the ammo
 change before it takes effect. A failed save cancels the shot. The
@@ -120,7 +121,7 @@ and the [combat adapter](../../Content/Python/ld_expedition_combat.py).
 **Display Carbine (`plat_m4a1`):** Outside an active expedition, **U** toggles
 [inspection](../../Content/Python/ld_inspect.py). Left/Right rotates, right
 mouse zooms and **L** [lowers](PLAYER_MAGAZINE_OUT.png) or [reseats](PLAYER_MAGAZINE.png)
-the display magazine. [J/K and F](ATTACHMENTS.md#display-pieces) change the
+the display magazine. [J/K and X](ATTACHMENTS.md#display-pieces) change the
 prop only. Nothing is granted, fitted to a carried weapon, loaded or fired.
 This is not a fifth field weapon. In the field drill, `DisplayCarbine` names
 the mesh used for the **Survey Rifle**. The `DISPLAYCARBINE_ADS` capture

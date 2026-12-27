@@ -38,7 +38,7 @@ available**, not entitlements. None means the weapon's own sights.
 | Sawed-Off | None (fixed) | Mount / remove only | 2 |
 
 With the pack closed, **K** cycles compatible, available optics and None.
-Only one optic can be fitted at a time. **F** fits an available Field Light
+Only one optic can be fitted at a time. **X** fits an available Field Light
 or removes the current one without changing the optic. **G** controls
 [one beam](../../Content/Python/ld_field.py), not the mount. In Level 0
 offices it requires a visible weapon with a fitted light. In Service Halls
@@ -96,7 +96,7 @@ is `SM_LD_DisplayCarbine` (`LD_Inspect_DisplayCarbine`). The display controls
 below do not select a field kit:
 
 - **J/K** cycles one optic choice: none, reflex or scope. Never show both optics.
-- **F** independently shows or hides the field-light mesh. This does not switch on a gameplay light.
+- **X** independently shows or hides the field-light mesh. This does not switch on a gameplay light.
 
 To review, open **U** outside an active expedition, select no optic and light
 off, then inspect all three optic states with the light off and on. Rotate with

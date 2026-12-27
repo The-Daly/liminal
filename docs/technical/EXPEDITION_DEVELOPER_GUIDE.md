@@ -7,15 +7,19 @@ Use [the launchers](../../README.md) for separate M.E.G., B.N.T.G. and Clippers 
 ## Play the loop
 
 1. Press **M** to read the optional [Anchor order](../design/CONVERGENCE.md).
-   Find the described site on the top floor, face the beacon and use **E**.
+   Find the described site on the top floor, face the beacon and press **F**.
    B.N.T.G. must calibrate after installation. Walk back to the station for
    one locker payment per UTC day. No compass or beacon gate blocks travel.
-2. **Shift** sprints. Face a ladder within two metres and **hold E** to climb.
-   At the station, **E** at the gate enters Level 1. Loot at Receiving.
+2. **Shift** sprints. In the offices and Service Halls, hold **Q** to lean
+   left or **E** to lean right. Release to centre. Sprinting cancels lean.
+   Press **F** to interact, including at the station gate and Receiving cache.
+   For a ladder, face the rungs within two metres and **hold F** until the
+   climb finishes. Releasing early cancels it.
 3. Away from a terminal press **I** for the pack. At the locker or Turnstile,
    **I** opens that terminal instead. A pack view does not freeze the raid.
 4. Drag and release or click to pick up and click again to place. Alternatively,
-   move with arrows and use **E** twice. **R** rotates the held footprint.
+   move with arrows and use **E** to pick up, then **E** again to place.
+   **R** rotates the held footprint.
    Green means valid, red means blocked. **Q** cancels. Single cells swap;
    the eight utility pockets take one-cell items only. Long guns can swap
    between mounts or replace a mounted gun if the old one fits the vacated space.
@@ -30,6 +34,25 @@ Use [the launchers](../../README.md) for separate M.E.G., B.N.T.G. and Clippers 
    carried gear, not the personal locker. There is no online sleeping body or
    offline simulation. The editor Stop button is not an in-game sign-out.
 
+## Drink and refill
+
+Open the pack with **I** away from terminals. Right-click Almond Water and
+choose **Drink**, or drag it onto the **operator portrait**. Either action
+uses one bottle to restore sanity and leaves an empty bottle in the pack.
+Full sanity consumes nothing. The portrait is an action target, not storage.
+
+Carry the empty bottle back to the **hub cooler** (field station, **-3.59,
+-70.58** metres). Face the dispenser and press **F** to refill one bottle.
+Keep room for a separate 1 x 2 stack when splitting bottles and enough
+weight capacity for the water. A refused exchange leaves the bottle unchanged.
+
+**Optional Level 37:** In the separate `L37_Sublimity` PIE visit, stand in
+the water on a wet surface and press **F**. A dry ledge beside the water
+does not count. The [Poolrooms adapter](../../Content/Python/ld_pool_refill.py)
+uses the existing station profile, not a separate visit inventory. Return to
+the station first and end the expedition PIE session before using this option.
+The hub cooler works without a Level 37 visit.
+
 ## Size rules
 
 A stack, not an individual round, occupies a rectangle. Dimensions are gameplay
@@ -38,7 +61,7 @@ approximations of packed size, not measurements of a mesh. Width comes first.
 | Item | Cells | Notes |
 | --- | --- | --- |
 | Loose 9mm, rifle rounds or shells, tickets, small parts | 1 x 1 | Fits the utility strip |
-| Almond Water, flashlight, scanner, crowbar | 1 x 2 | Turn sideways to fill two adjacent cells |
+| Almond Water, empty bottle, flashlight, scanner, crowbar | 1 x 2 | Turn sideways to fill two adjacent cells |
 | Camcorder, salvage kit | 2 x 1 | Can turn upright |
 | Small 9mm carton | 2 x 2 | Unpack for 12 rounds |
 | 9mm transit case | 3 x 2 | Unpack for 24 rounds |
@@ -56,7 +79,7 @@ carried gun and choose **Equip**, or close the pack and press **1** Survey
 Rifle, **2** Pipe Shotgun, **3** Sawed-Off, **4** Service Pistol. **L** loads
 matching loose ammo, hold **RMB** to aim, click **LMB** to fire once.
 Right-click a carried part for **Mount** or **Remove**. **K** cycles available
-optics. **F** installs or removes a carried Field Light; **G** switches the
+optics. **X** installs or removes a carried Field Light; **G** switches the
 beam on/off. In Level 0 it needs a mount. The station and room block gun use.
 
 The active magazine reserves a subset of the pack's rounds. Changing models

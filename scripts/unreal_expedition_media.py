@@ -52,7 +52,7 @@ def texture(source, kind):
     return asset
 
 
-def surface(key, source, scale, tint, roughness):
+def surface(key, source, scale, tint, roughness, *, paper_ground=None):
     name = "M_Halls_" + key
     ref = ROOT + "/Surfaces/" + name
     if ASSETS.does_asset_exist(ref):
@@ -101,6 +101,15 @@ def surface(key, source, scale, tint, roughness):
             mul = node(u.MaterialExpressionMultiply,-270,y)
             wire(proj,"XYZ Texture",mul,"A")
             wire(color,"",mul,"B")
+            if paper_ground:
+                # Fade the ink into its paper, not into unlit white.
+                rgb, fade = paper_ground
+                ground = node(u.MaterialExpressionConstant3Vector,-220,y+180,
+                              constant=u.LinearColor(*rgb,1))
+                coat = node(u.MaterialExpressionLinearInterpolate,20,y,const_alpha=fade)
+                wire(mul,"",coat,"A")
+                wire(ground,"",coat,"B")
+                mul = coat
             finish(mul,"",u.MaterialProperty.MP_BASE_COLOR)
             # Keep unlit bends legible without flattening the pools under each strip.
             low = node(u.MaterialExpressionMultiply,-230,y+350,const_b=.033)

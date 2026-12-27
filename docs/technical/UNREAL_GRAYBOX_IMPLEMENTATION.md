@@ -67,6 +67,9 @@ If the archived C++ save bridge is re-enabled later, it should remain a local-on
 
 ## Default Input
 
+These are the original graybox controls. For `LD_ServiceHalls_Expedition`,
+use the [expedition defaults](INPUT_BINDINGS.md#expedition-defaults).
+
 - Move: `WASD`
 - Look: mouse
 - Jump: `Space`

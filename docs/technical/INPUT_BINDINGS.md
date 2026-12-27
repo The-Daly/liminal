@@ -6,6 +6,19 @@ uses `Saved/ServiceHalls/input_bindings.json`, separate from graphics settings a
 character save. A missing file leaves all controls unchanged. Recreate the
 translator with the controls released to reload it.
 
+## Expedition defaults
+
+| Context | Default input |
+| --- | --- |
+| Level 0 offices and Service Halls | Hold **Q** to lean left or **E** to lean right. Release to centre. Lean moves the view, not the pawn or interaction range. |
+| World interaction | Press **F** to use the focused object. Face a ladder and hold **F** throughout the climb. |
+| Compatible field weapon | **X** fits or removes a carried Field Light. **G** switches the beam. |
+| Pack (**I**) | **E** picks up or places an item. **Q** cancels. Choose **Drink** on Almond Water or drag it onto the operator portrait. |
+| Empty bottle | Press **F** at the hub cooler. The optional Level 37 visit reads physical **F** directly while standing in water. See [drink and refill](EXPEDITION_DEVELOPER_GUIDE.md#drink-and-refill). |
+
+Remapping a logical key changes every use of that key in the expedition,
+including its panel actions. The separate Level 37 adapter does not read this file.
+
 ## Example
 
 Left of the colon is the **original action key**; right is the physical UE key
@@ -13,17 +26,17 @@ to poll. A string means Press. Unlisted actions keep their original keys.
 
 ```json
 {
-  "E": "ThumbMouseButton",
+  "F": "ThumbMouseButton",
   "I": { "key": "Tab", "mode": "Release" },
   "Z": { "key": "MiddleMouseButton", "mode": "Press" },
   "Down": { "key": "Down", "mode": "Continuous" },
-  "U": { "key": "X", "mode": "Double-click" }
+  "U": { "key": "Y", "mode": "Double-click" }
 }
 ```
 
 This puts interaction and ladder hold on the side button, opens the pack
 on Tab release, holds the reader on the middle button, repeats Down and
-opens inspection on a double tap of X. To exchange two occupied keys, assign
+opens inspection on a double tap of Y. To exchange two occupied keys, assign
 both in the same file, for example `{"I":"U","U":"I"}`.
 
 ## Triggers
@@ -38,8 +51,8 @@ regardless of mode. Modes change **pressed** only:
 | Continuous | Every update while down, including the first. Avoid for toggles or single actions. |
 | Double-click | On the second down edge within 200 ms of the first, with a release between. Each pair is consumed separately. |
 
-For example, Release on E delays a tap interaction but does not delay the
-ladder hold. Neither sprint key, reader hold nor aim needs Continuous.
+For example, Release on F delays a tap interaction but does not delay the
+ladder hold. Lean, sprint, reader hold and aim do not need Continuous.
 The click window follows the current [input configuration](../../Config/DefaultInput.ini).
 
 ## Validation
@@ -66,10 +79,9 @@ mouse buttons. Call `held, pressed = bindings.update(raw_held, dt)` once per
 frame with elapsed seconds. Use both returned sets directly; recomputing
 `held - previous_held` would lose Release, Continuous and Double-click.
 
-This translator does not add gameplay actions, movement axes, a rebinding UI
-or automatic prompt relabeling. Stance changes, crouch, prone and leaning
-are not implemented by adding names to JSON. The adapter and PIE behavior
-require separate integration checks.
+This translator does not add gameplay actions, movement axes or a rebinding UI.
+The [lean controller](../../Content/Python/ld_lean.py) reads the translated
+held keys. Adding names to JSON cannot implement crouch or prone.
 
 ## Pack and menu integration
 

@@ -93,6 +93,9 @@ Create Blueprint children:
 
 ## First Playtest Loop
 
+This is the original graybox loop. For `LD_ServiceHalls_Expedition`, follow
+the [current playtest controls](EXPEDITION_DEVELOPER_GUIDE.md#play-the-loop).
+
 1. Start in hub.
 2. Interact with deployment gate.
 3. Load Level 1 Service Halls.

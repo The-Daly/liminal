@@ -338,7 +338,7 @@ class PlayableLoopRuntimeController:
             return True
 
         world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
-        if not world or "LD_ServiceHalls_Expedition" in world.get_name():
+        if not world or world.get_name().endswith(("LD_ServiceHalls_Expedition", "L37_Sublimity")):
             return True
 
         player_controller = unreal.GameplayStatics.get_player_controller(world, 0)

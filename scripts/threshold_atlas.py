@@ -57,7 +57,7 @@ def render():
     text(1194,239,"Follow the amber route",24,"note")
     text(1194,271,"north from marker 1.",24,"note")
     text(1194,318,"R   /   Toggle guidance",21,"small")
-    text(1194,351,"E   /   Deploy at the gate",21,"small")
+    text(1194,351,"F   /   Deploy at the gate",21,"small")
     for i,(title,line,extra) in enumerate((
             ("Home","Start on the carpet.","No active expedition."),
             ("Partitions","Short turns break","the line of sight."),
@@ -70,7 +70,7 @@ def render():
         text(1194,y+72,extra,23,"note")
     add('<rect x="1195" y="1244" width="22" height="25" fill="#091522" stroke="#75dadb" stroke-width="3"/>')
     text(1235,1265,"Lower gallery  /  -5 m",23)
-    text(1194,1300,"H   /   Below: hold E to climb",18,"small")
+    text(1194,1300,"H   /   Below: hold F to climb",18,"small")
     text(1194,1344,"East: sloped descent",20,"small")
     text(1194,1374,"South: 558 m maze wing",20,"small")
     add('<path d="M612 1497L599 1478H625Z M1149 798L1130 785V811Z" fill="#75dadb"/>')

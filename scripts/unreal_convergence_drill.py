@@ -132,23 +132,23 @@ def exercise(s, team):
                      yaw+turn, -19.)
 
     yield from approach(4.)
-    yield from tap(s, "E")
+    yield from tap(s, "F")
     check(run, "assigned", initial, "out of reach", baseline)
     yield from approach(length, 180.)
-    yield from tap(s, "E")
+    yield from tap(s, "F")
     check(run, "assigned", initial, "facing away", baseline)
     yield from approach(2.)
     yield from photograph(s)
     yield from approach(length)
-    yield from tap(s, "E")
+    yield from tap(s, "F")
     if team == "bntg":
         check(run, "calibrate", initial, "first press only", baseline)
-        yield from tap(s, "E")
+        yield from tap(s, "F")
     check(run, "return", initial, "anchor complete")
     stability = run.convergence.stability
     if not (stability < baseline if team == "clippers" else stability > baseline):
         raise AssertionError(f"{team}: unexpected stability {baseline} -> {stability}")
-    yield from tap(s, "E")
+    yield from tap(s, "F")
     check(run, "return", initial, "duplicate anchor action", stability)
     yield from cross_return(s, "return", initial)
     total = initial + reward

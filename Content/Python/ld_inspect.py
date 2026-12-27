@@ -52,7 +52,7 @@ class Inspection:
 
     def tick(self,s,pressed,held,x,y,dt):
         blocked = (s.terminal or s.transit or s.operator.active or s.ramp is not None
-                   or pressed.intersection({"C","I","O","E"}))
+                   or pressed.intersection({"C","I","O","F"}))
         if blocked or s.run.active:
             self.view = False
         elif "U" in pressed:
@@ -67,7 +67,7 @@ class Inspection:
             self.angle += 75*dt*(("Right" in held)-("Left" in held))
             if "J" in pressed or "K" in pressed:
                 self.optic = (self.optic+(1 if "K" in pressed else -1))%3
-            if "F" in pressed:
+            if "X" in pressed:
                 self.light = not self.light
             visible.add("DisplayCarbine")
             if self.optic:
@@ -75,7 +75,7 @@ class Inspection:
             if self.light:
                 visible.add("FieldLight")
             action = "Lower" if self.seated else "Seat"
-            s.hud.set(s.hud.weapon,f"L {action} mag   RMB Zoom   J/K {sight[self.optic]}   F Light   U Close")
+            s.hud.set(s.hud.weapon,f"L {action} mag   RMB Zoom   J/K {sight[self.optic]}   X Light   U Close")
         elif self.reading:
             visible.add("ZoneReader")
         if "DisplayCarbine" in self.active and not self.view:

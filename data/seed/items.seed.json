@@ -30,6 +30,21 @@
     "description": "Restores sanity and supports survival in the Backrooms."
   },
   {
+    "item_id": "item_empty_bottle",
+    "display_name": "Empty Bottle",
+    "category": "Tool",
+    "rarity": "Common",
+    "stackable": true,
+    "max_stack": 10,
+    "weight": 0.04,
+    "value_tickets": 0,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": false,
+    "display_location": null,
+    "faction_restriction": null,
+    "description": "Refill at a faction water dispenser or while wading in the Poolrooms."
+  },
+  {
     "item_id": "item_flashlight",
     "display_name": "Flashlight",
     "category": "Tool",

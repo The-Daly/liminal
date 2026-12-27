@@ -77,14 +77,14 @@ class AnchorView:
 
         site = mission.site
         if mission.stage in ("assigned", "calibrate") and self.in_reach(s, x, y):
-            if "E" in pressed:
-                pressed.remove("E")
+            if "F" in pressed:
+                pressed.remove("F")
                 s.notify(s.run.anchor_action())
                 mission = s.run.convergence
                 self.mesh.show(mission.state)
                 self.open = True
             if mission.stage in ("assigned", "calibrate"):
-                self.focus = ("E) " + mission.action, "Spatial Anchor  /  " + site.name)
+                self.focus = ("F) " + mission.action, "Spatial Anchor  /  " + site.name)
 
         if self.open:
             route = "" if mission.stage == "paid" else route_hint(

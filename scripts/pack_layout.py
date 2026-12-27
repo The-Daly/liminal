@@ -15,6 +15,7 @@ FOOTPRINTS = {
     "item_flashlight": (1, 2),
     "tool_meg_entity_scanner": (1, 2),
     "consumable_almond_water": (1, 2),
+    "item_empty_bottle": (1, 2),
     "tool_bntg_crowbar": (1, 2),
     "tool_bntg_salvage_kit": (2, 1),
     "tool_clippers_camcorder": (2, 1),

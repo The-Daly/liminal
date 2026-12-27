@@ -14,7 +14,7 @@ from input_bindings import InputBindings, MENU_KEYS, menu_pressed
 DEFAULTS = (
     "E", "Q", "N", "I", "J", "K", "F", "T", "L", "C", "P",
     "Z", "U", "LeftMouseButton", "V", "O", "G", "H", "B",
-    "LeftShift", "RightShift", "M", "F9", "F10", *MENU_KEYS,
+    "LeftShift", "RightShift", "M", "X", "F9", "F10", *MENU_KEYS,
 )
 
 
@@ -27,8 +27,8 @@ def load(data, defaults=DEFAULTS):
 
 class InputBindingsTests(unittest.TestCase):
     def test_prompt_keycaps_use_the_physical_button(self):
-        caps = load({"E": "ThumbMouseButton", "C": "X", "I": "Tab"}).keycaps()
-        self.assertEqual((caps["E"], caps["C"], caps["I"]), ("M4", "X", "Tab"))
+        caps = load({"E": "ThumbMouseButton", "C": "Y", "I": "Tab"}).keycaps()
+        self.assertEqual((caps["E"], caps["C"], caps["I"]), ("M4", "Y", "Tab"))
 
     def test_missing_file_preserves_live_controls_and_edges(self):
         with patch.object(Path, "open", side_effect=FileNotFoundError):
@@ -50,14 +50,14 @@ class InputBindingsTests(unittest.TestCase):
         example = doc.split("```json")[1].split("```")[0]
         bindings = load(example.encode())
         self.assertFalse(bindings.error)
-        self.assertNotIn("E", bindings.keys)
+        self.assertNotIn("F", bindings.keys)
         self.assertIn("ThumbMouseButton", bindings.keys)
-        raw = {"ThumbMouseButton", "Tab", "MiddleMouseButton", "Down", "X", "LeftShift"}
-        held = {"E", "I", "Z", "Down", "U", "LeftShift"}
+        raw = {"ThumbMouseButton", "Tab", "MiddleMouseButton", "Down", "Y", "LeftShift"}
+        held = {"F", "I", "Z", "Down", "U", "LeftShift"}
         self.assertEqual(bindings.update(raw, .01), (held, held - {"I", "U"}))
         self.assertEqual(bindings.update(raw, .04), (held, {"Down"}))
         self.assertEqual(bindings.update(set(), .04), (set(), {"I"}))
-        self.assertEqual(bindings.update({"X"}, .04), ({"U"}, {"U"}))
+        self.assertEqual(bindings.update({"Y"}, .04), ({"U"}, {"U"}))
         self.assertEqual(bindings.update(set(), .04), (set(), set()))
 
     def test_complete_swap_and_reserved_passthrough(self):
@@ -101,10 +101,10 @@ class InputBindingsTests(unittest.TestCase):
             self.assertTrue(load(override).error)
 
     def test_rebound_pack_actions_still_use_logical_names(self):
-        bindings = load({"R": "X", "RightMouseButton": "ThumbMouseButton",
+        bindings = load({"R": "Y", "RightMouseButton": "ThumbMouseButton",
                          "Enter": "Tab", "Left": "J", "J": "Left"})
         self.assertFalse(bindings.error)
-        held, pressed = bindings.update({"X", "ThumbMouseButton", "Tab", "J", "S"}, .01)
+        held, pressed = bindings.update({"Y", "ThumbMouseButton", "Tab", "J", "S"}, .01)
         self.assertEqual(menu_pressed(pressed), {"R", "RightMouseButton", "Enter", "Left", "Down"})
         self.assertEqual(held, {"R", "RightMouseButton", "Enter", "Left", "S"})
 

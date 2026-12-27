@@ -17,8 +17,10 @@ class FieldSound:
         self.world = world
         self.clips = {key: u.load_asset("/Game/Expedition/Audio/" + key)
                       for key in ("hum", "threshold_hum", "shot", "dry", "reload", "hit", "step", "flicker", "bang", "cry")}
-        self.hum = u.GameplayStatics.spawn_sound2d(world, self.clips["hum"], .22)
-        self.office = u.GameplayStatics.spawn_sound2d(world,self.clips["threshold_hum"],.28)
+        # Both loops belong to this world. The mixer can stop a silent voice
+        # during a long visit to the other side of the threshold.
+        self.hum = u.GameplayStatics.spawn_sound2d(world, self.clips["hum"], .22, auto_destroy=False)
+        self.office = u.GameplayStatics.spawn_sound2d(world, self.clips["threshold_hum"], .28, auto_destroy=False)
         self.distance = 0
         self.last = None
         self.dark = False
@@ -26,6 +28,14 @@ class FieldSound:
 
     def play(self, key, gain=.55, pitch=1.0):
         u.GameplayStatics.play_sound2d(self.world, self.clips[key], gain, pitch)
+
+    @staticmethod
+    def _mix_loop(component, gain):
+        if component is None:  # -nosound
+            return
+        component.set_volume_multiplier(gain)
+        if gain > 0 and not component.is_playing():
+            component.play()
 
     def tick(self, x, y, hunter, depth=0.):
         mix = min(1.,max(0.,(threshold.EDGE+3-y)/6))*(1.-depth)
@@ -38,11 +48,9 @@ class FieldSound:
                 self.play("step", .25-.16*mix,1.-.12*mix)
         self.last = (x,y)
         dark = hunter.flicker and math.dist((x,y), scene.ZONES[scene.FLICKER]) < 26
-        if self.hum:
-            self.hum.set_volume_multiplier(.03 if dark else .22*(1.-mix))
-        if self.office:
-            court = max(0., min(1., (x-70)/10)) if -140<y<-118 else 0.
-            self.office.set_volume_multiplier(.28*mix*(1.-.82*court))
+        court = max(0., min(1., (x-70)/10)) if -140<y<-118 else 0.
+        self._mix_loop(self.hum, .03 if dark else .22*(1.-mix))
+        self._mix_loop(self.office, .28*mix*(1.-.82*court))
         if dark != self.dark:
             if dark:
                 self.play("flicker")
@@ -82,6 +90,7 @@ class Combat:
             plate[0].get_component_by_class(u.StaticMeshComponent).set_collision_response_to_channel(
                 u.CollisionChannel.ECC_PAWN,u.CollisionResponseType.ECR_BLOCK)
         self.visible = False
+        self.muzzle = None
         self.reset()
 
     def reset(self):
@@ -138,6 +147,15 @@ class Combat:
         weapon = self.weapon
         if self.cooldown > 0:
             return
+        # The reticle can clear the jamb while the barrel is still behind it.
+        if self.s.lean.amount and self.visible and self.muzzle is not None:
+            blocked = u.SystemLibrary.sphere_trace_single(
+                self.s.world, self.camera.get_camera_location(), self.muzzle, 2.,
+                u.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [self.s.pawn],
+                u.DrawDebugTrace.NONE, True)
+            if blocked:
+                self.s.notify("Muzzle obstructed.")
+                return
         if reason := weapon.fire():
             self.sound.play("dry")
             self.s.notify(reason)
@@ -221,7 +239,7 @@ class Combat:
         action = "Loading..." if gun.reloading else "L Load   RMB Aim   LMB Fire"
         if not pistol and not gun.reloading:
             sight = f"K {gun.optic if gun.optic != 'None' else 'Iron'}   " if len(gun.optics)>1 else ""
-            action = f"{sight}F {'Fitted' if gun.light else 'Light'}   L Load"
+            action = f"{sight}X {'Fitted' if gun.light else 'Light'}   L Load"
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
         marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
         self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
@@ -229,6 +247,7 @@ class Combat:
             loc, pose = self.pistol_pose()
         else:
             loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower)
+        self.muzzle = loc
         lit = self.kick > .11
         self.burst.set_actor_hidden_in_game(not lit)
         if lit:
@@ -255,6 +274,7 @@ class Combat:
         return loc, pose
 
     def tick(self, dt, x, y, pressed, panel):
+        self.s.lean.update(dt, panel)
         self.sound.tick(x,y,self.s.hunter,float(self.s.run.active))
         self.cooldown = max(0, self.cooldown - dt)
         self.kick = max(0, self.kick - dt)
@@ -286,7 +306,7 @@ class Combat:
                 self.dress_dummy()
             if "K" in pressed:
                 self.s.notify(self.weapon.cycle_optic())
-            elif "F" in pressed:
+            elif "X" in pressed:
                 self.s.notify(self.weapon.toggle_light())
             elif "L" in pressed:
                 was_loading = self.weapon.reloading

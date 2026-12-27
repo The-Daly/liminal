@@ -6,7 +6,8 @@ Play **LD_ServiceHalls_Expedition** in Windows UE 5.7, one player, Selected View
 
 [Manual Level 0 walk](../testing/LEVEL_ZERO_WALK.md) | [Yellow office](../design/THRESHOLD_OFFICE.png) | [Level 1 viewer](../design/HALLS_VIEWER.html)
 
-- Spawn is (0,-123) m facing +Y. Move with **WASD** at 2.5 m/s or hold **either Shift** to sprint at 5.5 m/s. Release Shift before approaching a lip. **R** gives directions to the field station, including through the upper annex. **E** at the amber gate deploys into Service Halls.
+- Spawn is (0,-123) m facing +Y. Move with **WASD** at 2.5 m/s or hold **either Shift** to sprint at 5.5 m/s. Release Shift before approaching a lip. **R** gives directions to the field station, including through the upper annex. Press **F** at the amber gate to deploy into Service Halls.
+- Hold **Q** to lean left or **E** to lean right around a return. Release to centre. Lean changes the sightline without moving your feet or extending your reach.
 - Turn left from the initial view (+X) and walk 18 m. At the junction turn left (+Y) for the [single drop](../design/THRESHOLD_SHAFT.png), or continue straight 3 m to the bridge. A second single shaft opens from the north at (48,-135).
 - **Bridge:** the doorways at **(21,-123)** and **(45,-123)** are 24 m apart. Allow 1.3 m of solid approach at each end. The exposed strip runs from **X=22.3 to 43.7**, centred on **Y=-123**: **21.4 m long, 0.60 m wide**. The edges are Y=-123.30 and -122.70. Align with the opposite doorway before stepping onto the strip.
 - **Grid room:** at the 18 m junction **(18,-123)**, facing the bridge, turn right (-Y) for the [grid room](../design/THRESHOLD_WIDE.png). Nine [openings](../design/THRESHOLD_LIP.png) fill the 12 by 12 m room. There is no perimeter ledge. Approach the entrance along X=19, follow the 47 cm strip, turn east at Y=-136 or -140, then south at X=23 to exit. The entrance and exit do not line up. The same layout repeats on the next two layers, shifted 60 m west on Layer 2.
@@ -33,7 +34,7 @@ west through the low passage and across the bridge. Hold **Z** to read the zone.
 as a dark void. A fall takes you down one layer within Level 0. Return ladders
 are deliberately remote from the landing: look for **amber stripes** on the
 lower carpet rather than waiting underneath the opening. Approach within **2 m**,
-face the rungs, then **hold E until the climb completes**. Releasing E early
+face the rungs, then **hold F until the climb completes**. Releasing F early
 cancels. A completed climb should put you on solid carpet clear of the opening.
 
 | Layer | Base height | Sanity drain vs run | Per case | Direct entries to 01 |
@@ -46,7 +47,10 @@ cancels. A completed climb should put you on solid carpet clear of the opening.
 The HUD counts the surface as Layer 1 (depth 0). Each lower floor has three
 candidate sites in the approach and 16 in its maze. Only **2 / 4 / 7** are
 stocked on Layers 2 / 3 / 4 respectively. Other sites have no prompt, visible
-case or collision. **E** searches once per deployment cycle, **Q** drinks.
+case or collision. Press **F** to search once per deployment cycle.
+In the pack (**I**), choose **Drink** on Almond Water or drag it onto the
+operator portrait. Keep the empty bottle for the [hub cooler or optional
+Level 37 refill](EXPEDITION_DEVELOPER_GUIDE.md#drink-and-refill).
 See the [office loot brief](../design/LEVEL_ZERO_LOOT.md) and
 [specialist case contents](../design/GUNS.md#find-and-resupply).
 

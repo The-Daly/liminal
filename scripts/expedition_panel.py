@@ -35,6 +35,7 @@ class Terminal:
         self.browsing_packs = False
         self.quantity = 1
         self.layout = None
+        self._grabbed = None
         self._close_context()
         if mode == "pack":
             rows = run._inventory.carried.pack_rows
@@ -73,6 +74,18 @@ class Terminal:
 
     def _gear_input(self, slot, right):
         grid = self.layout
+        if slot == "Operator":
+            source = grid.held
+            if source is None:
+                return ""
+            row = grid.cells[source]
+            grid.handle({"Q"})
+            grid.select(source)
+            if right or self._grabbed != (source, row):
+                return "Move cancelled."
+            result = self._drink(row)
+            grid.sync(self.rows())
+            return result
         if slot == "Pack" and grid.held is None:
             bag = self.run._inventory.backpack
             return f"{bag.label}: 8 x {bag.rows} cells. Comfort {bag.comfort} kg / max {bag.limit} kg."
@@ -235,6 +248,13 @@ class Terminal:
             actions.append("Drop stack")
         return tuple(actions)
 
+    def _drink(self, row):
+        # One path for both a portrait drop and the Drink context action.
+        # Only the run may consume water, change sanity or return a bottle.
+        if not row or row.key != WATER or row.quantity < 1 or row not in self.rows():
+            return "Drag Almond Water onto the operator to drink."
+        return self.run.drink() if self.run.active else self.run.office_drink()
+
     def _choose(self, row):
         action = self.context_actions[self.context_index]
         self._close_context()
@@ -245,7 +265,7 @@ class Terminal:
             data = self.run._registry.item(row.key)
             return f"{row.name}   x{row.quantity}   {width}x{height}   /   {self._description(row, data)}"
         if action == "Drink":
-            return self.run.drink() if self.run.active else self.run.office_drink()
+            return self._drink(row)
         if action == "Unpack":
             return self.run.unpack_ammo(row.key)
         if action == "Drop stack":
@@ -339,7 +359,11 @@ class Terminal:
                 self.index = (current + delta) % len(occupied)
                 grid.select(occupied[self.index])
             return ""
-        return grid.handle(pressed)
+        previous = grid.held
+        result = grid.handle(pressed)
+        if previous is None and grid.held is not None:
+            self._grabbed = grid.held, grid.cells[grid.held]
+        return result
 
     def rows(self):
         if self.browsing_packs:
@@ -427,6 +451,8 @@ class Terminal:
                     prompt = f"Discard one {focus.name}?     " + prompt
             elif self.layout.held is not None:
                 target = "Pouch: 1x1 only" if in_pouch else "Arrows  Move"
+                if self.layout.cells[self.layout.held].key == WATER:
+                    target += "     Drag onto operator to drink"
                 prompt = target + "     E  Place     R  Rotate     1-4  Pin supply     Q  Cancel     I  Close"
             else:
                 prompt = "Drag / E  Move     J/K  Cycle     Right-click / Enter  Actions     1-4  Quick access     I  Close"

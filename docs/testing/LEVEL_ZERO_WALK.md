@@ -8,7 +8,10 @@ player, **Default Player Start**. Click the viewport. No console or deployment n
 Use **WASD** to walk (2.5 m/s), mouse to look. Hold **either Shift** while
 moving to sprint (5.5 m/s). Release it before narrow crossings. **R** toggles
 directions **to M.E.G.**, not to the court. Leave it off on the way out.
-Hold **Z** for the zone reader. **I** opens or closes the pack. **Esc** ends play.
+Hold **Z** for the zone reader. **I** opens or closes the pack. **Esc** opens the field menu.
+In the offices, stop sprinting and hold **Q** to lean left or **E** to lean right.
+Release to centre. **F** interacts with the focused object. With the pack closed,
+**X** fits or removes a carried Field Light on a compatible equipped gun; **G** toggles the beam.
 
 ## Find the court
 
@@ -53,7 +56,9 @@ to the starting furniture. You're now facing the original spawn direction.
 
 Continue **straight 12 m, left 6 m, right 12 m, right 6 m, left 15 m**.
 Look for the last pieces of tape and the warm opening into the station. Walk
-through it. Stop at M.E.G.; **E** at a deployment gate leaves Level 0.
+through it. Stop at M.E.G.; **F** at a deployment gate leaves Level 0.
+If carrying an empty bottle, face the station cooler from within 2 m. Press
+**F** at **Refill bottle** to exchange one empty for one Almond Water.
 
 ## Optional walks
 
@@ -70,8 +75,10 @@ open office, turn right and keep the outer wall on your right. The next down
 passage is 24 m along that wall. Repeat for Layer 4, the bottom. To climb
 back, reverse each switchback: enter the return passage, left 6 m at its end,
 left up the slope. On intermediate floors the preceding return is 24 m along
-the wall to your left. Sanity drains downstairs. **E** searches a case,
-**Q** drinks water if carried. Skip any prompt to deploy to 01.
+the wall to your left. Sanity drains downstairs. **F** searches a case.
+To drink, open **I**, right-click Almond Water and choose **Drink**, or drag
+it onto the operator portrait. Keep the empty bottle for the station cooler.
+Skip any prompt to deploy to 01.
 
 **Pits and bridge.** From the original spawn view turn **left** and walk
 **18 m**, passing the tangled chairs. Left leads to a single shaft. Right
@@ -93,7 +100,7 @@ to the middle of the overlook, then retrace the low passage west to the bridge.
 **If you fall.** Look up during the drop: the opening overhead should read
 as a dark void. You're still in Level 0. The return ladders are deliberately
 away from the landing. Explore the lower offices for **amber floor stripes**
-and a metal ladder. Get **within 2 m**, **face the rungs** and **hold E**
+and a metal ladder. Get **within 2 m**, **face the rungs** and **hold F**
 until you step onto solid carpet above. Releasing early cancels the climb.
 
 **Lighting check.** Look at the ceiling and carpet together. Light should

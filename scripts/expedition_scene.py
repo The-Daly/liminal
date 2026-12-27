@@ -12,6 +12,7 @@ import threshold
 
 
 HUB = (0, -72)
+COOLER = (-3.59, -70.58)
 START = threshold.START
 DOOR_Y = -60
 EYE = 1.58
@@ -60,6 +61,7 @@ def stations():
     yield Station("practice", "range", *annex.BENCH, "Borrow range pistol / 16 practice rounds")
     yield Station("deploy", "gate", 0, DOOR_Y, "Cycle bulkhead / deploy")
     yield Station("deposit", "locker", -8, -75, "Deposit carried items")
+    yield Station("refill", "cooler", *COOLER, "Refill bottle")
     yield Station("contribute", "board", -5, -65, "Fund Signal Lamp from storage")
     for zone, (x, y) in ZONES.items():
         if zone in (STABLE, BOOTH):

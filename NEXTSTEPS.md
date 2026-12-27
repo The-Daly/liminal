@@ -71,6 +71,7 @@ not authorization to change a locked rule or start networking.
 | N17 | Next / input | Real mouse drag across cell seams, cancelled discard, Escape versus editor Stop, Alt-Tab and keyboard-only confirmation tests. Confirm local exit policy and save isolation. |
 | N18 | Next / operator | Fit visible equipment to the active operator rig. Match front/back, gear and occlusion in pack and world. The Survey Rifle is playable in first person; the display carbine alone is not proof of worn gear. |
 | N19 | Later / Windows | Profile settings cost and HUD scaling. Keep native latency, display changes, upscalers, VOIP and backend telemetry separate from editor-supported preferences. |
+| N20 | Review / F22-F23 | Walk the bridge approach with Q/E, F and a physical mouse. Check the drag target and pack cancellation at 21:9. Keep F as a fresh press in the water. Re-test the station-to-Poolrooms round trip when the separate Level 37 map is integrated. |
 
 ## Integration commands
 
@@ -78,3 +79,4 @@ From the repo root use `& '.\Play Liminal.cmd' --check` for a path check and
 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal -WithAudio -Rendered`
 for actual PIE. Never run save-map commandlets concurrently with the editor reading
 the same map. A path check alone is not a gameplay result.
+Run the same command with `-Lean` instead of `-Unreal` for the corner and bottle drill.

@@ -14,8 +14,10 @@ for path in (str(scripts_dir), str(content_python_dir)):
 import ld_menu_runtime  # noqa: E402
 import ld_playable_loop_runtime  # noqa: E402
 import ld_expedition  # noqa: E402
+import ld_pool_refill  # noqa: E402
 
 
 ld_menu_runtime.register()
 ld_playable_loop_runtime.register()
 ld_expedition.register()
+ld_pool_refill.register()

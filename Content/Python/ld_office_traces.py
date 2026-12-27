@@ -1,10 +1,12 @@
 """Dress existing survey cases and place sparse landmarks in the play world."""
+from math import dist
+
 import unreal as u
 
 from expedition_scene import EYE
 from ingress_sites import FINDS, LOCKERS, SCENES
 from locker_phases import phase
-from loot_arrangements import arrangement
+from loot_arrangements import FIND_CUES, arrangement
 from office_traces import IMPRINT, TRACES
 from threshold import DEPTH
 
@@ -87,6 +89,7 @@ class OfficeTraces:
         self.landmarks = {}
         self.lockers = []
         self.labels = {}
+        self._pins = {}
         self.cycle = None
         for site in SCENES:
             actor = _scenery(session.world, site.name, _pivot(site))
@@ -119,8 +122,30 @@ class OfficeTraces:
             name, self.labels[key] = arrangement(slot, cycle)
             tag = "LD_Supply_" + key
             actor = _model(session.actors[tag], name, _pivot(site))
+            offset = u.Vector(*(v * 100 for v in FIND_CUES[name]))
+            self._pins[key] = actor.get_actor_location() + offset
             _fit(session.actors[tag+"_Footprint"], actor)
         self.cycle = cycle
+
+    def find_anchor(self, session, key):
+        """Require a clear camera ray in addition to the caller's pawn reach/side checks."""
+        site = FINDS[key]
+        if session.layer != site.layer or session.run.office_searched(key):
+            return None
+        eye = session.combat.camera.get_camera_location()
+        # The nearest claim can be several bays away. Allow room for lean
+        # beyond the 2.1 m pawn reach, but never cast across the whole floor.
+        if dist((eye.x / 100, eye.y / 100), site.target) > 3.:
+            return None
+        # The eye can lean beyond a thin wall even with the pawn on the safe side.
+        if eye.y >= site.y * 100 or (eye.x - site.x * 100) * site.side >= 74:
+            return None
+        pin = self._pins[key]
+        if u.SystemLibrary.line_trace_single(
+                session.world, eye, pin, u.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                False, [session.pawn], u.DrawDebugTrace.NONE, True):
+            return None
+        return pin
 
     def refresh(self, key, used):
         # The bags stay put. The locker and wreck swap to their open pose.

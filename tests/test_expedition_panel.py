@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_panel import Terminal
 from expedition_injury import VEST
-from expedition_run import AMMO, BATTERY, SCRAP, TICKET, WATER, ExpeditionRun
+from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, SCRAP, TICKET, WATER, ExpeditionRun
 
 
 class PanelTests(unittest.TestCase):
@@ -163,7 +163,8 @@ class PanelTests(unittest.TestCase):
         self.open_actions(panel, WATER)
         panel.handle({"Down"})
         self.assertIn("Drank", panel.handle({"E"}))
-        self.assertIsNone(panel.layout.origin(panel.layout.cursor))
+        self.assertEqual(panel.layout.cells[panel.layout.cursor].key, EMPTY_BOTTLE)
+        self.assertFalse(self.run._inventory.carried.quantity(WATER))
         self.assertFalse(panel.context_actions)
         self.run.extract(False)
         self.run.search_office(1, "test-cache")
@@ -173,6 +174,7 @@ class PanelTests(unittest.TestCase):
         panel.handle({"Down"})
         self.assertIn("Drank", panel.handle({"Enter"}))
         self.assertFalse(self.run._inventory.carried.quantity(WATER))
+        self.assertEqual(self.run._inventory.carried.quantity(EMPTY_BOTTLE), 2)
 
     def test_metadata_limits_equipment_to_issued_tools_and_active_vest(self):
         panel = Terminal(self.run, "pack")

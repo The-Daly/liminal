@@ -140,19 +140,23 @@ def weave(maps, folder, name, layer=None, *, pigment=None):
     view = channel(node(u.MaterialExpressionCameraVectorWS,-1390,1110),"g",-1190,1110)
     signed = combine(brush,-.5,-995,1040,u.MaterialExpressionAdd)
     direction = combine(view,signed,-805,1060)
-    response = combine(combine(direction,.16,-620,1060),.89,-420,1060,u.MaterialExpressionAdd)
+    response = combine(combine(direction,.30,-620,1060),.93,-420,1060,u.MaterialExpressionAdd)
     # At standing distance the 3 mm loops average away. Let groups of fibres
     # share a dye lot (roughly 12 mm), without enlarging normals or parallax.
     clump_uv = combine(medium_uv,drift,-800,-1450,u.MaterialExpressionAdd)
     clump = channel(sample("diff",clump_uv,-570,-1450),"r",-340,-1450)
-    lot = combine(combine(clump,1.52,-140,-1450),.43,80,-1450,u.MaterialExpressionAdd)
+    lot = combine(combine(clump,1.86,-140,-1450),.32,80,-1450,u.MaterialExpressionAdd)
     # Preserve broken seams of compressed pile and old damp patches between
     # the light pools. Reuse the two wear samples, including on the returns.
     worn = combine(combine(stain,.88,-600,400),.12,-385,400,u.MaterialExpressionAdd)
-    track = combine(combine(flat,-.17,-335,830),1.045,-125,830,u.MaterialExpressionAdd)
+    track = combine(combine(flat,-.28,-335,830),1.085,-125,830,u.MaterialExpressionAdd)
     local = combine(channel(medium,"r",-620,1510),.55,-400,1510)
     patch = combine(local,.45,-190,1510,u.MaterialExpressionAdd)
-    nap_color = combine(combine(track,patch,80,1120),worn,290,1040)
+    # Break up the regular cleaning passes with a broad diagonal veil of old wear.
+    broad = sample("wear",combine(medium_uv,.126,-1330,2050),-1100,2080)
+    crush = channel(broad,"g",-865,2090)
+    matte = combine(combine(crush,-.20,-660,2100),1.05,-455,2100,u.MaterialExpressionAdd)
+    nap_color = combine(combine(track,patch,80,1120),combine(worn,matte,110,1280),290,1040)
     tinted = combine(combine(albedo,lot,-340,-530),nap_color,-105,-570)
     fibers = combine(tinted,response,-280,-440)
     if pigment:

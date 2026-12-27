@@ -82,6 +82,10 @@ The current `run_unreal_first_pass.ps1` script creates these placeholder assets 
 
 ## Input And HUD Contract
 
+For the current `LD_ServiceHalls_Expedition` map, use the
+[expedition defaults](INPUT_BINDINGS.md#expedition-defaults) instead of the
+first-pass bindings below.
+
 `Config/DefaultInput.ini` already reserves the first-pass controls:
 
 - `WASD`: move
