@@ -5,6 +5,16 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 
 _PREFIX = "M_LD_Armory_"
+_STAINS = {"walnut": (.143,.058,.023), "cherry": (.207,.067,.019)}
+# Old Blender exports reuse swatches. Match only unambiguous timber slots:
+# AK74 rust includes a magazine, Vz58 leather includes a strap.
+_WOOD = {
+    "mosin": {"leather":"walnut"}, "svd": {"leather":"cherry"},
+    "akm": {"leather":"cherry"}, "adar": {"leather":"walnut"},
+    "sks": {"rust":"cherry"}, "op_sks": {"leather":"walnut"},
+    "vepr_hunter": {"clippers":"walnut"}, "m1a": {"leather":"walnut"},
+    "vz58": {"rust":"cherry"}, "vss": {"rust":"walnut"},
+}
 # Blender reuses clothing swatches as part IDs. Only the sealed prop library
 # receives these moulded, non-metallic variants; never edit M_Field_* here.
 _POLYMER = {
@@ -17,6 +27,7 @@ _POLYMER = {
 }
 # UV frequency, roughness range, relief and exposed substrate on worn edges.
 _LOOKS = {
+    **{key:(1., .32, .52, .09) for key in _STAINS},
     "gunmetal": (1., .31, .51, .25),
     "steel":    (1.2, .26, .40, .18),
     "black":    (1.1, .26, .37, .08),
@@ -65,18 +76,32 @@ def _material(key, maps):
         return link(uv, node(u.MaterialExpressionTextureSample, x, y,
                              texture=maps[source], sampler_type=sampler), "UVs")
 
-    rgb, roughness, metal = FINISHES[key]
+    rgb, roughness, metal = (_STAINS[key], .47, 0.) if key in _STAINS else FINISHES[key]
     if key in _POLYMER:
         rgb, roughness, metal = _POLYMER[key], .59, 0.
     frequency, span, strength, abrasion = _LOOKS[key]
     mul, add = u.MaterialExpressionMultiply, u.MaterialExpressionAdd
     st = u.MaterialSamplerType
     family = "grip" if key in _POLYMER or key in ("rubber","leather","glove") else "alloy"
-    coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
-                 u_tiling=frequency, v_tiling=frequency)
+    if key in _STAINS:
+        family = "timber"
+        local = node(u.MaterialExpressionLocalPosition, -2390, -300)
+        # Fold depth into height to carry grain over the top of rounded stocks.
+        def component(channel, y):
+            return link(local, node(u.MaterialExpressionComponentMask,-2180,y,
+                                     r=channel=="x",g=channel=="y",b=channel=="z",a=False))
+        across = op(add, component("z",-80),op(mul,component("y",-240),.56,-2010,-240),-1820,-170)
+        plane = op(u.MaterialExpressionAppendVector,component("x",-440),across,-1610,-290)
+        scale = node(u.MaterialExpressionConstant2Vector,-1610,-120,r=1/63.,g=1/34.)
+        coord = op(mul,plane,scale,-1400,-240)
+    else:
+        coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
+                     u_tiling=frequency, v_tiling=frequency)
     mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
     dye = node(u.MaterialExpressionConstant3Vector, -560, -680, constant=u.LinearColor(*rgb, 1))
     value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.64, const_b=1.52)
+    if family == "timber":
+        value.set_editor_properties(dict(const_a=.18, const_b=1.84))
     link(mask, value, "Alpha", "R")
     satin = node(u.MaterialExpressionLinearInterpolate, -850, -170,
                  const_a=roughness-.5*span, const_b=roughness+.5*span)
@@ -123,7 +148,7 @@ def build():
     from unreal_expedition_media import SAVED, imported
     maps = {}
     codecs = u.TextureCompressionSettings
-    for family in ("alloy","grip"):
+    for family in ("alloy","grip","timber"):
         for kind, codec in (("mask", codecs.TC_MASKS), ("normal", codecs.TC_NORMALMAP)):
             key = family+"_"+kind
             tex = imported("Surfaces", SAVED/"LevelSurfaces"/f"ld_armory_{key}.png")
@@ -136,10 +161,11 @@ def build():
         if not isinstance(texture, u.Texture2D):
             raise RuntimeError("Missing armory texture: " + key)
     _BOUND.clear()
-    polymer_only = "-LDPolymerOnly" in u.SystemLibrary.get_command_line()
+    command = u.SystemLibrary.get_command_line()
+    refresh = _STAINS if "-LDWoodOnly" in command else _POLYMER if "-LDPolymerOnly" in command else _LOOKS
     for key in _LOOKS:
         path = FOLDER + "/" + _PREFIX + key
-        if polymer_only and key not in _POLYMER and ASSETS.does_asset_exist(path):
+        if key not in refresh and ASSETS.does_asset_exist(path):
             _BOUND[key] = ASSETS.load_asset(path)
         else:
             _BOUND[key] = _material(key, maps)
@@ -158,6 +184,7 @@ def apply(mesh):
         if key in ("", "None"):
             key = str(slot.get_editor_property("material_slot_name"))
         key = key.lower()
+        key = _WOOD.get(mesh.get_name().removeprefix("SM_LD_Study_"), {}).get(key,key)
         if key not in _LOOKS:
             continue
         if key not in _BOUND:

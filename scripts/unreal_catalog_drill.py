@@ -24,6 +24,11 @@ def exercise(s, command, check):
             s.run._inventory.carried.add_item(s.run._registry,item)
     catalog = [(name, "weapon_ld_"+name) for name in STUDIES]
     catalog.extend((MESHES[item][0],item) for item, _, _ in RACK)
+    wood_review = "-LDWoodReview" in u.SystemLibrary.get_command_line()
+    if wood_review:
+        from unreal_armory_finishes import _WOOD
+        catalog = [(name,item) for name,item in catalog if name in _WOOD]
+        check(len(catalog) == len(_WOOD), "every stained model registered")
     # Capture under the same ceiling lights. Mounted props are not takeable.
     for name, item in catalog:
         pack = s.run._inventory.carried
@@ -59,6 +64,9 @@ def exercise(s, command, check):
               "pickup "+name)
         if item != PISTOL:
             s.run.discard(item)
+    if wood_review:
+        u.log(f"LD: WOOD FLOOR PASSED {len(catalog)}")
+        return
     u.log("LD: CATALOG FLOOR PASSED")
 
     s.cross(*threshold.START,90)

@@ -20,8 +20,8 @@ def png(path, rgb):
                      +chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
 
 
-def bake(soft):
-    rng = np.random.default_rng(1948+soft)
+def bake(soft, timber=False):
+    rng = np.random.default_rng(1950 if timber else 1948+soft)
     def noise(nx, ny=None):
         ny = ny or nx
         src = rng.standard_normal((ny,nx),dtype=np.float32)
@@ -62,6 +62,28 @@ def bake(soft):
     normal /= np.linalg.norm(normal,axis=2,keepdims=True)
     tint = .45+.155*bloom+.07*stipple+.04*grain
     sheen = .50+.23*bloom+.11*stipple+.06*grain-wear*.65
+    if timber:
+        # Bend the longitudinal fibres around broad, irregular growth rings.
+        # Sample periodic fields so the grain crosses every tile boundary.
+        y = np.arange(SIZE,dtype="f")[:,None]
+        bend = 42*noise(3,4)+13*noise(5,8)+2*noise(18,24)
+        phase = (y+bend)*(2*np.pi*38/SIZE)
+        rings = (.5+.5*np.cos(phase))**5
+        rows = (y+bend+.36*noise(65,180))%SIZE
+        lo = rows.astype(int)%SIZE
+        frac = (rows-np.floor(rows)).astype("f")
+        def fibre(nx,ny):
+            field = noise(nx,ny)
+            cols = np.arange(SIZE)
+            return field[lo,cols]*(1-frac)+field[(lo+1)%SIZE,cols]*frac
+        sap = fibre(7,108)
+        threads = fibre(27,585)
+        vessels = np.clip(fibre(76,952)-1.05,0,1)
+        tint = .57+.17*sap+.09*threads-.27*rings-.32*vessels+.04*grain
+        sheen = .48+.11*bloom+.23*vessels+.12*rings-.22*wear
+        height = .04*grain+.038*threads-.16*vessels-.05*rings-.22*wear
+        normal = np.stack((slope(1),-slope(0),np.ones_like(height)),axis=2)
+        normal /= np.linalg.norm(normal,axis=2,keepdims=True)
     if not soft:
         sheen += brush*.082
     return np.stack((tint,sheen,wear),axis=2),normal*.5+.5
@@ -70,7 +92,7 @@ def bake(soft):
 if __name__ == "__main__":
     folder = ROOT / "Saved/LevelSurfaces"
     folder.mkdir(exist_ok=True,parents=True)
-    for kind in ("alloy","grip"):
-        masks,normal = bake(kind=="grip")
+    for kind in (("timber",) if "--timber" in sys.argv else ("alloy","grip","timber")):
+        masks,normal = bake(kind!="alloy",kind=="timber")
         png(folder/f"ld_armory_{kind}_mask.png",masks)
         png(folder/f"ld_armory_{kind}_normal.png",normal)
