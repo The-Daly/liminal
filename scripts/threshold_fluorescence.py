@@ -1,10 +1,20 @@
-"""Level 0 fixed four-panel bays, moving annex fill and the house approach."""
+"""Level 0 troffer states, permanent diffuser lights and the east-wall grade."""
 
+from math import cos, radians, sin, tau
 from random import Random
 
 
 BANKS = {"Bright": ("On","On"), "Flicker": ("On","Fault"),
          "Half": ("On","Off"), "Dead": ("Off","Off")}
+
+# Top annex entry only: fixture state and full two-bank output in candelas.
+_HALL_PANEL = (-4.5, -232.5)
+_COURT_PANEL = (4.5, -241.5)
+_COURT = {
+    _HALL_PANEL: ("Half", 1580.), (-4.5, -241.5): ("Dead", 0.),
+    _COURT_PANEL: ("Bright", 1510.), (4.5, -232.5): ("Dead", 0.),
+}
+_TUBE_RGB = (.946, 1., .86)
 
 
 def outage(x, y, layer):
@@ -17,9 +27,8 @@ def outage(x, y, layer):
 def fixture_state(x, y, z, key):
     if y < -261 and outage(x, y, round((2.75-z)/5)):
         return "Dead"
-    # At the gable the last live bank is across the room, over the desk.
-    if 2.7 < z < 2.8 and abs(x) == 4.5 and y in (-232.5, -241.5):
-        return "Half" if x < 0 and y == -232.5 else "Dead"
+    if 2.7 < z < 2.8 and (x, y) in _COURT:
+        return _COURT[x, y][0]
     # One inspection bay west of spawn. Other failing fixtures
     # are sparse and reproducible regardless of the map generator's RNG order.
     if 2.7 < z < 2.8 and x in (-7.5,-4.5) and y in (-121.5,-124.5):
@@ -32,74 +41,78 @@ def fixture_state(x, y, z, key):
     return "Flicker" if roll<.14 else "Dead" if roll<.42 else "Half"
 
 
-# Keys are the original 9 m pool samples, not camera coordinates. The dim
-# raking fill on the facade must not jump when a different actor leases a cell.
-_HOUSE_FILL = {
-    (0, -234): 210., (9, -234): 142.,
-    (0, -243): 135., (9, -243): 106.,
-}
+# UE 5.7 FRandomStream::GetFraction, in insertion order within the Flicker ISM.
+# This is the same phase source as MaterialExpressionPerInstanceRandom.
+def fault_phases(seed, count):
+    for _ in range(count):
+        seed = (196314165*seed + 907633515) & 0xffffffff
+        yield (seed >> 9) * (6.4 / 8388608.)
 
 
-def pool_light(lx, ly, layer):
-    """Map a snapped pool sample to world x/y/z (metres), power and linear RGB."""
-    from threshold import DEPTH, HEIGHT
-    from threshold_maze import EAST, NORTH, SOUTH, WEST
+def fault_bank(seconds, phase):
+    """Fraction of bank B lit by M_Troffer_Fault; bank A stays on."""
+    angle = (seconds + phase) * (tau / 6.4)
+    peak = max(sin(angle), sin(angle + .69 * (tau / 6.4)))
+    return 1. - min(1., max(0., (peak - .982) * 94.))
 
-    base = -layer * DEPTH
-    if ly >= NORTH:
-        # Don't double the last row of fixed lights on the entry floor.
-        if layer == 0 and ly == -225:
-            return lx, ly, base+HEIGHT+.12, 0., (.95, 1., .72)
-        return lx, ly, base+2.39, 820-65*layer, (.95, 1., .68)
 
-    # The annex starts at y=-228. Its lenses sit 4.5 m inside each 18 m
-    # partition. The old 9 m lattice put alternate sources *inside* walls.
-    x, y = lx-4.5, ly+1.5
-    z = base+HEIGHT+.14
-    if not (WEST < x < EAST and SOUTH < y < NORTH):
-        return x, y, z, 0., (.95, 1., .72)
-    if layer == 0 and (lx, ly) in _HOUSE_FILL:
-        return x, y, z, _HOUSE_FILL[lx, ly], (.39, .71, 1.)
-    if outage(x, y, layer):
-        return x, y, z, 3., (.64, .85, 1.)
-    return x, y, z, 725-58*layer, (.95, 1., .77)
+def fault_gain(bank_b):
+    # The material emits 68 for On and 60 for Fault at full output.
+    return (68. + 60.*bank_b) / 128.
+
+
+def emitter(x, y, z, w, d, pitch, state):
+    """From a real troffer pivot to (metres XYZ, UE pitch, cd, RGB, reach cm).
+
+    Mesh X follows the tubes. At pitch -90 a RectLight's width follows Y,
+    height follows X. Pass the physical dimensions, before FBX normalization.
+    """
+    if state == "Dead":
+        return None
+    import threshold as floor
+    from threshold_maze import NORTH
+
+    # The lens crown is 26 mm below the flange. Offset along the pitched
+    # local normal, not world Z; the active half is the bank at local -Y.
+    angle = radians(pitch)
+    position = (x + .027*sin(angle),
+                y - (.137*d/.588 if state == "Half" else 0.),
+                z - .027*cos(angle))
+    layer = max(0, round((floor.HEIGHT-z)/floor.DEPTH))
+    if pitch:
+        power, tint, reach = 220., PIT_RGB, 430
+    elif layer == 0 and (x, y) in _COURT:
+        power, tint, reach = _COURT[x, y][1], _TUBE_RGB, 1030
+    elif y < NORTH:
+        power, tint, reach = 925.-68*layer, (.95, 1., .77), 960
+    elif x > 57:
+        # Sparse link fixtures above the atrium approach and ramp landings.
+        power, tint, reach = 275., PIT_RGB, 620
+    elif layer:
+        power, tint, reach = 460.-32*layer, (.95, 1., .72), 750
+    else:
+        # Reuse the original bay's wear and colour, never its light position.
+        i = round(x / floor.STEP)
+        j = int((floor.EDGE-y) // floor.STEP)
+        bay, tint, _, reach = bulb(i, j, floor.patch(i, j))
+        power = bay * .36 * (.84 if w < .8 else 1.)
+
+    fraction = {"Bright": 1., "Half": .5, "Flicker": 128./136.}[state]
+    return *position, pitch-90., power*fraction, tint, reach
 
 
 def house_lighting(spawn):
-    """Editor hook. Independent carpet, porch and entry washes for the court."""
+    """Only the bounded grade remains. All court illumination is fixture driven."""
     import unreal as u
-
-    def wash(name, xyz, pitch, yaw, rgb, power, reach, inner, outer):
-        spot = spawn(u.SpotLight, "Threshold / "+name, *xyz)
-        lens = spot.get_component_by_class(u.SpotLightComponent)
-        lens.set_mobility(u.ComponentMobility.MOVABLE)
-        spot.set_actor_rotation(u.Rotator(pitch=pitch, yaw=yaw), False)
-        lens.set_cast_shadows(False)
-        lens.set_light_color(u.LinearColor(*rgb, 1.))
-        lens.set_editor_properties(dict(intensity=power, attenuation_radius=reach,
-                                        inner_cone_angle=inner, outer_cone_angle=outer,
-                                        source_radius=38., specular_scale=0.,
-                                        max_draw_distance=2700.))
-
-    # Lead the wash past the player's feet toward the first step. The carpet
-    # already supplies yellow, so bias the broad penumbra towards daylight.
-    wash("last pool", (2.55, -237.2, 2.66), -72, 0,
-         (.62, .84, 1.), 810., 510., 20., 52.)
-    # Rake across the posts from inside the court, below the eave.
-    wash("porch bounce", (1.76, -238.32, 2.16), -13, 17,
-         (.36, .65, 1.), 1260., 720., 28., 57.)
-    # The near face of the partition at x=1.25 needs light from the hall.
-    wash("entry bounce", (-1.64, -236.65, 2.28), -15, -7,
-         (.63, .82, 1.), 440., 510., 25., 59.)
 
     # Size the editor's box brush in world cm. A bounded grade fades out
     # before the next floor; never allow a missing brush to grade the map.
-    grade = spawn(u.PostProcessVolume, "Threshold / house adaptation", 1., -237., 1.45)
+    grade = spawn(u.PostProcessVolume, "Threshold / court adaptation", 1., -237., 1.45)
     grade.set_editor_properties(dict(unbound=False, priority=3., blend_radius=260.))
     _, half = grade.get_actor_bounds(False)
     if min(half.x, half.y, half.z) <= 0:
         grade.set_editor_property("blend_weight", 0.)
-        u.log_warning("House volume has no brush; local grade disabled")
+        u.log_warning("Court volume has no brush; local grade disabled")
         return
     grade.set_actor_scale3d(u.Vector(750/half.x, 680/half.y, 105/half.z))
     settings = grade.get_editor_property("settings")

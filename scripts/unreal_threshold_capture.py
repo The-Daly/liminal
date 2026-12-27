@@ -91,6 +91,24 @@ def capture():
     review = Path(mkdtemp(prefix="LightingReview-",dir=root))
     fault_test = "-LDLampTest" in u.SystemLibrary.get_command_line()
     views = VIEWS[-1:] if fault_test else VIEWS
+    if "-LDWalkViews" in u.SystemLibrary.get_command_line():
+        views = [
+            ("JAMB",0,-.65,-237.4,24,-28),
+            ("JAMB_SIDE",0,.24,-237.,48,-39),
+            ("ATRIUM",0,77.9,-123.65,-17,0),
+            ("COURT_ENTRY",0,-1.65,-236.28,-5,-4),
+            ("COURT",0,5.4,-235.2,-23,-6),
+            ("CHAIRS",0,4.,-123.7,32,-5),
+            ("SOFA",0,.32,-132.7,-137,-15),
+            ("WALKWAY",0,21.7,-123,0,-15),
+            ("OPENING",0,19.3,-123,0,-10),
+            ("CRAWL",0,57.8,-123,0,-6),
+            ("SLIT",0,69.25,-123,36,-4),
+            ("ATRIUM_FLOOR",0,93.,-124.,-29,18),
+            ("GALLERY",0,-512.35,-309.45,-5,0),
+            ("LOST_DESK",0,-200.,-358.,175,-9),
+            ("CARPET",0,0,-123,10,-68),
+            ("OFFICE",0,0,-116,85,-4)]
     if "-LDOfficeViews" in u.SystemLibrary.get_command_line():
         views = [("Archive", 0, -.92, -123.17, 162, -25),
                  ("Desk", 0, .13, -123.15, -151, -21),
@@ -127,6 +145,31 @@ def capture():
         from unreal_room_smoke import views as drill
         player = True
         views = ((name,0,0,0,0,0) for name in drill(session))
+    if "-LDContactViews" in u.SystemLibrary.get_command_line():
+        player = True
+        def contacts():
+            import threshold_stack as stack
+            session.until = 0
+            session.pc.set_control_rotation(u.Rotator(yaw=0,pitch=-14))
+            a,b = threshold.center(threshold.SHAFTS[0])
+            session.place_depth(a+.73,b+.64,0)
+            yield ("LANDED",1)
+            assert session.pc.get_control_rotation().pitch>78.
+            a,b = next(threshold.ladders(1))
+            session.place_depth(a+1.55,b,1)
+            session.pc.set_control_rotation(u.Rotator(yaw=180,pitch=7))
+            yield ("LADDER",1)
+            assert session.hud.context._last[1]=="Service ladder"
+            a,b = stack.CACHE[0]
+            session.place_depth(a,b-1.8,1)
+            session.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-37))
+            yield ("PICKUP",1)
+            assert session.hud.context._last[1]=="Survey supply case"
+        views = ((name,layer,0,0,0,0) for name,layer in contacts())
+    if "-LDToolViews" in u.SystemLibrary.get_command_line():
+        from unreal_inspection_smoke import views as drill
+        player = True
+        views = ((name,0,0,0,0,0) for name in drill(session))
     for name,layer,x,y,yaw,pitch in views:
         if name in live.DENS:
             session.target = name
@@ -135,13 +178,14 @@ def capture():
         if not player:
             session.level(layer)
             session.ramp = None
+            session.elevation = 0.
             session.place_depth(x,y,layer)
         if name == "CARPET":
             # Material inspection only: lower the same PIE camera to 28 cm.
             session.place_depth(x,y,(live.scene.EYE-.28)/threshold.DEPTH)
         if not player:
             session.pc.set_control_rotation(u.Rotator(yaw=yaw,pitch=pitch))
-        for _ in range(26 if name.startswith("PORTRAIT_") else 38):
+        for _ in range(80 if name=="LANDED" else 26 if name.startswith("PORTRAIT_") else 38):
             yield
         if session.layer != layer or session.transit:
             raise AssertionError("Camera no longer stands on solid ground: "+name)
@@ -205,7 +249,7 @@ if not immersive:
 saved = live.DEFAULT_SAVE.parents[1]
 profile = TemporaryDirectory(dir=saved)
 live.save_path = Path(profile.name)/"review.json"
-deadline = time.monotonic()+150
+deadline = time.monotonic()+230
 frames = capture()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

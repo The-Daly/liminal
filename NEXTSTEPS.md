@@ -1,0 +1,80 @@
+# Liminal Dominion | Next steps
+
+[Fixes first](FIXES.md) / [Current build](docs/handoff/CURRENT_STATUS.md) /
+[Walkthrough](docs/testing/LEVEL_ZERO_WALK.md) / [Overwatch](docs/design/LIMINALITY_REVIEW.md)
+
+## Handoff
+
+1. **Claim.** Read AGENTS.md, this queue and FIXES.md. Lead is the single queue
+   writer. Take the first unblocked P0/P1 in your lane before a feature. Reserve
+   an ID, files and peer in chat. Never duplicate a live claim or edit a shared
+   map while another process has it open. If blocked, report why and select a
+   different ready task. Do not silently widen scope.
+2. **Reference.** For each task, revisit the [vocabulary](docs/design/GAME_VOCABULARY.md),
+   [Level 0 anchors](docs/design/LEVEL_ZERO_REFERENCE.md), [video notes](docs/design/VIDEO_LOGBOOK.md),
+   relevant contract and latest reviewer decision. Name a positive cue and a
+   failure to avoid. Newer player corrections supersede older inspiration.
+3. **Pair.** Send the peer the exact ID, proposed interface, units, locations,
+   constraints and a failing example before changing dependent work. Peer
+   confirms or proposes a correction. Use direct agent messages when available;
+   otherwise the lead relays both messages. The owner implements; the peer
+   independently reproduces. Never write another agent's result as your own.
+4. **Test and submit.** Run scoped tests. Send Ampere and the lead:
+   `ID | owner + peer | files | place/frequency | reference vs original decision | test and evidence | remaining risk`.
+   Only Ampere writes the [decision log](docs/design/LIMINALITY_REVIEW.md).
+   Verdict: Pass, Adjust (specific fix and repeat), or Hold (missing evidence).
+   No self-approval. Code checks, visual review, PIE and packaged runs are distinct.
+5. **Cycle.** After submission, take the next unclaimed, in-scope item without
+   waiting idle. Prioritize returned work. Lead updates both lists, checks diffs,
+   runs the integrated smoke on a disposable profile, captures screenshots, and
+   commits approved changes only. Report a blocked queue rather than inventing work.
+   On a new session reassign names to available agents and retain the IDs.
+   This is an active-session workflow, not an unattended background service.
+
+## Team lanes
+
+| Owner | First job | After submission | Partner |
+|---|---|---|---|
+| Ampere / Overwatch | Review current visual evidence | Compare reference failures, return notes, review fixes | All owners |
+| Gauss / assets | F07 standalone fixture components | N04 armory compatibility review, F13 model review | Newton, Dirac |
+| Newton / lighting | F07 emission and fault clock | F11 gallery calibration, F15 performance | Gauss, Ampere |
+| Goodall / interactions | F10 amber actions | N03 trader, gear and storage review | Anscombe |
+| Anscombe / traversal QA | F04-F06 travel and controls | N01 traversal coverage, N02 routes | Dirac |
+| Dirac / environment | F08-F09 geo and collision | F12 landmarks, N02 variation | Anscombe, Newton |
+| Lead / integration | Merge isolated patches, run PIE and gather evidence | Resolve returned work, update queues, commit and verify remote | Ampere |
+
+## Production queue
+
+**Now** means a prototype correction or test. **Next** means an incremental
+extension after the affected fixes pass. **Later** is recorded design intent,
+not authorization to change a locked rule or start networking.
+
+| ID | Gate / lane | Scope and acceptance |
+|---|---|---|
+| N01 | Now / QA | Fresh Windows launch; measure both Shift keys. Exercise drops, remote ladders, ramp, obstacle sweeps and hotel stairs. Run deploy, loot, water, sanity, encounter, stable and conditional ticket extraction, death, locker, project and reload. Store logs and current PIE views. |
+| N02 | Now / environment | Level **0**, not 1, is home. Keep four stacked office floors, lost-scale routes, long and pinched halls, wall-fused desks/sofas, mismatched windows, stair crawl, dark halls, local-only striped tape. Map viewpoints and compare the 4x5 far window wall, three warm windows and patterned court. No freestanding house or generic brick reveal. |
+| N03 | Now / interactions | Audit Z reader, focus description and floor number; trader counter, faction starter backpacks, pack drag/rearrange and gear previews. Preserve payment, capacity, transaction feedback, ownership and server isolation. Use original art and voice. |
+| N04 | Next / assets | Audit [gun list](docs/design/GUNS.md) against [attachment matrix](docs/design/ATTACHMENTS.md) and [art register](docs/design/ARMORY_ART_REGISTER.md). Separate display carbine from usable service pistol. Check optics, light, sockets and compatible presets; do not present an entire arsenal as playable. |
+| N05 | Next / lighting | Check the original floor against standing and close reference views. Layer pile, roughness, normal, AO, wear and directional response without baked shadows or seams. Evaluate ceiling grid, metal ladder fidelity, restrained bloom, fixture hum and bank dropouts in motion. |
+| N06 | Next / world | Test increasing risk, rewards and additional access points with depth. Prototype hidden streaming on a separate branch only after profiling. Preserve uninterrupted travel and fallback routes. Keep faction hubs far apart; treat distinct levels for capitals as a proposal, not current topology. |
+| N07 | Next / encounters | Review [entities](docs/research/BACKROOMS_ENTITIES.md) and [supplies](docs/research/BACKROOMS_SUPPLIES.md). Check natural movement, microdetail, flicker threat, readable warnings, ammo and water scarcity, optional patrols of 1-5, hearing, silence, faction protection, melee, ranged threats, fallen-body loot once only. |
+| N08 | Next / character | Replace rough silhouettes in stages: attached head, hands and feet, believable proportions, cloth and PBR skin, hair/eyes, joint deformation, modular sockets and shared NPC parts. Check restricted hair/marks/eye and height choices, saved looks, faction kits and animation under gear. |
+| N09 | Next / combat QA | Validate in-game damage regions, directional armor coverage, exposed zones, injuries and movement penalties, recoil and aiming feedback, reload, field ammunition and training-only loan. Keep advanced systems in design until separately approved. |
+| N10 | Next / home | Audit personal room, differing faction interiors, craftable storage and cooking tiers, meals, bedding, prints from depth, lights, coats, seasonal cosmetics and 35-minute tags. Separate the requested 400+ catalog from actually obtainable and rendered assets. |
+| N11 | Next / data | Use exported CSVs, stable editor-authored structures, correct names and typed reads. Start with Items, LootTables, Extractions, Storage and Sanity, then HubUpgrades, PlayerState and RunState. Audit Factions, Loadouts and Runs separately. Prove reopen and Blueprint read before migration. |
+| N12 | Next / UI | Original full-screen operations frontend, server first, returning/new character, faction commitment, minimal setup, stash, trader, board, deploy, settings and exit. Check prompt and result states, loss/kept summary, faction/stash save and history. Maintain a direct Level 0 playtest shortcut. |
+| N13 | Later / realm contracts | Separate official/community saves, community creation, 90 target (3 x 30), queues, per-character faction lock and two-year shard wipe. Test invalid IDs and wipe rollover locally. No live multiplayer or session service in this phase. |
+| N14 | Later / release | Replace editor-only adapters with persistent Blueprint runtime, package Windows, test clean install, load, performance, input, save migration and restart. Update handoff, backlog, workbook and asset provenance using evidence, not planned capabilities. |
+
+| N15 | Parallel / other levels | [Second-chat handoff](docs/handoff/OTHER_LEVELS.md): worktree and branch for a reversible Level 37 slice. No edits to the main map. Document the connection separately. Preserve all existing hub, raid and Anchor paths. |
+| N16 | Next / pack | Review 8 x 6 pack and one-cell utility strip at physical screen sizes. Test long guns and unpack at capacity. Plan per-bag sizes, independently owned pouch grids and loop prevention before nested containers. |
+| N17 | Next / input | Real mouse drag across cell seams, cancelled discard, Escape versus editor Stop, Alt-Tab and keyboard-only confirmation tests. Confirm local exit policy and save isolation. |
+| N18 | Next / operator | Fit visible equipment to the active operator rig. Match front/back, gear and occlusion in pack and world. Avoid using the display carbine to imply playable rifle combat. |
+| N19 | Later / Windows | Profile settings cost and HUD scaling. Keep native latency, display changes, upscalers, VOIP and backend telemetry separate from editor-supported preferences. |
+
+## Integration commands
+
+From the repo root use `& '.\Play Liminal.cmd' --check` for a path check and
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_v01_smoke_check.ps1 -Unreal -WithAudio -Rendered`
+for actual PIE. Never run save-map commandlets concurrently with the editor reading
+the same map. A path check alone is not a gameplay result.

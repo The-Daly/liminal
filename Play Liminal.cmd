@@ -15,4 +15,8 @@ if not exist "%root%Content\Maps\LD_ServiceHalls_Expedition.umap" (
 )
 if not exist "%root%LiminalDominion.uproject" exit /b 1
 if /i "%~1"=="--check" exit /b 0
-start "Liminal Dominion" /D "%root%." "%editor%" "%root%LiminalDominion.uproject" /Game/Maps/LD_ServiceHalls_Expedition -immersive -NoRestoreOpenAssetTabs -NoLiveCoding
+set "faction=meg"
+if /i "%~1"=="bntg" set "faction=bntg"
+if /i "%~1"=="clippers" set "faction=clippers"
+rem The editor-only prototype uses the installed engine target, not a local C++ target.
+start "Liminal Dominion" /D "%root%." "%editor%" "%root%LiminalDominion.uproject" /Game/Maps/LD_ServiceHalls_Expedition -LDFaction=%faction% -immersive -unattended -NoSourceControl -NoAutoReimport -NoPluginChanges -nop4 -NoRestoreOpenAssetTabs -NoLiveCoding -noraytracing -log=LDExplore.log

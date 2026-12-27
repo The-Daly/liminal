@@ -88,7 +88,9 @@ class Field:
                     self.office(key)
 
     def office(self, key):
-        self.s.actors["LD_Supply_" + key].set_actor_hidden_in_game(self.s.run.office_searched(key))
+        used = self.s.run.office_searched(key)
+        self.s.actors["LD_Supply_" + key].set_actor_hidden_in_game(used)
+        self.s.actors["LD_Supply_" + key + "_Footprint"].set_actor_enable_collision(not used)
 
     def search(self, p):
         run = self.s.run

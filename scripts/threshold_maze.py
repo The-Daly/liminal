@@ -16,6 +16,8 @@ MID = (WEST + EAST) / 2
 SOUTH = NORTH - WIDTH
 ENTRY = (SIZE - 1, 0)
 _SEEDS = (17209, 40977, 64101, 87719)
+# First bay of one existing gallery per floor, looking east or south.
+_PASSAGES = ((2, 4), (3, 6), (6, 12), (19, 26))
 
 
 def center(cell):
@@ -81,11 +83,10 @@ def _plan(layer, rng):
 
 def _partition(x, y, w, d):
     yield x, y, HEIGHT/2, w, d, HEIGHT, "wallpaper"
-    # Thicken across the wall only: the clear width at a jamb stays exact.
-    across_x, across_y = int(w <= d), int(d <= w)
-    yield x, y, .054, w + .03*across_x, d + .03*across_y, .108, "skirting"
+    # Wrap both exposed ends. Flush end faces fight the wallpaper at grazing angles.
+    yield x, y, .054, w + .03, d + .03, .108, "skirting"
     if max(w, d) >= STEP:
-        yield x, y, HEIGHT-.028, w+.018*across_x, d+.018*across_y, .056, "trim_zero"
+        yield x, y, HEIGHT-.028, w+.018, d+.018, .056, "trim_zero"
 
 
 def _shell():
@@ -193,6 +194,46 @@ def _interior(layer, rng, cell, halls, pools):
             yield from _partition(x+6, y-6*b, .64, .64)
 
 
+def _passage(x, y, horizontal, bay):
+    """Two shadow bays opening onto offset office piers. Local +v is viewer right."""
+    def place(u, v, length, width):
+        if horizontal:
+            return x+u, y+v, length, width
+        return x+v, y-u, width, length
+
+    def wall(u, v, length, width):
+        return _partition(*place(u, v, length, width))
+
+    if bay == 2:
+        # The far yellow patch is a real, passable room, not a false portal.
+        for u, v in ((-5.9, -3.1), (-2.7, 3.35), (2.6, -2.55), (6.4, 2.18)):
+            yield from wall(u, v, 1.14, .86)
+        return
+
+    # One dark laminate face on the left, split only at crossing aisles.
+    # Keep 1.5 m clear on either side of each crossing centre line.
+    for u in (-4.5, 4.5):
+        yield from wall(u, -1.86, 6., .24)
+        a, b, w, d = place(u, -1.727, 5.98, .026)
+        yield a, b, 1.21, w, d, 2.20, "skirting"
+
+    # The right-hand faces project farther into view with each repeat. Vary
+    # the spacing and wall thickness, leaving genuine gaps between reveals.
+    for k, (u, thickness) in enumerate(((-6.50, 1.35), (-2.16, .72),
+                                        (2.58, 1.12), (6.36, .82))):
+        inside = 3.23 - .24*(4*bay+k)
+        outside = 5.80 + .42*(k % 2)
+        yield from wall(u, (inside+outside)/2, thickness, outside-inside)
+
+    # Slender fascia and a continuous shadow under the lowered service run.
+    # Both rows of fittings stay outside the soffit, tucked behind the returns.
+    a, b, w, d = place(0, -.08, STEP, 6.60)
+    yield a, b, HEIGHT-.17, w, d, .34, "trim_zero"
+    a, b, w, d = place(0, .57, STEP, 4.72)
+    thickness = .09*(bay+1)
+    yield a, b, HEIGHT-.34-thickness/2, w, d, thickness, "skirting"
+
+
 def scenery(layer):
     """Yield (x, y, z, width, depth, height, finish) boxes for one annex."""
     if type(layer) is not int or not 0 <= layer < len(_SEEDS):
@@ -201,16 +242,25 @@ def scenery(layer):
     graph, halls, pools = _plan(layer, rng)
     yield from _shell()
     yield from _walls(layer, rng, graph, halls, pools)
+    i, j = _PASSAGES[layer]
+    passage = {(i+n, j) if halls[i, j] else (i, j+n): n for n in range(3)}
     for cell in graph:
         x, y = center(cell)
-        yield from _interior(layer, rng, cell, halls, pools)
-        if cell in halls or rng.random() < .09:
-            w, d = (.36, 18) if halls.get(cell, False) else (18, .36)
-            yield x, y, HEIGHT-.16, w, d, .32, "wallpaper"
-            yield x, y, HEIGHT-.327, w, d, .014, "trim_zero"
+        bay = passage.get(cell)
+        if bay is not None:
+            yield from _passage(x, y, halls[cell], bay)
+        else:
+            yield from _interior(layer, rng, cell, halls, pools)
+            if cell in halls or rng.random() < .09:
+                w, d = (.36, 18) if halls.get(cell, False) else (18, .36)
+                yield x, y, HEIGHT-.16, w, d, .32, "wallpaper"
+                yield x, y, HEIGHT-.327, w, d, .014, "trim_zero"
         horizontal = halls[cell] if cell in halls else rng.randrange(2)
         w, d = (2.32, .48) if horizontal else (.48, 2.32)
         for dx in (-4.5, 4.5):
             for dy in (-4.5, 4.5):
                 finish = "ballast_dim" if rng.random() < .08+.08*layer else "ballast"
+                # Keep the normal draw even when specifying a fixed bank state.
+                if bay is not None:
+                    finish = "ballast" if bay == 2 else "ballast_dim"
                 yield x+dx, y+dy, HEIGHT-.029, w, d, .058, finish

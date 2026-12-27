@@ -13,6 +13,9 @@ def _blocker(movable, tag, x, y, z, w, d, h):
     comp.set_collision_profile_name("BlockAll")
     comp.set_cast_shadow(False)
     comp.set_visibility(False)
+    if tag.endswith("_Footprint"):
+        comp.set_collision_response_to_all_channels(u.CollisionResponseType.ECR_IGNORE)
+        comp.set_collision_response_to_channel(u.CollisionChannel.ECC_PAWN,u.CollisionResponseType.ECR_BLOCK)
 
 
 def _fixtures(model_actor, movable):
@@ -29,12 +32,17 @@ def _fixtures(model_actor, movable):
             tag = "LD_Home_" + name
             actor = model_actor(tag, name, *SITES[site], mobile=True)
             actor.set_actor_hidden_in_game(site != "cot")
+            if site in ("lamp","coat","sweater"):
+                center,half = actor.get_actor_bounds(False)
+                _blocker(movable,tag+"_Footprint",center.x/100,center.y/100,1.58,half.x/50,half.y/50,.22)
             if site in ("storage", "cooker"):
                 # The early footlocker is far smaller than the final vault.
                 # Bounds already incorporate the site's yaw; convert cm to m.
                 center, half = actor.get_actor_bounds(False)
                 _blocker(movable, tag+"_Collision", center.x/100, center.y/100,
                          center.z/100, half.x/50, half.y/50, half.z/50)
+                foot = tag+"_Footprint"
+                _blocker(movable,foot,center.x/100,center.y/100,1.58,half.x/50,half.y/50,.22)
 
 
 def _lighting(light):

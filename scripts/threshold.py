@@ -23,10 +23,13 @@ DEPTH = 5.
 FADE_DEPTH = 3.75
 BRIDGE_Y = -123.
 BRIDGE_WIDTH = .60
+BRIDGE_LENGTH = 21.4
+BRIDGE_START = 33 - BRIDGE_LENGTH/2
+BRIDGE_END = 33 + BRIDGE_LENGTH/2
 # Opening bounds: west, east, south, north. Both slabs and the fall test use
-# these exact outlines. Only the two original shafts have return ladders.
-PITS = ((27.65,38.35,-131.1,BRIDGE_Y-BRIDGE_WIDTH/2),
-        (27.65,38.35,BRIDGE_Y+BRIDGE_WIDTH/2,-114.9))
+# these exact outlines. The return hatches are separate from all drop sites.
+PITS = ((BRIDGE_START,BRIDGE_END,-131.89,BRIDGE_Y-BRIDGE_WIDTH/2),
+        (BRIDGE_START,BRIDGE_END,BRIDGE_Y+BRIDGE_WIDTH/2,-114.11))
 GRID_STRIP = .47
 
 
@@ -41,7 +44,7 @@ SMALL = tuple((w,e,s,n) for w,e in grid_gaps(15.) for s,n in grid_gaps(-144.))
 ROOMS = (
     (3,5,3,5,(((3,5),(3,6)),)),
     (8,8,8,8,(((8,8),(8,7)),)),
-    (5,5,6,7,(((5,6),(4,6)),((6,6),(7,6)))),
+    (4,5,7,7,(((4,6),(3,6)),((7,6),(8,6)))),
     (3,8,4,9,(((3,8),(3,7)),((4,9),(4,10)))),
 )
 
@@ -111,8 +114,17 @@ def layout():
 
     for a,b in zip(HOME,HOME[1:]):
         link(a,b)
-    for i in range(7):
+    for i in range(9):
         link((i,6),(i+1,6))
+    # Keep the walking tour independent of the seed's optional partitions.
+    tour = ((0,6),(0,12),(7,12),(7,14),(6,14),(6,15),(7,15),(7,20),
+            (6,20),(6,22),(4,22),(4,23),(0,23))
+    for (i,j),(a,b) in zip(tour,tour[1:]):
+        while (i,j) != (a,b):
+            p = (i,j)
+            i += (a>i)-(a<i)
+            j += (b>j)-(b<j)
+            link(p,(i,j))
     for *_,doors in ROOMS:
         for a,b in doors:
             link(a,b)
@@ -157,17 +169,26 @@ def route_home():
 
 def heading(x,y,yaw):
     import math
-    here = (round(x/STEP),round((EDGE-3-y)/STEP))
-    if here not in CELLS:
-        return "Follow the warm light to the station"
-    if cuts(here):
-        return "Skirt the floor opening"
-    tx,ty = center(here)
-    node = route_home()[here]
-    gx,gy = center(node) if node else (0,EDGE+2)
-    # Align with the next opening before turning past a partition return.
-    if (gx==tx and abs(x-tx)<.5) or (gy==ty and abs(y-ty)<.5):
-        tx,ty = gx,gy
+    from threshold_return import waypoint
+    if x >= 76 and -140 < y < -118:
+        return "Return up the stairs beside the right wall"
+    if x > 57 and abs(y+123) <= STEP/2:
+        return "Back through the west passage"
+    target = waypoint(x,y)
+    if target is not None:
+        tx,ty = target
+    else:
+        here = (round(x/STEP),round((EDGE-3-y)/STEP))
+        if here not in CELLS:
+            return "Follow the warm light to the station"
+        if cuts(here):
+            return "Skirt the floor opening"
+        tx,ty = center(here)
+        node = route_home()[here]
+        gx,gy = center(node) if node else (0,EDGE+2)
+        # Align with the next opening before turning past a partition return.
+        if (gx==tx and abs(x-tx)<.5) or (gy==ty and abs(y-ty)<.5):
+            tx,ty = gx,gy
     angle = (math.degrees(math.atan2(ty-y,tx-x))-yaw+180)%360-180
     return ("Ahead" if abs(angle)<28 else "Turn around" if abs(angle)>145
             else "Right" if angle>0 else "Left")
@@ -197,7 +218,7 @@ def walls():
         for a,b in ((1,0),(0,1)):
             if room((i,j)) or room((i+a,j+b)):
                 continue  # The room perimeter owns both sides of the wall.
-            if (i,j,a)==(9,11,1) or (i,j,b)==(0,23,1):
+            if (i,j,a) in ((9,11,1),(9,6,1)) or (i,j,b)==(0,23,1):
                 continue
             if (i+a,j+b) not in neighbors:
                 yield from partition(x+3*a,y-3*b,.16 if a else 6.16,6.16 if a else .16)
@@ -300,11 +321,21 @@ OFFSETS = (0.,-60.,0.)
 LAYERS = range(4)
 
 
+RETURNS = (((-24.,-171.),(30.,-201.)),
+           ((30.,-171.),(-30.,-201.)),
+           ((-30.,-183.),(30.,-213.)))
+
+
 def ladders(layer):
-    # Layer is the landing floor, not the floor we are looking down from.
-    if layer:
-        for x,y in map(center,SHAFTS):
-            yield x+OFFSETS[layer-1],y
+    if layer in (1,2,3):
+        yield from RETURNS[layer-1]
+
+
+def soffits(layer):
+    """Black backing above each suspended ceiling cut, never under the player's feet."""
+    for w,e,s,n in OPENINGS:
+        yield ((w+e)*.5+OFFSETS[layer-1], (s+n)*.5, HEIGHT+.045-layer*DEPTH,
+               e-w+.04, n-s+.04, .04)
 
 
 def undercroft():
@@ -315,6 +346,8 @@ def undercroft():
 
 def scenery():
     yield from walls()
+    from threshold_atrium import structure
+    yield from structure()
     yield from undercroft()
     for side in (-1,1):
         yield from partition(57,-153+side*2.25,.2,1.5)

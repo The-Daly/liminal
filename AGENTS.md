@@ -46,6 +46,11 @@ Build a graybox prototype proving this loop:
 
 ## Codex Work Rules
 
+Start each active work cycle with [FIXES.md](FIXES.md) and [NEXTSTEPS.md](NEXTSTEPS.md).
+Use the claim, peer handoff, reference review, test, and reassignment rules there.
+Return rejected work to its owner. Only the lead edits the two queues; only the
+designated reviewer records visual decisions. Do not count review as a PIE pass.
+
 Designate **one liminality reviewer** before splitting world work among agents.
 In this session that role belongs to Ampere. In a new session assign an
 available agent the role; thread IDs do not carry authority between sessions.

@@ -15,6 +15,8 @@ def offices(layer):
         # Turn left from the start. Face the open drawer towards the aisle.
         yield "FileCabinet", -2.40, -122.62, 0
         yield "OfficeDesk", -1.98, -124.23, 0
+        yield "ChairKnot", 6.96, -121.65, 14
+        yield "Sofa", -2.92, -135.1, 0
     else:
         # The two sides of the plaster disagree about the floor height.
         yield "OfficeDesk", -2.17, -113.83, -90
@@ -23,21 +25,42 @@ def offices(layer):
         yield "Chairs", 2.71, -113.82, -90
         yield "BlindDoor", -5.8, -102., 12
 
-    # One big, mostly vacant room per district. Keep some bays entirely bare.
+    # One occupied quadrant at most per pool. Leave whole districts stripped
+    # as the offices thin out. Odd districts have piers at (+/-6, +6).
+    # Local offsets keep both centre lines and the case at the crossing clear.
+    dressing = (
+        (
+            # One position missing from a row of workstations.
+            (0, "OfficeDesk", -4.86, -6.80, 0),
+            (0, "OfficeDesk", -4.73, -2.52, -5),
+            # The pier swallows the far end of the desk, stopping short of the CRT.
+            (1, "OfficeDesk", -5.49, 5.35, 0),
+            (3, "FileCabinet", 6., 5.08, -90),
+        ),
+        (
+            # Two drawers left facing into the aisle, one unit pulled forward.
+            (1, "FileCabinet", -5.05, 6., 0),
+            (1, "FileCabinet", -4.74, 4.94, 12),
+            (2, "OfficeDesk", 3.52, -4.44, 180),
+            (2, "OfficeDesk", 5.40, -4.37, 0),
+        ),
+        (
+            # Chairs is a complete upended tea setting, not a repeatable seat.
+            (0, "Chairs", 4.72, 3.37, -32),
+            (3, "OfficeDesk", 4.58, 5.86, 180),
+        ),
+        (
+            (1, "FileCabinet", -3.27, -5.81, 107),
+        ),
+    )
     _, halls, pools = maze._plan(layer, Random(maze._SEEDS[layer]))
-    for district in range(4):
+    for district, name, dx, dy, yaw in dressing[layer]:
         cells = sorted(c for c, d in pools.items() if d == district and c not in halls)
         x, y = maze.center(cells[len(cells)//2])
-        for offset in (-4.3, -1.84, 2.8):
-            yield "OfficeDesk", x-4, y+offset, 0
-        yield "FileCabinet", x-4.42, y+1.1, 0
-        yield "FileCabinet", x-4.38, y+.26, -4
-        yield "BlindDoor", x+3, y-4, 180
-        a, b = maze.center(cells[0])
-        yield "Chairs", a+3.4, b-3.5, 23
+        yield name, x+dx, y+dy, yaw
     # The right edge is always the sealed outer wall, regardless of maze seed.
     if not layer:
-        yield "InsetHouse", 5.9, -237, 180
+        yield "InsetHouse", maze.EAST-.09, maze.center(maze.ENTRY)[1], 180
     else:
         yield "OfficeDesk", -4., -236.7, 0
         yield "FileCabinet", -4.43, -238.18, 0
@@ -65,5 +88,7 @@ BLOCKS = {
     "Chairs": ((.06, 0, 1.18, 1.78, 1.55),),
     "BlindDoor": ((0, .608, .17, .21, 1.85), (0, -.608, .17, .21, 1.85),
                   (.25, -.43, .49, .13, 1.81), (.75, -.23, .49, .13, 1.81)),
-    "InsetHouse": ((-.72, 0, 1.90, 4.96, 2.65), (.72, 0, 1.06, 4.89, 1.1)),
+    "InsetHouse": ((.27, 0, .54, 3.1, 2.66),),
+    "ChairKnot": ((0,0,1.23,1.24,2.46),),
+    "Sofa": ((.51, -.1, 1.03, 2.08, 1.4),),
 }

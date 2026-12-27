@@ -1,0 +1,43 @@
+# Liminal Dominion | Fixes
+
+[Development queue](NEXTSTEPS.md) / [Overwatch decisions](docs/design/LIMINALITY_REVIEW.md) / [Reproduction steps](docs/testing/V0_1_SMOKE_TEST.md)
+
+This is the single defect queue for the current Windows UE 5.7 prototype. Reproduce in
+`LD_ServiceHalls_Expedition`, not the three historical greyboxes. A source change is
+not a pass. Priority: **P0** blocks play or risks data; **P1** breaks a route, an
+interaction or the reference; **P2** requires refinement. IDs stay stable. Record
+returning bugs against their original ID. See [handoff rules](NEXTSTEPS.md#handoff).
+
+| ID | Priority / owner + peer | State | Reproduction and required evidence |
+|---|---|---|---|
+| F01 | P0 Lead + Anscombe | Review | Double-click Play Liminal.cmd from a path with spaces. No missing target or C++ rebuild. Log must reach EXPLORATION READY. Verify again with the final cooked build separately. |
+| F02 | P0 Lead + Gauss | Blocked | Importing DT_Items with transient Python rows crashed UE. Keep the unsafe path disabled. Author persistent editor structs, import the loop CSVs, close, reopen and read typed rows in a Blueprint. Do not activate dormant C++. See N11. |
+| F03 | P1 Lead + Goodall | Open | Default Play bypasses the previous frontend. Preserve direct explore mode, restore a separate menu entry, no pawn or movement behind it, fill ultrawide and 16:9 without a framed inset. Check missing widget references and exit/back. See N12. |
+| F04 | P1 Lead + Anscombe | Review | Fall from a bridge edge, 3x3 grid or isolated shaft. Look UP at black ceiling aperture, no underside, beams, lower deck preview or adjacent geometry; restore camera and movement after arrival. Check all three depths. |
+| F05 | P1 Anscombe + Lead | Review | No automatic escape at impact. Find distant steel rails. Face either side within 2 m, hold E through climb; early release returns to foot. No hint from behind or across the room. Test six ladders, solid landings and reverse trip. |
+| F06 | P1 Lead + Anscombe | Review | Hold left or right Shift while walking, release to walk. Compare actual pawn velocity; no speed gain in inspection, menus or transit. |
+| F07 | P1 Newton + Gauss | Review | No moving pools, floating hotspots or lamps switching with distance. Inspect an actual diffuser on a ramp, landing, annex and upper floor. Bright, one-bank, fault, dead; only fault modulates. Match the lens and emitted spill. |
+| F08 | P1 Dirac + Lead | Review | Look along exposed wall ends near the court and in the annex. Base trim must wrap both jamb faces with no co-planar wallpaper shimmer. Check multiple approach angles and walkable gaps. |
+| F09 | P1 Dirac + Anscombe | Review | Sprint at chair stack, sofa, desk, chest, cot, range props and storage tiers. Stop at their footprints. A shot above low furniture must stay clear. Pick up a case and walk through its former footprint. Include dynamic gear swaps. |
+| F10 | P1 Goodall + Lead | Review | Look at an item: small amber reticle, action above actual name, no opaque banner. Look away, open pack, or walk out of reach: dismiss. No stale pickup after looting or interaction through a wall. Check HUD at 720p and 1080p. |
+| F11 | P2 Ampere + Newton | Open | Compare gallery distance, repeated pools, floor response and curtain wall with the approved yellow office and courtyard references. Preserve dark stretches, remove clipped highlights, add restrained fluorescent bloom and grounding shadows around props. |
+| F12 | P2 Ampere + Dirac | Review | Detached house and brick dead end must not return. Check integrated window, atrium stair return, low tunnel and intentionally too-thin side slit. No stranded player at the crossing. |
+| F13 | P2 Gauss + Ampere | Open | Blocky heads, hands, kit, monsters, cabinets and guns remain an art gap. Review silhouette and closeups in engine, including neck attachment, animation and shadow contact. Do not label studies production art. |
+| F14 | P2 Lead + Goodall | Open | Audit duplicate historical startup instructions, deprecated faction text, stale gallery images and missing-file references. Do not restore or discard another contributor's menu edits. |
+| F15 | P1 Lead + Newton | Open | Measure load time, frame time, GPU memory and light/shadow budget on a long run. Fixed fixture states must survive optimization and retracing the route without visible pop-in. |
+| F16 | P1 Lead + Dirac | Review | Pit grid must block perimeter shortcuts, use straight carpet returns with no trim box. Keep 21.4 m bridge only 60 cm wide; verify both sides, isolated drops, safe strips, ramp and deeper layers. |
+
+| F17 | P1 Gauss + Goodall | Review | [Spatial pack](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md): verify 8/6/4-cell weapon lengths, 1x1 rounds, 1x2 water, 2x2 and 3x2 boxes, rotation, partial overlap, drag cancellation, protected issue and reload. Check icons against the source silhouette at viewport scale. |
+| F18 | P1 Ampere + lead | Review | Compare office and atrium variety to the [Level 0 references](docs/design/LEVEL_ZERO_REFERENCE.md); keep empty intervals, traversable links and dark side routes. Do not treat Window Court as all of 188. |
+| F19 | P2 Anscombe + lead | Review | Check the first-person body in motion and the faction fitting capture while the pack is open. Equipment names must match inventory. Check clipping, lighting and missing socket-specific gear separately. |
+| F20 | P1 Dirac + lead | Review | Check Escape, alternate Backspace, settings, focus and the unsafe-exit guard. Verify a physical key on Windows with and without a user Stop shortcut; automation alone is insufficient. |
+| F21 | P1 Lead + Newton | Review | [Daily Anchor](docs/design/CONVERGENCE.md): exercise all three profiles, premature return, calibration, single payment, re-entry and reload. Ensure no new travel gate or compass. |
+
+## Verification ledger
+
+- Reproduce in a fresh PIE profile. Keep the player's live save and manual map edits intact.
+- Link evidence in the review record, including the affected map or coordinates and command.
+  If only a seeded test ran, say so. Still images do not establish motion or input.
+- A rejected change returns to its original owner with a failing example. A regression
+  reopens its ID even if another row has passed. Only the lead marks verified after
+  the relevant peer check, Overwatch verdict and a current reproducible test.

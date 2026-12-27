@@ -1,14 +1,34 @@
 # Level 0 and Service Halls | Unreal field photographs
 
-These are renders from the Windows UE 5.7 **Play In Editor** prototype, not concepts or reference frames. The operator, house court, room and patrol views use a disposable save, fixed camera positions, supplied inventory and forced encounters. The room shows a collected end state, not a starting grant. The first-person, pack and office prop studies are earlier captures of this development pass. [How to play and repeat the checks](../testing/V0_1_SMOKE_TEST.md).
+These are renders from the Windows UE 5.7 **Play In Editor** prototype. The two private reference images are not included. The Level 0 walk uses fixed viewpoints. Operator, room and patrol studies use a disposable save and staged conditions; the furnished room shows a collected end state, not a starting grant. [How to play and repeat the checks](../testing/V0_1_SMOKE_TEST.md).
 
-## A house behind the offices
+## Level 0 walk
 
-![Approach through the office partition](PLAYER_COURT_ENTRY.png)
+![Empty carpeted office with staggered partitions under rectangular ceiling lights](THRESHOLD_OFFICE.png)
 
-![Court, roofline and blocked doorway](PLAYER_COURT.png)
+The first [visual reference](LEVEL_ZERO_REFERENCE.md) governs the ordinary office bays. Compare the [carpet close-up](THRESHOLD_CARPET.png), [long gallery](THRESHOLD_GALLERY.png) and [single desk in a pool of light](THRESHOLD_LOST_DESK.png).
 
-The single detached volume is on the top floor near (5.9, -237) metres. Compare the near jamb, empty carpet and roofline as you move. The blocked door is not the player's quarters. See [picture evidence](VIDEO_LOGBOOK.md#picture-ledger) and [Overwatch decisions](LIMINALITY_REVIEW.md).
+| A stack off the walking line | A sofa disappearing into the wall |
+|---|---|
+| ![Upright and overturned chairs stacked beneath a dark ceiling panel](THRESHOLD_CHAIRS.png) | ![One end of an upholstered sofa merges with patterned wallpaper](THRESHOLD_SOFA.png) |
+
+### East crossing and atrium
+
+![Narrow carpeted walkway crossing a dark open drop beneath office lights](THRESHOLD_WALKWAY.png)
+
+[View from the opening](THRESHOLD_OPENING.png) | [Steps under the low soffit](THRESHOLD_CRAWL.png) | [First windows beyond the partitions](THRESHOLD_SLIT.png)
+
+![Upper landing looking into a high enclosed atrium with three amber curtains](THRESHOLD_ATRIUM.png)
+
+The east path at **Y -123 m** stays on Level 0. From the [atrium floor](THRESHOLD_ATRIUM_FLOOR.png), look back up at the same three warm windows. The twin-fan unit is low on the right, beyond the wood and green floor insets.
+
+### Wallpaper court
+
+![Bent blinds and a dark gathered curtain above panels that disappear into wallpaper](THRESHOLD_COURT.png)
+
+In a separate bay at **Y -237 m**, the [approach through the partition](THRESHOLD_COURT_ENTRY.png) reveals only part of the window. This wall fragment replaces the detached house and bricked doorway. There is no entrance here. [PIE comparison and lighting notes](LEVEL_ZERO_REFERENCE.md#pie-comparison).
+
+### Maps and earlier studies
 
 [All four Level 0 layers](LEVEL_ZERO_STACK.png) | [Scalable atlas](LEVEL_ZERO_STACK.svg) | [Station tape](ROOM_Tape.png) | [Desk](ROOM_Desk.png) | [Chairs](ROOM_Chairs.png) | [Records](ROOM_Archive.png) | [Clinic](ROOM_Medical.png) | [Cinema](ROOM_Cinema.png)
 

@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 
 from expedition_locker import contents, transfer
-from expedition_run import BATTERY, SCRAP, TICKET
+from expedition_injury import VEST
+from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
 from pack_layout import PackLayout
 
 
@@ -26,10 +27,106 @@ class Terminal:
         self.index = 0
         self.quantity = 1
         self.layout = None
+        self._close_context()
         if mode == "pack":
             self.layout = layout or PackLayout()
-            self.layout.held = None
+            self.layout.handle({"Q"})
             self.layout.sync(self.rows())
+
+    @property
+    def equipment(self) -> dict[str, str]:
+        inventory = self.run._inventory
+        item = self.run._registry.item
+
+        def carried_name(key):
+            return item(key)["display_name"] if inventory.carried.quantity(key) else "Empty"
+
+        return {
+            "Pack": inventory.backpack.label,
+            "Vest": item(VEST)["display_name"] if self.run.vest_equipped else "Empty",
+            "Light": carried_name("item_flashlight"),
+            "Sidearm": carried_name("weapon_service_pistol"),
+        }
+
+    def _close_context(self):
+        self.context_actions: tuple[str, ...] = ()
+        self.context_index = 0
+        self._target = None
+
+    def _actions_for(self, row):
+        data = self.run._registry.item(row.key)
+        actions = ["Inspect"]
+        if data["category"] == "Consumable" and row.key == WATER:
+            actions.append("Drink")
+        if row.key in AMMO_BOXES:
+            actions.append("Unpack")
+        if data["category"] == "Armor" and row.key == VEST:
+            actions.append("Unequip" if self.run.vest_equipped else "Equip")
+        reserved = self.run._kit.item_ids.count(row.key) if self.run.active else 0
+        if data["can_be_lost_on_death"] and self.run._inventory.carried.quantity(row.key) > reserved:
+            actions.append("Discard one")
+        return tuple(actions)
+
+    def _choose(self, row):
+        action = self.context_actions[self.context_index]
+        self._close_context()
+        if action == "Cancel":
+            return ""
+        if action == "Inspect":
+            width, height = self.layout.size(self.layout.cursor)
+            data = self.run._registry.item(row.key)
+            return f"{row.name}   x{row.quantity}   {width}x{height}   /   {data['description']}"
+        if action == "Drink":
+            return self.run.drink() if self.run.active else self.run.office_drink()
+        if action == "Unpack":
+            return self.run.unpack_ammo(row.key)
+        if action in ("Equip", "Unequip"):
+            return self.run.set_vest_equipped(action == "Equip")
+        if action == "Confirm discard":
+            return self.run.discard(row.key)
+        raise ValueError(action)
+
+    def _pack_input(self, pressed):
+        grid = self.layout
+        grid.sync(self.rows())
+        anchor = grid.origin(grid.cursor)
+        row = grid.cells[anchor] if anchor is not None else None
+        if self.context_actions:
+            # Do not apply a pending confirmation to a moved or replenished stack.
+            if (pressed.intersection({"Q", "RightMouseButton"}) or
+                    self._target != (anchor, row) or grid.held is not None):
+                self._close_context()
+                return ""
+            if "Up" in pressed or "Down" in pressed:
+                delta = ("Down" in pressed) - ("Up" in pressed)
+                self.context_index = (self.context_index + delta) % len(self.context_actions)
+            elif pressed.intersection({"Enter", "E"}):
+                if self.context_actions[self.context_index] == "Discard one":
+                    self.context_actions = ("Cancel", "Confirm discard")
+                    self.context_index = 0
+                    return ""
+                result = self._choose(row)
+                grid.sync(self.rows())
+                return result
+            return ""
+        if "Q" in pressed:
+            return grid.handle({"Q"})
+        if pressed.intersection({"RightMouseButton", "Enter"}):
+            if grid.held is not None:
+                return grid.handle({"Q"})
+            if row:
+                self._target = (anchor, row)
+                self.context_actions = self._actions_for(row)
+            return ""
+        if "J" in pressed or "K" in pressed:
+            occupied = [i for i, cell in enumerate(grid.cells) if cell]
+            if occupied:
+                delta = 1 if "K" in pressed else -1
+                current = occupied.index(anchor) if row else (-1 if delta > 0 else 0)
+                self.index = (current + delta) % len(occupied)
+                grid.select(occupied[self.index])
+            return ""
+        return grid.handle(pressed)
 
     def rows(self):
         if self.mode == "pack":
@@ -46,14 +143,7 @@ class Terminal:
 
     def handle(self, pressed):
         if self.layout:
-            rows = self.rows()
-            self.layout.sync(rows)
-            if ("J" in pressed or "K" in pressed) and rows:
-                self.index = (self.index + (1 if "K" in pressed else -1)) % len(rows)
-                occupied = [i for i,r in enumerate(self.layout.cells) if r]
-                self.layout.select(occupied[self.index])
-                return ""
-            return self.layout.handle(pressed)
+            return self._pack_input(pressed)
         if "F" in pressed and len(self.actions) > 1:
             self.action = self.actions[(self.actions.index(self.action)+1) % len(self.actions)]
             self.index, self.quantity = 0, 1
@@ -88,8 +178,12 @@ class Terminal:
         if self.layout:
             self.layout.sync(rows)
             rows = [row for row in self.layout.cells if row]
-            focus = self.layout.cells[self.layout.cursor]
-            self.index = sum(r is not None for r in self.layout.cells[:self.layout.cursor]) if focus else 0
+            in_pouch = self.layout.cursor >= self.layout.PACK_ROWS * self.layout.COLUMNS
+            anchor = self.layout.origin(self.layout.cursor)
+            focus = self.layout.cells[anchor] if anchor is not None else None
+            self.index = sum(r is not None for r in self.layout.cells[:anchor]) if focus else 0
+            if self.context_actions and self._target != (anchor, focus):
+                self._close_context()
         registry = self.run._registry
         bag = self.run._inventory.carried
         self.index = min(self.index,max(0,len(rows)-1))
@@ -100,11 +194,19 @@ class Terminal:
         if self.mode == "pack":
             issue = self.run._inventory.backpack
             header = (f"{issue.faction.upper()}   /   {issue.label.upper()}      "
-                      f"{len(bag.stacks)}/{bag.max_slots} SLOTS    "
+                      f"{len(bag.stacks)}/{bag.max_slots} STACKS    "
                       f"{bag.total_weight(registry):.2f}/{bag.max_weight:g} KG")
         prompt = "[J / K] Select       [I] Close"
         if self.layout:
-            prompt = "Arrows   Navigate       Click / E   Move or swap       Q   Cancel       I   Close"
+            if self.context_actions:
+                prompt = "Up/Down  Select     Enter/E  Choose     Q  Cancel"
+                if "Confirm discard" in self.context_actions:
+                    prompt = f"Discard one {focus.name}?     " + prompt
+            elif self.layout.held is not None:
+                target = "Pouch: 1x1 only" if in_pouch else "Arrows  Move"
+                prompt = target + "     E  Place / swap 1x1     R  Rotate     Q  Cancel     I  Close"
+            else:
+                prompt = "Arrows  Focus     J/K  Cycle     Drag / E  Move     Right-click / Enter  Actions     I  Close"
         if len(self.actions) > 1:
             prompt = "[J / K] Select     [F] Switch     [Left / Right] Qty     [E] Confirm     [I] Close"
         items = []
@@ -116,7 +218,7 @@ class Terminal:
         title = "    /    ".join(f"[ {a.upper()} ]" if a == self.action else a.upper() for a in self.actions)
         title += f"       {self.index+1 if rows else 0} / {len(rows)}"
         if self.layout and not focus:
-            details = ["Empty slot"]
+            details = ["Empty pouch slot" if in_pouch else "Empty slot"]
         elif not rows:
             empty = {"Sell": "No scrap or batteries.", "Withdraw": "No banked items."}
             details = [empty.get(self.action,"Your pack is empty.")]

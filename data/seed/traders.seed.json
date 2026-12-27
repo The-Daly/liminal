@@ -38,6 +38,26 @@
         "item_id": "ammo_9mm_crude",
         "price_tickets": 3,
         "max_quantity": 24
+      },
+      {
+        "item_id": "ammo_box_9mm_small",
+        "price_tickets": 32,
+        "max_quantity": 1
+      },
+      {
+        "item_id": "ammo_box_9mm_large",
+        "price_tickets": 60,
+        "max_quantity": 1
+      },
+      {
+        "item_id": "weapon_sawed_off",
+        "price_tickets": 130,
+        "max_quantity": 1
+      },
+      {
+        "item_id": "weapon_survey_rifle",
+        "price_tickets": 220,
+        "max_quantity": 1
       }
     ],
     "description": "Ticket-operated survival trader that sells basics and rare early combat gear at painful prices."

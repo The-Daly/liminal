@@ -89,9 +89,25 @@ def weave(maps, folder, name, layer=None):
         ramp = node(u.MaterialExpressionSaturate,-1310,-1000)
         link(combine(depth,1.,-1510,-990,u.MaterialExpressionAdd),ramp,"")
         fade = combine(ramp,ramp,-1050,-1050)
-    uv = combine(xy,1./48,-1970,0)
     macro_uv = combine(xy,1./640,-1970,450)
     wear = sample("wear",macro_uv,-1650,520)
+
+    # Rotate the 173 cm pass by a fixed 3:4:5 triangle. Use the folded XY
+    # above, not mesh UVs: every slab and shaft lining shares the same phase.
+    wx = channel(xy,"r",-2050,1460)
+    wy = channel(xy,"g",-2050,1700)
+    across = combine(combine(wx,.8/173,-1850,1360),combine(wy,.6/173,-1850,1520),
+                     -1630,1430,u.MaterialExpressionAdd)
+    along = combine(combine(wy,.8/173,-1850,1680),combine(wx,.6/173,-1850,1840),
+                    -1630,1750,u.MaterialExpressionSubtract)
+    medium_uv = combine(across,along,-1420,1510,u.MaterialExpressionAppendVector)
+    medium = sample("wear",medium_uv,-1210,1480)
+    # Vary yarn phase continuously, never jump or mirror at a tile boundary.
+    # Keep height, normal, colour and mask registered through BumpOffset.
+    drift = combine(channel(wear,"gb",-1480,260),.085,-1270,260)
+    nap = combine(channel(medium,"gb",-940,1350),.019,-740,1350)
+    offset = combine(drift,nap,-2030,-170,u.MaterialExpressionAdd)
+    uv = combine(combine(xy,1./48,-2210,-10),offset,-1970,0,u.MaterialExpressionAdd)
     base = sample("mask",uv,-1750,-360)
     pile = channel(base,"b",-1460,-380)
     # Single offset, not a ray march. The 2.4 mm relief cannot move the pit silhouette.
@@ -102,11 +118,16 @@ def weave(maps, folder, name, layer=None):
     albedo = sample("diff",shift,-950,-430)
     details = sample("mask",shift,-950,-80)
     stain = channel(wear,"r",-1240,490)
-    flat = channel(wear,"g",-1240,690)
-    brush = channel(wear,"b",-1240,890)
+    # Compression changes light response rather than painting on a shadow.
+    flat = node(u.MaterialExpressionLinearInterpolate,-920,690,const_alpha=.36)
+    link(channel(wear,"g",-1240,690),flat,"A")
+    link(channel(medium,"g",-960,1550),flat,"B")
+    brush = node(u.MaterialExpressionLinearInterpolate,-920,890,const_alpha=.32)
+    link(channel(wear,"b",-1240,890),brush,"A")
+    link(channel(medium,"b",-960,1740),brush,"B")
     output(channel(details,"r",-540,-15),"AMBIENT_OCCLUSION")
     rough = channel(details,"g",-560,160)
-    crushed = node(u.MaterialExpressionLinearInterpolate,-310,260,const_b=.81)
+    crushed = node(u.MaterialExpressionLinearInterpolate,-310,260,const_b=.865)
     link(rough,crushed,"A")
     link(flat,crushed,"Alpha")
     output(crushed,"ROUGHNESS")
@@ -119,16 +140,23 @@ def weave(maps, folder, name, layer=None):
     view = channel(node(u.MaterialExpressionCameraVectorWS,-1390,1110),"g",-1190,1110)
     signed = combine(brush,-.5,-995,1040,u.MaterialExpressionAdd)
     direction = combine(view,signed,-805,1060)
-    response = combine(combine(direction,.24,-620,1060),.9,-420,1060,u.MaterialExpressionAdd)
-    tinted = combine(albedo,stain,-600,-445)
+    response = combine(combine(direction,.16,-620,1060),.89,-420,1060,u.MaterialExpressionAdd)
+    # Linear honey/tan dye. Narrow the yarn contrast and retain just a trace
+    # of the old stain field; the actual fixtures supply the light pools.
+    dye = node(u.MaterialExpressionLinearInterpolate,-570,-475,const_alpha=.31)
+    link(albedo,dye,"A")
+    link(node(u.MaterialExpressionConstant3Vector,-840,-590,
+              constant=u.LinearColor(.349,.287,.103,1)),dye,"B")
+    worn = combine(combine(stain,.22,-600,400),.78,-385,400,u.MaterialExpressionAdd)
+    tinted = combine(dye,worn,-365,-470)
     fibers = combine(tinted,response,-280,-440)
     if fade is not None:
         fibers = combine(fibers,fade,0,-410)
     output(fibers,"BASE_COLOR")
-    spec = node(u.MaterialExpressionConstant,-185,680,r=.2)
+    spec = node(u.MaterialExpressionConstant,-185,680,r=.14)
     output(combine(spec,fade,0,680) if fade is not None else spec,"SPECULAR")
     rim = node(u.MaterialExpressionFresnel,-750,580)
-    lift = combine(combine(rim,.13,-480,580),.028,-280,570,u.MaterialExpressionAdd)
+    lift = combine(combine(rim,.064,-480,580),.018,-280,570,u.MaterialExpressionAdd)
     output(combine(fibers,lift,220,480),"EMISSIVE_COLOR")
     LIB.recompile_material(mat)
     if not ASSETS.save_loaded_asset(mat,False):

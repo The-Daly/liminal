@@ -195,6 +195,36 @@
     "description": "Recovered casings for improvised ammunition."
   },
   {
+    "item_id": "ammo_box_9mm_small",
+    "display_name": "9mm Carton",
+    "category": "Ammo",
+    "rarity": "Uncommon",
+    "stackable": false,
+    "max_stack": 1,
+    "weight": 0.17,
+    "value_tickets": 24,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": false,
+    "display_location": null,
+    "faction_restriction": null,
+    "description": "Waxed station carton. Unpack for 12 loose 9mm rounds."
+  },
+  {
+    "item_id": "ammo_box_9mm_large",
+    "display_name": "9mm Transit Case",
+    "category": "Ammo",
+    "rarity": "Rare",
+    "stackable": false,
+    "max_stack": 1,
+    "weight": 0.45,
+    "value_tickets": 48,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": false,
+    "display_location": null,
+    "faction_restriction": null,
+    "description": "Sealed transit case. Unpack for 24 loose 9mm rounds."
+  },
+  {
     "item_id": "ammo_9mm_crude",
     "display_name": "Crude 9mm Rounds",
     "category": "Ammo",
@@ -253,6 +283,36 @@
     "display_location": "WallRack",
     "faction_restriction": null,
     "description": "A crude, loud emergency weapon best treated as a last resort."
+  },
+  {
+    "item_id": "weapon_sawed_off",
+    "display_name": "Sawed-Off",
+    "category": "Weapon",
+    "rarity": "Rare",
+    "stackable": false,
+    "max_stack": 1,
+    "weight": 1.9,
+    "value_tickets": 105,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": true,
+    "display_location": "WallRack",
+    "faction_restriction": null,
+    "description": "A short, salt-stained shotgun with a cracked walnut grip. Salvage only."
+  },
+  {
+    "item_id": "weapon_survey_rifle",
+    "display_name": "Survey Rifle",
+    "category": "Weapon",
+    "rarity": "VeryRare",
+    "stackable": false,
+    "max_stack": 1,
+    "weight": 3.3,
+    "value_tickets": 185,
+    "can_be_lost_on_death": true,
+    "can_display_in_room": true,
+    "display_location": "WallRack",
+    "faction_restriction": null,
+    "description": "A numbered survey rifle from a missing field team. Salvage only."
   },
   {
     "item_id": "armor_scrap_padded_vest",

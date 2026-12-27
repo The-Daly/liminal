@@ -1,10 +1,22 @@
 # Liminal Dominion
 
+[Fixes](FIXES.md) | [Next steps and agent handoffs](NEXTSTEPS.md) | [Guns](docs/design/GUNS.md) | [Attachments](docs/design/ATTACHMENTS.md)
+
+[Parallel development brief: Poolrooms and the other levels](docs/handoff/OTHER_LEVELS.md)
+
 **Quick start (Windows, Unreal Editor 5.7):** double-click [Play Liminal.cmd](Play%20Liminal.cmd) in the checkout. For a custom installation set `UE_ROOT` to your UE_5.7 directory. This launches immersive editor play, not a packaged game.
 
 [Game captures and maps](docs/design/EXPEDITION_GALLERY.md) | [Playtest instructions](docs/testing/V0_1_SMOKE_TEST.md) | [Reference logbook](docs/design/VIDEO_LOGBOOK.md)
 
-**Play from Level 0:** open `LiminalDominion.uproject` with UE 5.7 on Windows.
+**Choose a local profile:** [M.E.G.](Play%20Liminal.cmd), [B.N.T.G.](Play%20Liminal%20-%20BNTG.cmd) or [Clippers](Play%20Liminal%20-%20Clippers.cmd). Press **M** for the optional [daily Anchor assignment](docs/design/CONVERGENCE.md). Face the site and use **E** (twice for B.N.T.G.), then walk back to the station for payment before entering Level 1.
+
+**Field kit:** Press **I** away from a terminal. Drag a stack or use **arrows + E**, **R** to rotate, **Q** to cancel. Right-click or press **Enter** for actions. Loose rounds fit a single cell; cartons need four or six cells. **Escape** or **Backspace** opens the field menu. It does not pause the world. [Controls, sizes and developer guide](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md)
+
+**Play from Level 0:** use the launcher above rather than accepting a C++ rebuild.
+Hold **Shift** to sprint. Look at an object for its amber action. After a fall,
+find the striped ladder, face it within two metres and hold **E** until clear.
+Hold **Z** for the zone reader (right-click to focus), or **U** for a display-only carbine.
+If you already have the project open in UE 5.7 on Windows,
 Play `LD_ServiceHalls_Expedition` in **Selected Viewport**, one player, default Player Start.
 You start in the yellow offices, not the old menu. **R** shows the way to M.E.G.; **E** at
 the amber gate deploys into Level 1. Turn left at spawn to explore the drops instead.

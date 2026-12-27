@@ -38,10 +38,12 @@ def tap(key):
         yield
 
 
-def place(x, y):
+def place(x, y, yaw=None):
     s = live.session
     s.move.stop_movement_immediately()
     s.pawn.set_actor_location(u.Vector(x*100,y*100,scene.EYE*100),False,True)
+    if yaw is not None:
+        s.pc.set_control_rotation(u.Rotator(yaw=yaw))
 
 
 def walk_graph(s):
@@ -73,13 +75,13 @@ def walk_graph(s):
     check(annex.RANGE in seen and (3,4) in seen and (4,4) in seen, "walkable loan counter and firing line")
 
 
-def walk_to(s, yaw, x, y, tolerance=24):
+def walk_to(s, yaw, x, y, tolerance=24, rise=0.):
     s.pc.set_control_rotation(u.Rotator(yaw=yaw))
     yield
     yield
     command("Input.+key W 1")
     start = s.time
-    goal = u.Vector(x*100,y*100,scene.EYE*100)
+    goal = u.Vector(x*100,y*100,(scene.EYE+rise)*100)
     while (s.pawn.get_actor_location()-goal).length() > tolerance:
         if s.time-start > 18:
             command("Input.-key W")
@@ -88,6 +90,44 @@ def walk_to(s, yaw, x, y, tolerance=24):
     command("Input.-key W")
     yield
     s.move.stop_movement_immediately()
+
+
+def walk_drill(s):
+    from threshold_travel import WALK, SPRINT
+    from threshold_atrium import STAIR_Y
+    position = s.pawn.get_actor_location
+    for key in ("LeftShift","RightShift"):
+        place(23,-123,0)
+        yield
+        command("Input.+key W 1")
+        command(f"Input.+key {key} 1")
+        start = s.time
+        while s.time-start<.85:
+            yield
+        check(s.sprinting and s.pawn.get_velocity().length() > .92*SPRINT,key+" reaches sprint speed")
+        command(f"Input.-key {key}")
+        start = s.time
+        while s.time-start<.55:
+            yield
+        check(not s.sprinting and abs(s.pawn.get_velocity().length()-WALK)<10,"release returns to walk")
+        command("Input.-key W")
+        yield
+    for name,x,y,a,b in (("Desk",0,-124.23,-2.4,-124.23),
+                          ("Chair stack",6.96,-123.6,6.96,-121.65),
+                          ("Sofa",0,-135.2,-2.4,-135.2),
+                          ("Crate",-2,-3.6,-2,-2)):
+        place(x,y)
+        goal = u.Vector(a*100,b*100,scene.EYE*100)
+        s.pawn.set_actor_location(goal,True,True)
+        check((position()-goal).length()>45,name+" blocks pawn")
+    place(56,-123)
+    yield from walk_to(s,0,77.7,-123,13)
+    yield from walk_to(s,90,77.7,STAIR_Y,15)
+    yield from walk_to(s,0,92,STAIR_Y,24,-6)
+    check(not s.run.active and s.layer==0 and abs(s.elevation+6)<.01,"low link and 36 stair descent")
+    yield from walk_to(s,180,77.6,STAIR_Y,24)
+    check(abs(s.elevation)<.01,"atrium climb back")
+    s.pc.set_control_rotation(u.Rotator(yaw=90))
 
 
 def drop_drill(s):
@@ -102,8 +142,8 @@ def drop_drill(s):
           and comp.get_instance_count()==5*len(threshold.OPENINGS),"opaque visual-only shafts")
     check(True,"steel ladder models and material slots")
     check(not any(k.startswith("LD_Collapse") for k in s.actors),"no folding panels in shafts")
-    place(26,threshold.BRIDGE_Y)
-    yield from walk_to(s,0,39.5,threshold.BRIDGE_Y)
+    place(threshold.BRIDGE_START-1.9,threshold.BRIDGE_Y)
+    yield from walk_to(s,0,threshold.BRIDGE_END+1.9,threshold.BRIDGE_Y)
     check(not s.below and not s.transit, "walked the narrow bridge end to end")
     grade = s.actors["LD_PitGrade"]
     check(grade.get_editor_property("blend_weight")==1., "shaft exposure active on bridge")
@@ -134,46 +174,44 @@ def drop_drill(s):
               not s.actors["LD_Ladder_0"].get_editor_property("hidden") and
               w<p.x/100<e and south<p.y/100<north and
               abs(p.z-(scene.EYE-threshold.DEPTH)*100)<1, f"landed from opening {x},{y}")
-        # Reset at the ladder for the next case. Exercise traversal separately below.
-        a,b = threshold.center(threshold.SHAFTS[0])
-        s.pawn.set_actor_location(u.Vector(a*100,b*100,p.z),False,True)
-        yield from tap("E")
-        start = s.time
-        while s.transit and s.time-start<4:
-            yield
-        check(not s.below and not s.transit and not veil.get_editor_property("hidden") and
-              s.actors["LD_Ladder_0"].get_editor_property("hidden"), "returned and concealed gallery")
-    for cell in threshold.SHAFTS:
-        x,y = threshold.center(cell)
-        place(x-2.35,y)
-        s.pc.set_control_rotation(u.Rotator(yaw=0))
+        check(s.pc.get_control_rotation().pitch>78 and not s.pc.is_look_input_ignored(),
+              "upward landing and look input restored")
+        s.level(0)
+        s.place_depth(*threshold.START,0)
         yield
-        command("Input.+key W 1")
-        start = s.time
-        while not s.transit and s.time-start < 3:
+    for layer in range(1,4):
+        for i, (a,b) in enumerate(threshold.ladders(layer)):
+            s.level(layer-1)
+            x,y = threshold.center(threshold.SHAFTS[i])
+            s.place_depth(x+threshold.OFFSETS[layer-1],y,layer-1)
             yield
-        command("Input.-key W")
-        while s.transit and s.time-start < 5:
+            start = s.time
+            while (s.transit or s.layer!=layer) and s.time-start<3:
+                yield
+            check(s.layer==layer and not s.transit and s.pc.get_control_rotation().pitch>78,
+                  f"shaft arrival on deck {layer+1}")
+            s.place_depth(a+1.45,b,layer)
+            s.pc.set_control_rotation(u.Rotator(yaw=0))
+            yield from tap("E")
+            check(not s.transit and not s.hud.context._last[0],"cannot climb when facing away")
+            s.pc.set_control_rotation(u.Rotator(yaw=180))
             yield
-        z = (scene.EYE-threshold.DEPTH)*100
-        check(s.below and abs(position().z-z)<1 and not s.run.active, f"walked into shaft {cell}")
-        # Follow the same L-shaped aisle in reverse on the way back. Both
-        # ladders face east; moving west from the landing would hit the rungs.
-        other = next(p for p in threshold.SHAFTS if p!=cell)
-        tx,ty = threshold.center(other)
-        for a,b in ((x,y),(max(x,tx),max(y,ty)),(tx,ty)):
-            goal = u.Vector(a*100,b*100,z)
-            s.pawn.set_actor_location(goal,True,True)
             yield
-            check((position()-goal).length()<1,f"lower gallery clear to {a},{b}")
-        yield from tap("E")
-        start = s.time
-        while s.transit and s.time-start < 4:
+            check("climb" in s.hud.context._last[0],"ladder action in focus")
+            yield from tap("E")
+            while s.transit:
+                yield
+            check(s.layer==layer and not s.pc.is_move_input_ignored(),"short tap cancels")
+            command("Input.+key E 1")
+            start = s.time
+            while s.time-start<4 and (s.transit or s.layer==layer):
+                yield
+            command("Input.-key E")
             yield
-        yield
-        check(not s.below and abs(position().z-scene.EYE*100)<1 and
-              abs(position().x-(tx-2.2)*100)<1 and not s.pc.is_move_input_ignored(),
-              f"climbed shaft {other} onto solid carpet")
+            check(s.layer==layer-1 and not s.transit and abs(position().x/100-a+.90)<.03
+                  and not s.pc.is_move_input_ignored(),f"held climb from {a},{b} to solid carpet")
+    s.level(0)
+    s.place_depth(*threshold.START,0)
     s.pc.set_control_rotation(u.Rotator(yaw=90))
 
 
@@ -360,19 +398,32 @@ def pack_drill(s):
     first, second = grid.cells[:2]
     check(first and second and s.hud.pack_open and s.pc.show_mouse_cursor and
           len(s.hud.icons) >= 3, "illustrated pack and cursor")
+    check(s.portrait.open and s.hud.operator_portrait, "live operator in pack")
+    grid.select(0)
     yield from tap("E")
     yield from tap("Right")
     yield from tap("E")
-    check(grid.cells[:2] == [second, first], "swapped stacks without trading")
-    yield from tap("E")
+    check(grid.held == 0 and grid.cells[:2] == [first, second], "reject intersecting tools")
+    yield from tap("R")
     yield from tap("Down")
     yield from tap("Down")
     yield from tap("E")
-    check(grid.cells[9] == first and grid.cells[1] is None, "moved stack into free space")
+    check(grid.cells[17] == first and grid.origin(18) == 17 and grid.cells[0] is None,
+          "rotated and moved tool into free space")
+    grid.select(2)
+    ticket = grid.cells[2]
+    check(ticket and ticket.key == TICKET, "ticket stack in pack")
+    yield from tap("E")
+    grid.select(48)
+    yield from tap("E")
+    check(grid.cells[48] == ticket and not grid.cells[2], "ticket moved to pouch")
+    yield from tap("RightMouseButton")
+    check("Inspect" in s.terminal.context_actions, "right click opens item actions")
+    yield from tap("Q")
     yield from tap("I")
     check(not s.pc.show_mouse_cursor and not s.hud.pack_open, "closed kit and released cursor")
     yield from tap("I")
-    check(s.terminal.layout.cells[9] == first and s.run.pack == before,
+    check(s.terminal.layout.cells[17] == first and s.terminal.layout.cells[48] == ticket and s.run.pack == before,
           "reopened with layout intact; no change to loot")
     yield from tap("I")
 
@@ -418,7 +469,30 @@ def first_session():
     panels = signs()
     expected = (sum(1 for _ in scene.furnished(panels)) + 3*sum(1 for _ in threshold.darkness())
                 + sum(1 for _ in stack.ramp_parts()) + sum(1 for _ in scene.service_doors()))
-    check(count == expected, f"reloaded {count} instances")
+    expected += len(threshold.OPENINGS)*3
+    feet = s.actors["LD_PawnFootprints"].get_component_by_class(u.InstancedStaticMeshComponent)
+    check(feet.get_instance_count()>0 and feet.get_collision_response_to_channel(
+        u.CollisionChannel.ECC_VISIBILITY)==u.CollisionResponseType.ECR_IGNORE,"low props do not block shots above them")
+    # The beacon uses the same batch class, but it is spawned after loading the map.
+    beacon = sum(part.get_instance_count() for part in s.anchor.mesh.groups.values())
+    check(beacon > 0 and s.anchor.mesh.state == s.run.convergence.state,
+          f"runtime anchor has {beacon} pieces")
+    check(count-beacon == expected+feet.get_instance_count(), f"reloaded {count-beacon} map instances")
+    check(len(s.troffers.banks)>0 and not any(k.startswith("LD_OfficePool") for k in s.actors),
+          "permanent fixture lights, no player pool")
+    for state in ("Half","Bright","Flicker","Dead"):
+        mesh = s.actors["LD_Troffer_"+state].get_component_by_class(u.InstancedStaticMeshComponent)
+        lamps = [k for k in s.actors if k.startswith("LD_Bank_"+state+"_")]
+        check(len(lamps)==(0 if state=="Dead" else mesh.get_instance_count()),f"one source per live {state} panel")
+        for i in range(len(lamps)):
+            panel = mesh.get_instance_transform(i,True)
+            # Bank A is 13.7 cm off centre before the fixture is scaled and pitched.
+            local = u.Vector(0,-13.7 if state=="Half" else 0,-2.7)
+            origin = u.MathLibrary.transform_location(panel,local)
+            lamp = s.actors[f"LD_Bank_{state}_{i}"]
+            if (origin-lamp.get_actor_location()).length()>.1:
+                raise AssertionError(f"{state} {i} source at {lamp.get_actor_location()}, lens {origin}")
+        check(True,f"verified all {len(lamps)} {state} sources at their live banks")
     check_sets(s)
     surfaces = {b.get_component_by_class(u.InstancedStaticMeshComponent).get_material(0).get_name()
                 for b in batches}
@@ -502,15 +576,16 @@ def first_session():
             if (position()-goal).length() > 1:
                 raise AssertionError(f"Office path blocked at {cell} to {dest}")
     check(True,"swept every Level 0 doorway")
+    yield from walk_drill(s)
     yield from drop_drill(s)
     place(0,-79)
     yield
     yield from animated_crew(s)
     for row,x,y in scene.residents():
-        place(x-1,y)
+        place(x-1,y,0)
         yield from tap("E")
         check(row["line"] in s.message, "talk to " + row["name"])
-    place(0,scene.DOOR_Y-1.6)
+    place(0,scene.DOOR_Y-1.6,90)
     command("Input.+key W 1")
     start = s.time
     while s.time-start < 1.25:
@@ -520,6 +595,15 @@ def first_session():
     check(-6100 < position().y < -6000, "walk input and solid gate")
     yield from tap("E")
     check(s.run.active and s.open, "deployed by E")
+    yield from tap("Escape")
+    check(s.menu.page == "field" and not s.menu._shelter(), "deployment overrides safe station")
+    yield from tap("Down")
+    yield from tap("Enter")
+    check(s.preferences.is_open, "open settings from field menu")
+    yield from tap("Escape")
+    check(s.menu.page == "field" and not s.preferences.is_open, "return to menu")
+    yield from tap("Escape")
+    check(not s.menu.page and s.run.active, "resume deployed session")
     yield from tap("O")
     check(not s.operator.active, "no fitting during deployment")
     walk_graph(s)
@@ -531,11 +615,20 @@ def first_session():
     command("Input.-key W")
     check(not s.open and position().y > -5880, "crossed and resealed")
     yield from range_drill(s)
+    return (yield from transactions(s))
+
+
+def transactions(s):
+    """Exercise station, inventory and extraction independently of the long walk."""
+    position = s.pawn.get_actor_location
     x,y = scene.ZONES[scene.BOOTH]
-    place(x+scene.EXIT_OFFSET,y+6)
+    place(x+scene.EXIT_OFFSET,y+6,90)
+    yield
+    check(s.nearby(position().x/100,position().y/100).key == scene.BOOTH, "ticket booth in focus")
     yield from tap("E")
-    check(s.run.active and "requires" in s.message, "hidden booth rejects empty pack")
-    place(-2,-3.5)
+    check(s.run.active and "requires" in s.message,
+          f"hidden booth rejects empty pack: {s.message}, menu={s.menu.page}, keys={s.held}")
+    place(-2,-3.5,90)
     yield from tap("E")
     check("Tickets 5" in s.run.status and s.run.sanity < 100, "arrival loot and drain")
     yield from tap("E")
@@ -555,7 +648,7 @@ def first_session():
     check(s.run.active and not s.run.vest and s.run.injuries.health.hp["thorax"] == 48,
           "first unarmored strike wounds; can escape and extract")
     x,y = scene.ZONES[scene.STABLE]
-    place(x+scene.EXIT_OFFSET,y+6)
+    place(x+scene.EXIT_OFFSET,y+6,90)
     yield from tap("E")
     check(not s.run.active, "stable return")
     while s.return_at:
@@ -577,26 +670,27 @@ def first_session():
     yield from tap("E")
     check("Stored" in s.message and "Tickets 0 " in s.run.status, "bank partial stack again")
     yield from tap("I")
-    place(-5,-66.6)
+    place(-5,-66.6,90)
     yield from tap("E")
     check("Contributed" in s.message, "project board")
     saved = s.run.status
     check(ExpeditionRun(live.save_path).status == saved, "save reload")
     for hidden in (True,False):
-        place(0,scene.DOOR_Y-1)
+        place(0,scene.DOOR_Y-1,90)
         yield from tap("E")
-        place(-2,-3.5)
+        place(-2,-3.5,90)
         yield from tap("E")
         if hidden:
             x,y = scene.ZONES[scene.BOOTH]
-            place(x+scene.EXIT_OFFSET,y+6)
+            place(x+scene.EXIT_OFFSET,y+6,90)
             yield from tap("E")
             check(not s.run.active and "Extracted" in s.message, "ticket booth with ticket")
         else:
             trader = next(p for p in s.places if p.key == scene.TRADER)
-            place(trader.x-1,trader.y)
+            place(trader.x-1,trader.y,0)
             yield from tap("I")
             check(s.terminal.mode == "trade", "Turnstile opens on site")
+            heading = s.pc.get_control_rotation().yaw
             yield from tap("E")
             check("Need" in s.message, "no unaffordable purchase")
             balance = s.run._inventory.carried.quantity(TICKET)
@@ -623,6 +717,10 @@ def first_session():
                     yield from tap("K")
                 for _ in range(qty - 1):
                     yield from tap("Right")
+                if qty > 1:
+                    check(s.terminal and s.terminal.quantity == qty and
+                          abs(s.pc.get_control_rotation().yaw-heading) < .1,
+                          "quantity arrows do not turn away from the trader")
                 yield from tap("E")
                 check("Bought" in s.message and s.run._inventory.carried.quantity(item) == qty,
                       "buy via terminal " + item)
@@ -633,7 +731,7 @@ def first_session():
             check(s.terminal is None, "cancel when leaving trade range")
             for zone in (*scene.WINGS,"fogged_storage_bay","utility_room_cluster"):
                 x,y = scene.ZONES[zone]
-                place(x-2,y-3.5)
+                place(x-2,y-3.5,90)
                 yield from tap("E")
                 check("Looted" in s.message, "loot " + zone)
                 yield from tap("E")
@@ -669,18 +767,18 @@ def first_session():
         while s.return_at:
             yield
     for _ in range(4):
-        place(0,scene.DOOR_Y-1)
+        place(0,scene.DOOR_Y-1,90)
         yield from tap("E")
         assert not s.run.vest and not s.run.injuries.health.bleeding
-        place(-2,-3.5)
+        place(-2,-3.5,90)
         yield from tap("E")
         x,y = scene.ZONES[scene.STABLE]
-        place(x+scene.EXIT_OFFSET,y+6)
+        place(x+scene.EXIT_OFFSET,y+6,90)
         yield from tap("E")
         while s.return_at:
             yield
         yield from tap("E")
-        place(-5,-66.6)
+        place(-5,-66.6,90)
         yield from tap("E")
     check(s.run.lamp and ExpeditionRun(live.save_path).lamp, "Signal Lamp completed and saved")
     check(not s.actors["LD_Signal"].get_editor_property("hidden"), "lamp visible in world")
@@ -749,7 +847,7 @@ def field_drill(s):
         case = s.actors[marker("Ration",zone)]
         check_model(case, "RationCase")
         check_model(s.actors[marker("Stand",zone)], "RationStand")
-        place(p.x,p.y+1.6)
+        place(p.x,p.y+1.6,-90)
         before = count()
         yield from tap("E")
         check(case.get_editor_property("hidden") and count() == before + RESUPPLY[zone][AMMO]
@@ -757,7 +855,7 @@ def field_drill(s):
         pack = s.run.pack
         yield from tap("E")
         check("already" in s.message and s.run.pack == pack, "no duplicate " + zone)
-    place(p.x-4,p.y+1.6)
+    place(p.x-4,p.y+1.6,-90)
     yield from tap("E")
     check(s.run.searched(zone) and s.actors[marker("Tag",zone)].get_editor_property("hidden"),
           "regular cache still usable, search tag cleared")
@@ -822,15 +920,15 @@ def field_drill(s):
           and not field.light_on and contents(s.run) == stored, "contact loss, torch off, safe locker")
     while s.return_at:
         yield
-    place(0,scene.DOOR_Y-1)
+    place(0,scene.DOOR_Y-1,90)
     yield from tap("E")
     check(s.run.active and not any(s.actors[marker("Ration",key)].get_editor_property("hidden")
                                    for key in sites), "redeploy rearms emergency cases")
-    place(p.x,p.y+1.6)
+    place(p.x,p.y+1.6,-90)
     yield from tap("E")
     remaining = count()
     x,y = scene.ZONES[scene.STABLE]
-    place(x+scene.EXIT_OFFSET,y+6)
+    place(x+scene.EXIT_OFFSET,y+6,90)
     yield from tap("E")
     check(remaining > 0 and not s.run.active and count() == remaining, "live rounds survive extraction")
     while s.return_at:
@@ -841,10 +939,19 @@ def field_drill(s):
 
 
 def test():
+    if "-LDTransactionsOnly" in u.SystemLibrary.get_command_line():
+        while live.session is None:
+            yield
+        s = live.session
+        place(0,scene.DOOR_Y-1,90)
+        yield from tap("E")
+        yield from transactions(s)
+        u.log("LD: TRANSACTION DRILL PASSED")
+        return
     if "-LDFieldOnly" in u.SystemLibrary.get_command_line():
         while live.session is None:
             yield
-        place(0,scene.DOOR_Y-1)
+        place(0,scene.DOOR_Y-1,90)
         yield from tap("E")
         yield from field_drill(live.session)
         u.log("LD: FIELD DRILL PASSED")
@@ -862,7 +969,7 @@ def test():
     check(not s.run.active and contents(s.run) == stored, "locker restored across PIE restart")
     check(s.run.lamp and not s.actors["LD_Signal"].get_editor_property("hidden"),
           "completed lamp restored across PIE restart")
-    place(-8,-72.3)
+    place(-8,-72.3,-90)
     yield from tap("I")
     check(s.terminal.mode=="locker" and s.terminal.rows(), "locker usable after restart")
     yield from tap("E")
@@ -883,11 +990,15 @@ def test():
         initial = s.run.sanity
         x,y = stack.CACHE[0]
         s.place_depth(x,y-1,i+1)
+        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-45))
         yield from tap("E")
         check("Looted" in s.message and s.run.sanity<initial,f"office loot and sanity {i+2}")
         check(s.actors[f"LD_Supply_zero-{i+1}-0"].get_editor_property("hidden"), "empty office case removed")
         yield from tap("E")
         check("already" in s.message, "office cache cannot repeat")
+        goal = u.Vector(x*100,y*100,(scene.EYE-threshold.DEPTH*(i+1))*100)
+        s.pawn.set_actor_location(goal,True,True)
+        check((s.pawn.get_actor_location()-goal).length()<1,"cleared pickup no longer blocks pawn")
         if i == 0:
             yield from tap("I")
             check(s.hud.pack_open and s.terminal.layout, "pack accessible below Level 0")
@@ -899,6 +1010,7 @@ def test():
         check((s.pawn.get_actor_location()-goal).length()<1,f"entered office maze {i+2}")
     x,y = stack.GATES[-1]
     s.place_depth(x+1,y,3)
+    s.pc.set_control_rotation(u.Rotator(yaw=180))
     yield from tap("E")
     check(s.layer==0 and s.run.active and s.pawn.get_actor_location().y>-6000,"deep service entry")
     yield from field_drill(s)
@@ -931,7 +1043,7 @@ if world.get_name() != "LD_ServiceHalls_Expedition":
 batch_class = u.EditorAssetLibrary.load_blueprint_class("/Game/Expedition/BP_HallBatch")
 temp = TemporaryDirectory()
 live.save_path = Path(temp.name) / "smoke.json"
-deadline = time.monotonic() + 315
+deadline = time.monotonic() + 345
 suite = test()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 handle = u.register_slate_post_tick_callback(step)

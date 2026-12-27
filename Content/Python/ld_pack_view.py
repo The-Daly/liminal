@@ -1,0 +1,349 @@
+"""Spatial field kit. The terminal owns inventory, selection and transactions."""
+from textwrap import fill
+
+import unreal as u
+from expedition_run import AMMO_BOXES
+
+
+INK = (.006, .009, .009)
+LINER = (.015, .022, .022)
+WEBBING = (.034, .048, .043)
+PAPER = (.87, .90, .81)
+ASH = (.52, .62, .58)
+AMBER = (1., .67, .21)
+FOCUS = (.245, .136, .026)
+FIT = (.035, .195, .139)
+BLOCKED = (.32, .058, .028)
+# Visible silhouette in the 256 x 180 brush, not the transparent studio canvas.
+# Use uniform scaling for rotated weapons as well as horizontal ones.
+WEAPON_ART = {
+    "weapon_survey_rifle": (240, 64, "Survey Rifle"),
+    "weapon_pipe_shotgun": (240, 30, "Pipe Shotgun"),
+    "weapon_sawed_off": (240, 47, "Sawed-Off"),
+    "weapon_service_pistol": (238, 158, "Pistol"),
+}
+
+
+class PackViewMixin:
+    # All dimensions are centre-relative Slate units, including the mouse tests.
+    GRID_X, GRID_Y = -330, -276
+    CELL_W = CELL_H = 80
+    CELL_GAP = 3
+    POUCH_BREAK = 36
+    MENU_X, MENU_Y, MENU_W, MENU_STEP = 322, 102, 414, 54
+
+    def _position(self, index):
+        row, col = divmod(index, self._columns)
+        y = self.GRID_Y + row*self.CELL_H
+        return self.GRID_X + col*self.CELL_W, y + (self.POUCH_BREAK if row >= self._pack_rows else 0)
+
+    def _mouse(self):
+        mouse = self.pc.get_mouse_position()
+        if not self.pack_open or not mouse:
+            return None
+        width, height = self.pc.get_viewport_size()
+        scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc)
+        if scale > 0:
+            return (mouse[0]-width/2)/scale, (mouse[1]-height/2)/scale
+
+    def pack_hit(self):
+        point = self._mouse()
+        if point is None:
+            return None
+        x, y = point[0]-self.GRID_X, point[1]-self.GRID_Y
+        boundary = self._pack_rows*self.CELL_H
+        if y >= boundary:
+            y -= self.POUCH_BREAK
+            if y < boundary:
+                return None
+        col, dx = divmod(x, self.CELL_W)
+        row, dy = divmod(y, self.CELL_H)
+        if (0 <= col < self._columns and 0 <= row < self._rows
+                and dx < self.CELL_W-self.CELL_GAP and dy < self.CELL_H-self.CELL_GAP):
+            return int(row*self._columns+col)
+
+    def pack_action_hit(self):
+        point = self._mouse()
+        if point is None or not self._action_count:
+            return None
+        x, y = point
+        row, dy = divmod(y-self.MENU_Y, self.MENU_STEP)
+        if (self.MENU_X <= x < self.MENU_X+self.MENU_W and
+                0 <= row < self._action_count and dy < self.MENU_STEP-3):
+            return self._first_action + int(row)
+
+    def _image(self, x, y, w, h):
+        image = u.new_object(u.Image, outer=self.pc)
+        point = u.Vector2D(.5, .5)
+        slot = u.GameViewportWidgetSlot()
+        slot.set_editor_property("anchors", u.Anchors(point, point))
+        slot.set_editor_property("offsets", u.Margin(left=x, top=y, right=w, bottom=h))
+        image.set_visibility(u.SlateVisibility.COLLAPSED)
+        if not self.viewport.add_widget(image, slot):
+            raise RuntimeError("Could not mount field kit image")
+        self.pack_images.append(image)
+        return image
+
+    def picture(self, image, key):
+        if key:
+            if key not in self.icons:
+                path = "/Game/Expedition/PackIcons/" + key
+                if key in AMMO_BOXES and not u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path):
+                    self.icons[key] = None
+                else:
+                    self.icons[key] = u.load_asset(path)
+            if key in AMMO_BOXES and not self.icons[key]:
+                return self.picture(image, "ammo_9mm_crude")
+            if self.icons[key]:
+                image.set_brush_from_texture(self.icons[key], False)
+                image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+                return
+        image.set_visibility(u.SlateVisibility.COLLAPSED)
+
+    def _shade(self, index, color):
+        self.widgets[index][0].set_brush_color(u.LinearColor(*color, .99))
+
+    def make_pack(self, grid):
+        self._columns, self._rows = grid.COLUMNS, grid.ROWS
+        self._pack_rows = grid.PACK_ROWS
+        self.pack_text, self.pack_images, self.icons = [], [], {}
+        self._first_action = self._action_count = 0
+        self._pack_state = None
+        self._portrait_source = None
+
+        def line(x, y, w, h, size=15, tint=PAPER, base=LINER):
+            index = self.line(self.pc, x, y, w, h, size, tint, (.5, .5))
+            self.pack_text.append(index)
+            self._shade(index, base)
+            return index
+
+        self.pack_bg = line(-752, -394, 1504, 788, 1, PAPER, INK)
+        self.kit_label = line(-736, -378, 216, 54, 20, INK, AMBER)
+        self.pack_title = line(-516, -378, 1252, 54, 18, PAPER, WEBBING)
+        self.pack_help = line(-736, 326, 1472, 52, 17, PAPER, WEBBING)
+        self.worn_title = line(-736, -318, 394, 36, 14, ASH)
+        self.grid_title = line(-330, -318, 637, 36, 14, AMBER)
+        self.inspect_title = line(322, -318, 414, 36, 14, ASH)
+        self.pouch_title = line(-330, self.GRID_Y+self._pack_rows*self.CELL_H,
+                                637, self.POUCH_BREAK-4, 13, ASH)
+
+        self.portrait_panel = line(-736, -276, 224, 320, 1, PAPER, WEBBING)
+        self.portrait_image = self._image(-736, -276, 224, 320)
+        self.portrait_fallback = self._image(-736, -195, 224, 158)
+        self.bag_panel = line(-506, -276, 164, 130, 14, PAPER, WEBBING)
+        self.bag = self._image(-506, -269, 164, 115)
+        self.bag_name = line(-506, -142, 164, 82, 14, PAPER)
+        self.balance = line(-506, -56, 164, 100, 14, AMBER)
+        self.worn_label = line(-736, 50, 394, 36, 13, ASH)
+        self.worn = [(line(-736, 91+57*i, 108, 53, 13, ASH),
+                      line(-624, 91+57*i, 282, 53, 15, PAPER)) for i in range(4)]
+
+        self.cells = []
+        for i in range(self._rows*self._columns):
+            x, y = self._position(i)
+            self.cells.append(line(x, y, self.CELL_W-self.CELL_GAP, self.CELL_H-self.CELL_GAP, 13, AMBER))
+
+        # Pool one centred sprite per allowed stack, not per occupied square.
+        # Rotation and translation never modify the viewport's layout slots.
+        self._sprites = []
+        for _ in range(grid.MAX_STACKS):
+            # One continuous backing per occupied rectangle. Interior cell
+            # boundaries reappear as soon as the player picks up the stack.
+            tile = line(-40, -40, 80, 80, 1)
+            image = self._image(-128, -90, 256, 180)
+            badge = line(-26, -11, 52, 22, 12, PAPER, INK)
+            panel = self.widgets[badge][0]
+            panel.set_padding(u.Margin())
+            panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
+            name = line(-68, -10, 136, 20, 12, PAPER)
+            caption = self.widgets[name][0]
+            caption.set_padding(u.Margin())
+            caption.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_RIGHT)
+            caption.set_brush_color(u.LinearColor(0,0,0,0))
+            self._sprites.append((image, badge, tile, name))
+
+        self.pack_side = line(322, -276, 414, 222, 1, ASH, WEBBING)
+        self.inspected = self._image(375, -273, 308, 216)
+        self.item_name = line(322, -50, 414, 54, 18, AMBER, WEBBING)
+        self.item_type = line(322, 8, 414, 43, 14, ASH)
+        self.item_value = line(322, 55, 414, 43, 15, PAPER)
+        self.item_desc = line(322, 102, 414, 215, 15, PAPER)
+        self._actions = [line(self.MENU_X, self.MENU_Y+i*self.MENU_STEP,
+                              self.MENU_W, self.MENU_STEP-3, 16) for i in range(4)]
+
+    def _operator(self, bag, equipment, tickets, rounds):
+        self.set(self.worn_title, "01     /     OPERATOR")
+        self.set(self.portrait_panel, " ")
+        target = self.operator_portrait
+        if target is not None:
+            if target is not self._portrait_source:
+                brush = u.SlateBrush()
+                brush.set_editor_property("resource_object", target)
+                self.portrait_image.set_brush(brush)
+                self._portrait_source = target
+            self.portrait_image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+        else:
+            self.picture(self.portrait_image, None)
+        self.picture(self.portrait_fallback, bag.role if target is None else None)
+        self.set(self.bag_panel, bag.role.upper() if target is None else " ")
+        self.picture(self.bag, bag.role if target is not None else None)
+        self.set(self.bag_name, fill(bag.label, 13))
+        self.set(self.balance, f"{tickets} TICKETS\n\n{rounds} RDS")
+        self.set(self.worn_label, "EQUIPMENT    /    WORN")
+        slots = list(equipment.items())
+        for i, (label, value) in enumerate(self.worn):
+            key, text = slots[i] if i < len(slots) else ("", "")
+            self.set(label, key.upper() or " ")
+            self.set(value, text or " ")
+            self._shade(value, LINER if text in ("", "Empty") else WEBBING)
+
+    def _sprite(self, pair, grid, source, dest, ghost):
+        image, badge, tile, name = pair
+        row = grid.cells[source]
+        w, h = grid.size(source)
+        turn = grid.rotated(source)
+        x, y = self._position(dest)
+        # An invalid footprint must not spill into the pouch or side rail.
+        r, c = divmod(dest, self._columns)
+        limit = self._pack_rows if r < self._pack_rows else self._rows
+        width = min(w, self._columns-c)*self.CELL_W-self.CELL_GAP
+        height = min(h, limit-r)*self.CELL_H-self.CELL_GAP
+        # PackIcons use a 256 x 180 display canvas. Allow narrow upright
+        # silhouettes to use the full length of their two-cell footprint.
+        art_width = {"consumable_almond_water": 100, "tool_meg_entity_scanner": 122,
+                     "armor_scrap_padded_vest": 160}.get(row.key, 232)
+        art_height = 160
+        caption = ""
+        if row.key in WEAPON_ART:
+            art_width, art_height, caption = WEAPON_ART[row.key]
+        iw, ih = (art_height, art_width) if turn else (art_width, art_height)
+        scale = min((width-12)/iw, (height-10)/ih)
+        center = u.Vector2D(x+width/2, y+height/2)
+        self.set(tile, "" if ghost else " ")
+        if not ghost:
+            backing = self.widgets[tile][0]
+            backing.set_render_scale(u.Vector2D((width-2)/80, (height-2)/80))
+            backing.set_render_translation(center)
+            self._shade(tile, (.128,.084,.033) if grid.origin(grid.cursor) == source else (.006,.007,.008))
+        image.set_render_scale(u.Vector2D(scale, scale))
+        image.set_render_transform_angle(90. if turn else 0.)
+        image.set_render_translation(center)
+        image.set_render_opacity(.68 if ghost else 1.)
+        self.picture(image, row.key)
+        self.widgets[badge][0].set_render_translation(u.Vector2D(x+width-26, y+height-11))
+        quantity = f"x{row.quantity}" if row.quantity > 1 else ""
+        if row.key in AMMO_BOXES:
+            quantity = f"{AMMO_BOXES[row.key]} rd"
+        self.set(badge, quantity)
+        self.set(name, caption if width >= 220 and not ghost else "")
+        self.widgets[name][0].set_render_translation(u.Vector2D(x+width-75,y+12))
+
+    def _grid(self, grid, origins, focus):
+        held = grid.held
+        moving = held is not None
+        valid = moving and grid.can_place(grid.cursor)
+        r, c = divmod(grid.cursor, self._columns)
+        w, h = grid.size(held) if moving else (1, 1)
+        pack = self._pack_rows*self._columns
+        used = sum(v is not None for v in origins[:pack])
+        pocket = sum(v is not None for v in origins[pack:])
+        title = f"02     /     BACKPACK      {used} / {pack} CELLS"
+        if moving:
+            title += f"       {w} x {h}     " + ("[+] FITS" if valid else "[X] BLOCKED")
+        self.set(self.grid_title, title)
+        self.set(self.pouch_title, f"POUCH      /      1 x 1 ONLY       {pocket} / {len(origins)-pack}")
+        for i, tile in enumerate(self.cells):
+            a, b = divmod(i, self._columns)
+            owner = origins[i]
+            occupied = owner is not None and owner != held
+            base = WEBBING if occupied else LINER
+            marker = " "
+            if moving:
+                if (r <= a < r+h and c <= b < c+w and (i < pack) == (grid.cursor < pack)):
+                    base = FIT if valid else BLOCKED
+                    marker = "+" if valid else "X"
+                elif self.highlight and not occupied and grid.can_place(i):
+                    base = (.018, .057, .046)
+            elif i == grid.cursor or (focus is not None and owner == focus):
+                base = FOCUS
+                marker = " +" if not occupied else " "
+            self._shade(tile, base)
+            self.set(tile, marker)
+
+        draws = [(i, i) for i, row in enumerate(grid.cells) if row and i != held]
+        if moving:
+            draws.append((held, grid.cursor))
+        for i, pair in enumerate(self._sprites):
+            if i < len(draws):
+                source, dest = draws[i]
+                self._sprite(pair, grid, source, dest, source == held)
+            else:
+                self.picture(pair[0], None)
+                for label in pair[1:]:
+                    self.set(label, "")
+
+    def _inspection(self, terminal, focus):
+        grid = terminal.layout
+        row = grid.cells[focus] if focus is not None else None
+        actions = terminal.context_actions
+        self.set(self.inspect_title, "03     /     " + ("ACTIONS" if actions else "INSPECTION"))
+        self.set(self.pack_side, " ")
+        self.picture(self.inspected, row.key if row else None)
+        if row:
+            item = terminal.run._registry.item(row.key)
+            w, h = grid.size(focus)
+            self.set(self.item_name, f"{row.name}    x{row.quantity}")
+            self.set(self.item_type, f"{item['category']}    /    {item['rarity']}    /    {w} x {h}".upper())
+            self.set(self.item_value, f"{item['weight']:g} kg each     /     {item['value_tickets']} T each")
+            description = fill(item["description"], 34)
+        else:
+            self.set(self.item_name, "Empty cell")
+            self.set(self.item_type, " ")
+            self.set(self.item_value, " ")
+            description = " "
+        self.set(self.item_desc, "" if actions else description)
+        self._action_count = min(len(actions), len(self._actions))
+        self._first_action = max(0, terminal.context_index+1-len(self._actions))
+        for i, index in enumerate(self._actions):
+            if i >= self._action_count:
+                self.set(index, "")
+                continue
+            n = self._first_action+i
+            selected = n == terminal.context_index
+            danger = actions[n] == "Confirm discard"
+            self._shade(index, (BLOCKED if danger else FOCUS) if selected else WEBBING)
+            self.set(index, (">    " if selected else "      ") + actions[n])
+
+    def draw_pack(self, terminal):
+        from expedition_run import AMMO, TICKET
+        grid = terminal.layout
+        if not hasattr(self, "pack_text"):
+            self.make_pack(grid)
+        header, _, _, _, prompt = terminal.display()
+        inventory = terminal.run._inventory
+        equipment = terminal.equipment
+        tickets, rounds = inventory.carried.quantity(TICKET), inventory.carried.quantity(AMMO)
+        origins = tuple(grid.origin(i) for i in range(len(grid.cells)))
+        focus = grid.held if grid.held is not None else origins[grid.cursor]
+        state = (header, prompt, tuple(grid.cells), origins, grid.cursor, grid.held,
+                 tuple(grid.rotated(i) for i, row in enumerate(grid.cells) if row),
+                 terminal.context_actions, terminal.context_index, tuple(equipment.items()),
+                 tickets, rounds, self.highlight, self.operator_portrait)
+        if self._pack_state == state:
+            return
+        self.set(self.pack_bg, " ")
+        self.set(self.kit_label, "FIELD KIT")
+        self.set(self.pack_title, header)
+        self.set(self.pack_help, prompt)
+        self._operator(inventory.backpack, equipment, tickets, rounds)
+        self._grid(grid, origins, focus)
+        self._inspection(terminal, focus)
+        self._pack_state = state
+
+    def hide_pack(self):
+        self._pack_state = None
+        self._action_count = 0
+        for index in self.pack_text:
+            self.set(index, "")
+        for image in self.pack_images:
+            self.picture(image, None)

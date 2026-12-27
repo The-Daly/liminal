@@ -53,7 +53,7 @@ def landing(layer):
     base = -layer*t.DEPTH
     up = RAMPS[layer-1]
     down = RAMPS[layer] if layer<len(RAMPS) else None
-    # Open-plan landing with a clear line between ladders and to the annex.
+    # The return rungs are in separate service bays, not inside the drops.
     for x in range(-54,55,6):
         for y in range(-87,-228,-6):
             shifted = x-t.OFFSETS[layer] if down else x
@@ -67,6 +67,17 @@ def landing(layer):
             if t.cuts(above):
                 for a,b,z,w,d,h,key in t.slab(above,2.85,.14,"acoustic"):
                     yield a+t.OFFSETS[layer-1],b,base+z,w,d,h,key
+                continue
+            if (x,y) in t.RETURNS[layer-1]:
+                # A recessed service hatch at the top of the steel rails.
+                yield x-1.86,y,base+2.85,2.28,6,.14,"acoustic"
+                yield x+1.86,y,base+2.85,2.28,6,.14,"acoustic"
+                for side in (-1,1):
+                    yield x,y+side*1.79,base+2.85,1.44,2.42,.14,"acoustic"
+                    yield x,y+side*.60,base+2.77,1.52,.055,.045,"metal"
+                    yield x+side*.74,y,base+2.77,.055,1.18,.045,"metal"
+                yield x,y,base+2.98,1.54,1.26,.04,"ink"
+                yield x+1.75,y,base+2.75,1.21,.59,.06,"ballast"
                 continue
             yield x,y,base+2.85,6,6,.14,"acoustic"
             yield x,y,base+2.75,1.21,.59,.06,"ballast_dim" if (x-y+layer)%5==1 else "ballast"

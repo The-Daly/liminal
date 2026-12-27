@@ -4,30 +4,39 @@ import unreal as u
 from expedition_sets import SETS
 from unreal_expedition_media import ROOT, SAVED, FINISH, imported
 from unreal_expedition_models import ASSETS, FOLDER, finish, import_mesh
+from unreal_expedition_build import material
 
 SURFACES = {
     ("Crate", "khaki"): "ply", ("Locker", "neutral_trim"): "enamel",
     ("SupplyBox", "bntg_trim"): "case", ("FileCabinet", "neutral"): "enamel",
 }
 PROPS = ("Locker", "Crate", "SupplyBox", "FileCabinet", "OfficeDesk",
-         "Chairs", "BlindDoor", "InsetHouse", "HomeTape", "WallTape")
+         "Chairs", "BlindDoor", "InsetHouse", "HomeTape", "WallTape",
+         "ChairKnot", "Sofa", "ZoneReader", "Atrium", "AtriumFloor",
+         "DisplayCarbine", "Reflex", "Scope", "FieldLight")
 
 
 def prepare(sets=False):
     court = "-LDCourt" in u.SystemLibrary.get_command_line()
-    if not sets and not court:
+    if not sets and not court and "-LD" not in u.SystemLibrary.get_command_line():
         finish("hazard")
     furniture = ("MedicalLocker","Cinema","Archive","Switchboard","Cot","Cart","ServiceDoor", *SETS.values())
     names = furniture if sets else PROPS
     if court:
         names = ("InsetHouse",)
+    if "-LDThresholdExtension" in u.SystemLibrary.get_command_line():
+        names = ("InsetHouse", "ChairKnot", "Sofa", "ZoneReader", "Atrium", "AtriumFloor")
+    if "-LDDisplayOnly" in u.SystemLibrary.get_command_line():
+        names = ("DisplayCarbine","Reflex","Scope","FieldLight")
     if "-LDTouchups" in u.SystemLibrary.get_command_line():
         names = ("Quarters","ReadingRoom","Cart","Cot","ServiceDoor")
     for name in names:
         mesh, slots = import_mesh("SM_LD_" + name)
         for i, key in enumerate(slots):
             surface = SURFACES.get((name, key))
-            if name in SETS.values() and key in FINISH:
+            if key.startswith("hotel_"):
+                mat = material(key)
+            elif name in SETS.values() and key in FINISH:
                 mat = ASSETS.load_asset(ROOT + "/Surfaces/M_Halls_" + key)
             elif name in SETS.values() and key not in ("steel","black","gunmetal"):
                 mat = ASSETS.load_asset(ROOT + "/M_Station_" + key)

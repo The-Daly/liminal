@@ -98,7 +98,8 @@ class FieldParty:
                             for i, m in enumerate(self.party.members)
                             if not m.alive and not m.looted)
         for distance, i in candidates:
-            if distance <= _REACH and self._clear(i, self.party.members[i], 26):
+            member = self.party.members[i]
+            if distance <= _REACH and self.s.facing(member.x-x,member.y-y,True) and self._clear(i,member,26):
                 return i
         return None
 

@@ -48,8 +48,16 @@ def batch(kind, mesh, mat, key, instances):
 
 
 PALETTE = {
+    "hotel_plaster":(.64,.61,.57), "hotel_seam":(.19,.18,.17),
+    "hotel_black":(.012,.011,.01), "hotel_curtain":(.085,.099,.089),
+    "hotel_silver":(.36,.37,.35), "hotel_lit":(1.,.70,.20),
+    "hotel_cove":(.47,.45,.42), "hotel_ceiling":(.75,.73,.70),
+    "hotel_wood":(.28,.165,.09), "hotel_wood_dark":(.175,.098,.047),
+    "hotel_wood_light":(.38,.26,.15), "hotel_green":(.14,.18,.038),
+    "hotel_tile":(.54,.49,.43), "hotel_joint":(.26,.22,.17),
     "trim_zero":(.42,.357,.195),"skirting":(.135,.102,.031),
     "ink": (.012,.016,.018), "metal": (.078,.1,.11), "rust": (.34,.096,.03),
+    "void": (0.,0.,0.),
     "concrete": (.21,.225,.20), "cement": (.39,.41,.35), "roof": (.19,.22,.20),
     "bone": (.58,.51,.32), "olive": (.135,.16,.094), "ochre": (.75,.39,.04),
     "skin": (.52,.28,.17), "blue": (.055,.16,.26), "white": (.82,.84,.74),
@@ -71,8 +79,12 @@ def material(key):
                 raise RuntimeError(name)
         return mat
     mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, u.Material, u.MaterialFactoryNew())
+    if key=="void":
+        mat.set_editor_property("shading_model",u.MaterialShadingModel.MSM_UNLIT)
     lib.set_material_usage(mat, usage)
     energy = 5.0 if key in ("glow","amber","alarm","mint") else .045
+    if key.startswith("hotel_"):
+        energy = 1.35 if key == "hotel_lit" else .012
     for prop, factor, y in ((u.MaterialProperty.MP_BASE_COLOR, 1, 0),
                             (u.MaterialProperty.MP_EMISSIVE_COLOR, energy, 250)):
         rgb = lib.create_material_expression(mat, u.MaterialExpressionConstant3Vector, -350, y)
@@ -119,7 +131,8 @@ def atmosphere():
     volume.set_editor_property("unbound", True)
     settings = volume.get_editor_property("settings")
     for name, value in {
-        "bloom_intensity": 1.48, "bloom_threshold": .58, "vignette_intensity": .41,
+        "bloom_intensity": 1.62, "bloom_threshold": .50, "vignette_intensity": .41,
+        "ambient_occlusion_intensity": 1.25, "ambient_occlusion_radius": 62.,
         "auto_exposure_bias": -.7, "color_saturation": u.Vector4(1,1,1,.82),
     }.items():
         settings.set_editor_property("override_" + name, True)
@@ -222,10 +235,34 @@ def service_prop(label,model,x,y,yaw):
     block.set_actor_hidden_in_game(True)
 
 
+def furniture_footprints(scene):
+    """Supplement the eye-height spectator sphere. Only the pawn hits these boxes."""
+    from threshold import DEPTH, LAYERS
+    from threshold_furniture import offices, BLOCKS
+    from field_sites import ration_sites
+    for layer in LAYERS:
+        z = scene.EYE-layer*DEPTH
+        for model,x,y,yaw in offices(layer):
+            c,s = math.cos(math.radians(yaw)),math.sin(math.radians(yaw))
+            for dx,dy,w,d,_ in BLOCKS[model]:
+                yield x+c*dx-s*dy,y+s*dx+c*dy,z,w,d,yaw
+    for key,model,x,y,yaw in scene.service_props():
+        if model!="Locker":
+            w,d = (.60,.43) if model=="SupplyBox" else (.81,.82)
+            yield x,y,scene.EYE,w,d,0
+    for p in ration_sites():
+        yield p.x,p.y,scene.EYE,1.31,.88,0
+    # Dressings are assembled from many shapes. Ignore floor markings and trim.
+    for x,y,z,w,d,h,key in scene.structure(collision_only=True):
+        if key=="SetCollision" and .36 <= z+h/2 < 1.30 and z-h/2<1.08 and min(w,d)>.08:
+            yield x,y,scene.EYE,w,d,0
+
+
 def office_sites(scene):
     from expedition_sets import SETS, placements
     from service_halls_plan import RANGE, CELL
     from threshold import DEPTH, LAYERS
+    import threshold_atrium as atrium
     from threshold_furniture import BLOCKS, offices, waymarks
 
     for zone in SETS:
@@ -251,6 +288,25 @@ def office_sites(scene):
                 actor.set_actor_hidden_in_game(True)
     for i, (name, x, y, z, yaw) in enumerate(waymarks(scene.ZONES)):
         model_actor(f"LD_Waymark_{i}", name, x, y, z, yaw)
+    for name in ("Atrium","AtriumFloor"):
+        model_actor("LD_"+name,name,atrium.HALL,atrium.MID,0)
+    for x,y,z,power,color,radius in atrium.lamps():
+        lamp = light(x,y,"Office",color,power)
+        lamp.set_actor_location(u.Vector(x*100,y*100,z*100),False,True)
+        lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
+            dict(attenuation_radius=radius,source_radius=65,max_draw_distance=4700,specular_scale=.1))
+    for name in ("ZoneReader","DisplayCarbine","Reflex","Scope","FieldLight"):
+        obj = model_actor("LD_Inspect_"+name,name,0,0,-48,mobile=True)
+        obj.set_actor_hidden_in_game(True)
+    for i,size in enumerate((3.35,1.09, .87)):
+        obj = spawn(u.TextRenderActor,"Reader display",0,0,-48)
+        obj.tags = [f"LD_Readout_{i}"]
+        text = obj.get_component_by_class(u.TextRenderComponent)
+        text.set_mobility(u.ComponentMobility.MOVABLE)
+        text.set_editor_property("horizontal_alignment",u.HorizTextAligment.EHTA_CENTER)
+        text.set_editor_property("text_render_color",u.Color(170,255,202,255))
+        text.set_editor_property("world_size",size)
+        obj.set_actor_hidden_in_game(True)
 
 
 def field_sites(scene, movable):
@@ -303,7 +359,7 @@ def build():
     import expedition_scene as scene
     import threshold
     import threshold_stack as stack
-    from threshold_fluorescence import fixture_state, house_lighting
+    from threshold_fluorescence import fixture_state, house_lighting, emitter
     from unreal_threshold_troffers import FOLDER as lighting
     import expedition_range as annex
     from unreal_expedition_media import FINISH
@@ -317,12 +373,17 @@ def build():
     mats = {key: material(key) for key in PALETTE}
     atmosphere()
     groups = defaultdict(list)
+    sources = defaultdict(list)
     panels = signs()
 
     def instance(x,y,z,w,d,h,key,pitch=0.):
         if key in ("ballast","ballast_dim"):
             key = "SM_LD_Troffer_" + fixture_state(x,y,z,key)
             z += h/2
+            state = key.split("_")[-1]
+            output = emitter(x,y,z,w,d,pitch,state)
+            if output:
+                sources[state].append((*output,w,d))
             w,d,h = w/1.188,d/.588,1.
         groups[key].append(u.Transform(location=[x*100,y*100,z*100],scale=[w,d,h],
                                        rotation=u.Rotator(pitch=pitch)))
@@ -331,9 +392,25 @@ def build():
         instance(*piece)
     for piece in stack.ramp_parts():
         instance(*piece)
+    for layer in (1,2,3):
+        for cap in threshold.soffits(layer):
+            instance(*cap,"void")
+    contacts = list(furniture_footprints(scene))
+    groups["PawnFootprints"] = [u.Transform(location=[x*100,y*100,z*100],scale=[w,d,.22],
+                                            rotation=u.Rotator(yaw=yaw)) for x,y,z,w,d,yaw in contacts]
     groups["ServiceDoor"] = [u.Transform(location=[x*100,y*100,0],rotation=u.Rotator(yaw=yaw))
                              for x,y,yaw in scene.service_doors()]
     for key, items in groups.items():
+        if key=="PawnFootprints":
+            body = batch(kind,mesh,mats["ink"],key,items)
+            body.set_collision_profile_name("BlockAll")
+            body.set_collision_response_to_all_channels(u.CollisionResponseType.ECR_IGNORE)
+            body.set_collision_response_to_channel(u.CollisionChannel.ECC_PAWN,u.CollisionResponseType.ECR_BLOCK)
+            body.set_visibility(False)
+            body.set_cast_shadow(False)
+            body.get_owner().set_actor_hidden_in_game(True)
+            body.get_owner().tags = ["LD_PawnFootprints"]
+            continue
         if key == "ServiceDoor":
             door = assets.load_asset(ROOT+"/Models/SM_LD_ServiceDoor")
             if not door:
@@ -349,11 +426,18 @@ def build():
             proxy.set_cast_shadow(False)
             proxy.get_owner().set_actor_hidden_in_game(True)
             continue
+        if key=="void":
+            shadow = batch(kind,mesh,mats[key],key,items)
+            shadow.set_collision_profile_name("NoCollision")
+            shadow.set_cast_shadow(False)
+            shadow.get_owner().tags = ["LD_CeilingVoids"]
+            continue
         if key.startswith("SM_LD_Troffer_"):
             fixture = assets.load_asset(lighting+"/"+key)
             if not fixture:
                 raise RuntimeError("Run unreal_threshold_troffers.py before building "+key)
             component = batch(kind,fixture,None,key,items)
+            component.get_owner().tags = [key.removeprefix("SM_")]
             component.set_collision_profile_name("NoCollision")
             component.set_cast_shadow(False)
             u.log(f"LD: {key}: {len(items)} fixtures")
@@ -395,10 +479,12 @@ def build():
         base = -layer*threshold.DEPTH
         for i,(x,y) in enumerate(threshold.ladders(layer)):
             tag = f"LD_Ladder_{i}" if layer==1 else f"LD_Ladder{layer}_{i}"
-            ladder(tag,"ServiceLadder",x-threshold.HALF_X+.13,y,base,0,threshold.DEPTH)
+            ladder(tag,"ServiceLadder",x,y,base,0,threshold.DEPTH)
         for fixture,key,x,y in stack.fixtures(layer):
             if fixture=="case":
                 model_actor("LD_Supply_"+key,"SupplyBox",x,y,base)
+                from unreal_room_build import _blocker
+                _blocker(movable,"LD_Supply_"+key+"_Footprint",x,y,base+scene.EYE,.60,.43,.22)
             else:
                 sign("01   /   SERVICE HALLS",x+.17,y,base+1.71,0,11)
         if layer<3:
@@ -410,10 +496,6 @@ def build():
             dark.set_cast_shadow(False)
             dark.get_owner().set_actor_enable_collision(False)
             dark.get_owner().tags = [f"LD_Void{layer}"]
-    for i in range(9):
-        lamp = light(0,-250,f"LD_OfficePool_{i}",(.95,1.,.68),0)
-        lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
-            dict(attenuation_radius=1170,source_radius=44,max_draw_distance=3500))
     x,y = scene.ZONES["clippers_route_wall"]
     ladder("LD_Loft","LoftLadder",x+6.02,y-3.25,0,180,3.26)
 
@@ -524,17 +606,6 @@ def build():
     for x,y,z,yaw,text,_ in panels:
         angle = math.radians(yaw)
         sign(text, x+.05*math.cos(angle),y+.05*math.sin(angle),z,yaw,24)
-    for x,y,z,strength,tint,radius,reach in threshold.lights():
-        lamp = light(x,y,"Office",tint,strength)
-        lamp.set_actor_location(u.Vector(x*100,y*100,z*100),False,True)
-        lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
-            dict(attenuation_radius=reach,source_radius=radius,max_draw_distance=2900,specular_scale=0.))
-    for layer,y in enumerate(stack.RAMPS):
-        for x,h,power in ((59,1.67,185),(63,-.83,127),(67,-2.1,225)):
-            lamp = light(x,y,"Office",(.94,1.,.73),power)
-            lamp.set_actor_location(u.Vector(x*100,y*100,(h-layer*threshold.DEPTH)*100),False,True)
-            lamp.get_component_by_class(u.PointLightComponent).set_editor_properties(
-                dict(attenuation_radius=430,source_radius=34,max_draw_distance=2600,specular_scale=0.))
     from unreal_room_build import place
     house_lighting(spawn)
     place(model_actor,crew,light,sign,movable,scene)
@@ -545,10 +616,47 @@ def build():
     u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(
         u.Vector(0,scene.START[1]*100,158),u.Rotator(yaw=90))
     actors.set_selected_level_actors([])
+    # A fixed source per working diffuser. No player-relative pooling or distance switch.
+    # Restrict expensive dynamic shadows to the closest working panel over each prop.
+    from threshold_furniture import offices
+    shadows = set()
+    for layer in threshold.LAYERS:
+        targets = [(x,y) for _,x,y,_ in offices(layer)] + list(threshold.ladders(layer))
+        targets.extend((x,y) for kind,_,x,y in stack.fixtures(layer) if kind=="case")
+        for tx,ty in targets:
+            candidates = ((math.hypot(x-tx,y-ty),state,i) for state,bank in sources.items()
+                          for i,(x,y,z,_,_,_,reach,_,_) in enumerate(bank)
+                          if abs(z+layer*threshold.DEPTH-2.75)<.2 and abs(x-tx)<10
+                          and math.hypot(x-tx,y-ty)<reach/100)
+            nearest = min(candidates,default=None)
+            if nearest:
+                shadows.add(nearest[1:])
+    u.log(f"LD: SHADOW BANKS {len(shadows)} / PAWN BLOCKERS {len(contacts)}")
+    for state,bank in sources.items():
+        for i,(x,y,z,pitch,power,tint,reach,w,d) in enumerate(bank):
+            tag = f"LD_Bank_{state}_{i}"
+            lamp = actors.spawn_actor_from_class(u.RectLight,u.Vector(x*100,y*100,z*100),
+                                                  u.Rotator(pitch=pitch))
+            lamp.tags = [tag]
+            rect = lamp.get_component_by_class(u.RectLightComponent)
+            rect.set_mobility(u.ComponentMobility.MOVABLE)
+            rect.set_cast_shadows((state,i) in shadows)
+            rect.set_light_color(u.LinearColor(*tint,1.))
+            rect.set_editor_properties(dict(intensity_units=u.LightUnits.CANDELAS,
+                intensity=power,attenuation_radius=reach,specular_scale=.08,
+                source_width=d*(45 if state=="Half" else 91),source_height=w*94))
+            if i%1500==0:
+                u.log(f"LD: EMITTERS {state} {i}/{len(bank)}")
+    actors.set_selected_level_actors([])
     if not u.EditorLoadingAndSavingUtils.save_map(world, MAP):
         raise RuntimeError("Map not saved")
     u.log(f"LD: BUILT {MAP}, {sum(map(len,groups.values()))+3*len(masks)} instances")
 
 
 if __name__ == "__main__":
+    if "-LDRefreshLevelZero" in u.SystemLibrary.get_command_line():
+        from unreal_threshold_weave import build as carpet
+        from unreal_office_props import prepare
+        prepare()
+        carpet()
     build()

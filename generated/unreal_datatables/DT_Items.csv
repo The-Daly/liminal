@@ -12,9 +12,13 @@ item_battery_pack,item_battery_pack,Battery Pack,Resource,Common,True,20,0.1,8,T
 item_scrap_metal,item_scrap_metal,Scrap Metal,Resource,Common,True,50,0.2,3,True,False,,,Bulk salvage used for hub projects and trade.
 item_gunpowder_pouch,item_gunpowder_pouch,Gunpowder Pouch,Resource,Uncommon,True,20,0.1,12,True,False,,,Unstable powder used for crude ammunition crafting.
 item_spent_casings,item_spent_casings,Spent Casings,Resource,Common,True,50,0.02,1,True,False,,,Recovered casings for improvised ammunition.
+ammo_box_9mm_small,ammo_box_9mm_small,9mm Carton,Ammo,Uncommon,False,1,0.17,24,True,False,,,Waxed station carton. Unpack for 12 loose 9mm rounds.
+ammo_box_9mm_large,ammo_box_9mm_large,9mm Transit Case,Ammo,Rare,False,1,0.45,48,True,False,,,Sealed transit case. Unpack for 24 loose 9mm rounds.
 ammo_9mm_crude,ammo_9mm_crude,Crude 9mm Rounds,Ammo,Uncommon,True,60,0.01,2,True,False,,,Unreliable handmade 9mm ammunition.
 ammo_shell_crude,ammo_shell_crude,Crude Shells,Ammo,Rare,True,24,0.04,5,True,False,,,Improvised shells for rare shotgun-class weapons.
 weapon_service_pistol,weapon_service_pistol,Service Pistol,Weapon,Rare,False,1,1.2,180,True,True,WallRack,,A battered pistol recovered from a maintenance locker.
 weapon_pipe_shotgun,weapon_pipe_shotgun,Pipe Shotgun,Weapon,VeryRare,False,1,2.8,350,True,True,WallRack,,"A crude, loud emergency weapon best treated as a last resort."
+weapon_sawed_off,weapon_sawed_off,Sawed-Off,Weapon,Rare,False,1,1.9,105,True,True,WallRack,,"A short, salt-stained shotgun with a cracked walnut grip. Salvage only."
+weapon_survey_rifle,weapon_survey_rifle,Survey Rifle,Weapon,VeryRare,False,1,3.3,185,True,True,WallRack,,A numbered survey rifle from a missing field team. Salvage only.
 armor_scrap_padded_vest,armor_scrap_padded_vest,Scrap-Padded Vest,Armor,Rare,False,1,3.5,140,True,True,ArmorHook,,Improvised early armor with poor comfort and modest protection.
 relic_golden_admit_one_ticket,relic_golden_admit_one_ticket,Golden Admit-One Ticket,Relic,RelicClass,False,1,0.01,10000,True,True,GlassCase,,A pristine gold ticket stamped with an unreadable theater name.

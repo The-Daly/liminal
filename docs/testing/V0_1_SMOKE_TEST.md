@@ -2,7 +2,7 @@
 
 ## Current build: Service Halls Expedition
 
-Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected Viewport**, one player, **Default Player Start**. Do not use Simulate, Standalone or a packaged executable. If Unreal restored an old map, double-click **Content > Maps > LD_ServiceHalls_Expedition** first. Click the playing viewport for mouse control. F11 toggles immersive view. Esc ends PIE.
+Open `LiminalDominion.uproject` in UE 5.7 on Windows. Use **Play > Selected Viewport**, one player, **Default Player Start**. Do not use Simulate, Standalone or a packaged executable. If Unreal restored an old map, double-click **Content > Maps > LD_ServiceHalls_Expedition** first. Click the playing viewport for mouse control. F11 toggles immersive view. Esc or Backspace opens the field menu. Ctrl+Shift+F12 is the project Stop shortcut; the editor Stop button also works.
 
 1. Start on yellow carpet. Use WASD and mouse. Press R and follow the turns to the M.E.G. field station. Talk to a crew member with E. At the amber gate press E and walk through; the bulkhead closes behind you.
 2. Follow the passage to Receiving. Approach the yellow-lid cache and press E. Expect five Old Movie Tickets, one scrap and one Almond Water. E again must not duplicate the contents. Watch sanity decline and use Q to drink.
@@ -32,7 +32,7 @@ Select-String -Path .\Saved\Logs\ld_drill.log -Pattern 'LD: DRILL|LogPython: Err
 
 ### Threshold lighting and traversal
 
-Restart PIE. Check for warm carpet, visible suspended tiles, pale fluorescent lenses and the steady hum. Turn left, walk 18 m to the junction and face the bridge. Its room should have two uninterrupted drops, one on either side of a 60 cm crossing. The single shaft to the left and the nine small holes to the right are in separate rooms. There should be no ledge along the walls. Enter at X=19, turn east at Y=-136 and south at X=23. Check the shafts have straight walls fading to black with no visible landing, hinged panels or funnel. Step into the center square. The blackout should clear on another yellow floor. Walk between the amber marks under a ladder and press E to climb. Verify the openings stay clear on return.
+Restart PIE. Check for warm carpet, visible suspended tiles, pale fluorescent lenses and the steady hum. Turn left, walk 18 m to the junction and face the bridge. Its room should have two uninterrupted drops, one on either side of a 60 cm crossing. The single shaft to the left and the nine small holes to the right are in separate rooms. There should be no ledge along the walls. Enter at X=19, turn east at Y=-136 and south at X=23. Check the shafts have straight walls fading to black with no visible landing, hinged panels or funnel. Step into the center square. The blackout should clear on another yellow floor. Find a distant striped ladder, face it within two metres and hold E for 2.75 seconds to climb. Release early to check cancellation. Verify the openings stay clear on return.
 
 Check carpet continuity where floor pieces meet around each hole, slight changes of nap with viewing direction and no sharp wet highlights. The automated test checks that all four weave textures are bound with the intended compression and color space; judge appearance in the rendered viewport.
 
@@ -60,9 +60,9 @@ Use N to select each optional wing. Follow the HUD to a center, search the yello
 
 Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded walk times. They exclude the deployment corridor, looting and combat. Take water for the longer circuits. Fogged Storage Bay has a blue survival cabinet; Utility Room Cluster has a blue security locker. Each rolls its own seeded table once per run. Generic caches remain on the basic table.
 
-1. **Pack:** Press I away from stations. Move with arrows. Use E to pick up a stack and E again to place or swap it. Q cancels. Check mouse selection, weight and value. Rearranging stacks does not grant extra capacity. I closes. Time, sanity and pursuit continue.
+1. **Pack:** Press I away from stations. Move with arrows. Drag or use E to pick up a stack, R to turn and E again to place. Check 1x1 swaps, overlap rejection and a loose round stack in the pouch. Right-click or Enter opens actions. Q cancels. Check mouse selection, weight and value. Rearranging stacks does not grant extra capacity. I closes. Time, sanity and pursuit continue.
 2. **Personal locker:** Press I at the field-station locker. F toggles Withdraw / Store. Select with J/K, change quantity with Left/Right, confirm with E. Check the quantities on both tabs. With the panel closed, E still deposits all. Withdrawn items are at risk on the next deployment.
-3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Armor is still inventory only.
+3. **Turnstile:** Follow N to Exchange. Find The Turnstile at the end of the B.N.T.G. crew line. E talks. I opens Buy / Sell. With five tickets from Receiving, try buying water and check refusal. Press F to sell one scrap for three tickets. Switch back, select a battery, and buy for eight. If that was your last ticket, find another or head for Stable. Selling is limited to scrap and batteries. Stock resets at deployment. Try a 2x2 carton or 3x2 case with enough tickets. Unpack via item actions. Equip and remove the padded vest.
 4. **Proximity:** Move away with the station panel open. It should close. Check the pack with I and confirm the last transaction is reflected. The kiosk must not grant access to personal storage.
 
 ### Repeatable verification
@@ -70,12 +70,15 @@ Times are estimates from shortest shared-edge paths at 2.5 m/s, not recorded wal
 Close Unreal first. From the repository root in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unreal -WithAudio
+powershell -ExecutionPolicy Bypass -File .\scripts\run_v01_smoke_check.ps1 -Unreal -WithAudio -Rendered
+powershell -ExecutionPolicy Bypass -File .\scripts\run_convergence_check.ps1
 ```
+
+The second command exercises the three Level 0 assignments and a rendered tooling drill. The drill stages a full kit only in a disposable save and checks the item footprints, operator portrait, ammo unpacking, exit confirmation and loss on abandonment. Also test real mouse dragging, Escape routing and a personal shortcut override manually. See the [field guide](../technical/EXPEDITION_DEVELOPER_GUIDE.md).
 
 This validates data, exports the CSVs, runs Python tests and launches UE 5.7 unattended with a disposable profile. Pass `-EngineRoot` for a nonstandard installation. Omitting `-Unreal` only runs prerequisites. Success requires the explicit marker `LD: EXPEDITION SMOKE PASSED` in `Saved/Logs/ExpeditionSmoke-*.log`. Unreal can exit zero on a Python error.
 
-Append `-Rendered` to exercise offscreen 3D rendering. The default test uses null rendering. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
+The command above includes `-Rendered` for offscreen 3D rendering. The default test uses null rendering. It verifies the saved materials, bloom settings and imported sounds, not visual quality. With `-WithAudio` it also checks the mixer is playing the hum at reduced test output; omit this flag on machines without a sound device. The drill tests trigger edges, occlusion, all three plates, loan disposal and live Stalker stagger. Only the temporary test profile receives extra tickets to exercise both Turnstile purchases.
 
 The test sends Enhanced Input key events, checks gate blocking and resealing, sweeps cell-center links with the actual pawn, and relocates between checkpoints to exercise the 21 dialogues, both outcomes, both exits, station panels, transfers, trades and lamp completion. It stops and starts PIE again, checks the restored lamp and locker contents, then withdraws an item. It does not time an uninterrupted human walk or test packaged rendering. Some cell centers are occupied by set pieces. The reachability assertion targets named zones.
 

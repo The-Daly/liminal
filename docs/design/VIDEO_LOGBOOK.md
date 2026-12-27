@@ -2,13 +2,15 @@
 
 **Spoilers.** Companion to the [review decisions](LIMINALITY_REVIEW.md). This is a research log, not a statement of game canon or a transcript. No reference media is included.
 
+**Current Level 0 direction:** The [two private image briefs](LEVEL_ZERO_REFERENCE.md) take precedence over video comparisons. The first sets the office partitions, carpet and fluorescent lighting; the second sets the enclosed atrium and its three warm curtains. The [PIE gallery](EXPEDITION_GALLERY.md#level-0-walk) contains project captures only.
+
 ## Reading the two accounts
 
 The retrospective follows a project that tries to make useful rooms out of an unfamiliar place. Controlled access leads to surveys, missing people and disagreements about what occurred. Later, the focus shifts to people entering by accident. The most useful contrast for this build is between a team trying to document a route and a lone person trying to recognize a home.
 
 Three distinctions for Overwatch:
 
-- **An image of a house is not a house.** Compare [the earlier wall image](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=1108s) with [the later encounter](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2416s). For the latter, test the gap between the foreground partition and the roof as the player moves. Compare our [approach](PLAYER_COURT_ENTRY.png) and [court](PLAYER_COURT.png).
+- **An image of a house is not a house.** Compare [the earlier wall image](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=1108s) with [the later encounter](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2416s). The detached building and blocked entrance are retired. Compare our [approach](THRESHOLD_COURT_ENTRY.png) with the [window fragment](THRESHOLD_COURT.png): the near jamb hides part of the curtain, while the sill and panels disappear into the wallpaper. The [atrium](THRESHOLD_ATRIUM.png) is a separate location.
 - **A place can look close but be inaccessible.** A person can hear someone through a boundary without being able to reach them. Check what a player can actually walk through before using sound or lamp spill to signal a safe return.
 - **Theories are not build requirements.** Memory, replication and a proposed flood connection are readings by the narrator. Our rooms, factions and hazards have their own rules. Do not use an inferred origin to explain every repeated object.
 
@@ -102,7 +104,7 @@ Read all 1074 English auto-caption entries in order, 00:00 to the last cue at 43
 | [38:30](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2310s) to 39:00 | 12 | The narrator qualifies an identification. Knocking and lighting suggest agency.|Imply intent before showing anything. |
 | [39:00](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2340s) to 39:30 | 13 | A radio contact changes abruptly and the pursuer appears.|Original disturbances only, not a reused song or clip. |
 | [39:30](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2370s) to 40:00 | 15 | A barricade, recording gap and industrial clutter follow.|Make an improvised obstruction plausible at human scale. |
-| [40:00](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2400s) to 40:30 | 12 | A remote city view and a house precede a conversation through a wall.|The domestic volume needs breathing room; see film B. |
+| [40:00](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2400s) to 40:30 | 12 | A remote city view and a house precede a conversation through a wall.|Keep the sense of an inaccessible space without implying an entrance. |
 | [40:30](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2430s) to 41:00 | 14 | An attempted rescue fails. Familiar memories begin to fade.|Never turn a voice beyond plaster into a reliable exit cue. |
 | [41:00](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2460s) to 41:30 | 13 | The recording runs out; the narrator introduces an undated companion work.|End of footage is not confirmation of death. |
 | [41:30](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2490s) to 42:00 | 13 | Ocean imagery and domestic sounds support a reading of loss.|A recurring sound can be personal; attribution is speculative. |
@@ -124,7 +126,7 @@ Different playback clock. Captions were unavailable in the player. These are dir
 | [27:02](https://www.youtube.com/watch?v=acdYs9tPLko&t=1622s) | Close wood surface, only a sliver of the room visible. | Reveal via movement, not centered display. |
 | [31:33](https://www.youtube.com/watch?v=acdYs9tPLko&t=1893s) | Dark axial passage, spaced ceiling lights, limited red spill, bright rectangle far away. | Keep pools of light distinct. |
 | [35:11](https://www.youtube.com/watch?v=acdYs9tPLko&t=2111s) | An ordinary white office partition with suspended tiles frames only part of the distant domestic structure. | The opening and the object must be separate planes. |
-| [35:14](https://www.youtube.com/watch?v=acdYs9tPLko&t=2114s) | The approach expands the opening around the distant roof. The bright near floor reads as a continuous plane. | Do not place the house directly on the threshold. |
+| [35:14](https://www.youtube.com/watch?v=acdYs9tPLko&t=2114s) | The approach expands the opening around the distant roof. The bright near floor reads as a continuous plane. | Retain the empty carpet between partition and wall detail. The roof belongs only to the source footage. |
 | [35:15](https://www.youtube.com/watch?v=acdYs9tPLko&t=2115s) | Paused frame steps: the jamb moves outward relative to the house. A floor seam and a few dark objects provide depth cues. Some cropped steps did not resolve; not counted as evidence. | Verify real parallax in a moving view, not just a close-up. |
 | [35:27](https://www.youtube.com/watch?v=acdYs9tPLko&t=2127s) | Blue-gray domestic mass isolated against a dark upper volume. Pale trim reads before the walls; broad vacant floor. | Separate ambient light in the court from the lamp spill at the approach. Original layout only. |
 | [35:44](https://www.youtube.com/watch?v=acdYs9tPLko&t=2144s) | The camera dips. Small discarded shapes interrupt a blank floor. | Avoid a line of collectible props. |

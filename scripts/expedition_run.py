@@ -9,6 +9,7 @@ from hashlib import blake2s
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from convergence import Dispatch, ORDERS, utc_day
 from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
 from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
@@ -33,6 +34,7 @@ BATTERY = "item_battery_pack"
 SCRAP = "item_scrap_metal"
 WATER = "consumable_almond_water"
 AMMO = "ammo_9mm_crude"
+AMMO_BOXES = {"ammo_box_9mm_small": 12, "ammo_box_9mm_large": 24}
 POUCH_CAP = 9
 FIND_CAP = 8
 MATERIALS = ("scrap", "wire", "cloth", "food", "paint")
@@ -70,8 +72,13 @@ class ExpeditionRun:
         data = json.loads(self._path.read_text(encoding="utf-8")) if exists else {}
         self.home = Home.from_dict(data.get("home", {}))
         self.look = Look.load(data.get("appearance"))
+        slot = self._path.stem
+        team = slot if slot in ORDERS else "meg"
         self._profile = (profile_from_dict(self._registry, data, extra_slots=self.home.bonus_slots)
-                         if exists else new_local_profile(self._registry))
+                         if exists else new_local_profile(self._registry, "player_state_v0_" + team))
+        if slot in ORDERS and slot != self.team:
+            raise ValueError("Save slot and faction do not match")
+        self.convergence = Dispatch.load(self.team, data.get("convergence"))
         cycle = data.get("cycle", 0)
         self.cycle = max(0, cycle) if type(cycle) is int else 0
         self._active = False
@@ -93,8 +100,16 @@ class ExpeditionRun:
 
         self._inventory = build_player_inventory(self._registry, self._profile.player_state_id)
         self._inventory.personal = self._profile.personal
-        for stack in data.get("returned_loot", []):
-            self._inventory.carried.add_item(self._registry, stack["item_id"], stack["quantity"])
+        self.pack_positions = data.get("pack_positions")
+        self._wear_vest = data.get("wear_vest") is not False
+        # Pre-grid saves may contain more long guns than fit. Preserve excess stacks
+        # in a recovery queue, never silently grant them as loose currency or loot.
+        self.recovery = []
+        for stack in data.get("returned_loot", []) + data.get("recovery", []):
+            try:
+                self._inventory.carried.add_item(self._registry, stack["item_id"], stack["quantity"])
+            except InventoryError:
+                self.recovery.append(stack)
         self._kit = resolve_starting_loadout(self._registry, self._profile.faction_id)
         self._offers = {row["item_id"]: row for row in self._registry.traders[TURNSTILE]["stock"]}
         self._bought: Counter[str] = Counter()
@@ -117,10 +132,15 @@ class ExpeditionRun:
         data = profile_to_dict(self._profile)
         data["home"] = self.home.to_dict()
         data["appearance"] = asdict(self.look)
+        if self.recovery:
+            data["recovery"] = self.recovery
         data["cycle"] = self.cycle
+        data["convergence"] = self.convergence.record()
         # Preserve individual stacks: two non-stackable relics cannot load as a pair.
         data["personal_storage"] = [asdict(s) for s in self._profile.personal.stacks]
         if not self.active:
+            data["pack_positions"] = self.pack_positions
+            data["wear_vest"] = self._wear_vest
             data["pouch"] = self.pouch
             data["finds"] = self.finds
             data["returned_loot"] = [asdict(s) for s in self._inventory.carried.stacks]
@@ -154,7 +174,67 @@ class ExpeditionRun:
 
     @property
     def vest(self) -> bool:
-        return self.active and self._inventory.carried.quantity(VEST) > 0
+        return self.active and self.vest_equipped
+
+    @property
+    def vest_equipped(self) -> bool:
+        return self._wear_vest and self._inventory.carried.quantity(VEST) > 0
+
+    def set_vest_equipped(self, enabled: bool) -> str:
+        if type(enabled) is not bool or not self._inventory.carried.quantity(VEST):
+            return "No padded vest in your pack."
+        if self.active:
+            self._wear_vest = enabled
+        elif not self._commit(_wear_vest=enabled):
+            return "Could not save. Equipment unchanged."
+        return "Vest equipped." if enabled else "Vest stowed."
+
+    def unpack_ammo(self, item_id: str) -> str:
+        rounds = AMMO_BOXES.get(item_id)
+        pack = deepcopy(self._inventory.carried)
+        if not rounds or not pack.quantity(item_id):
+            return "No sealed ammunition."
+        pack.remove_item(item_id)
+        try:
+            pack.add_item(self._registry, AMMO, rounds)
+        except InventoryError:
+            return "Make room for loose rounds. Box retained."
+        if self.active:
+            self._inventory.carried = pack
+        elif not self._commit(_inventory=replace(self._inventory, carried=pack)):
+            return "Could not save. Box retained."
+        return f"Unpacked {rounds} rounds."
+
+    def discard(self, item_id: str) -> str:
+        """Only disposable items may leave the pack. Extraction retires the issue kit."""
+        pack = deepcopy(self._inventory.carried)
+        reserved = self._kit.item_ids.count(item_id) if self.active else 0
+        if pack.quantity(item_id) <= reserved:
+            return "Issued equipment cannot be discarded." if reserved else "Item unavailable."
+        pack.remove_item(item_id)
+        if self.active:
+            self._inventory.carried = pack
+        elif not self._commit(_inventory=replace(self._inventory, carried=pack)):
+            return "Could not save. Item retained."
+        return "Discarded " + self._registry.item(item_id)["display_name"] + "."
+
+    def save_pack_positions(self, positions) -> bool:
+        # Cosmetic placement never authorizes loot, including on recovery from an old save.
+        if self.active or positions == self.pack_positions:
+            self.pack_positions = positions
+            return True
+        return self._commit(pack_positions=positions)
+
+    def leave_field(self, *, sheltered: bool) -> bool:
+        """A local session cannot simulate an unattended survivor after PIE ends."""
+        if self.active:
+            return self._finish(None)
+        if sheltered:
+            return self._commit()
+        empty = replace(self._inventory.carried, stacks=[])
+        return self._commit(_inventory=replace(self._inventory, carried=empty),
+                            convergence=self.convergence.failed(), pack_positions=None,
+                            _sanity=self._new_sanity(), pouch={}, finds=[])
 
     def strike(self, bearing: float) -> str:
         if not self.active:
@@ -172,7 +252,37 @@ class ExpeditionRun:
 
     @property
     def lamp(self) -> bool:
-        return is_upgrade_complete(self._registry, self._profile.hub_progress, BOARD)
+        return self.team == "meg" and is_upgrade_complete(self._registry, self._profile.hub_progress, BOARD)
+
+    def refresh_dispatch(self):
+        self.convergence = self.convergence.refresh(utc_day())
+
+    def anchor_action(self):
+        self.refresh_dispatch()
+        contract = self.convergence
+        after = contract.interact()
+        if self.active or after == contract:
+            return ""
+        if not self._commit(convergence=after):
+            return "Save unavailable. Anchor unchanged."
+        if after.stage == "calibrate":
+            return "Anchor installed. Press E again to calibrate."
+        return f"{after.order.title}: return to the field station. [M] Route"
+
+    def extract_dispatch(self):
+        self.refresh_dispatch()
+        contract = self.convergence
+        if self.active or contract.stage != "return":
+            return ""
+        locker = deepcopy(self._inventory.personal)
+        result = locker.store_with_overflow(self._registry, TICKET, contract.reward)
+        if result.moved_quantity != contract.reward:
+            return "Locker full. Make space and return to claim today's reward."
+        if not self._commit(convergence=replace(contract, stage="paid"),
+                            _profile=replace(self._profile, personal=locker),
+                            _inventory=replace(self._inventory, personal=locker)):
+            return "Save unavailable. Return to claim payment."
+        return f"Extracted: {contract.order.title}. +{contract.reward} Movie Tickets in personal storage."
 
     @property
     def pack(self) -> list[tuple[str, str, int]]:
@@ -243,13 +353,13 @@ class ExpeditionRun:
     def status(self) -> str:
         count = self._inventory.carried.quantity
         stored = sum(s.quantity for s in self._profile.personal.stacks)
-        progress = contribution_statuses(self._registry, self._profile.hub_progress, BOARD)
+        progress = contribution_statuses(self._registry, self._profile.hub_progress, BOARD) if self.team == "meg" else ()
         board = " ".join(
             f"{'T' if s.item_id == TICKET else 'S'} {s.contributed_quantity}/{s.required_quantity}"
             for s in progress
         )
         return (f"Tickets {count(TICKET)}  Scrap {count(SCRAP)}  Water {count(WATER)}  9mm {count(AMMO)}"
-                f" | Storage {stored} | Lamp {board}")
+                f" | Storage {stored}" + (f" | Lamp {board}" if progress else ""))
 
     def fit(self, key, delta):
         return not self.active and self._commit(look=self.look.changed(key,delta))
@@ -462,6 +572,7 @@ class ExpeditionRun:
         if self.sanity <= self._sanity.minimum:
             empty = replace(self._inventory.carried, stacks=[])
             if not self._commit(_inventory=replace(self._inventory, carried=empty),
+                                convergence=self.convergence.failed(),
                                 _sanity=self._new_sanity(), pouch={}, finds=[]):
                 self._sanity.current = before
                 return "Could not save. Office death not recorded."
@@ -506,6 +617,9 @@ class ExpeditionRun:
             remaining_sanity=self.sanity,
         ))
         return self._commit(_active=False, _profile=profile, _inventory=inventory,
+                            pack_positions=self.pack_positions if exit_id else None,
+                            _wear_vest=self._wear_vest if exit_id else True,
+                            convergence=self.convergence if exit_id else self.convergence.failed(),
                             pouch=self.pouch if exit_id else {}, finds=self.finds if exit_id else [])
 
     def extract(self, hidden: bool) -> str:
@@ -569,6 +683,8 @@ class ExpeditionRun:
         return "Room supplies banked." if changed else "Nothing to bank."
 
     def contribute(self) -> str:
+        if self.team != "meg":
+            return "Signal Lamp is an M.E.G. project."
         if self.active:
             return "Extract first."
         if self.lamp:

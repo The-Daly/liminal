@@ -84,10 +84,15 @@ class HomeView:
                 blocker = self.room.get(key+"_Collision")
                 if blocker:
                     blocker.set_actor_enable_collision(active)
+                foot = self.room.get(key+"_Footprint")
+                if foot:
+                    foot.set_actor_enable_collision(active)
         for name,(kind,slot) in DECOR.items():
             actor = self.room[name]
             entry = CATALOG.get(self.equipped.get(kind))
             actor.set_actor_hidden_in_game(not visible or (not entry and name != "Cot"))
+            if foot := self.room.get(name+"_Footprint"):
+                foot.set_actor_enable_collision(visible and bool(entry))
             self._tint(actor.get_component_by_class(u.StaticMeshComponent), slot, entry)
         art = CATALOG.get(self.equipped.get("print"))
         for i in range(4):

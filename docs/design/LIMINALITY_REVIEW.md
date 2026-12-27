@@ -1,30 +1,167 @@
 # Liminal Dominion | Liminality and lore review
 
-**Review date: 2026-12-26 | Local V0.1 | 12/12 seeded PIE drill checks passed.** Reviewed the current source, seven player captures and the existing log, not a new Unreal run. **Approved** means retain the direction. **Adjust** flags a specific refinement, not a release veto. These are recommendations, not new rules.
+**Review date: 2026-12-26 | Ampere, Overwatch.** Reviewed the [14 private references](INVENTORY_AND_OFFICE_REFERENCES.md), 26 player stills and the earlier 19 traversal stills. These are distinct from an independent PIE run or packaged test. The earlier 12/12 drill covers a prior build.
 
 **The test:** A stranger should be able to tell where somebody slept, where somebody worked and where nobody has been for a very long time. Only the first place should feel comfortable.
 
+## The Convergence
+
+**User-approved premise and daily brief. Hold for implementation evidence.** [The Convergence](CONVERGENCE.md) is original game direction. Containment and escape are competing motives, not proof that a beacon opens a way home. The existing Window Court remains a Level 0 echo, not a playable Level 188. No new destination or connection is verified here.
+
+**Source review, not PIE:** The [assignment card](../../Content/Python/ld_anchor_card.py) separates return from paid and labels the 00:00 UTC reset. The [survey tripod](../../Content/Python/ld_anchor_mesh.py) and [signal](../../Content/Python/ld_anchor_signal.py) agree on a 1.32 m lens height. Newton reports mock checks, not a rendered result. For the single upper-floor Anchor, compare the 2.8 s amber pulse and carpet spill at stability 100 and 0. Check the far side of nearby partitions for light leaks, both lights off when packed, broken or hidden downstairs, and clearance around the active pawn blocker.
+
+**Gauss handoff:** The three foot pads, strapped battery, folding mast and bent remains fit the limited survey footprint in [logbook A, 22:30](VIDEO_LOGBOOK.md#reading-the-two-accounts). Keep tape at the feet only. Gauss reports state and collision mocks. The active core is set to block pawns, not focus traces. In PIE, verify that it does not intercept neighboring actions or obstruct the through aisle at any of the three sites; recheck the footprint after the mast breaks.
+
+**Local model check:** A read-only `py -3.13 -B` probe of [Dispatch](../../scripts/convergence.py) and [site hints](../../scripts/convergence_sites.py) checked the three reward values, B.N.T.G.'s intermediate calibration, record reload, next-day reset and three-site rotation from 2026-12-26. It did not exercise locker payment. The route fallback estimates metres to a turn; check that the notes do not become a continuously updating range display.
+
+**Blind Bay: source correction, hold for walk.** The [reach check](../../Content/Python/ld_convergence.py#L46) now traces to the Anchor after testing range and facing. From (-13.1, -120.9) m, yaw 90, pitch -15, the kit is only 1.8 m away but behind the wall at Y -120. Expect no prompt or action. Compare (-13.1, -117.5) facing the kit from inside the bay. The RETURN still cannot establish occlusion.
+
+| Handoff | Check in `LD_ServiceHalls_Expedition` |
+|---|---|
+| Environment and lighting | Approach the Level 0 beacon from both sides. It should read as field equipment at close range, not a glowing objective across bays. Preserve empty carpet, fixture shadows, quiet turns and clear passage. No guide tape trail, continuous callout or new crowd. |
+| Notes and interaction | `M` toggles notes, not navigation. Use landmark language, no compass or live arrow. Check the [existing station hint](../technical/THRESHOLD.md#find-the-rooms) separately; do not turn it into a beacon tracker. Verify `E` only at the assigned site, not across a wall or in place of a ladder, case or exit prompt. |
+| Return and reward | Compare an ignored daily with a completed one. The station threshold must remain traversable in both cases. Check no payout at the site, then one payment on return: M.E.G. 180, B.N.T.G. 220, Clippers 160 Movie Tickets. Retry, reload and cross midnight UTC. Test each faction with a separate disposable profile. |
+| Independent travel | With notes closed, retrace the [office route](../testing/LEVEL_ZERO_WALK.md), use the station and deploy to Service Halls without touching a beacon. Verify ordinary extraction still works. Record the walk and the ticket balances separately; a still cannot establish either. |
+
+## Player captures
+
+**Evidence:** `Saved/LightingReview-bgffxev6/PLAYER_<VIEW>.png`, 26 frames, **888 x 500** each. Nine linked images below match that set byte for byte. [Capture driver](../../scripts/unreal_threshold_capture.py#L169), `Saved/Logs/ld_tools2.log:323,1164-1261`, `-LDToolViews -immersive -RenderOffscreen -nosound` on `LD_ServiceHalls_Expedition`. The log records the Reader/Armory/Turnstile drill marker, not a spatial-pack or Escape test. The launch size is not the PNG size.
+
+| Area | Visual decision and follow-up |
+|---|---|
+| F17 / N03 [Inventory](PLAYER_INVENTORY.png), PACK_CLOSED | **Pass preview separation only.** The rucksack stays with issued equipment; the selected scanner now has its own matching inspection image. Five occupied cells, 5/12 slots and 2.50/25 kg identify the **old 4 x 3** view. Keep the count legible against every item. The closed frame shows the searched crate again. |
+| N03 [Trader](PLAYER_TRADER.png), TRADER_SELL, TRADER_SOLD, TRADER_CLOSED | **Pass pictured accounting cues.** Five tickets against a 25-ticket bottle shows a 20-ticket shortfall. Selling one scrap for three shows eight tickets and no eligible items. Check persistence and repeated confirmation separately. The field HUD remains visible over the trader; avoid redundant navigation lines behind a modal. |
+| N12 [Field preferences](PLAYER_PREFERENCES.png), PREFERENCES_FOV, PREFERENCES_APPLIED | **Pass sampled layout.** Right-side panel, selection and footer fit. The two views show 59 and 60 degrees. Neither a closed frame nor the no-audio run proves persistence or sound. |
+| N12 / F15 [PC settings](PLAYER_PC.png), PC_SENSITIVITY, PC_SAFE, PC_EDIT, PC_APPLIED | **Pass sampled layout only.** The centered rows and footer fit, and the Center HUD value differs between frames. Verify actual reticle alignment at 720p, 1080p and ultrawide. The [world-delta sample](../technical/PC_SETTINGS.md) does not measure GPU cost. |
+| [Anchor](PLAYER_ANCHOR.png), STOWED | **Adjust copy.** Compact tripod and local lens read as equipment. The card says RETURN and 180 Movie Tickets, not PAID. It also says `[M] Hide` while the lower line says `[M] Route`. Suppress the duplicate hint while open; use one notes toggle, not a compass. |
+| N03 [Reader](PLAYER_READER.png), FOCUS | **Pass upper-office readout only.** Both sizes show 00, Threshold and Upper offices on the instrument itself. Verify layers and the atrium on foot. |
+| N04 [Scope](PLAYER_SCOPE.png), ARMORY, ARMORY_BARE, REFLEX, FIELD_LIGHT, TOOLS_CLOSED | **Adjust contrast.** Optic silhouettes change; dark fittings merge into the receiver. Add a restrained inspection highlight, not brighter office lighting. Keep DISPLAY explicit. These views do not establish firing, a working beam or ownership. |
+| F13 [Body](PLAYER_BODY.png), [Stride](PLAYER_STRIDE.png) | **Hold motion.** Hands, webbing and boots are visible; the left hand has nearly the same splayed outline in both poses. Check hand relaxation, foot contact and pouch clipping through a full stride. |
+
+### F17 Inventory
+
+**Gauss + Goodall / N03, source only.** The [model](../../scripts/pack_layout.py#L44) separates 48 pack cells from eight single-cell pouch positions under one 12-stack cap. After the footprint and test updates, I reran `py -3.13 -B -m unittest discover -s tests -p test_pack_layout.py`: 18 passed. Goodall reports mock hits for 56 cells. The [view](../../Content/Python/ld_pack_view.py) reserves 224 x 320 for the operator with a bag fallback. Verify both at 720p and 1080p. Check a held scanner over a different selection, rotation at 46-47 and rejection across the pouch break. The 8 x 1 shotgun requires a clear row; no vertical fit, wrap or spill into inspection.
+
+**Adjust ammo labels / Newton + Goodall.** Reviewed the three revised `Saved/PackStudies/ammo*.png` studies at 72 and 170 px. Loose rounds no longer show a box. The red carton and open green case read differently, but the case's 24 is difficult to read at 72 px. Show [12 or 24 rounds per container](../../scripts/expedition_run.py#L37) separately from stack quantity. Confirm the actual loose-ammo icon and both labels in PIE.
+
+**Hold 8 x 6 and Escape.** Neither appears in this batch. Review the [spatial pack and Escape checks](INVENTORY_AND_OFFICE_REFERENCES.md#spatial-pack-and-escape) before replacing the baseline. Test edge conflicts, cancellation while holding a stack, close/reopen, a failed trade and explicit exit confirmation. Escape must not consume a second input, silently extract or strand the player. Check the actual launch mode and editor separately. Verify F9/F10 isolation and return of movement, focus and cursor control.
+
+**Art follow-up:** The 12 [Gauss studies](../../scripts/model_pack_studies.py) were reviewed at 72 and 164 px on dark backing. The scanner and flashlight separate well; Scout and Worker rely too much on tint. Distinguish the softer Scout top from Worker's square pockets and retain the [faction labels](../../scripts/starter_packs.py). Only the M.E.G. pack appears in this inventory capture.
+
+**Handoff:** Newton reports parser and dry-run checks on the [two-stage runner](../../scripts/run_convergence_check.ps1#L88). Its three required markers cover the Convergence drill and tool captures, not the new grid or Escape flow. Lead owns fresh PIE evidence.
+
+### F18 Level 0 diversity
+
+**Hold new variations.** The [office studies](INVENTORY_AND_OFFICE_REFERENCES.md#office-variations) and [Fandom branch notes](LEVEL_ZERO_REFERENCE.md#lore-boundary) are direction, not a level expansion or a Manila Room approval. In READER and PREFERENCES the brightest shapes are rectangular, but the returns still share a strong mustard pattern. Try one quieter off-white return before adding more props. Compare OFFICE, GALLERY, LOST_DESK, CRAWL and ATRIUM at matched exposure and walk both ways.
+
+## Level 0 decision
+
+**Primary visual authority: [the user's Level 0 photograph](LEVEL_ZERO_REFERENCE.md).** This supersedes the videos for the look of the offices. The following are design checks against the supplied image, not claims about a render.
+
+- **Color and surface:** alternate subdued off-white and mustard wall bands over matte tan carpet. Let one face show a fine, narrow vertical repeat while another is almost plain. An occasional thin chair rail stops at a return; do not stripe every wall or saturate the whole view yellow.
+- **Depth:** a broad near partition masks part of the next opening. Stagger the opposite return and receding partitions so walking sideways reveals another ordinary bay, not a centered corridor or a staged exhibit.
+- **Scale and vacancy:** use modest flush rectangular fluorescent panels with ceiling visible between them. They diminish with distance; subdued spill leaves darker margins. The subject is an underdressed office. Most views need only carpet, wall, skirting and ceiling.
+
+### Current visual handoff
+
+Under the [handoff rules](../../NEXTSTEPS.md#handoff), **Pass** applies only to the pictured detail. **Hold** identifies missing evidence, not a reproduced defect. Only the lead closes [fixes](../../FIXES.md). Use the [walk route](../testing/LEVEL_ZERO_WALK.md) and [game vocabulary](GAME_VOCABULARY.md): these are layers of Level 0, not deployments. Controls and prompts are game decisions, not video lore.
+
+**Evidence:** Both staged logs record `-ExecutePythonScript=".../scripts/unreal_threshold_capture.py" -RenderOffscreen` (options abbreviated). Paths below are relative to `Saved/TraversalReview/Saved/`. The capture driver matches the repo copy. All 19 PNGs measure **888 x 500**, not the requested launch size.
+
+- [Walk cameras](../../scripts/unreal_threshold_capture.py#L94): `-LDWalkViews`, `Logs/ld_finalwalk.log:323,1166-1197`, 16 frames in `LightingReview-w4_vr5ek/THRESHOLD_<VIEW>.png`.
+- [Player checkpoints](../../scripts/unreal_threshold_capture.py#L148): `-LDContactViews`, `Logs/ld_finalcontact.log:323,1162-1167`, three frames in `LightingReview-340qwetr/PLAYER_<VIEW>.png`. The script repositions the pawn between shots. LANDED is after transit, not a mid-fall frame.
+
+| ID / owner + peer | Visual decision | Evidence still needed |
+|---|---|---|
+| F04 Lead + Anscombe | **Hold descent.** LANDED looks up at a black aperture on HUD layer 2. No beam or lower deck is visible in that frame. | Record the tilt through impact and restored control at all three depths from bridge, grid and isolated shaft. Check for brief underside or adjacent geometry reveals. |
+| F05 Anscombe + Lead | **Pass facing cue.** LADDER at (-24, -171) m shows steel rungs, a dark opening and "Hold to climb" above "Service ladder" without an opaque action panel. | Verify no automatic exit. At all six returns check both approaches, facing and 2 m cutoff, early release to foot, full hold and safe reverse travel. Use hold, not the older tap instruction. |
+| F07 Newton + Gauss | **Pass visible alignment.** OFFICE, OPENING and WALKWAY show bright rectangles with dark tile between; CHAIRS has a dark panel. No floating round hotspot in those views. | Track lens and spill together out and back on ramp, landing, annex and upper floor. Compare bright and one-bank, only fault modulating. Isolate neighboring spill to verify zero emission and direct light from dead fixtures. |
+| F08 Dirac + Lead | **Pass pictured return.** JAMB and JAMB_SIDE show dark skirting turning around the exposed right end at the court opening (1.25, -237) m. The opposite foot is in shadow. | Inspect the opposite face and annex ends at grazing angles while moving. Check for shimmer, protruding trim and lost clearance. |
+| F09 Dirac + Anscombe | **Hold collision.** CHAIRS, SOFA, LOST_DESK and PICKUP show ground shadows and visible edges, not blocking volumes. | Sprint into each footprint, including cot, chest, range and changed storage/gear. Shoot above low furniture; loot the case and cross its former footprint. |
+| F10 Goodall + Lead | **Pass sampled layout.** PICKUP at (8, -126) m shows an amber reticle and "Open" above "Survey supply case" with carpet behind both lines. | Repeat at native 720p and 1080p. Verify dismissal on look-away, range loss, pack open and looting; reject interaction through a wall. |
+| F12 Ampere + Dirac | **Hold for independent peer.** COURT_ENTRY and COURT show a wall fragment, no house or brick entrance. ATRIUM and ATRIUM_FLOOR show three amber curtains on a 4 x 5 far wall: (1,5), (4,3), (3,2) from bottom left. | Dirac: trace OPENING and WALKWAY through CRAWL to the right-hand stair and back. SLIT shows the broad reveal, not proof the side gap rejects the pawn safely. Check both directions for stranding. |
+
+### Earlier fixture comparison
+
+Paired `THRESHOLD_<VIEW>.png` stills in `Saved/LightingReview-lec3pvgo` and `Saved/TraversalReview/Saved/LightingReview-43pv0hq9`. The round hotspots disappeared in the second set. The latest GALLERY still has a near-white far opening; retain the local adjustment below, separate from F07.
+
+| Views | Verdict | What the frames show and what to keep or change |
+|---|---|---|
+| COURT_ENTRY, COURT | **Approve** | The near jamb is darker and the empty carpet to the left is brighter. The broken blind and curtain recede into shadow but remain legible. Keep the woodwork disappearing into wallpaper without a door, brick or detached structure. |
+| ATRIUM, ATRIUM_FLOOR | **Approve** | From above and below, the same three warm curtained windows interrupt dark rows. The high ceiling closes the court; green insets, pale paths and a wood-toned center leave the floor open. Avoid increasing the bright wash on the near right wall. |
+| OFFICE, CARPET | **Adjust finish** | The ceiling grid is clear between panels. Keep the staggered bays and matte carpet. The chevrons and all-over mustard remain stronger than the photograph; give some returns a quieter off-white finish. |
+| CHAIRS, SOFA | **Approve** | The panel above the chair pile looks dark, with the aisle still legible. Beyond the wall-melted couch the end wall is now visible. Keep both objects isolated. |
+| CRAWL, SLIT | **Approve framing** | The stair edges remain distinct but the passage under the lintel is darker. Check footing in motion. The pale atrium is visible between offset yellow partitions. |
+| GALLERY | **Adjust locally** | More pattern survives on the near right pier, but the distant opening is now nearly solid white. Soften that opening enough to see the last return without making it an exit beacon. |
+| LOST_DESK | **Approve** | Pools of light now reveal columns behind the lone CRT instead of a black background. Keep the intervening floor empty and the darker bands between pools. |
+| OPENING, WALKWAY | **Approve** | The two fixture rows flank a darker ceiling center. Both edges of the unmarked carpet strip remain distinct against the black drops without a line of bright spots overhead. |
+
+### Other pending verification
+
+- **Shift sprint:** Hold Shift to sprint and release to return to walking. Test steering, collision and both drop edges at both speeds.
+
+**Near-start exceptions: one each on the entry floor.** The frames show the requested motifs, not their frequency or spacing. Separate them with empty turns. No composed lineup, marked order, reward, sign, audio sting or mandatory gate.
+
+| Addition | Design check |
+|---|---|
+| Chair pile | One small, uneven stack off the walking line. No repeated clusters or matching desk display. |
+| Wall-melted couch | Let one upholstered end disappear into the wallpaper. Check the cut obliquely and keep collision on the exposed portion only. |
+| Low passage on stairs | One low soffit over a stair run. Show the headroom change before entry; verify clearance both ways and leave a normal route open. |
+| Too-thin gaps | One grouping of narrow slits between offset partitions. Let light through without suggesting a required exit. No capsule trap or misleading prompt. |
+
+### East path and Zone Reader
+
+**Acceptance criteria.** The user's second image governs the optional Level 0 hotel atrium. The first photograph still governs the adjoining offices. This is a local variation, not a new level, hotel destination, deployment or extraction.
+
+| Addition | Acceptance check |
+|---|---|
+| East approach | One optional path through the east boundary at **(57, -123) m** on the entry floor. Carry the yellow carpet through the opening before the ceiling lifts. Keep the return visible from inside. No loading cut, gate, quest marker or change to the home route. Keep this court distinct from the wallpaper fragment at Y -237. |
+| Sealed window court | The reference shows a high continuous ceiling, pale walls with fine horizontal joints, repeated dark rectangular frames and drawn curtains. Keep **exactly three** separated curtained rooms softly lit in warm yellow across the entire court. The others stay dim. No sky, accessible guest rooms, silhouettes, blinking sequence or implied puzzle. |
+| Floor and sound | Broad muted green insets, pale dividing paths and a restrained wood-toned center should leave most of the floor empty. No reception desk, occupants, chatter, guide tape or reward display. Let the office hum recede into quiet room tone. |
+| Zone Reader | A physical handheld instrument with high-contrast text, readable without color or sound. Show **Level 0** on the approach, across the walkway, inside the atrium, on return and throughout the lower offices. Keep depth separate from level. No floating compass, loot scan or mandatory activation. |
+| Doubled walkway | The [pit bounds](../../scripts/threshold.py#L24) now specify **21.40 m** (X 22.30 to 43.70 at Y -123), twice the former 10.70 m, retaining the 0.60 m width. Check mesh and collision against the drop edges, excluding safe approach carpet. Preserve a clear landing before the east opening. |
+
+**Pending walk:** The upper-office instrument is pictured in [Reader](PLAYER_READER.png). Walk out and back with it visible. Check the carpet transition, lower-floor readouts, atrium identity, exposed length and both edges in play. No single frame establishes continuity.
+
+### East wall fragment
+
+**Retired: detached house and brick-blocked entrance.** The user's correction supersedes the old approval and the roof comparisons in the [video logbook](VIDEO_LOGBOOK.md). The previous [entry](PLAYER_COURT_ENTRY.png) and [court](PLAYER_COURT.png) are historical, not targets. No complete house, freestanding set, door, masonry or implied entrance here.
+
+**Replacement direction:** once, on the top floor only, at the existing east wallpaper face (X 8.91 m, Y -237 m). A domestic detail loses thickness and breaks apart into the paper. From the side there must be no second building, rear passage, or flat poster edge. The near partition can frame the wall; the wall itself must not invite entry. No interaction, waymark, new voice, occupant or reward. Leave the court mostly empty. This is our design, not a canonical location.
+
+| Owner | Logbook evidence | Acceptance check |
+|---|---|---|
+| Dirac: fragment | A 26:00 and 36:30; B 13:32 | One unfinished junction. Preserve wallpaper between surviving pieces; no complete outline or old porch collision. Inspect at grazing angles for floating trim and coplanar shimmer. |
+| Newton: light | A 01:17; B 18:03, 22:33, 35:27 | Keep the near floor legible. Let a small edge catch cool spill, not a spotlight centered on the old porch. No emissive invitation or global change to pit exposure. |
+| Goodall: open pools | A 13:00, 33:30; B 35:44, 36:03 | Vary isolated work traces by pool. Leave entire pools unfurnished, not just gaps between identical sets. Keep crossings, cases and returns clear. |
+| Gauss: galleries | [A 01:17 and 01:22-01:23](VIDEO_LOGBOOK.md#picture-ledger); B 31:33 | Offset successive returns so alternating lit faces and gaps frame a distant opening. Do not fake motion with a slope or block the center or side crossings. No colored guide strip. |
+| Anscombe: walk | B 27:02 and 35:11-35:15 | Document a continuous approach from spawn, oblique wall inspection and reverse walk. Check the narrowest clearance with collision, not a graph alone. Distinguish source tests from an actual player walk. |
+
+**Source recheck, not PIE:** [Dirac's joinery](../../scripts/model_office_house.py) breaks panels, blind slats and a curtain into the paper. [Newton's lights](../../scripts/threshold_fluorescence.py#L68) use the overhead banks for carpet, wall and near partition rather than a porch spotlight. [Goodall's pools](../../scripts/threshold_furniture.py#L26) have 4/4/2/1 furniture placements by layer, leaving eight of sixteen pools bare. [Gauss's galleries](../../scripts/threshold_maze.py#L198) each use two recessed bays and a third with offset piers, once per layer. Five maze tests passed. These are source approvals, not evidence of final lighting or motion.
+
+**Placement corrected in source:** [Placement and blocker](../../scripts/threshold_furniture.py#L63) now use the X 8.91 wallpaper face, yaw 180 and one shallow blocker instead of the old porch footprint. Follow the [documented walk](../testing/LEVEL_ZERO_WALK.md) in both directions to verify parallax, clearance, trim stability and exposure. The stills do not establish these.
+
 ## Overwatch anchors
 
-**Primary review anchor:** Drew115, [Backrooms Complete Timeline & Story](https://www.youtube.com/watch?v=dO3zWPFiaNk). Read all 1,074 supplied English auto-caption entries sequentially, 00:00 through 43:08, including the film section. This is a retrospective, not a production bible. At [01:14](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=74s) the narrator distinguishes inference using on-screen marks the captions cannot convey. At 01:55 the word *threshold* denotes equipment; our **Threshold** is Level 0, not that machine. Do not assign the Stalker that series' origin, import its organization or make the memory theory (36:44-37:18) a game fact.
+**Secondary narrative reference:** Drew115, [Backrooms Complete Timeline & Story](https://www.youtube.com/watch?v=dO3zWPFiaNk). Read all 1,074 supplied English auto-caption entries sequentially, 00:00 through 43:08, including the film section. This is a retrospective, not a production bible. At [01:14](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=74s) the narrator distinguishes inference using on-screen marks the captions cannot convey. At 01:55 the word *threshold* denotes equipment; our **Threshold** is Level 0, not that machine. Do not assign the Stalker that series' origin, import its organization or make the memory theory (36:44-37:18) a game fact.
 
 **Timeline visuals:** The lead stepped through [Drew115, 00:04](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=4s): warning pictogram, then a cut to a plan. Use this information hierarchy on the station board: one simple hazard symbol before the local plan. Do not stamp maps throughout the maze.
 
-**House and lighting anchor:** Kane Pixels, [Backrooms - Found Footage #3](https://www.youtube.com/watch?v=acdYs9tPLko). **All visual observations in the table are the lead's direct inspection of this video.** See the [sequential video logbook](VIDEO_LOGBOOK.md). I reviewed the supplied timeline captions and public listings, not frame playback. My recommendations below are original design judgments, not measured exposure values or instructions to reproduce either scene.
+**Secondary spatial reference:** Kane Pixels, [Backrooms - Found Footage #3](https://www.youtube.com/watch?v=acdYs9tPLko). **All visual observations in the table are the lead's direct inspection of this video.** See the [sequential video logbook](VIDEO_LOGBOOK.md). I reviewed the supplied timeline captions and public listings, not frame playback. My recommendations below are original design judgments, not measured exposure values or instructions to reproduce either scene.
 
-The distinction matters: **Drew115's narration** describes a wall image at [18:28-18:37](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=1108s) and a house one enters at [40:16-40:43](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2416s). These are different spaces. Do not use the former to justify a flat house prop.
+**Source distinction:** [A, 18:28-18:37](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=1108s) describes a wall image; [A, 40:16-40:43](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2416s) describes entering a house. Neither is a construction instruction. Use [A, 36:30](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=2190s) for the idea of one repeated detail, not a claim about its origin.
 
-**Approved: single detached court house.** [Placement](../../scripts/threshold_furniture.py#L39) now yields exactly one house at (5.9, -237) on the top floor, none below. The retained asset name `InsetHouse` now refers to a [sealed three-dimensional building](../../scripts/model_office_house.py#L27) with its own roof and side windows. The [entry capture](PLAYER_COURT_ENTRY.png) frames the cool gable in yellow wallpaper. [Inside the court](PLAYER_COURT.png), empty carpet, an open door stopped by brick and the continuing office ceiling distinguish the anomaly from safe Quarters C. Keep the unoccupied edges. These two views do not establish a walkable rear circuit or the timing of the reveal.
+**B: picture evidence only.** The foreground opening and the distant wall are separate planes. The domestic fragment belongs to the latter.
 
 | Kane Pixels, Found Footage #3: lead's visual reference | Direction for future passes, not a claim about the build |
 |---|---|
-| [09:03](https://www.youtube.com/watch?v=acdYs9tPLko&t=543s) brick through institutional door glazing; [13:32](https://www.youtube.com/watch?v=acdYs9tPLko&t=812s) wooden armoire cut by wall | Let one sealed background door reveal an implausibly shallow void, or terminate one piece of furniture inside a partition. Give the cut a clean contact edge. Never compromise a usable exit. |
+| [09:03](https://www.youtube.com/watch?v=acdYs9tPLko&t=543s) obstructed glazing; [13:32](https://www.youtube.com/watch?v=acdYs9tPLko&t=812s) cabinet interrupted by a dark plane | Keep only the contradiction of familiar material meeting an impossible boundary. Do not reuse the door or brick motif. |
 | [18:03](https://www.youtube.com/watch?v=acdYs9tPLko&t=1083s) warm light stops at a dark doorway; [22:33](https://www.youtube.com/watch?v=acdYs9tPLko&t=1353s) counter under black space | Put the last working fixture on the near side of the opening. Keep the counter lip and return floor readable; let the space beyond lose detail. No glowing destination or cashier silhouette. |
 | [31:33](https://www.youtube.com/watch?v=acdYs9tPLko&t=1893s) near-black hall, isolated ceiling spots and red spill | Restrict a faint reflected color to one off-axis recess. Never grade the whole map red, extinguish the entry or use a pulsing alarm. |
-| [35:11](https://www.youtube.com/watch?v=acdYs9tPLko&t=2111s) partial view through a bright doorway; [35:14](https://www.youtube.com/watch?v=acdYs9tPLko&t=2114s) shape emerges; [35:15](https://www.youtube.com/watch?v=acdYs9tPLko&t=2115s) consecutive frames show the jamb widening against pale ground, then blue shadow | Let movement past an offset jamb uncover the ground, then a cool shadow, then a recognizable volume. Test walking both directions. No forced camera, timed reveal or global exposure jump. |
-| [35:21-35:27](https://www.youtube.com/watch?v=acdYs9tPLko&t=2121s) empty indoor court, missing overhead light; [35:27](https://www.youtube.com/watch?v=acdYs9tPLko&t=2127s) blue-gray gable; [36:03](https://www.youtube.com/watch?v=acdYs9tPLko&t=2163s) discarded belongings | Keep the roof visibly separate from the surrounding office and resist filling the court. If adding a discarded object, use one unmarked trace of prior use, not a loot pedestal or safe-room prompt. |
+| [35:11](https://www.youtube.com/watch?v=acdYs9tPLko&t=2111s) partial view; [35:14](https://www.youtube.com/watch?v=acdYs9tPLko&t=2114s) opening widens; [35:15](https://www.youtube.com/watch?v=acdYs9tPLko&t=2115s) near edge shifts against the background | Walk past the foreground return. The far detail stays attached to the wallpaper as the near edge slides across it. No forced camera or exposure jump. |
+| [35:27](https://www.youtube.com/watch?v=acdYs9tPLko&t=2127s) pale trim against dark space; [36:03](https://www.youtube.com/watch?v=acdYs9tPLko&t=2163s) sparse belongings | Borrow the contrast and vacancy, not the silhouette. Resist adding a prop trail. |
 
-**Approved: local lighting.** Drew115's [06:46-07:10](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=406s) describes repeated office fixtures; [10:40-11:02](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=640s) separates sound, silence and a brief sighting. The [entry partition](../../scripts/threshold_maze.py#L152), [three dead banks and one half bank](../../scripts/threshold_fluorescence.py#L20), [cool court fills](../../scripts/threshold_fluorescence.py#L37) and [carpet, porch and entry washes](../../scripts/threshold_fluorescence.py#L68) are now wired through the [builder](../../scripts/unreal_expedition_build.py#L539) and [session](../../Content/Python/ld_expedition.py#L298). The captures show yellow at the threshold, cold trim and dark margins without losing the floor. Preserve [pit exposure](../../scripts/threshold_fluorescence.py#L135).
+**Atmosphere:** Drew115's [06:46-07:10](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=406s) describes repeated fixtures; [10:40-11:02](https://www.youtube.com/watch?v=dO3zWPFiaNk&t=640s) separates sound, silence and a brief sighting. Keep a common fixture family and long stretches of building noise alone.
 
 ## Reference boundary
 
@@ -67,14 +204,14 @@ Keep a dry patch of carpet, one pool of lamplight and evidence of repair. Leave 
 
 | Verdict and location | Finding and instruction |
 |---|---|
-| **Adjust** [office sets](../../scripts/threshold_furniture.py#L13) | The [empty gallery](THRESHOLD_GALLERY.png) carries more tension than a second [furniture display](THRESHOLD_FURNITURE.png). The four districts on each layer repeat a three-desk, two-cabinet cluster, chairs and blind door. Omit at least one whole cluster per layer and separate the anomalies. Keep the pits, ramp landings, supplies and sightlines clear. Retain the yellow wash and localized [failed fixtures](../../scripts/threshold_fluorescence.py#L10), not a horror strobe. |
-| **Approved** [waymarks](../../scripts/threshold_furniture.py#L46) | Current count: ten floor marks and one wall mark, down from 28 total. Three on the station's office approach, two at Receiving, two per faction post. Keep tape local, never a continuous line through the maze or to a den or hidden booth. |
+| **Level 0 revision** [office sets](../../scripts/threshold_furniture.py) | The [empty gallery](THRESHOLD_GALLERY.png) and [furniture display](THRESHOLD_FURNITURE.png) are earlier studies. See the [current decision](#level-0-decision) for open pools and gallery returns. |
+| **Approved** [waymarks](../../scripts/threshold_furniture.py#L67) | Current count: ten floor marks and one wall mark, down from 28 total. Three on the station's office approach, two at Receiving, two per faction post. Keep tape local, never a continuous line through the maze or to a den or hidden booth. |
 | **Approved** [station and industrial sets](../../scripts/expedition_sets.py#L32) | The stocked enamel cupboard and wheeled cot suggest a shift just ended, not a healing vendor. Two meter banks belong in Utilities; torn upholstery and the missing chair rail belong in Theater. The [602 repeated service entrances](../../scripts/expedition_scene.py#L108) are background. Keep their guarded amber fittings subdued; reserve actionable signs for real doors. |
 | **Approved** [three footholds](../../scripts/expedition_posts.py#L72) | M.E.G.: filed boxes, returns trolley and scanner lines. B.N.T.G.: jammed grille, change tray, freight and Movie Tickets at the Turnstile. Clippers: improvised loft, spools, taped routes and salvaged CRTs. Read [faction identity](FACTION_BASE_STYLE_GUIDE.md) from work and silhouette before color. Clippers' [visual clutter](CLIPPERS_BASE_STYLE.md) need not make noise. No heraldry, vendor halos or fourth neutral faction. |
 | **Adjust** [wing lighting](../../scripts/unreal_expedition_build.py#L472), [supplies](../../scripts/unreal_expedition_build.py#L283) | Let the sump grate, stopped hoist, silent horn bank and heat exchanger identify the four [wings](../../scripts/expedition_wings.py), not saturated room washes. The [open supply case](HALLS_Ration.png) already reads by silhouette and label. Keep it local; do not light the route to it. Keep long unstaffed walks between posts. |
 | **Adjust** [threats](../../scripts/field_sites.py#L29), [sound](../../Content/Python/ld_expedition_combat.py#L39) | The Flicker Stalker anchors the original slice. Six optional local encounters are game additions, not six new gates. Keep Hound gaze, Clump noise, Duller partition, Smiler light, Weaver web and [Mimic lure](HALLS_Mimic.png) distinct when muted. No crew impersonation. The gunshot Scream roll and strike both use `cry` (lines 50, 168); reserve the close cry for the strike. Let the hum fall away before adding sound. |
 
-## Integration and PIE
+## Earlier integration and PIE
 
 **Recorded PIE evidence:** `Saved/Logs/ld_drill.log`, lines 1241-1289: **12/12 seeded checks passed** after the wording change. [Fit and paint](../../scripts/unreal_room_smoke.py#L35): upper height, lower height with saved fit, mark placement, expiry. [Room](../../scripts/unreal_room_smoke.py#L56): walkable threshold, panel/upgrades/meals, furnished save reload. [Patrol](../../scripts/unreal_room_smoke.py#L87): M.E.G. seed 6 confirmed friendly protection; Clippers seed 4 passed the [explicit "Pistol contact" and sightline assertion](../../scripts/unreal_room_smoke.py#L99) at log line 1283, opposing hit, fallen body in reach and loot. This was a disposable profile, not a full expedition or packaged-build test.
 

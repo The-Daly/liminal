@@ -1,15 +1,17 @@
 """PIE-only UMG field overlay, attached to the player's game viewport."""
 from textwrap import wrap
 import unreal as u
+from ld_context_prompt import ContextPrompt
+from ld_pack_view import PackViewMixin
 
 
-class FieldHUD:
-    GRID_X, GRID_Y = -630, -240
-    CELL_W, CELL_H = 200, 160
-
+class FieldHUD(PackViewMixin):
     def __init__(self, pc):
         self.pc = pc
         self.pack_open = False
+        self.operator_portrait = None
+        self.highlight = True
+        self.terminal_open = False
         self.viewport = u.get_engine_subsystem(u.GameViewportSubsystem)
         self.widgets = []
         self.header = self.line(pc, 32, 32, 905, 49, 19, (.91,.76,.38))
@@ -29,6 +31,9 @@ class FieldHUD:
         panel.set_brush_color(u.LinearColor(0,0,0,0))
         self.set(self.weapon,"")
         self.set(self.reticle,"")
+        self.context = ContextPrompt(self)
+        self.trade_lines = []
+        self.trade_visible = False
         self.terminal = []
         for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
                         *[(-580,-158+i*51,580,51) for i in range(7)],
@@ -37,86 +42,6 @@ class FieldHUD:
             index = self.line(pc,x,y,w,h,20,(.8,.87,.81),(.5,.5))
             self.terminal.append(index)
             self.set(index,"")
-
-    def make_pack(self):
-        self.pack_text = []
-        self.pack_images = []
-        self.icons = {}
-
-        def label(x, y, w, h, size, tint, base=(.012,.023,.023)):
-            index = self.line(self.pc, x,y,w,h,size,tint,(.5,.5))
-            self.pack_text.append(index)
-            self.widgets[index][0].set_brush_color(u.LinearColor(*base,.99))
-            return index
-
-        def icon(x, y, w, h):
-            item = u.new_object(u.Image, outer=self.pc)
-            point = u.Vector2D(.5,.5)
-            slot = u.GameViewportWidgetSlot()
-            slot.set_editor_property("anchors", u.Anchors(point,point))
-            slot.set_editor_property("offsets", u.Margin(left=x,top=y,right=w,bottom=h))
-            if not self.viewport.add_widget(item,slot):
-                raise RuntimeError("Could not mount pack illustration")
-            self.pack_images.append(item)
-            return item
-
-        gold, paper = (1,.74,.26), (.79,.87,.8)
-        self.pack_bg = label(-646,-316,1292,632,1,paper,(.004,.008,.008))
-        self.pack_title = label(-630,-302,1260,54,22,gold,(.025,.05,.047))
-        self.pack_help = label(-630,248,1260,54,19,paper,(.025,.05,.047))
-        self.cells = []
-        for i in range(12):
-            x = self.GRID_X + i%4*self.CELL_W
-            y = self.GRID_Y + i//4*self.CELL_H
-            tile = label(x,y,194,154,16,gold)
-            panel = self.widgets[tile][0]
-            panel.set_vertical_alignment(u.VerticalAlignment.V_ALIGN_BOTTOM)
-            panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_RIGHT)
-            self.cells.append((tile,icon(x+13,y+4,168,118)))
-        self.pack_side = label(173,-240,457,474,1,paper)
-        self.bag = icon(242,-232,320,225)
-        self.item_name = label(173,0,457,50,21,gold,(.042,.066,.054))
-        self.item_value = label(173,50,457,46,16,paper)
-        self.item_desc = label(173,96,457,138,15,paper)
-
-    def pack_hit(self):
-        mouse = self.pc.get_mouse_position()
-        if not mouse:
-            return None
-        width,height = self.pc.get_viewport_size()
-        scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc)
-        col, dx = divmod((mouse[0]-width/2)/scale-self.GRID_X, self.CELL_W)
-        row, dy = divmod((mouse[1]-height/2)/scale-self.GRID_Y, self.CELL_H)
-        if 0 <= col < 4 and 0 <= row < 3 and dx < 194 and dy < 154:
-            return int(row*4+col)
-
-    def picture(self, widget, key):
-        if key:
-            if key not in self.icons:
-                self.icons[key] = u.load_asset("/Game/Expedition/PackIcons/" + key)
-            widget.set_brush_from_texture(self.icons[key], False)
-        widget.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if key else u.SlateVisibility.COLLAPSED)
-
-    def draw_pack(self, terminal):
-        if not hasattr(self,"pack_text"):
-            self.make_pack()
-        grid = terminal.layout
-        header, _, _, details, prompt = terminal.display()
-        self.set(self.pack_bg," ")
-        self.set(self.pack_side," ")
-        self.set(self.pack_title,header)
-        self.set(self.pack_help,prompt)
-        self.picture(self.bag,terminal.run._inventory.backpack.role)
-        for i, (index,picture) in enumerate(self.cells):
-            row = grid.cells[i]
-            base = (.23,.132,.026) if i==grid.cursor else (.044,.19,.16) if i==grid.held else (
-                (.042,.056,.047) if row else (.013,.022,.022))
-            self.widgets[index][0].set_brush_color(u.LinearColor(*base,1))
-            self.set(index,("MOVE   " if i==grid.held else "") + (f"x{row.quantity}" if row else " "))
-            self.picture(picture,row.key if row else None)
-        self.set(self.item_name,details[0])
-        self.set(self.item_value,details[2] if len(details)>2 else " ")
-        self.set(self.item_desc,"\n".join(wrap(details[3],39)) if len(details)>3 else " ")
 
     def line(self, pc, x,y,w,h,size,color,anchor=(0,0)):
         panel = u.new_object(u.Border, outer=pc)
@@ -146,23 +71,108 @@ class FieldHUD:
         panel.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if value else u.SlateVisibility.COLLAPSED)
         label.set_text(value)
 
+    def draw_trade(self, terminal):
+        from expedition_run import TICKET
+
+        # Fixed ledger cells: reuse the same viewport widgets for every quote.
+        cursor = 0
+        def cell(x, y, w, h, size, paper, ink, text=" "):
+            nonlocal cursor
+            if cursor == len(self.trade_lines):
+                self.trade_lines.append(self.line(self.pc,x,y,w,h,size,ink,(.5,.5)))
+            index = self.trade_lines[cursor]
+            cursor += 1
+            panel, label = self.widgets[index]
+            panel.set_brush_color(u.LinearColor(*paper,1))
+            tint = u.SlateColor()
+            tint.set_editor_property("specified_color",u.LinearColor(*ink,1))
+            label.set_color_and_opacity(tint)
+            self.set(index,text or " ")
+
+        _, _, _, details, prompt = terminal.display()
+        rows = terminal.rows()
+        buy = terminal.action == "Buy"
+        focus = rows[terminal.index] if rows else None
+        bag = terminal.run._inventory.carried
+        tickets = bag.quantity(TICKET)
+        weight = bag.total_weight(terminal.run._registry)
+        start = terminal.index // terminal.PAGE * terminal.PAGE
+        first = terminal.index+1 if rows else 0
+        soot, iron, wash = (.009,.012,.011), (.033,.044,.038), (.052,.062,.049)
+        brass, bone, ash = (.91,.52,.14), (.91,.85,.65), (.56,.61,.51)
+        stock, carbon = (.58,.505,.337), (.038,.032,.021)
+        oxide, mint = (.34,.077,.033), (.37,.71,.55)
+        signal = brass if buy else mint
+
+        cell(-584,-286,1168,572,1,soot,soot)
+        cell(-572,-274,212,62,22,brass,soot,"B.N.T.G.")
+        cell(-356,-274,500,62,22,iron,bone,"TURNSTILE    /    SALVAGE")
+        cell(148,-274,424,62,19,iron,brass,f"{tickets} TICKETS     /     {weight:.2f} KG")
+        cell(-572,-206,150,44,16,brass if buy else iron,soot if buy else ash,"01    BUY")
+        cell(-418,-206,150,44,16,iron if buy else mint,ash if buy else soot,"02    SELL")
+        source = "COUNTER STOCK" if buy else "YOUR PACK"
+        cell(-264,-206,332,44,15,iron,bone,f"{source}     {first:02} / {len(rows):02}")
+        cell(-572,-158,408,34,13,wash,ash,"LOT      DESCRIPTION")
+        cell(-162,-158,104,34,13,wash,ash,"QTY")
+        cell(-56,-158,124,34,13,wash,ash,"UNIT")
+        for i in range(terminal.PAGE):
+            n = start+i
+            row = rows[n] if n < len(rows) else None
+            selected = row and n == terminal.index
+            base = signal if selected else (iron if i%2 else (.021,.029,.026))
+            ink = soot if selected else bone if row and row.quantity else ash
+            y = -120+i*48
+            name = f"{n+1:02}      {row.name}" if row else ""
+            cell(-572,y,408,45,16,base,ink,name)
+            cell(-162,y,104,45,16,base,ink,str(row.quantity) if row else "")
+            cell(-56,y,124,45,16,base,ink,f"{row.price} T" if row else "")
+
+        # A paper counterfoil carries the quote, not an implied successful sale.
+        cell(80,-206,492,44,15,carbon,bone,"////    EXCHANGE SLIP     /     MOVIE TICKETS")
+        cell(80,-162,492,60,20,stock,carbon,details[0])
+        cell(80,-102,492,34,14,stock,carbon,details[1].upper() if focus else "")
+        cell(80,-68,492,40,15,stock,carbon,details[2] if focus else "")
+        cell(80,-28,492,117,15,stock,carbon,"\n".join(wrap(details[3],39)) if focus else "")
+        state = "NO ELIGIBLE ITEMS"
+        stamp = oxide
+        if focus:
+            total = focus.price*terminal.quantity
+            if not focus.quantity:
+                state = "OUT OF STOCK"
+            elif buy and total > tickets:
+                state = f"SHORT   /   {total-tickets} TICKETS"
+            else:
+                stamp = iron
+                state = "TICKETS DUE" if buy else "TICKETS OFFERED"
+        cell(80,91,492,48,15,stamp,bone,state)
+        cell(80,139,492,74,22,iron,signal,details[4] if focus and focus.quantity else "")
+        cell(-572,220,1144,54,16,wash,bone,prompt)
+        self.trade_visible = True
+
     def show_terminal(self, terminal):
+        # Quantity and grid arrows also turn the default pawn. Keep the station
+        # in focus while browsing, but still let walking away close it.
+        if self.terminal_open != bool(terminal):
+            self.terminal_open = bool(terminal)
+            self.pc.set_ignore_look_input(self.terminal_open)
         opened = bool(terminal and terminal.layout)
+        trade = bool(terminal and terminal.mode == "trade" and not opened)
+        if self.trade_visible and not trade:
+            for index in self.trade_lines:
+                self.set(index,"")
+            self.trade_visible = False
         if self.pack_open != opened:
             self.pack_open = opened
             self.pc.show_mouse_cursor = opened
-            self.pc.set_ignore_look_input(opened)
             if not opened:
-                for index in self.pack_text:
-                    self.set(index,"")
-                for image in self.pack_images:
-                    self.picture(image,None)
-        if opened:
-            self.draw_pack(terminal)
-            return
-        if not terminal:
+                self.hide_pack()
+        if opened or trade or not terminal:
             for index in self.terminal:
                 self.set(index,"")
+            if opened:
+                self.draw_pack(terminal)
+            elif trade:
+                self.draw_trade(terminal)
             return
         header, title, items, details, prompt = terminal.display()
         if len(details) >= 4:

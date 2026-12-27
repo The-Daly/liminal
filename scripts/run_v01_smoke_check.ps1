@@ -60,9 +60,9 @@ if ($Unreal) {
 }
 Write-Host ""
 Write-Host "Next Unreal manual test:"
-Write-Host "1. Open LiminalDominion.uproject"
+Write-Host "1. Open Play Liminal.cmd (UE 5.7 immersive editor)"
 Write-Host "2. Play LD_ServiceHalls_Expedition in Selected Viewport"
-Write-Host "3. R guides from Level 0 to the station. Optional: left from spawn, walk into an opening, E at a ladder below."
+Write-Host "3. R guides from Level 0 to the station. Hold Shift to sprint. Below: face a remote ladder and hold E."
 Write-Host "   E deploys at the amber gate and interacts. Q drinks, N cycles, R guides to stable extraction."
 Write-Host "4. T guides to training. E borrows a pistol, L loads, hold right click to aim, left click fires."
 Write-Host "5. In Service Halls: B cycles supply wings, H cycles entity traces, G toggles the flashlight."

@@ -40,7 +40,8 @@ class FieldSound:
         if self.hum:
             self.hum.set_volume_multiplier(.03 if dark else .22*(1.-mix))
         if self.office:
-            self.office.set_volume_multiplier(.28*mix)
+            court = max(0., min(1., (x-70)/10)) if -140<y<-118 else 0.
+            self.office.set_volume_multiplier(.28*mix*(1.-.82*court))
         if dark != self.dark:
             if dark:
                 self.play("flicker")
@@ -74,6 +75,9 @@ class Combat:
                        for i in range(len(annex.TARGETS))]
         for obj in session.parts + [p for plate in self.plates for p in plate]:
             hittable(obj)
+        for plate in self.plates:
+            plate[0].get_component_by_class(u.StaticMeshComponent).set_collision_response_to_channel(
+                u.CollisionChannel.ECC_PAWN,u.CollisionResponseType.ECR_BLOCK)
         self.visible = False
         self.reset()
 

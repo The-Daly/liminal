@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from item_registry import DataRegistry, RegistryError, load_registry
+from pack_layout import can_pack
 from starter_packs import ISSUE, StarterPack
 
 
@@ -81,6 +82,10 @@ class InventoryContainer:
                     f"Container {self.container_id} exceeds weight cap: {trial_weight:.2f}/{self.max_weight:.2f}"
                 )
 
+        # Only the worn bag uses the field grid, not the locker or practice loadout.
+        if self.container_id == "storage_carried_backpack_v0" and not can_pack(
+                [stack.item_id for stack in trial_stacks]):
+            raise InventoryError("No space for this footprint in your backpack")
         self.stacks = trial_stacks
 
     def remove_item(self, item_id: str, quantity: int = 1) -> None:
