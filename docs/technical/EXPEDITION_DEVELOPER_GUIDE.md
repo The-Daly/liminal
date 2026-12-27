@@ -16,10 +16,12 @@ Use [the launchers](../../README.md) for separate M.E.G., B.N.T.G. and Clippers 
    **I** opens that terminal instead. A pack view does not freeze the raid.
 4. Drag and release or click to pick up and click again to place. Alternatively,
    move with arrows and use **E** twice. **R** rotates the held footprint.
-   Green means valid, red means blocked. **Q** cancels. Only single cells swap.
-   The eight small utility slots take one-cell items only.
+   Green means valid, red means blocked. **Q** cancels. Single cells swap;
+   the eight utility pockets take one-cell items only. Long guns can swap
+   between mounts or replace a mounted gun if the old one fits the vacated space.
 5. Right-click or **Enter** opens actions for the selected stack. Inspect,
-   drink, unpack, equip/remove a padded vest or discard one where allowed.
+   drink, unpack, equip/remove a padded vest, load/unload a Service Pistol,
+   move a gun between mounts and grid, or discard one where allowed.
    A discarded item is lost. Issued kit is protected. Look at the inspection
    rail for quantity, size, mass and value.
 6. Extract before ending the run. **Escape** or **Backspace** backs out of the
@@ -44,16 +46,49 @@ approximations of packed size, not measurements of a mesh. Width comes first.
 | Service Pistol | 3 x 2 | Sidearm, not a long gun |
 | Sawed-Off | 4 x 1 | Short shotgun; fits across half a row |
 | Pipe Shotgun | 6 x 1 | Can stand vertically inside the pack |
-| Survey Rifle | 8 x 2 | Full width with magazine; too long to stand vertically |
+| Survey Rifle | 8 x 2 | Full width; vertical in packs with at least eight rows |
 
 The Turnstile stocks the Survey Rifle and Sawed-Off as recoverable cargo.
 The Pipe Shotgun is rare crate loot. The pistol is the usable field weapon;
 the three larger silhouettes do not grant new combat actions.
 
-The current kit has an 8 x 6 backpack and a separate 8 x 1 utility strip.
-The existing carried stack and weight limits still apply. This is not a
-recursive bag system. The operator portrait renders a faction model and the
-equipment list reports the loadout. Not all items have socketed 3D models.
+## Field packs
+
+Every faction starts with an 8 x 6 bag, eight single-cell pockets, two
+long-gun mounts and four shortcuts. Sling and Back automatically take the
+first two long guns. The third Survey Rifle uses 16 cells, leaving 32 cells
+plus pockets before other supplies. Drags between pack and mounts do not
+change weight. Drag a supply to a shortcut or pick it up and press **1-4**.
+Press that number again in the pack to open its actions. Right-click the
+shortcut to clear it. Light, vest and pistol tiles reference carried stacks;
+they are not extra capacity. The live portrait is a faction fitting model,
+not a socketed representation of every item. No insured or nested bags.
+
+The three lower Level 0 annexes each have one Survey Rifle in a supply
+case. From top to bottom their XY centres (metres) are **(-54, -291)**,
+**(-198, -435)** and **(-342, -579)**. Search once per deployment cycle.
+There is also a rare security locker roll in Level 1 Utilities.
+
+At the Level 1 Turnstile: **I**, **R** (Packs), **J/K** (select), **E**
+(buy and fit). Spend carried Movie Tickets. You may skip tiers but not buy
+a downgrade. The replacement bag stays worn through extraction and deposit.
+Death or abandonment restores the faction starter. The three existing bag
+renders represent the faction families; the tiers do not have unique meshes.
+
+| M.E.G. | B.N.T.G. | Clippers | Cells | Comfort / limit (kg) | Tickets |
+| --- | --- | --- | ---: | ---: | ---: |
+| Military rucksack | Standard backpack | Small sack pack | 48 | 25 / 40 | Issued |
+| Relay Satchel | Parcel Runner | Patchwork Sling | 56 | 28 / 45 | 20 |
+| Transect Rig | Ledger Roll | Cutaway Sack | 64 | 31 / 50 | 45 |
+| Beacon Frame | Porter Frame | Latchkey Roll | 72 | 35 / 55 | 80 |
+| Surveyor Mk IV | Exchange Pannier | Threadbare Mule | 80 | 40 / 60 | 125 |
+| Outpost Hauler | Freight Harness | Hideaway Harness | 88 | 45 / 70 | 190 |
+| Atlas Expedition | Longshore Carrier | Wayward House | 96 | 50 / 80 | 280 |
+
+Walk and sprint speed fall linearly from 100% at comfort to 60% at the
+hard limit. Further weight is refused. The seed's 58 starter slots are an
+upper bound, not 58 interchangeable spaces. See `scripts/starter_packs.py`
+for the faction offers and movement curve. [PIE comparison](../design/EXPEDITION_GALLERY.md#current-field-kit).
 
 ## Changing an item
 

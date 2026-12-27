@@ -89,6 +89,16 @@ class Firearm:
         self._remaining = RELOAD_SECONDS
         return "Reloading."
 
+    def unload(self) -> str:
+        """Release the loaded subset. Rounds already belong to the inventory."""
+        if reason := self._blocked():
+            return reason
+        count = self.loaded
+        if not count:
+            return "Magazine empty."
+        self._loaded = 0
+        return f"Unloaded {count}. All rounds in reserve."
+
     def tick(self, dt: float) -> None:
         if not self._run.active or not self.owned:
             self._loaded = 0

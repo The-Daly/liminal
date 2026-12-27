@@ -95,7 +95,7 @@ Authority: [AGENTS](../../AGENTS.md), [source summary](../source_truth/SOURCE_OF
 
 [Storage](../technical/STORAGE_ARCHITECTURE.md) / [save model](../../scripts/persistence_model.py) / [storage](../../data/seed/storage.seed.json) / [hub_upgrades](../../data/seed/hub_upgrades.seed.json)
 
-- **Starter Backpack / Carried**: 12 slots, 25 weight. **Stack** = same-item quantity in a slot up to max stack. **Overflow** stays at source; only confirmed quantities move.
+- **Starter Backpack / Carried**: 8 x 6 cells, eight 1 x 1 pockets and two long-gun mounts for all factions. **Comfort** = 25 kg before movement slows; **limit** = 40 kg. [Six upgrade grades](../technical/EXPEDITION_DEVELOPER_GUIDE.md#field-packs) expand the grid to 96 cells and the limit to 80 kg. **Stack** = same-item quantity up to its stack limit. **Overflow** stays at source; only confirmed quantities move.
 - **Personal Safe Room** is the never-raidable space. **Personal Room Storage / Personal Stash** is its capped inventory. Tier 0: 5,000 tickets, 50 water, 200 bulk salvage, 18 weapons, 20 armor plates, 1,500 ammunition. Conflict: unlimited relics in prose vs 999999 in data and 80 fallback slots in code.
 - **Shared Faction Storage / Faction Vault Placeholder**: larger pool (200 slots, 1,000 weight), unaffected by individual death. **Online presence gate**: faction hubs and expansion bases only raidable with an owning member online. Not a V0.1 raid system.
 - **Deposit** protects loot. **Project Board / Contribute** spends eligible supplies on shared progress. **Signal Lamp Project** (`hub_project_board_signal_lamp_v0`): 25 tickets plus 5 Scrap Metal in stages; completion lights the deployment gate. **SaveGame** records faction, stash, partial/completed upgrades and run history locally.

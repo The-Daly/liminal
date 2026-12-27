@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from item_registry import DataRegistry, RegistryError, load_registry
-from pack_layout import can_pack
+from pack_layout import can_carry
 from starter_packs import ISSUE, StarterPack
 
 
@@ -38,6 +38,7 @@ class InventoryContainer:
     max_weight: float | None = None
     class_caps: dict[str, int] = field(default_factory=dict)
     stacks: list[InventoryStack] = field(default_factory=list)
+    pack_rows: int = 6
 
     def quantity(self, item_id: str) -> int:
         return sum(stack.quantity for stack in self.stacks if stack.item_id == item_id)
@@ -83,8 +84,8 @@ class InventoryContainer:
                 )
 
         # Only the worn bag uses the field grid, not the locker or practice loadout.
-        if self.container_id == "storage_carried_backpack_v0" and not can_pack(
-                [stack.item_id for stack in trial_stacks]):
+        if self.container_id == "storage_carried_backpack_v0" and not can_carry(
+                [stack.item_id for stack in trial_stacks], self.pack_rows):
             raise InventoryError("No space for this footprint in your backpack")
         self.stacks = trial_stacks
 
@@ -214,8 +215,16 @@ class PlayerInventory:
     personal: InventoryContainer
     backpack: StarterPack = ISSUE["meg"]
 
+    def fit_pack(self, bag: StarterPack) -> None:
+        """Only used for upgrades or when rebuilding an empty loadout."""
+        self.backpack = bag
+        self.carried.pack_rows = bag.rows
+        self.carried.max_slots = bag.rows * 8 + 8 + 2
+        self.carried.max_weight = bag.limit
+
     def apply_death(self) -> None:
         self.carried.clear()
+        self.fit_pack(next(issue for issue in ISSUE.values() if issue.role == self.backpack.role))
 
     def move_carried_to_personal(
         self,
@@ -240,7 +249,8 @@ def build_player_inventory(registry: DataRegistry, player_state_id: str = "playe
         backpack=ISSUE[player_state["faction_id"]],
         carried=InventoryContainer(
             container_id=carried_def["storage_id"],
-            max_slots=int(carried_def["caps"].get("slots", 12)),
+            pack_rows=ISSUE[player_state["faction_id"]].rows,
+            max_slots=int(carried_def["caps"]["slots"]),
             max_weight=float(carried_def["caps"]["weight"]) if "weight" in carried_def["caps"] else None,
         ),
         personal=InventoryContainer(

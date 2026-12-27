@@ -90,7 +90,7 @@ Invoke-RenderedCheck -Label "ConvergenceDrill" -ScriptName $drill -TimeoutSecond
 Write-Host "[2/2] Reader, armory and Turnstile captures" -ForegroundColor Yellow
 Invoke-RenderedCheck -Label "ConvergenceTools" -ScriptName $capture -TimeoutSeconds $CaptureTimeoutSeconds -ExtraFlags @('-LDToolViews', '-immersive') -Markers @(
     "LD: READER ARMORY TURNSTILE DRILL PASSED", "LD: FIELD MENU AND SPATIAL INVENTORY PASSED",
-    "LD: LIGHTING REVIEW READY"
+    "LD: THREE RIFLES, PACK UPGRADE AND ENCUMBRANCE PASSED", "LD: LIGHTING REVIEW READY"
 )
 if ($DryRun) {
     Write-Host "Dry run only. Unreal was not started." -ForegroundColor Cyan

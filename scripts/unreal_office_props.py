@@ -13,7 +13,7 @@ SURFACES = {
 PROPS = ("Locker", "Crate", "SupplyBox", "FileCabinet", "OfficeDesk",
          "Chairs", "BlindDoor", "InsetHouse", "HomeTape", "WallTape",
          "ChairKnot", "Sofa", "ZoneReader", "Atrium", "AtriumFloor",
-         "DisplayCarbine", "Reflex", "Scope", "FieldLight")
+         "DisplayCarbine", "SurveyMagazine", "Reflex", "Scope", "FieldLight")
 
 
 def prepare(sets=False):
@@ -27,7 +27,9 @@ def prepare(sets=False):
     if "-LDThresholdExtension" in u.SystemLibrary.get_command_line():
         names = ("InsetHouse", "ChairKnot", "Sofa", "ZoneReader", "Atrium", "AtriumFloor")
     if "-LDDisplayOnly" in u.SystemLibrary.get_command_line():
-        names = ("DisplayCarbine","Reflex","Scope","FieldLight")
+        names = ("DisplayCarbine","SurveyMagazine","Reflex","Scope","FieldLight")
+    if "-LDMagazineOnly" in u.SystemLibrary.get_command_line():
+        names = ("DisplayCarbine", "SurveyMagazine")
     if "-LDTouchups" in u.SystemLibrary.get_command_line():
         names = ("Quarters","ReadingRoom","Cart","Cot","ServiceDoor")
     for name in names:
@@ -70,7 +72,11 @@ def icons():
 
 
 if __name__ == "__main__":
-    if "-LDIconsOnly" in u.SystemLibrary.get_command_line():
+    if "-LDMagazineOnly" in u.SystemLibrary.get_command_line():
+        from unreal_pack_studies import import_studies
+        prepare()
+        import_studies("weapon_survey_rifle.png")
+    elif "-LDIconsOnly" in u.SystemLibrary.get_command_line():
         icons()
     else:
         prepare("-LDSetsOnly" in u.SystemLibrary.get_command_line())

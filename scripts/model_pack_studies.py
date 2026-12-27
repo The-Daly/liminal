@@ -491,21 +491,16 @@ def spool():
 def station_prop(pistol=False):
     """Relight our existing display meshes in the same studio as the field kit."""
     from expedition_mesh import Model
-    from model_display_carbine import carbine
+    from model_display_carbine import carbine, magazine
     from model_pistol import build
 
     model = Model()
     (build if pistol else carbine)(model)
     if not pistol:
-        # Short magazine variant for the two-row silhouette. Keep the grip,
-        # frame and stock proportions of the display prop.
-        for vertex in model.bm.verts:
-            v = vertex.co
-            if -25 < v.x < 115 and v.z < -80:
-                v.z = -80 + (v.z+80)*.56
+        magazine(model)
     prop = model.to_object("Service Pistol" if pistol else "Survey Rifle")
     # Undo the export convention and present the detailed side, nose to the left.
-    prop.scale = (-4, -4, 4) if pistol else (-.0026, -.0026, .0026)
+    prop.scale = (-4, -4, 4) if pistol else (-.0026, -.0026, .0026)  # Uniform scale.
     palette = {"black": black, "rubber": rubber, "leather": leather, "brass": brass,
                "gunmetal": finish("Graphite",(.071,.082,.09),.74,.39,290),
                "steel": iron, "reflect": silver, "canvas": canvas, "rust": leather,

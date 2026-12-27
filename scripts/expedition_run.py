@@ -24,6 +24,7 @@ from project_board_model import contribute_all_possible, contribution_statuses, 
 from room_catalog import CATALOG, find
 from room_model import Home
 from survival_model import SanityState
+from starter_packs import CATALOG as PACKS, find_pack
 
 
 RUN = "run_level1_service_halls_v0"
@@ -43,6 +44,9 @@ PRINTS = {
     for depth in (2, 3)
 }
 ARRIVAL = {TICKET: 5, SCRAP: 1, WATER: 1}
+# One lost survey team's case per lower Level 0 annex. These are existing
+# physical fixtures, not an extra claim or an automatic spawn grant.
+SURVEY_CASES = {1: "annex-1-3-0", 2: "annex-2-2-1", 3: "annex-3-1-2"}
 # Emergency supplies are separate from the random cache in each optional wing.
 RESUPPLY = {
     "Sump Gallery": {WATER: 1, AMMO: 2, SCRAP: 1},
@@ -100,6 +104,9 @@ class ExpeditionRun:
 
         self._inventory = build_player_inventory(self._registry, self._profile.player_state_id)
         self._inventory.personal = self._profile.personal
+        bag = find_pack(self.team, data.get("backpack"))
+        if bag and not data.get("active"):
+            self._inventory.fit_pack(bag)
         self.pack_positions = data.get("pack_positions")
         self._wear_vest = data.get("wear_vest") is not False
         # Pre-grid saves may contain more long guns than fit. Preserve excess stacks
@@ -139,6 +146,7 @@ class ExpeditionRun:
         # Preserve individual stacks: two non-stackable relics cannot load as a pair.
         data["personal_storage"] = [asdict(s) for s in self._profile.personal.stacks]
         if not self.active:
+            data["backpack"] = self._inventory.backpack.key
             data["pack_positions"] = self.pack_positions
             data["wear_vest"] = self._wear_vest
             data["pouch"] = self.pouch
@@ -231,8 +239,7 @@ class ExpeditionRun:
             return self._finish(None)
         if sheltered:
             return self._commit()
-        empty = replace(self._inventory.carried, stacks=[])
-        return self._commit(_inventory=replace(self._inventory, carried=empty),
+        return self._commit(_inventory=self._lost_kit(),
                             convergence=self.convergence.failed(), pack_positions=None,
                             _sanity=self._new_sanity(), pouch={}, finds=[])
 
@@ -290,6 +297,32 @@ class ExpeditionRun:
             (row["item_id"], self._registry.item(row["item_id"])["display_name"], row["quantity"])
             for row in inventory_records(self._inventory.carried)
         ]
+
+    @property
+    def speed_factor(self):
+        inventory = self._inventory
+        return inventory.backpack.speed_factor(inventory.carried.total_weight(self._registry))
+
+    def _lost_kit(self):
+        inventory = replace(self._inventory, carried=replace(self._inventory.carried, stacks=[]))
+        inventory.apply_death()
+        return inventory
+
+    @property
+    def pack_offers(self):
+        return PACKS[self.team]
+
+    def buy_pack(self, key):
+        if reason := self._trade_guard(1):
+            return reason
+        bag = find_pack(self.team, key)
+        if not bag or bag.rows <= self._inventory.backpack.rows:
+            return "Choose a larger pack from your faction."
+        if self._inventory.carried.quantity(TICKET) < bag.price:
+            return f"Need {bag.price} Movie Tickets in your pack."
+        self._inventory.carried.remove_item(TICKET, bag.price)
+        self._inventory.fit_pack(bag)
+        return f"Fitted {bag.label}. Extract to keep it."
 
     @property
     def stock(self) -> list[tuple[str, str, int, int]]:
@@ -458,7 +491,10 @@ class ExpeditionRun:
         cache_id = cache_id.strip()
         if cache_id in self._office_opened:
             return "Cache already looted."
-        return self._collect(cache_id, OFFICE_LAYERS[layer][1], depth=layer)
+        items = OFFICE_LAYERS[layer][1]
+        if cache_id == SURVEY_CASES.get(layer):
+            items = {**items, "weapon_survey_rifle": 1}
+        return self._collect(cache_id, items, depth=layer)
 
     def search_party(self, i: int, member) -> str:
         if not self.active:
@@ -570,8 +606,7 @@ class ExpeditionRun:
         before = self.sanity
         self._drain(seconds * OFFICE_LAYERS[layer][0])
         if self.sanity <= self._sanity.minimum:
-            empty = replace(self._inventory.carried, stacks=[])
-            if not self._commit(_inventory=replace(self._inventory, carried=empty),
+            if not self._commit(_inventory=self._lost_kit(), pack_positions=None,
                                 convergence=self.convergence.failed(),
                                 _sanity=self._new_sanity(), pouch={}, finds=[]):
                 self._sanity.current = before

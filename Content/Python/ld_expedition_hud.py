@@ -110,7 +110,7 @@ class FieldHUD(PackViewMixin):
         cell(148,-274,424,62,19,iron,brass,f"{tickets} TICKETS     /     {weight:.2f} KG")
         cell(-572,-206,150,44,16,brass if buy else iron,soot if buy else ash,"01    BUY")
         cell(-418,-206,150,44,16,iron if buy else mint,ash if buy else soot,"02    SELL")
-        source = "COUNTER STOCK" if buy else "YOUR PACK"
+        source = "PACKS" if terminal.browsing_packs else "COUNTER STOCK" if buy else "YOUR PACK"
         cell(-264,-206,332,44,15,iron,bone,f"{source}     {first:02} / {len(rows):02}")
         cell(-572,-158,408,34,13,wash,ash,"LOT      DESCRIPTION")
         cell(-162,-158,104,34,13,wash,ash,"QTY")
@@ -138,7 +138,7 @@ class FieldHUD(PackViewMixin):
         if focus:
             total = focus.price*terminal.quantity
             if not focus.quantity:
-                state = "OUT OF STOCK"
+                state = "ALREADY FITTED OR BETTER" if terminal.browsing_packs else "OUT OF STOCK"
             elif buy and total > tickets:
                 state = f"SHORT   /   {total-tickets} TICKETS"
             else:

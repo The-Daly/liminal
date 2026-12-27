@@ -129,7 +129,8 @@ class PanelTests(unittest.TestCase):
         grid = panel.layout
         before = self.run.pack
         pouch = grid.PACK_ROWS * grid.COLUMNS
-        self.assertEqual(len(grid.cells) - pouch, 8)
+        self.assertEqual(grid.SLOTS - pouch, 8)
+        self.assertEqual(len(grid.cells) - grid.SLOTS, 2)
         source = self.focus(panel, WATER)
         panel.handle({"E"})
         grid.select(pouch)

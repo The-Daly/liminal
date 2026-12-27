@@ -28,6 +28,27 @@ class Inspection:
         self.view = self.reading = self.light = False
         self.angle = self.optic = 0
         self.active = set()
+        self.seated = True
+        self.offset = 0.
+        self.magazine = None
+        self.fill = None
+
+    def _prepare_display(self, s):
+        # Build once in the PIE world. The magazine shares the rifle's FBX
+        # origin and is never a second ammunition pool or a world pickup.
+        if self.magazine is not None:
+            return
+        from ld_anchor_signal import _point
+        rifle = self.parts["DisplayCarbine"]
+        magazine = rifle.call_method("AddComponentByClass", (
+            u.StaticMeshComponent.static_class(), False, u.Transform(), False))
+        magazine.set_mobility(u.ComponentMobility.MOVABLE)
+        magazine.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        magazine.set_cast_shadow(False)
+        magazine.set_static_mesh(u.load_asset("/Game/Expedition/Models/SM_LD_SurveyMagazine"))
+        self.magazine = magazine
+        self.fill = _point(s.world,0,0,0,(.89,.94,1.),72.,9.)
+        self.fill.set_editor_property("specular_scale", .78)
 
     def tick(self,s,pressed,held,x,y,dt):
         blocked = (s.terminal or s.transit or s.operator.active or s.ramp is not None
@@ -40,6 +61,9 @@ class Inspection:
         visible = set()
         sight = ("None","Reflex","Scope")
         if self.view:
+            self._prepare_display(s)
+            if "L" in pressed:
+                self.seated = not self.seated
             self.angle += 75*dt*(("Right" in held)-("Left" in held))
             if "J" in pressed or "K" in pressed:
                 self.optic = (self.optic+(1 if "K" in pressed else -1))%3
@@ -50,11 +74,15 @@ class Inspection:
                 visible.add(sight[self.optic])
             if self.light:
                 visible.add("FieldLight")
-            s.hud.set(s.hud.weapon,f"DISPLAY   [J/K] {sight[self.optic]}   [F] Light: {'On' if self.light else 'Off'}    Arrows: Turn   [U] Close")
+            action = "Lower" if self.seated else "Seat"
+            s.hud.set(s.hud.weapon,f"L {action} mag   RMB Zoom   J/K {sight[self.optic]}   F Light   U Close")
         elif self.reading:
             visible.add("ZoneReader")
         if "DisplayCarbine" in self.active and not self.view:
             s.hud.set(s.hud.weapon,"")
+            self.fill.set_visibility(False)
+            self.seated = True
+            self.offset = 0.
         for k in self.active ^ visible:
             self.parts[k].set_actor_hidden_in_game(k not in visible)
             if k=="ZoneReader":
@@ -80,7 +108,14 @@ class Inspection:
                 obj.set_actor_location_and_rotation(origin-fwd*.20+up*dz,face,False,True)
             self.last = values
         else:
-            origin += fwd*68 + up*5
+            focus = "RightMouseButton" in held
+            self.offset += ((0. if self.seated else 9.)-self.offset)*min(1.,dt*14.)
+            self.magazine.set_relative_location(u.Vector(0,0,-self.offset),False,True)
+            # Keep the mag in frame when lowered, even in the detail view.
+            origin += fwd*(39 if focus else 68) + up*((13 if focus else 5)+self.offset*.73)
+            self.fill.get_owner().set_actor_location(origin - fwd*35 - right*14 + up*11,False,True)
+            self.fill.set_intensity(14.)
+            self.fill.set_visibility(True)
             rot = u.MathLibrary.compose_rotators(u.Rotator(yaw=90+self.angle),rot)
         for k in visible:
             self.parts[k].set_actor_location_and_rotation(origin,rot,False,True)

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
-from pack_layout import PackLayout
+from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 
 
 @dataclass(frozen=True)
@@ -19,17 +19,20 @@ class Terminal:
     MODES = {"pack": ("Inspect",), "locker": ("Withdraw", "Store"), "trade": ("Buy", "Sell")}
     PAGE = 7
 
-    def __init__(self, run, mode, layout=None):
+    def __init__(self, run, mode, layout=None, *, field_gun=None):
         self.run = run
+        self.field_gun = field_gun
         self.mode = mode
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
         self.index = 0
+        self.browsing_packs = False
         self.quantity = 1
         self.layout = None
         self._close_context()
         if mode == "pack":
-            self.layout = layout or PackLayout()
+            rows = run._inventory.carried.pack_rows
+            self.layout = layout.resized(rows) if layout else PackLayout(rows, mounts=True)
             self.layout.handle({"Q"})
             self.layout.sync(self.rows())
 
@@ -48,10 +51,56 @@ class Terminal:
             "Sidearm": carried_name("weapon_service_pistol"),
         }
 
+    def gear_slots(self):
+        grid = self.layout
+
+        def first(key):
+            return next((i for i, row in enumerate(grid.cells) if row and row.key == key), None)
+
+        return {
+            **grid.mounts,
+            "Vest": first(VEST) if self.run.vest_equipped else None,
+            "Light": first("item_flashlight"),
+            "Sidearm": first("weapon_service_pistol"),
+            **{name: grid.pinned(name) for name in QUICK_KEYS},
+        }
+
+    def _gear_input(self, slot, right):
+        grid = self.layout
+        if slot == "Pack" and grid.held is None:
+            bag = self.run._inventory.backpack
+            return f"{bag.label}: 8 x {bag.rows} cells. Comfort {bag.comfort} kg / max {bag.limit} kg."
+        if grid.held is not None:
+            row = grid.cells[grid.held]
+            if slot in QUICK_KEYS and grid.pin(slot, grid.held):
+                grid.handle({"Q"})
+                return f"{row.name} pinned."
+            if slot == "Vest" and row.key == VEST:
+                grid.handle({"Q"})
+                return self.run.set_vest_equipped(True)
+            if slot in ("Light", "Sidearm") and self.gear_slots()[slot] == grid.held:
+                grid.handle({"Q"})
+                return f"{row.name} already equipped."
+            return "Incompatible slot. Q cancels."
+        if slot in QUICK_KEYS and right:
+            grid.quick.pop(slot, None)
+            return "Shortcut cleared."
+        focus = self.gear_slots().get(slot)
+        if focus is None:
+            return "Drag a supply here to pin it." if slot in QUICK_KEYS else "Empty equipment slot."
+        grid.select(focus)
+        return self._pack_input({"Enter"})
+
     def _close_context(self):
         self.context_actions: tuple[str, ...] = ()
         self.context_index = 0
         self._target = None
+
+    def magazine(self):
+        gun = self.field_gun
+        if gun and self.run.active and gun.owned:
+            return gun.loaded, gun.capacity, gun.reserve, gun.reloading
+        return None
 
     def _actions_for(self, row):
         data = self.run._registry.item(row.key)
@@ -60,6 +109,18 @@ class Terminal:
             actions.append("Drink")
         if row.key in AMMO_BOXES:
             actions.append("Unpack")
+        if row.key in LONG_GUNS:
+            for slot, index in self.layout.mounts.items():
+                if self.layout.cursor != index:
+                    actions.append("Move to " + slot)
+            if self.layout.cursor in self.layout.mounts.values():
+                actions.append("Stow in pack")
+        if row.key == "weapon_service_pistol" and self.magazine():
+            loaded, capacity, reserve, busy = self.magazine()
+            if not busy and reserve and loaded < capacity:
+                actions.append("Load magazine")
+            if not busy and loaded:
+                actions.append("Unload magazine")
         if data["category"] == "Armor" and row.key == VEST:
             actions.append("Unequip" if self.run.vest_equipped else "Equip")
         reserved = self.run._kit.item_ids.count(row.key) if self.run.active else 0
@@ -80,10 +141,30 @@ class Terminal:
             return self.run.drink() if self.run.active else self.run.office_drink()
         if action == "Unpack":
             return self.run.unpack_ammo(row.key)
+        if action.startswith("Move to ") or action == "Stow in pack":
+            grid = self.layout
+            source = grid.cursor
+            grid.handle({"E"})
+            target = (next((i for i in range(grid.SLOTS) if grid.can_place(i)), None)
+                      if action == "Stow in pack" else grid.mounts[action.removeprefix("Move to ")])
+            if target is None or not grid.can_place(target):
+                grid.handle({"Q"})
+                grid.select(source)
+                return "No space. Move the other gun first."
+            grid.select(target)
+            return grid.handle({"E"})
+        if action == "Load magazine":
+            return self.field_gun.reload()
+        if action == "Unload magazine":
+            return self.field_gun.unload()
         if action in ("Equip", "Unequip"):
             return self.run.set_vest_equipped(action == "Equip")
         if action == "Confirm discard":
-            return self.run.discard(row.key)
+            before = self.run._inventory.carried.quantity(row.key)
+            result = self.run.discard(row.key)
+            if row.quantity == 1 and self.run._inventory.carried.quantity(row.key) < before:
+                self.layout.retire(self.layout.cursor)
+            return result
         raise ValueError(action)
 
     def _pack_input(self, pressed):
@@ -111,6 +192,11 @@ class Terminal:
             return ""
         if "Q" in pressed:
             return grid.handle({"Q"})
+        for key in pressed:
+            if key.startswith("Gear:"):
+                return self._gear_input(key[5:], "RightMouseButton" in pressed)
+            if key in QUICK_KEYS:
+                return self._gear_input(key, False)
         if pressed.intersection({"RightMouseButton", "Enter"}):
             if grid.held is not None:
                 return grid.handle({"Q"})
@@ -129,6 +215,9 @@ class Terminal:
         return grid.handle(pressed)
 
     def rows(self):
+        if self.browsing_packs:
+            return [Row(b.key, b.label, int(b.rows > self.run._inventory.backpack.rows), b.price)
+                    for b in self.run.pack_offers]
         if self.mode == "pack":
             # The trade summary combines identical IDs; the grid must not.
             return [Row(s.item_id, self.run._registry.item(s.item_id)["display_name"], s.quantity)
@@ -144,7 +233,12 @@ class Terminal:
     def handle(self, pressed):
         if self.layout:
             return self._pack_input(pressed)
+        if self.mode == "trade" and "R" in pressed:
+            self.browsing_packs = not self.browsing_packs
+            self.action, self.index, self.quantity = "Buy", 0, 1
+            return ""
         if "F" in pressed and len(self.actions) > 1:
+            self.browsing_packs = False
             self.action = self.actions[(self.actions.index(self.action)+1) % len(self.actions)]
             self.index, self.quantity = 0, 1
             return ""
@@ -163,7 +257,9 @@ class Terminal:
             return ""
         if "E" not in pressed or self.action == "Inspect":
             return ""
-        if self.action == "Buy":
+        if self.browsing_packs:
+            result = self.run.buy_pack(row.key)
+        elif self.action == "Buy":
             result = self.run.buy(row.key, self.quantity)
         elif self.action == "Sell":
             result = self.run.sell(row.key, self.quantity)
@@ -178,7 +274,7 @@ class Terminal:
         if self.layout:
             self.layout.sync(rows)
             rows = [row for row in self.layout.cells if row]
-            in_pouch = self.layout.cursor >= self.layout.PACK_ROWS * self.layout.COLUMNS
+            in_pouch = self.layout.PACK_ROWS * self.layout.COLUMNS <= self.layout.cursor < self.layout.SLOTS
             anchor = self.layout.origin(self.layout.cursor)
             focus = self.layout.cells[anchor] if anchor is not None else None
             self.index = sum(r is not None for r in self.layout.cells[:anchor]) if focus else 0
@@ -194,7 +290,7 @@ class Terminal:
         if self.mode == "pack":
             issue = self.run._inventory.backpack
             header = (f"{issue.faction.upper()}   /   {issue.label.upper()}      "
-                      f"{len(bag.stacks)}/{bag.max_slots} STACKS    "
+                      f"{len(bag.stacks)} STACKS    "
                       f"{bag.total_weight(registry):.2f}/{bag.max_weight:g} KG")
         prompt = "[J / K] Select       [I] Close"
         if self.layout:
@@ -204,11 +300,21 @@ class Terminal:
                     prompt = f"Discard one {focus.name}?     " + prompt
             elif self.layout.held is not None:
                 target = "Pouch: 1x1 only" if in_pouch else "Arrows  Move"
-                prompt = target + "     E  Place / swap 1x1     R  Rotate     Q  Cancel     I  Close"
+                prompt = target + "     E  Place     R  Rotate     1-4  Pin supply     Q  Cancel     I  Close"
             else:
-                prompt = "Arrows  Focus     J/K  Cycle     Drag / E  Move     Right-click / Enter  Actions     I  Close"
+                prompt = "Drag / E  Move     J/K  Cycle     Right-click / Enter  Actions     1-4  Quick access     I  Close"
         if len(self.actions) > 1:
             prompt = "[J / K] Select     [F] Switch     [Left / Right] Qty     [E] Confirm     [I] Close"
+        if self.mode == "trade":
+            prompt = "J/K Select    F Buy/Sell    R Packs    Arrows Qty    E Confirm    I Close"
+        if self.browsing_packs:
+            bag = self.run.pack_offers[self.index]
+            state = (f"FIT    /    {bag.price} T" if rows[self.index].quantity else
+                     "EQUIPPED" if bag == self.run._inventory.backpack else "LOWER TIER")
+            details = [bag.label, f"{bag.faction}    /    8 x {bag.rows}    /    {8*bag.rows} CELLS",
+                       f"Comfort {bag.comfort} kg    /    Max {bag.limit} kg",
+                       "Replaces your worn pack. Extract to keep it. Death restores your starter.", state]
+            return header, "Packs", [], details, "J/K Select    R Stock    E Buy and fit    I Close"
         items = []
         for i,row in enumerate(rows[start:start+self.PAGE],start):
             label = f"{row.name}    x{row.quantity}"

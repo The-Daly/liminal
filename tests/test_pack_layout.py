@@ -130,14 +130,14 @@ class PackLayoutTests(unittest.TestCase):
         self.assertCountEqual(filter(None, grid.cells), [BATTERY, partial])
 
     def test_full_pack_swap_and_overflow_are_lossless(self):
-        rows = [Row(str(i), f"Stack {i}", i + 1) for i in range(12)]
         grid = self.grid
+        rows = [Row(str(i), f"Stack {i}", i + 1) for i in range(grid.SLOTS)]
         cells = grid.cells
         grid.sync(rows)
         self.move(0, 11)
         grid.sync(rows[::-1])
         self.assertIs(cells, grid.cells)
-        self.assertEqual(cells, [rows[11], *rows[1:11], rows[0]] + [None]*44)
+        self.assertEqual(cells, [rows[11], *rows[1:11], rows[0], *rows[12:]])
         self.press("E")
         with self.assertRaises(ValueError):
             grid.sync([*rows, WATER])
@@ -214,7 +214,8 @@ class PackLayoutTests(unittest.TestCase):
 
     def test_capacity_counts_stacks_and_uses_pouch_only_for_singles(self):
         self.assertTrue(can_pack([]))
-        self.assertFalse(can_pack([LOOSE.key]*13))
+        self.assertTrue(can_pack([LOOSE.key]*56))
+        self.assertFalse(can_pack([LOOSE.key]*57))
         self.assertFalse(can_pack([LONG.key]*4))
         self.assertFalse(can_pack([LONG.key]*3+[WATER.key]))
         rows = [LOOSE]*6 + [LONG]*3

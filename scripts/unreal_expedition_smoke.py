@@ -82,14 +82,24 @@ def walk_to(s, yaw, x, y, tolerance=24, rise=0.):
     command("Input.+key W 1")
     start = s.time
     goal = u.Vector(x*100,y*100,(scene.EYE+rise)*100)
-    while (s.pawn.get_actor_location()-goal).length() > tolerance:
+    # A long render frame can carry the pawn past a waypoint between samples.
+    # Steer back using ordinary input, never warp through a missed corner.
+    while True:
+        delta = goal-s.pawn.get_actor_location()
+        if delta.length() <= tolerance:
+            break
         if s.time-start > 18:
             command("Input.-key W")
             raise AssertionError(f"Walk to {goal} blocked at {s.pawn.get_actor_location()}")
+        velocity = s.pawn.get_velocity()
+        if delta.x*velocity.x + delta.y*velocity.y < 0:
+            s.move.stop_movement_immediately()
+        s.pc.set_control_rotation(u.Rotator(yaw=math.degrees(math.atan2(delta.y,delta.x))))
         yield
     command("Input.-key W")
     yield
     s.move.stop_movement_immediately()
+    s.pc.set_control_rotation(u.Rotator(yaw=yaw))
 
 
 def walk_drill(s):

@@ -105,6 +105,22 @@ def views(s):
         assert s.inspect.view and not s.inspect.reading, "U should replace the released reader"
         assert s.inspect.active == {"DisplayCarbine"}, "Expected bare display carbine"
         release()
+        mag = s.inspect.magazine
+        assert mag.get_editor_property("static_mesh").get_name() == "SM_LD_SurveyMagazine"
+        assert mag.get_collision_enabled() == u.CollisionEnabled.NO_COLLISION
+        before = s.run.pack
+        press("RightMouseButton")
+        yield "MAGAZINE"
+        press("L")
+        yield "MAGAZINE_OUT"
+        assert not s.inspect.seated and mag.get_editor_property("relative_location").z < -8.
+        release()
+        yield "MAGAZINE_RELEASE"
+        press("L")
+        yield "MAGAZINE_SEATED"
+        assert s.inspect.seated and abs(mag.get_editor_property("relative_location").z) < .05
+        assert before == s.run.pack, "Display insert mutated carried inventory"
+        release()
         press("K")
         yield "REFLEX"
         assert s.inspect.active == {"DisplayCarbine", "Reflex"}, "K should mount the reflex"
@@ -124,6 +140,7 @@ def views(s):
         press("U")
         yield "TOOLS_CLOSED"
         assert not s.inspect.view and not s.inspect.active, "U should stow all display parts"
+        assert not s.inspect.fill.is_visible()
         release()
 
         # Use the actual arrival salvage rather than granting stock or tickets.
@@ -198,6 +215,9 @@ def views(s):
         profiles = {"weapon_survey_rifle": (8,2), "weapon_pipe_shotgun": (6,1), "weapon_sawed_off": (4,1)}
         for item in (*profiles, *AMMO_BOXES, AMMO):
             pack.add_item(s.run._registry, item, 16 if item == AMMO else 1)
+        for item in ("armor_scrap_padded_vest", "item_battery_pack", "item_chalk_bundle",
+                     "item_gunpowder_pouch", "item_trail_string_spool", "ammo_shell_crude"):
+            pack.add_item(s.run._registry, item)
         s.place_depth(-2., -3.5, 0)
         press("I")
         yield "FULL_KIT"
@@ -215,6 +235,15 @@ def views(s):
             return grid.size(grid.cursor)
         for item, dimensions in profiles.items():
             assert focus(item) == dimensions
+        for key, item in zip(("One","Two","Three","Four"),
+                             ("consumable_almond_water", "tool_meg_entity_scanner", AMMO, "item_battery_pack")):
+            focus(item)
+            s.terminal.handle({"E"})
+            s.terminal.handle({key})
+            assert grid.pinned(key) is not None
+        grid.select(grid.mounts["Sling"])
+        s.hud.show_terminal(s.terminal)
+        yield "EQUIPMENT"
         focus("weapon_pipe_shotgun")
         s.hud.show_terminal(s.terminal)
         yield "SHOTGUN"
@@ -257,10 +286,78 @@ def views(s):
         yield "SIDEARM"
         assert sorted(focus("weapon_service_pistol")) == [2, 3]
         assert s.hud.icons["weapon_service_pistol"].blueprint_get_size_x() == 512
+        for operation, capture, expected in (("Load magazine", "LOADED", 8),
+                                             ("Unload magazine", "UNLOADED", 0)):
+            press("Enter")
+            yield capture+"_ACTIONS"
+            release()
+            s.terminal.context_index = s.terminal.context_actions.index(operation)
+            yield capture+"_SELECTED"
+            press("Enter")
+            yield capture
+            release()
+            yield capture+"_CHECK"
+            assert s.hud.last_magazine == (expected, 8, 40-expected, False)
+            assert s.run._inventory.carried.quantity(AMMO) == 40
+        from threshold_travel import SPRINT, WALK
+        pack = s.run._inventory.carried
+        for gun in ("weapon_pipe_shotgun", "weapon_sawed_off"):
+            pack.remove_item(gun)
+        s.terminal.display()
+        for _ in range(2):
+            pack.add_item(s.run._registry, "weapon_survey_rifle")
+        pack.add_item(s.run._registry, "item_scrap_metal", 48)
+        s.hud.show_terminal(s.terminal)
+        grid.select(next(i for i, row in enumerate(grid.cells[:grid.SLOTS])
+                         if row and row.key == "weapon_survey_rifle"))
+        s.hud.show_terminal(s.terminal)
+        yield "THREE_RIFLES"
+        assert all(grid.cells[i].key == "weapon_survey_rifle" for i in grid.mounts.values())
+        assert pack.quantity("weapon_survey_rifle") == 3 and len(pack.stacks) > 12
+        assert 0.6 <= s.run.speed_factor < 1
         press("Escape")
         yield "KIT_EXIT"
         assert not s.terminal and not s.portrait.open
         release()
+        assert abs(s.move.get_editor_property("max_speed") - WALK*s.run.speed_factor) < .1
+        press("LeftShift")
+        yield "HEAVY_SPRINT"
+        assert abs(s.move.get_editor_property("max_speed") - SPRINT*s.run.speed_factor) < .1
+        release()
+        pack.add_item(s.run._registry, TICKET, 300)
+        s.place_depth(trader.x-1, trader.y, 0)
+        s.pc.set_control_rotation(u.Rotator(yaw=0, pitch=-6))
+        press("I")
+        yield "COUNTER"
+        release()
+        press("R")
+        yield "PACKS"
+        release()
+        assert s.terminal.browsing_packs and len(s.terminal.rows()) == 6
+        press("J")
+        yield "ATLAS"
+        release()
+        before = pack.quantity(TICKET)
+        press("E")
+        yield "FITTED"
+        release()
+        assert pack.quantity(TICKET) == before-280 and pack.pack_rows == 12
+        assert s.run.speed_factor == 1 and s.move.get_editor_property("max_speed") == WALK
+        press("I")
+        yield "BAG_EXIT"
+        release()
+        s.place_depth(-2., -3.5, 0)
+        yield "AWAY"
+        press("I")
+        yield "LARGE_PACK"
+        release()
+        grid = s.terminal.layout
+        assert grid.PACK_ROWS == 12 and grid.cells[96].key == AMMO and grid.pinned("Three") == 96
+        assert sum(1 for row in grid.cells if row and row.key == "weapon_survey_rifle") == 3
+        press("I")
+        yield "LARGE_EXIT"
+        release()
+        u.log("LD: THREE RIFLES, PACK UPGRADE AND ENCUMBRANCE PASSED")
         yield "BEFORE_LEAVE"
         press("Escape")
         yield "BEFORE_HOME"

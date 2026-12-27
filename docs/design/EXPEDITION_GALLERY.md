@@ -34,6 +34,25 @@ In a separate bay at **Y -237 m**, the [approach through the partition](THRESHOL
 
 ## First person
 
+### Current field kit
+
+![Two rifles on the operator and a third in a starter pack with a loaded weight penalty](PLAYER_THREE_RIFLES.png)
+
+These are rendered UE 5.7 play-in-editor views. The full kit is staged on a
+disposable test profile, not a new player's starting inventory. The operator
+is a live fitting capture. Mounts flank the operator. Worn gear and quick
+links show existing stacks; these previews do not grant duplicate items.
+
+[Mixed weapons](PLAYER_EQUIPMENT.png) | [Full kit](PLAYER_FULL_KIT.png) | [Faction pack catalog](PLAYER_ATLAS.png) | [96-cell upgrade](PLAYER_LARGE_PACK.png) | [Pistol loaded](PLAYER_LOADED_CHECK.png) | [Magazine seated](PLAYER_MAGAZINE.png) | [Magazine lowered](PLAYER_MAGAZINE_OUT.png)
+
+[Receiving haul](PLAYER_INVENTORY.png) | [Shotgun fit](PLAYER_SHOTGUN.png) | [Actions](PLAYER_ITEM_ACTIONS.png) | [Utility strip](PLAYER_POUCH.png) | [Open transit case](PLAYER_AMMUNITION.png) | [Sidearm](PLAYER_SIDEARM.png)
+
+[Field menu](PLAYER_MENU.png) | [Unsafe exit](PLAYER_LOGOUT_WARNING.png) | [Operations](PLAYER_MAIN.png) | [Preferences](PLAYER_PREFERENCES.png) | [PC settings](PLAYER_PC.png)
+
+[Looking down](PLAYER_BODY.png) | [Stride](PLAYER_STRIDE.png) | [Landing](PLAYER_LANDED.png) | [Ladder](PLAYER_LADDER.png) | [Pickup](PLAYER_PICKUP.png) | [Daily Anchor](PLAYER_ANCHOR.png) | [Trader](PLAYER_TRADER.png) | [Optic study](PLAYER_SCOPE.png) | [Zone reader](PLAYER_READER.png)
+
+### Field route
+
 ![Field view and player HUD](PLAYER_FIRST_PERSON.png)
 
 [Office HUD](PLAYER_OFFICE_HUD.png) | [Carried pack](PLAYER_INVENTORY.png) | [Receiving](PLAYER_RECEIVING.png) | [Resupply](PLAYER_RESUPPLY.png) | [Seven encounter studies](HALLS_FIELD_GUIDE.md)

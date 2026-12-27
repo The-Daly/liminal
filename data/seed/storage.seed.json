@@ -6,10 +6,10 @@
     "safe_from_death": false,
     "raid_risk": false,
     "caps": {
-      "slots": 12,
-      "weight": 25
+      "slots": 58,
+      "weight": 40
     },
-    "description": "Prototype carried inventory. Contents are lost on death."
+    "description": "All starters: 48 pack cells, 8 pockets and 2 long-gun mounts. Upgraded bags expand both limits. Contents are lost on death."
   },
   {
     "storage_id": "storage_personal_room_tier0",

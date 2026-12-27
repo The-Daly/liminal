@@ -8,6 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_firearm import Firearm, RELOAD_SECONDS
+from expedition_panel import Terminal
 from expedition_locker import transfer
 from expedition_run import SCRAP, TICKET, ExpeditionRun
 from weapon_model import roll_noise_response
@@ -40,6 +41,30 @@ class FirearmTests(unittest.TestCase):
         self.assertTrue(self.gun.reloading)
         self.gun.tick(RELOAD_SECONDS)
         self.assertFalse(self.gun.reloading)
+
+    def test_field_pack_load_unload_cycle_cannot_mint_ammo(self):
+        self.give(PISTOL)
+        self.give(AMMO, 10)
+        terminal = Terminal(self.run, "pack", field_gun=self.gun)
+        grid = terminal.layout
+        grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == PISTOL))
+        def invoke(action):
+            terminal.handle({"Enter"})
+            terminal.context_index = terminal.context_actions.index(action)
+            terminal.handle({"Enter"})
+        invoke("Load magazine")
+        self.assertEqual(terminal.magazine(), (0,8,10,True))
+        self.assertIn("reloading", self.gun.unload())
+        self.gun.tick(RELOAD_SECONDS)
+        self.assertEqual(self.gun.fire(), "")
+        self.assertEqual(terminal.magazine(), (7,8,2,False))
+        invoke("Unload magazine")
+        self.assert_counts(0,9)
+        self.assertIn("empty", self.gun.unload())
+        self.assert_counts(0,9)
+        invoke("Load magazine")
+        self.gun.tick(RELOAD_SECONDS)
+        self.assert_counts(8,1)
 
     def test_loan_cannot_debit_real_rounds_trigger_a_hunt_or_leave_the_range(self):
         self.give(PISTOL)

@@ -67,7 +67,7 @@ not authorization to change a locked rule or start networking.
 | N14 | Later / release | Replace editor-only adapters with persistent Blueprint runtime, package Windows, test clean install, load, performance, input, save migration and restart. Update handoff, backlog, workbook and asset provenance using evidence, not planned capabilities. |
 
 | N15 | Parallel / other levels | [Second-chat handoff](docs/handoff/OTHER_LEVELS.md): worktree and branch for a reversible Level 37 slice. No edits to the main map. Document the connection separately. Preserve all existing hub, raid and Anchor paths. |
-| N16 | Next / pack | Review 8 x 6 pack and one-cell utility strip at physical screen sizes. Test long guns and unpack at capacity. Plan per-bag sizes, independently owned pouch grids and loop prevention before nested containers. |
+| N16 | Review / pack | [Starter and 96-cell PIE views](docs/design/EXPEDITION_GALLERY.md#current-field-kit). Six upgrades per team, worn mounts and weight slowdown implemented. Check pointer targets at 720p and 1080p, add distinct bag art and review socket alignment before nested containers. |
 | N17 | Next / input | Real mouse drag across cell seams, cancelled discard, Escape versus editor Stop, Alt-Tab and keyboard-only confirmation tests. Confirm local exit policy and save isolation. |
 | N18 | Next / operator | Fit visible equipment to the active operator rig. Match front/back, gear and occlusion in pack and world. Avoid using the display carbine to imply playable rifle combat. |
 | N19 | Later / Windows | Profile settings cost and HUD scaling. Keep native latency, display changes, upscalers, VOIP and backend telemetry separate from editor-supported preferences. |

@@ -14,9 +14,15 @@ materials and markings rather than copying another game's assets.
 | `plat_m4a1` | Display Carbine, an original M4A1-inspired visual | Outside an active expedition, **U** opens inspection. Rotate with **Left/Right**. The [three visual pieces](ATTACHMENTS.md#display-pieces) change the preview only. No weapon enters the pack. |
 | `plat_service_pistol` | Service Pistol, field gameplay | On deployment the playable pistol uses carried item `weapon_service_pistol` and weapon record `weapon_service_pistol_v0`. The inspection choices do not apply. |
 | `plat_service_pistol` | Service Pistol, practice loan | The range offers the same platform using a separate practice inventory. Leaving the range or ending the run clears the loan. It does not become field gear. |
-| `plat_survey_rifle` | Survey Rifle, 8 x 2 | Trader cargo. An inventory render based on the display prop, not a second working field gun. |
+| `plat_survey_rifle` | Survey Rifle, 8 x 2 | Lower Level 0 survey cases, Level 1 security locker roll or trader cargo. A render based on the display prop, not a second working field gun. |
 | `plat_pipe_shotgun` | Pipe Shotgun, 6 x 1 | Crate loot. Rotates into a full column. Inventory only. |
 | `plat_sawed_off` | Sawed-Off, 4 x 1 | Trader cargo with its own short silhouette. Inventory only. |
+
+Outside a raid use **U**, hold right mouse to zoom and press **L** to
+[lower](PLAYER_MAGAZINE_OUT.png) or [reseat](PLAYER_MAGAZINE.png) the
+Blender-built magazine. In the pack, the owned Service Pistol's load and
+unload actions work on a subset of the existing loose rounds, not a second
+ammo stack. [Loaded pistol](PLAYER_LOADED_CHECK.png).
 
 The loan is a second context, not another platform. The display is not a field
 loadout. See [inspection](../../Content/Python/ld_inspect.py), [weapon records](../../data/seed/weapons.seed.json),

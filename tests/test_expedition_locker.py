@@ -110,7 +110,8 @@ class ExpeditionLockerTests(unittest.TestCase):
     def test_partial_slot_capacity_does_not_duplicate_relics(self):
         run = self.run
         pack = run._inventory.carried
-        for _ in range(pack.max_slots - 1):
+        # Single-cell relics cannot fill the two dedicated gun mounts.
+        for _ in range(pack.max_slots - 3):
             pack.add_item(run._registry, RELIC)
         for _ in range(2):
             run._inventory.personal.add_item(run._registry, RELIC)
@@ -122,7 +123,7 @@ class ExpeditionLockerTests(unittest.TestCase):
 
     def test_weight_refusal_even_when_a_stack_has_room(self):
         run = self.run
-        run._inventory.carried.add_item(run._registry, SCRAP, 123)
+        run._inventory.carried.add_item(run._registry, SCRAP, 198)
         run._inventory.personal.add_item(run._registry, WATER, 2)
         run._save()
         self.assert_refused(WATER, 2)

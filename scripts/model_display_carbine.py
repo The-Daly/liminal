@@ -109,21 +109,52 @@ def _grip(m):
                 (-57,-70),(-62,-58)],0,9,"black",1.5)
 
 
-def _magazine(m):
-    sweep = [(65,-232),(62,-224),(48,-197),(37,-166),(29,-132),(24,-99),(22,-68)]
-    _skin(m,[(x,0,z,37,16.5) for x,z in sweep],"gunmetal",True,.39)
-    for s in (-1,1):
-        for offset in (-24,-8,8,24):
-            _skin(m,[(x+offset,s*16,z,4.2,1.75) for x,z in sweep],
-                  "rubber",True,.55,12)
-        for k in range(3):
-            m.box((18+5*k,s*18,-122-15*k),(8,1.4,3),"steel",.6)
-    _skin(m,[(66,0,-237,37,17),(66,0,-235,41,20),(64,0,-226,41,20),
-             (62,0,-223,38,18)],"black",True,.38)
-    _skin(m,[(54,0,-208,38.6,18.8),(47,0,-194,38.8,19),(45,0,-189,38,18.6)],
-          "canvas",True,.41)
-    m.box((55,-19,-199),(26,.7,8),"glove",.24,rot=(0,-7,0))
-    _stamp(m,49,-19.4,-199)
+def magazine(m):
+    """Sealed cosmetic insert. All contours follow the same curved centreline."""
+    def arc(t, across=0, side=0):
+        angle = .34*t
+        return (22+23*t*t+across*cos(angle), side, -74-142*t+across*sin(angle))
+
+    def band(start, end, x, y, width, depth, finish, radius):
+        # Rounded end caps, fine sampling on the long edges. The base follows
+        # the tangent of the shell rather than a flat horizontal extrusion.
+        outline = []
+        steps = max(1, round((end-start)*9))
+        for edge, indices in ((-1,range(steps+1)), (1,range(steps,-1,-1))):
+            for i in indices:
+                px, _, pz = arc(start+(end-start)*i/steps,x+edge*width/2)
+                outline.append((px,pz))
+        _profile(m,outline,y,depth,finish,radius if depth >= 3 else 0)
+
+    band(.02,1,0,0,69,31,"gunmetal",2.3)
+    band(.14,.965,0,0,71,33,"rubber",1.3)
+    band(.955,.988,0,0,73,34,"steel",.5)
+    band(.977,1.038,0,0,77,37,"black",1.3)
+    band(1.028,1.049,0,0,74,34,"rubber",.7)
+    rng = Random(623)
+    for side in (-1,1):
+        for x in (-31,31):
+            band(.155,.95,x,side*16,4,3,"gunmetal",.82)
+        for x in (-20,-7,7,20):
+            band(.197,.90,x,side*16.6,9,1.4,"black",.55)
+            band(.218,.88,x-1,side*17.2,5,1.5,"gunmetal",.62)
+        for t in (.18,.455,.72,.923):
+            band(t,t+.022,0,side*17.6,60,1.6,"rubber",.48)
+        band(.47,.704,17,side*18,12,1.2,"black",.45)
+        for k in range(5):
+            t = .501 + k*.04
+            band(t,t+.012,16,side*18.9,5 if k%2 else 8,.6,"canvas",.14)
+        band(.75,.862,-10,side*18.4,30,1.4,"canvas",.5)
+        for k in range(8):
+            band(.769,.823 if k!=5 else .84,-21+k*3,side*19.2,
+                 1.1 if k%2 else 2,.42,"rubber",.09)
+        for k in range(18):
+            x,y,z = arc(rng.uniform(.977,1.025),rng.uniform(-34,34),side*18.52)
+            m.box((x,y,z),(rng.uniform(.5,2.8),.22,.34),"steel",rot=(0,-19,0))
+        for x in (-32,32):
+            for k in range(6):
+                x0,y,z = arc(.22+.115*k,x,side*17.5)
+                m.box((x0,y,z),(.64,.35,2.5),"steel",rot=(0,-2-2*k,0))
 
 
 def _receiver(m):
@@ -217,7 +248,6 @@ def carbine(m):
     _stock(m)
     _receiver(m)
     _grip(m)
-    _magazine(m)
     _forend(m)
     _top(m)
     # Project fine chips onto the visible skin rather than a flat decal plane.
@@ -321,7 +351,7 @@ def field_light(m):
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name, draw in (("DisplayCarbine", carbine), ("Reflex", reflex),
+    for name, draw in (("DisplayCarbine", carbine), ("SurveyMagazine", magazine), ("Reflex", reflex),
                        ("Scope", scope), ("FieldLight", field_light)):
         mesh = Model()
         draw(mesh)

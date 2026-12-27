@@ -168,6 +168,7 @@ class ExpeditionTests(unittest.TestCase):
         relic = "relic_golden_admit_one_ticket"
         run = self.run
         run.deploy()
+        run._inventory.carried.max_slots = 12  # Isolate the stack limit from geometry.
         with patch("expedition_run.roll_loot", return_value=relic) as roll:
             for i in range(9):
                 run.loot(str(i))

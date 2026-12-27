@@ -54,7 +54,7 @@ class StarterPackTests(unittest.TestCase):
                 loadout.apply_to(self.registry, inventory)
                 self.assertEqual(inventory.backpack, issue)
                 bag = inventory.carried
-                self.assertEqual((bag.max_slots, bag.max_weight), (12, 25))
+                self.assertEqual((bag.pack_rows, bag.max_slots, bag.max_weight), (6, 58, 40))
                 expected = Counter(self.registry.faction(faction)["starting_items"])
                 self.assertEqual({s.item_id: bag.quantity(s.item_id) for s in bag.stacks}, expected)
                 self.assertFalse(inventory.personal.stacks)

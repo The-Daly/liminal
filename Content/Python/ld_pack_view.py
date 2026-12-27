@@ -3,11 +3,13 @@ from textwrap import fill
 
 import unreal as u
 from expedition_run import AMMO_BOXES
+from pack_layout import QUICK_KEYS
+from starter_packs import CATALOG
 
 
-INK = (.006, .009, .009)
-LINER = (.015, .022, .022)
-WEBBING = (.034, .048, .043)
+INK = (.003, .0035, .004)
+LINER = (.009, .011, .012)
+WEBBING = (.029, .031, .029)
 PAPER = (.87, .90, .81)
 ASH = (.52, .62, .58)
 AMBER = (1., .67, .21)
@@ -17,7 +19,7 @@ BLOCKED = (.32, .058, .028)
 # Visible silhouette in the 256 x 180 brush, not the transparent studio canvas.
 # Use uniform scaling for rotated weapons as well as horizontal ones.
 WEAPON_ART = {
-    "weapon_survey_rifle": (240, 64, "Survey Rifle"),
+    "weapon_survey_rifle": (240, 78, "Survey Rifle"),
     "weapon_pipe_shotgun": (240, 30, "Pipe Shotgun"),
     "weapon_sawed_off": (240, 47, "Sawed-Off"),
     "weapon_service_pistol": (238, 158, "Pistol"),
@@ -26,16 +28,35 @@ WEAPON_ART = {
 
 class PackViewMixin:
     # All dimensions are centre-relative Slate units, including the mouse tests.
-    GRID_X, GRID_Y = -330, -276
-    CELL_W = CELL_H = 80
-    CELL_GAP = 3
-    POUCH_BREAK = 36
-    MENU_X, MENU_Y, MENU_W, MENU_STEP = 322, 102, 414, 54
+    GRID_Y = -338
+    CELL_GAP = 2
+    MENU_X, MENU_Y, MENU_W, MENU_STEP = 498, 48, 342, 66
+    GEAR = {
+        "Sling": (-840, -338, 174, 408),
+        "Back": (-356, -338, 174, 408),
+        **{key: (-840+i*166, 76, 160, 140)
+           for i, key in enumerate(("Light", "Vest", "Pack", "Sidearm"))},
+        **{key: (-840+i*166, 256, 160, 102) for i, key in enumerate(QUICK_KEYS)},
+    }
+
+    def _size_grid(self, grid):
+        self._columns, self._rows = grid.COLUMNS, grid.ROWS
+        self._pack_rows = grid.PACK_ROWS
+        self.CELL_W = self.CELL_H = min(82, 660//grid.ROWS)
+        self.GRID_X = 162 - self.CELL_W*4
+        self.POUCH_BREAK = 696 - self.CELL_H*self._rows
 
     def _position(self, index):
         row, col = divmod(index, self._columns)
         y = self.GRID_Y + row*self.CELL_H
         return self.GRID_X + col*self.CELL_W, y + (self.POUCH_BREAK if row >= self._pack_rows else 0)
+
+    def pack_gear_hit(self):
+        point = self._mouse()
+        if point:
+            for key, (x, y, w, h) in self.GEAR.items():
+                if x <= point[0] < x+w and y <= point[1] < y+h:
+                    return key
 
     def _mouse(self):
         mouse = self.pc.get_mouse_position()
@@ -104,11 +125,11 @@ class PackViewMixin:
         self.widgets[index][0].set_brush_color(u.LinearColor(*color, .99))
 
     def make_pack(self, grid):
-        self._columns, self._rows = grid.COLUMNS, grid.ROWS
-        self._pack_rows = grid.PACK_ROWS
+        self._size_grid(grid)
         self.pack_text, self.pack_images, self.icons = [], [], {}
         self._first_action = self._action_count = 0
         self._pack_state = None
+        self.last_magazine = None
         self._portrait_source = None
 
         def line(x, y, w, h, size=15, tint=PAPER, base=LINER):
@@ -117,36 +138,33 @@ class PackViewMixin:
             self._shade(index, base)
             return index
 
-        self.pack_bg = line(-752, -394, 1504, 788, 1, PAPER, INK)
-        self.kit_label = line(-736, -378, 216, 54, 20, INK, AMBER)
-        self.pack_title = line(-516, -378, 1252, 54, 18, PAPER, WEBBING)
-        self.pack_help = line(-736, 326, 1472, 52, 17, PAPER, WEBBING)
-        self.worn_title = line(-736, -318, 394, 36, 14, ASH)
-        self.grid_title = line(-330, -318, 637, 36, 14, AMBER)
-        self.inspect_title = line(322, -318, 414, 36, 14, ASH)
-        self.pouch_title = line(-330, self.GRID_Y+self._pack_rows*self.CELL_H,
-                                637, self.POUCH_BREAK-4, 13, ASH)
+        self.pack_bg = line(-858, -460, 1716, 902, 1, PAPER, INK)
+        self.kit_label = line(-840, -442, 206, 52, 20, INK, AMBER)
+        self.pack_title = line(-630, -442, 1470, 52, 18, PAPER, WEBBING)
+        self.pack_help = line(-840, 368, 1680, 56, 17, PAPER, WEBBING)
+        self.worn_title = line(-840, -384, 658, 40, 15, AMBER)
+        self.grid_title = line(-166, -384, 654, 40, 15, AMBER)
+        self.inspect_title = line(498, -384, 342, 40, 15, ASH)
+        self.pouch_title = line(-166, 0, 654, 32, 13, ASH)
+        self.portrait_panel = line(-660, -338, 298, 408, 1, PAPER, WEBBING)
+        self.portrait_image = self._image(-654, -338, 286, 408)
+        self.portrait_fallback = self._image(-654, -234, 286, 201)
+        self.quick_label = line(-840, 222, 658, 30, 13, ASH)
+        self.gear_tiles = {}
+        for key, (x, y, w, h) in self.GEAR.items():
+            panel = line(x, y, w, h, 18, ASH, LINER)
+            self.widgets[panel][0].set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
+            label = line(x, y, w, 27, 12, ASH, WEBBING)
+            self.widgets[label][0].set_padding(u.Margin(left=10))
+            image = self._image(x+w/2-128, y+(h+27)/2-90, 256, 180)
+            self.gear_tiles[key] = (panel, label, image)
 
-        self.portrait_panel = line(-736, -276, 224, 320, 1, PAPER, WEBBING)
-        self.portrait_image = self._image(-736, -276, 224, 320)
-        self.portrait_fallback = self._image(-736, -195, 224, 158)
-        self.bag_panel = line(-506, -276, 164, 130, 14, PAPER, WEBBING)
-        self.bag = self._image(-506, -269, 164, 115)
-        self.bag_name = line(-506, -142, 164, 82, 14, PAPER)
-        self.balance = line(-506, -56, 164, 100, 14, AMBER)
-        self.worn_label = line(-736, 50, 394, 36, 13, ASH)
-        self.worn = [(line(-736, 91+57*i, 108, 53, 13, ASH),
-                      line(-624, 91+57*i, 282, 53, 15, PAPER)) for i in range(4)]
-
-        self.cells = []
-        for i in range(self._rows*self._columns):
-            x, y = self._position(i)
-            self.cells.append(line(x, y, self.CELL_W-self.CELL_GAP, self.CELL_H-self.CELL_GAP, 13, AMBER))
-
-        # Pool one centred sprite per allowed stack, not per occupied square.
-        # Rotation and translation never modify the viewport's layout slots.
+        # The same widget pool supports changing backpacks in a single PIE session.
+        rows = max(b.rows for offers in CATALOG.values() for b in offers)
+        capacity = (rows+1)*self._columns
+        self.cells = [line(-40, -40, 80, 80, 14, AMBER) for _ in range(capacity)]
         self._sprites = []
-        for _ in range(grid.MAX_STACKS):
+        for _ in range(capacity):
             # One continuous backing per occupied rectangle. Interior cell
             # boundaries reappear as soon as the player picks up the stack.
             tile = line(-40, -40, 80, 80, 1)
@@ -162,17 +180,20 @@ class PackViewMixin:
             caption.set_brush_color(u.LinearColor(0,0,0,0))
             self._sprites.append((image, badge, tile, name))
 
-        self.pack_side = line(322, -276, 414, 222, 1, ASH, WEBBING)
-        self.inspected = self._image(375, -273, 308, 216)
-        self.item_name = line(322, -50, 414, 54, 18, AMBER, WEBBING)
-        self.item_type = line(322, 8, 414, 43, 14, ASH)
-        self.item_value = line(322, 55, 414, 43, 15, PAPER)
-        self.item_desc = line(322, 102, 414, 215, 15, PAPER)
+        self.pack_side = line(498, -338, 342, 210, 1, ASH, LINER)
+        self.inspected = self._image(522, -336, 294, 206)
+        self.item_name = line(498, -124, 342, 66, 16, AMBER, WEBBING)
+        self.item_type = line(498, -54, 342, 46, 13, ASH)
+        self.item_value = line(498, -4, 342, 48, 14, PAPER)
+        self.item_desc = line(498, 48, 342, 262, 15, PAPER)
+        self.balance = line(498, 314, 342, 44, 14, AMBER, WEBBING)
         self._actions = [line(self.MENU_X, self.MENU_Y+i*self.MENU_STEP,
                               self.MENU_W, self.MENU_STEP-3, 16) for i in range(4)]
 
-    def _operator(self, bag, equipment, tickets, rounds):
-        self.set(self.worn_title, "01     /     OPERATOR")
+    def _operator(self, terminal, tickets, rounds):
+        grid = terminal.layout
+        bag = terminal.run._inventory.backpack
+        self.set(self.worn_title, "01     /     EQUIPMENT")
         self.set(self.portrait_panel, " ")
         target = self.operator_portrait
         if target is not None:
@@ -185,17 +206,45 @@ class PackViewMixin:
         else:
             self.picture(self.portrait_image, None)
         self.picture(self.portrait_fallback, bag.role if target is None else None)
-        self.set(self.bag_panel, bag.role.upper() if target is None else " ")
-        self.picture(self.bag, bag.role if target is not None else None)
-        self.set(self.bag_name, fill(bag.label, 13))
-        self.set(self.balance, f"{tickets} TICKETS\n\n{rounds} RDS")
-        self.set(self.worn_label, "EQUIPMENT    /    WORN")
-        slots = list(equipment.items())
-        for i, (label, value) in enumerate(self.worn):
-            key, text = slots[i] if i < len(slots) else ("", "")
-            self.set(label, key.upper() or " ")
-            self.set(value, text or " ")
-            self._shade(value, LINER if text in ("", "Empty") else WEBBING)
+        self.set(self.balance, f"{tickets} TICKETS       /       {rounds} RDS")
+        self.set(self.quick_label, "QUICK ACCESS     /     DRAG SUPPLY HERE     /     RIGHT-CLICK TO CLEAR")
+        slots = terminal.gear_slots()
+        for key, (panel, label, image) in self.gear_tiles.items():
+            anchor = slots.get(key)
+            row = grid.cells[anchor] if anchor is not None else None
+            name = key.upper()
+            if key in QUICK_KEYS:
+                name = f"0{QUICK_KEYS.index(key)+1}" + (f"    x{row.quantity}" if row else "")
+            if key == "Sidearm" and self.last_magazine:
+                loaded, capacity, _, _ = self.last_magazine
+                name += f"   {loaded}/{capacity}"
+            if key == "Pack":
+                name = f"PACK   8 x {bag.rows}"
+            selected = anchor is not None and anchor == grid.origin(grid.cursor)
+            color = FOCUS if selected else LINER
+            if grid.held is not None and key in grid.mounts:
+                if anchor == grid.cursor:
+                    color = FIT if grid.can_place(anchor) else BLOCKED
+                elif self.highlight and grid.can_place(anchor):
+                    color = (.018, .057, .046)
+            self._shade(panel, color)
+            self.set(panel, " " if row or key == "Pack" else "-")
+            self.set(label, name)
+            icon = bag.role if key == "Pack" else row.key if row else None
+            self.picture(image, icon)
+            if not icon:
+                continue
+            _, _, width, height = self.GEAR[key]
+            vertical = key in grid.mounts
+            if vertical:
+                art_w, art_h, _ = WEAPON_ART[icon]
+                length = (height-48)*grid.size(anchor)[0]/8 if not grid.rotated(anchor) else height-48
+                scale = min(length/art_w, (width-16)/art_h)
+            else:
+                scale = min((width-16)/232, (height-38)/160)
+            image.set_render_transform_angle(90. if vertical else 0.)
+            image.set_render_scale(u.Vector2D(scale, scale))
+            image.set_render_opacity(.4 if anchor is not None and anchor == grid.held else 1.)
 
     def _sprite(self, pair, grid, source, dest, ghost):
         image, badge, tile, name = pair
@@ -234,6 +283,9 @@ class PackViewMixin:
         quantity = f"x{row.quantity}" if row.quantity > 1 else ""
         if row.key in AMMO_BOXES:
             quantity = f"{AMMO_BOXES[row.key]} rd"
+        if row.key == "weapon_service_pistol" and self.last_magazine:
+            loaded, capacity, _, busy = self.last_magazine
+            quantity = "..." if busy else f"{loaded}/{capacity}"
         self.set(badge, quantity)
         self.set(name, caption if width >= 220 and not ghost else "")
         self.widgets[name][0].set_render_translation(u.Vector2D(x+width-75,y+12))
@@ -246,13 +298,23 @@ class PackViewMixin:
         w, h = grid.size(held) if moving else (1, 1)
         pack = self._pack_rows*self._columns
         used = sum(v is not None for v in origins[:pack])
-        pocket = sum(v is not None for v in origins[pack:])
+        pocket = sum(v is not None for v in origins[pack:grid.SLOTS])
         title = f"02     /     BACKPACK      {used} / {pack} CELLS"
-        if moving:
+        if moving and grid.cursor < grid.SLOTS:
             title += f"       {w} x {h}     " + ("[+] FITS" if valid else "[X] BLOCKED")
         self.set(self.grid_title, title)
-        self.set(self.pouch_title, f"POUCH      /      1 x 1 ONLY       {pocket} / {len(origins)-pack}")
+        pocket_y = self._position(pack)[1] - 36
+        self.widgets[self.pouch_title][0].set_render_translation(u.Vector2D(0, pocket_y))
+        self.set(self.pouch_title, f"POCKETS      /      1 x 1 ONLY       {pocket} / {self._columns}")
         for i, tile in enumerate(self.cells):
+            if i >= grid.SLOTS:
+                self.set(tile, "")
+                continue
+            panel = self.widgets[tile][0]
+            x, y = self._position(i)
+            edge = self.CELL_W-self.CELL_GAP
+            panel.set_render_scale(u.Vector2D(edge/80, edge/80))
+            panel.set_render_translation(u.Vector2D(x+edge/2, y+edge/2))
             a, b = divmod(i, self._columns)
             owner = origins[i]
             occupied = owner is not None and owner != held
@@ -270,8 +332,8 @@ class PackViewMixin:
             self._shade(tile, base)
             self.set(tile, marker)
 
-        draws = [(i, i) for i, row in enumerate(grid.cells) if row and i != held]
-        if moving:
+        draws = [(i, i) for i, row in enumerate(grid.cells[:grid.SLOTS]) if row and i != held]
+        if moving and grid.cursor < grid.SLOTS:
             draws.append((held, grid.cursor))
         for i, pair in enumerate(self._sprites):
             if i < len(draws):
@@ -295,7 +357,11 @@ class PackViewMixin:
             self.set(self.item_name, f"{row.name}    x{row.quantity}")
             self.set(self.item_type, f"{item['category']}    /    {item['rarity']}    /    {w} x {h}".upper())
             self.set(self.item_value, f"{item['weight']:g} kg each     /     {item['value_tickets']} T each")
-            description = fill(item["description"], 34)
+            if row.key == "weapon_service_pistol" and self.last_magazine:
+                loaded, capacity, reserve, busy = self.last_magazine
+                state = "LOADING" if busy else f"MAG  {loaded}/{capacity}"
+                self.set(self.item_value, f"{state}     /     {reserve} IN RESERVE")
+            description = fill(item["description"], 26)
         else:
             self.set(self.item_name, "Empty cell")
             self.set(self.item_type, " ")
@@ -319,13 +385,15 @@ class PackViewMixin:
         grid = terminal.layout
         if not hasattr(self, "pack_text"):
             self.make_pack(grid)
+        self._size_grid(grid)
         header, _, _, _, prompt = terminal.display()
         inventory = terminal.run._inventory
-        equipment = terminal.equipment
+        equipment = terminal.gear_slots()
         tickets, rounds = inventory.carried.quantity(TICKET), inventory.carried.quantity(AMMO)
         origins = tuple(grid.origin(i) for i in range(len(grid.cells)))
         focus = grid.held if grid.held is not None else origins[grid.cursor]
-        state = (header, prompt, tuple(grid.cells), origins, grid.cursor, grid.held,
+        self.last_magazine = terminal.magazine()
+        state = (header, prompt, self.last_magazine, tuple(grid.cells), origins, grid.cursor, grid.held,
                  tuple(grid.rotated(i) for i, row in enumerate(grid.cells) if row),
                  terminal.context_actions, terminal.context_index, tuple(equipment.items()),
                  tickets, rounds, self.highlight, self.operator_portrait)
@@ -333,9 +401,12 @@ class PackViewMixin:
             return
         self.set(self.pack_bg, " ")
         self.set(self.kit_label, "FIELD KIT")
-        self.set(self.pack_title, header)
+        speed = terminal.run.speed_factor
+        status = f"HEAVY   -{(1-speed)*100:.0f}% SPEED" if speed < 1 else "NORMAL"
+        self.set(self.pack_title, header + f"     /     COMFORT {inventory.backpack.comfort} KG     /     {status}")
+        self._shade(self.pack_title, BLOCKED if speed < 1 else WEBBING)
         self.set(self.pack_help, prompt)
-        self._operator(inventory.backpack, equipment, tickets, rounds)
+        self._operator(terminal, tickets, rounds)
         self._grid(grid, origins, focus)
         self._inspection(terminal, focus)
         self._pack_state = state

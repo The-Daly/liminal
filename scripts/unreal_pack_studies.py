@@ -8,13 +8,13 @@ from starter_packs import ISSUE
 from unreal_expedition_media import ASSETS, ROOT, SAVED, TOOLS
 
 
-def import_studies():
+def import_studies(pattern="*.png"):
     # Reimport emits Content Browser events requiring a live Slate application.
     if "-run=pythonscript" in u.SystemLibrary.get_command_line().lower():
         raise RuntimeError("Use rendered -ExecutePythonScript, not a commandlet")
     folder = ROOT + "/PackIcons"
     names = set(load_registry().items) | {bag.role for bag in ISSUE.values()}
-    paths = sorted((SAVED / "PackStudies").glob("*.png"))
+    paths = sorted((SAVED / "PackStudies").glob(pattern))
     if not paths:
         raise FileNotFoundError("Render the Blender studies before importing")
     for source in paths:

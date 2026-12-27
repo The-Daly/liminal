@@ -85,11 +85,11 @@ class FieldKitTests(unittest.TestCase):
 
     def test_geometry_limit_and_older_save_recovery(self):
         gun = "weapon_survey_rifle"
-        for _ in range(3):
+        for _ in range(5):  # Two mounted, three across the pack.
             self.add(gun)
         with self.assertRaises(InventoryError):
             self.add(gun)
-        self.assertEqual(self.run._inventory.carried.quantity(gun), 3)
+        self.assertEqual(self.run._inventory.carried.quantity(gun), 5)
         self.run.leave_field(sheltered=True)
         data = json.loads(self.path.read_text())
         data["returned_loot"].append({"item_id": gun, "quantity": 1})
@@ -99,7 +99,7 @@ class FieldKitTests(unittest.TestCase):
         migrated.discard(gun)
         reloaded = ExpeditionRun(self.path)
         self.assertFalse(reloaded.recovery)
-        self.assertEqual(reloaded._inventory.carried.quantity(gun), 3)
+        self.assertEqual(reloaded._inventory.carried.quantity(gun), 5)
 
     def test_drag_pointer_release_context_and_reopen(self):
         self.add(AMMO, 13)

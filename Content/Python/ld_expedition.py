@@ -21,7 +21,7 @@ from threshold_travel import Travel, ladder_target, WALK, SPRINT
 import threshold_stack as stack
 from expedition_guide import Guide
 from expedition_panel import Terminal
-from pack_layout import PackLayout
+from pack_layout import PackLayout, QUICK_KEYS
 from pack_pointer import PackPointer
 from expedition_run import ExpeditionRun
 from expedition_threat import PARTS, Stalker
@@ -44,7 +44,7 @@ def key(name):
 KEYS = {name: key(name) for name in (
     "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "C", "P", "Z", "U",
     "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B", "Up", "Down",
-    "LeftShift", "RightShift", "M", "F9", "F10", "BackSpace", *MENU_KEYS)}
+    "LeftShift", "RightShift", "M", "F9", "F10", "BackSpace", *QUICK_KEYS, *MENU_KEYS)}
 
 
 def profile_path():
@@ -75,7 +75,7 @@ class Session:
         self.places = (*scene.stations(), *ration_sites())
         self.held = set()
         self.terminal = None
-        self.pack_layout = PackLayout()
+        self.pack_layout = PackLayout(self.run._inventory.carried.pack_rows, mounts=True)
         self.pack_layout.restore(self.run.pack_positions)
         self.portrait = KitPortrait()
         self.time = self.refresh = self.return_at = 0.0
@@ -88,6 +88,7 @@ class Session:
         self.door(False)
         self.move = pawn.get_movement_component()
         self.sprinting = False
+        self.speed_factor = 1.
         self.move.set_editor_property("max_speed", WALK)
         self.move.set_plane_constraint_normal(u.Vector(0,0,1))
         self.move.set_plane_constraint_origin(u.Vector(0,0,scene.EYE*100))
@@ -227,7 +228,8 @@ class Session:
             if self.terminal:
                 self.close_terminal()
                 return True
-            self.terminal = Terminal(self.run, mode, self.pack_layout)
+            self.pack_layout = self.pack_layout.resized(self.run._inventory.carried.pack_rows)
+            self.terminal = Terminal(self.run, mode, self.pack_layout, field_gun=self.combat.field)
             if self.terminal.layout:
                 self.pointer = PackPointer()
                 self.portrait.show(self)
@@ -237,7 +239,7 @@ class Session:
             if self.portrait.open:
                 self.operator.follow_head()
             pressed, dirty = self.pointer.update(self.terminal, self.hud, pressed, self.held)
-            if dirty and not pressed:
+            if not pressed and (dirty or self.terminal.magazine() != self.hud.last_magazine):
                 self.hud.show_terminal(self.terminal)
         if self.terminal and pressed:
             result = self.terminal.handle(pressed)
@@ -305,7 +307,7 @@ class Session:
             title = self.run._inventory.backpack.faction.upper() + "   /   FIELD STATION     01    [O] Operator"
             guide = "Quarters C west of storage   /   Signal Lamp board by gate   /   Deploy under amber lights"
             alert = ""
-        self.hud.set(self.hud.header, title + "    [I] Pack")
+        self.hud.set(self.hud.header, title + "    [I] Pack" + self.load_warning())
         self.hud.set(self.hud.inventory, self.run.status)
         self.hud.set(self.hud.guide, guide)
         health = self.run.injuries.summary(self.run.vest) if self.run.active else ""
@@ -349,6 +351,11 @@ class Session:
     @property
     def below(self):
         return self.layer>0
+
+    def load_warning(self):
+        if self.speed_factor >= 1:
+            return ""
+        return f"   HEAVY   -{(1-self.speed_factor)*100:.0f}% SPEED"
 
     def level(self, layer):
         self.layer = layer
@@ -408,7 +415,7 @@ class Session:
         else:
             self.hud.context.show()
         if self.time>=self.refresh:
-            self.hud.set(self.hud.header,f"00    /    LAYER {self.layer+1}     SANITY {self.run.sanity:.1f}    [Q] Water")
+            self.hud.set(self.hud.header,f"00    /    LAYER {self.layer+1}     SANITY {self.run.sanity:.1f}    [Q] Water" + self.load_warning())
             self.hud.set(self.hud.info,self.message if self.time<self.until else "")
             self.refresh = self.time+.1
 
@@ -537,9 +544,11 @@ class Session:
         self.hud.highlight = self.preferences.highlight
         sprint = bool(held.intersection(("LeftShift","RightShift")) and
                       not (self.terminal or self.operator.active or self.transit or self.return_at))
-        if sprint!=self.sprinting:
+        factor = self.run.speed_factor
+        if sprint != self.sprinting or factor != self.speed_factor:
             self.sprinting = sprint
-            self.move.set_editor_property("max_speed", SPRINT if sprint else WALK)
+            self.speed_factor = factor
+            self.move.set_editor_property("max_speed", factor * (SPRINT if sprint else WALK))
         if self.return_at:
             if self.time >= self.return_at:
                 self.return_home()

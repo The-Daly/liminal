@@ -19,7 +19,7 @@ class FactionLoadout:
         return len(self.items)
 
     def apply_to(self, registry: DataRegistry, inventory: PlayerInventory) -> None:
-        inventory.backpack = ISSUE[self.faction_id]
+        inventory.fit_pack(ISSUE[self.faction_id])
         for item_id in self.item_ids:
             inventory.carried.add_item(registry, item_id)
 

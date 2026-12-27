@@ -37,7 +37,9 @@ if ($Unreal) {
     $log = Join-Path $repoRoot "Saved\Logs\$filename"
     $audio = if ($WithAudio) { '-AudioMixer -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=0.0' } else { '-nosound' }
     $commands = if ($WithAudio) { 't.MaxFPS 30,au.MasterVolume 0.0001' } else { 't.MaxFPS 30' }
-    $graphics = if ($Rendered) { '-RenderOffscreen -noraytracing -NoVSync -ResX=1280 -ResY=720 -Windowed' } else { '-nullrhi' }
+    # The material-binding checks need a real renderer, even with no visible window.
+    # Keep accepting -Rendered for existing callers.
+    $graphics = '-RenderOffscreen -noraytracing -NoVSync -ResX=1280 -ResY=720 -Windowed'
     $arguments = @(
         ('"' + $project + '"'), ('-ExecutePythonScript="' + $smoke + '"'),
         '-unattended', '-nop4', '-nosplash', $graphics, $audio, '-NoLoadingScreen',

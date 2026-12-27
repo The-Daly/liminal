@@ -61,6 +61,10 @@
         "weight": 0.35
       },
       {
+        "item_id": "weapon_survey_rifle",
+        "weight": 0.25
+      },
+      {
         "item_id": "armor_scrap_padded_vest",
         "weight": 0.4
       },

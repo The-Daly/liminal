@@ -3,6 +3,7 @@
 [Fixes](FIXES.md) | [Next steps and agent handoffs](NEXTSTEPS.md) | [Guns](docs/design/GUNS.md) | [Attachments](docs/design/ATTACHMENTS.md)
 
 [Parallel development brief: Poolrooms and the other levels](docs/handoff/OTHER_LEVELS.md)
+| [Level 188 courtyard handoff](docs/handoff/LEVEL_188.md)
 
 **Quick start (Windows, Unreal Editor 5.7):** double-click [Play Liminal.cmd](Play%20Liminal.cmd) in the checkout. For a custom installation set `UE_ROOT` to your UE_5.7 directory. This launches immersive editor play, not a packaged game.
 
@@ -11,6 +12,8 @@
 **Choose a local profile:** [M.E.G.](Play%20Liminal.cmd), [B.N.T.G.](Play%20Liminal%20-%20BNTG.cmd) or [Clippers](Play%20Liminal%20-%20Clippers.cmd). Press **M** for the optional [daily Anchor assignment](docs/design/CONVERGENCE.md). Face the site and use **E** (twice for B.N.T.G.), then walk back to the station for payment before entering Level 1.
 
 **Field kit:** Press **I** away from a terminal. Drag a stack or use **arrows + E**, **R** to rotate, **Q** to cancel. Right-click or press **Enter** for actions. Loose rounds fit a single cell; cartons need four or six cells. **Escape** or **Backspace** opens the field menu. It does not pause the world. [Controls, sizes and developer guide](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md)
+
+**Carry three rifles:** [Two long guns mount beside the operator and a third fits inside the pack](docs/design/PLAYER_THREE_RIFLES.png). Each faction starts at 48 cells plus eight pockets. At the Turnstile press **I**, then **R** for [six pack upgrades per faction](docs/technical/EXPEDITION_DEVELOPER_GUIDE.md#field-packs). Extract to keep the new bag. Weight slows both walking and sprinting.
 
 **Play from Level 0:** use the launcher above rather than accepting a C++ rebuild.
 Hold **Shift** to sprint. Look at an object for its amber action. After a fall,
