@@ -5,15 +5,14 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 
 _PREFIX = "M_LD_Armory_"
-_SURFACES = "/Game/Expedition/Surfaces/"
-# UV0 repeats per axis, roughness span, tangent relief, edge deposit.
+# UV frequency, roughness range, relief and exposed substrate on worn edges.
 _LOOKS = {
-    "gunmetal": (1.65, 6.5, .17, .32, .085),
-    "steel":    (1.35, 8.0, .15, .24, .065),
-    "black":    (2.30, 5.2, .11, .17, .050),
-    "rubber":   (3.80, 4.6, .09, .11, .035),
-    "leather":  (2.15, 3.0, .15, .18, .060),
-    "glove":    (2.65, 3.2, .10, .26, .045),
+    "gunmetal": (1., .31, .51, .25),
+    "steel":    (1.2, .26, .40, .18),
+    "black":    (1.1, .26, .37, .08),
+    "rubber":   (1.3, .15, .46, .022),
+    "leather":  (.76, .24, .50, .065),
+    "glove":    (.92, .17, .57, .035),
 }
 _BOUND = {}
 
@@ -56,26 +55,19 @@ def _material(key, maps):
                              texture=maps[source], sampler_type=sampler), "UVs")
 
     rgb, roughness, metal = FINISHES[key]
-    across, along, span, strength, grime = _LOOKS[key]
+    frequency, span, strength, abrasion = _LOOKS[key]
     mul, add = u.MaterialExpressionMultiply, u.MaterialExpressionAdd
     st = u.MaterialSamplerType
-    # expedition_mesh UV0 is metric. Mirror a continuous interior of one
-    # plate (pixels 205..410 on both axes), excluding its grid and seams.
-    coord = node(u.MaterialExpressionTextureCoordinate, -2240, -240,
-                 u_tiling=across, v_tiling=along)
-    tile = link(coord, node(u.MaterialExpressionFrac, -2020, -240))
-    fold = link(op(add, tile, -.5, -1850, -240), node(u.MaterialExpressionAbs, -1680, -240))
-    uv = op(add, op(mul, fold, .40, -1510, -240), .20, -1350, -240)
-    stain = texture("diff", uv, st.SAMPLERTYPE_COLOR, -1130, -560)
-    brush = texture("rough", uv, st.SAMPLERTYPE_MASKS, -1130, -210)
-
-    # Use just the luminance variation, never the plate's baked colour.
+    family = "grip" if key in ("rubber","leather","glove") else "alloy"
+    coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
+                 u_tiling=frequency, v_tiling=frequency)
+    mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
     dye = node(u.MaterialExpressionConstant3Vector, -560, -680, constant=u.LinearColor(*rgb, 1))
-    value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.94, const_b=1.54)
-    link(stain, value, "Alpha", "R")
+    value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.64, const_b=1.52)
+    link(mask, value, "Alpha", "R")
     satin = node(u.MaterialExpressionLinearInterpolate, -850, -170,
-                 const_a=roughness-.66*span, const_b=roughness+.34*span)
-    link(brush, satin, "Alpha", "R")
+                 const_a=roughness-.5*span, const_b=roughness+.5*span)
+    link(mask, satin, "Alpha", "G")
 
     # Curvature proxy from the unperturbed tangent frame. No light-facing
     # rim, screen texture or additional weathering sample.
@@ -87,16 +79,17 @@ def _material(key, maps):
     yy = op(u.MaterialExpressionDotProduct, dy, dy, -1240, 350)
     change = op(add, xx, yy, -1040, 260)
     edge = link(op(mul, change, 7., -870, 260), node(u.MaterialExpressionSaturate, -690, 260))
-    dirt = op(mul, edge, grime, -520, 260)
-    shade = op(u.MaterialExpressionSubtract, value, dirt, -540, -380)
-    base = op(mul, dye, shade, -280, -480)
-    rough = op(add, satin, dirt, -280, -40)
-
-    # Rubber and soft surfaces use the fine seamless grain, not plate relief.
-    if key in ("rubber", "glove", "leather"):
-        relief = texture("grain", coord, st.SAMPLERTYPE_NORMAL, -1120, 670)
-    else:
-        relief = texture("nor_dx", uv, st.SAMPLERTYPE_NORMAL, -1120, 670)
+    score = node(u.MaterialExpressionMultiply, -830, -350, const_b=2.7)
+    link(mask, score, "A", "B")
+    wear = op(mul, op(add, edge, score, -550, 230), abrasion, -360, 230)
+    under = (.32,.33,.32) if family=="alloy" else (.18,.13,.09)
+    exposed = node(u.MaterialExpressionConstant3Vector, -300,-725,constant=u.LinearColor(*under,1))
+    base = node(u.MaterialExpressionLinearInterpolate, -60,-520)
+    link(op(mul, dye, value, -300,-480), base, "A")
+    link(exposed, base, "B")
+    link(wear, base, "Alpha")
+    rough = op(u.MaterialExpressionSubtract, satin, op(mul, wear, .13, -350,-65), -70,-65)
+    relief = texture(family+"_normal", coord, st.SAMPLERTYPE_NORMAL, -1120, 670)
     normal = node(u.MaterialExpressionLinearInterpolate, -540, 630, const_alpha=strength)
     link(flat, normal, "A")
     link(relief, normal, "B", "RGB")
@@ -114,9 +107,17 @@ def _material(key, maps):
 
 def build():
     """Create or refresh the six study finishes without modifying M_Field_ assets."""
-    maps = {kind: ASSETS.load_asset(_SURFACES + f"metal_plate_02_{kind}_1k")
-            for kind in ("diff", "rough", "nor_dx")}
-    maps["grain"] = ASSETS.load_asset(_SURFACES + "ld_weave_nor_dx_1k")
+    from unreal_expedition_media import SAVED, imported
+    maps = {}
+    codecs = u.TextureCompressionSettings
+    for family in ("alloy","grip"):
+        for kind, codec in (("mask", codecs.TC_MASKS), ("normal", codecs.TC_NORMALMAP)):
+            key = family+"_"+kind
+            tex = imported("Surfaces", SAVED/"LevelSurfaces"/f"ld_armory_{key}.png")
+            tex.set_editor_properties(dict(srgb=False, compression_settings=codec))
+            if not ASSETS.save_loaded_asset(tex, False):
+                raise RuntimeError("Cannot save "+key)
+            maps[key] = tex
     for key, texture in maps.items():
         if not isinstance(texture, u.Texture2D):
             raise RuntimeError("Missing armory texture: " + key)
@@ -156,3 +157,7 @@ def apply(mesh):
     if not ASSETS.save_loaded_asset(mesh, False):
         raise RuntimeError("Could not save " + mesh.get_name())
     return mesh
+
+
+if __name__ == "__main__":
+    u.log(f"LD: ARMORY SURFACES READY {len(build())}")
