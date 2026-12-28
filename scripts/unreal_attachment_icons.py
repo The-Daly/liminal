@@ -47,4 +47,6 @@ def prepare(keys=KEYS):
 
 
 if __name__ == "__main__":
-    prepare(("attachment_scope",) if "-LDScopeOnly" in u.SystemLibrary.get_command_line() else KEYS)
+    selected = ["attachment_"+optic.lower() for optic in ("Scope","Reflex")
+                if f"-LD{optic}Only" in u.SystemLibrary.get_command_line()]
+    prepare(selected or KEYS)

@@ -5,26 +5,12 @@ from math import cos, radians, sin, tau
 from expedition_mesh import Model, ROOT, bpy
 from mathutils import Matrix, Vector
 from model_display_carbine import field_light
-from model_field_optics import reflex, rim, scope
+from model_field_optics import reflex, scope
 from model_pack_studies import finish, obj
 
 
 OUT = ROOT / "Saved" / "AttachmentIcons"
 WIDTH, HEIGHT = 256, 180
-
-# Only the studio copies get lens reflections, paint and edge highlights.
-# The actual sight openings and the field viewmodel assets are untouched.
-def _reflex(m):
-    reflex(m)
-    rim(m, [(-66.3,19), (-66.3,19.55), (-65.8,19.55), (-65.8,19)], "copper", .54)
-    for z in (51, 55):
-        m.rod((-85,-10,z), (-85.4,-10,z), 1.04, "red" if z == 55 else "reflect")
-    for y in (-13, 13):
-        m.rod((-85.8,y,38), (-86.4,y,38), 1.8, "steel")
-        m.rod((-86.4,y,38), (-86.5,y,38), .98, "black", n=6)
-    for y in (-7, 0, 7):
-        m.box((-86.1,y,38), (.3,3.2,1.4), "patch", rot=(-20,0,0))
-
 
 def _scope(m):
     scope(m)
@@ -44,7 +30,7 @@ def _light(m):
 
 # Camera vector, roll and model generator. The Blender mesh has mirrored Y.
 VIEWS = {
-    "attachment_reflex": ((-1,.54,.32), -6, _reflex),
+    "attachment_reflex": ((-1,.54,.32), -6, reflex),
     "attachment_scope": ((.67,1,.34), -8, _scope),
     "attachment_light": ((1,.86,.42), -18, _light),
 }

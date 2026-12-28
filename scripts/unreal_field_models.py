@@ -18,9 +18,12 @@ def import_optics(names=("SM_LD_FieldReflex", "SM_LD_FieldScope")):
 
 
 if __name__ == "__main__":
-    if "-LDScopeOnly" in u.SystemLibrary.get_command_line():
-        import_optics(("SM_LD_FieldScope",))
-        import_field_mesh("SM_LD_Scope","SCOPE")
+    selected = [optic for optic in ("Scope","Reflex")
+                if f"-LD{optic}Only" in u.SystemLibrary.get_command_line()]
+    if selected:
+        for optic in selected:
+            import_optics(("SM_LD_Field"+optic,))
+            import_field_mesh("SM_LD_"+optic,optic.upper())
     else:
         import_optics()
         prepare()

@@ -271,23 +271,10 @@ def _plinth(m, x, width):
 
 
 def reflex(m):
-    _plinth(m,-55,70)
-    _profile(m,[(-87,47),(-25,46),(-20,51),(-27,61),(-53,62),(-75,55),(-88,53)],
-             0,35,"rubber",2.4)
-    _skin(m,[(-62,0,71,20,22),(-59,0,72,23,25),(-36,0,72,23,25),
-             (-31,0,72,20,23)],"gunmetal",power=.55)
-    for s in (-1,1):
-        x = -46.5 + s*15
-        _skin(m,[(x-2,0,73,18.5,20),(x+2,0,73,18.5,20)],"black",power=.54)
-        _skin(m,[(x-2.5,0,74,16,17),(x+2.5,0,74,16,17)],"glass",power=.58)
-        m.box((-49,s*22,73),(18,4,22),"rubber",1.5)
-        _stud(m,-49,s*24,78)
-        m.box((-49,s*24.2,66),(7,1,2),"patch",.4)
-    m.rod((-48,0,95),(-48,0,99),7,"black")
-    m.box((-48,0,99),(10,2,.7),"steel")
-    for x in (-81,-69):
-        m.rod((x,-16,51),(x,-20,51),3.8,"gunmetal")
-        m.rod((x,-20,51),(x,-21,51),2.4,"red" if x==-81 else "black")
+    from model_field_optics import reflex as housing
+    housing(m)
+    # The field version stays open. Only the display prop needs a lens face.
+    _skin(m,[(-48,0,76,20.3,20.3),(-46,0,76,20.3,20.3)],"glass",power=.54,n=48)
 
 
 def scope(m):
