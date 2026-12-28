@@ -44,7 +44,8 @@ class RangeDisplay:
             self.model.destroy_actor()
             self.model = None
         if item:
-            self.model = _scenery(s.world, MESHES[item][0], self.center)
+            from ld_ground_loot import equipment_model
+            self.model = equipment_model(s.world, item, self.center)
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
             center, half = self.model.get_actor_bounds(False)
             # Keep exceptionally long silhouettes inside the two uprights.

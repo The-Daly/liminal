@@ -2,6 +2,7 @@
 from math import sin
 
 from armory_catalog import PORTABLE
+from long_gun_view import PROFILES, magazine_mesh
 
 
 # Duration, rear travel and lift multipliers for the animation curves.
@@ -35,7 +36,7 @@ def reload_pose(item, t):
         reach = pulse(.07,.34,.36,.54)+pulse(.46,.65,.69,.92)
         return .64*cant+.09*reach, reach, 0.
     reach = pulse(.045,.28,.72,.96)
-    insert = pulse(.28,.46,.5,.68) if item == "weapon_survey_rifle" else 0.
+    insert = pulse(.28,.46,.5,.68) if magazine_mesh(PROFILES[item]) else 0.
     return .84*cant-.09*seat, reach, insert
 
 

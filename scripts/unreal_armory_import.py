@@ -1,6 +1,6 @@
 """Import the sealed Blender studies into the field prop library, without rebuilding a map."""
 import unreal as u
-from armory_catalog import selected_studies
+from armory_catalog import MAG_CONTACTS, selected_studies
 from unreal_expedition_models import ASSETS, FOLDER, SOURCE, import_field_mesh
 
 if __name__ == "__main__":
@@ -29,4 +29,17 @@ if __name__ == "__main__":
         half = mesh.get_bounds().box_extent
         if not (20 < half.x < 200 and 1 < half.y < 60 and 3 < half.z < 90):
             raise ValueError(f"Unexpected game scale {name}: {half}")
+        if key in MAG_CONTACTS:
+            mag_name = name+"_Mag"
+            if "-LDReplaceStudies" in command or not ASSETS.does_asset_exist(FOLDER+"/"+mag_name):
+                mag = import_field_mesh(mag_name, "ARMORY")
+            else:
+                mag = ASSETS.load_asset(FOLDER+"/"+mag_name)
+            if polish:
+                finishes.apply(mag)
+            bounds = mag.get_bounds()
+            x, z = MAG_CONTACTS[key]
+            if (abs(bounds.origin.x-x) > bounds.box_extent.x or
+                    abs(bounds.origin.z-z) > bounds.box_extent.z):
+                raise ValueError("Magazine does not cover palm contact: "+key)
     u.log(f"LD: ARMORY IMPORT COMPLETE {len(keys)}")

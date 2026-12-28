@@ -1,14 +1,15 @@
 """West rack: original, inert silhouette studies for the armory register.
 
-Run py -3.13 -B scripts/model_armory_west.py. One closed-surface display
-mesh per illustration, no sockets, separate inserts, mechanisms or rig.
+Run py -3.13 -B scripts/model_armory_west.py. Each illustration has a
+separate closed magazine shell sharing the body's animation pivot.
 The sketches use art-space coordinates; only the final mesh is in metres.
 """
 from dataclasses import dataclass
 from math import cos, sin, tau
 from random import Random
 
-from expedition_mesh import Model, OUT, ROOT, bpy
+from expedition_mesh import Model, ROOT, bpy
+from armory_catalog import MAG_CONTACTS
 from model_display_carbine import _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -161,7 +162,7 @@ def _outline(m, s):
             _round(m,[(x-4,15),(x-3,19),(x+2,19),(x+3,15)],"black")
 
 
-def _lower(m, s):
+def _magazine(m, s):
     heavy = s.key in ("spear","scar_h")
     radius = 43 if heavy else 36
     wide = 21 if heavy else 18
@@ -198,6 +199,9 @@ def _lower(m, s):
                 m.box((x-13+j*4,side*(wide+2.55),z-1+j*.45),(2,.42,5),"black",rot=(0,-7,0))
         elif s.key in ("727","type20","tx15"):
             m.box((x,side*(wide+1.7),z),(48,1.8,12),s.accent,.53,rot=(0,-6,0))
+
+
+def _lower(m, s):
     rake = 38 if s.key in ("adar","tx15","m16a2") else 23
     palm = -108-rake
     leather = "leather" if s.key=="adar" else "rubber"
@@ -541,10 +545,16 @@ def build(s):
     x1 = max(v.co.x for v in m.bm.verts)
     if abs(x1-s.nose) > .01:
         raise ValueError((s.key,"nose",x1))
-    for v in m.bm.verts:
-        v.co.x -= (x1+x0)*.5
-        v.co *= .001
-    return m
+    magazine = Model()
+    _magazine(magazine, s)
+    for part in (m, magazine):
+        for v in part.bm.verts:
+            v.co.x -= (x1+x0)*.5
+            v.co *= .001
+    palm = (round((32+s.sweep*.414-(x1+x0)*.5)/10,2), round((-63-s.drop*.6)/10,2))
+    if palm != MAG_CONTACTS[s.key]:
+        raise ValueError(f"Update MAG_CONTACTS for {s.key} to {palm}")
+    return m, magazine
 
 
 def main():
@@ -555,13 +565,11 @@ def main():
             raise ValueError(f"Unregistered study: {study.key}")
         bpy.ops.wm.read_factory_settings(use_empty=True)
         name = "SM_LD_Study_"+study.key
-        mesh = build(study)
-        missing = {"M_Field_"+key for key in mesh.slots} - available
-        if missing:
-            raise ValueError((name,missing))
-        size = [round(max(axis)-min(axis),4) for axis in zip(*(v.co for v in mesh.bm.verts))]
-        mesh.export(name)
-        print(name, "XYZ metres", size, (OUT/(name+".fbx")).stat().st_size, "bytes")
+        for mesh, suffix in zip(build(study), ("", "_Mag")):
+            missing = {"M_Field_"+key for key in mesh.slots} - available
+            if missing:
+                raise ValueError((name,missing))
+            mesh.export(name+suffix)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Field viewmodel art direction. Camera-local UE centimetres, +X forward."""
 from dataclasses import dataclass
-from armory_catalog import PORTABLE, mesh_name
+from armory_catalog import MAG_CONTACTS, PORTABLE, mesh_name
 from field_attachments import MUZZLES
 
 
@@ -78,10 +78,17 @@ def muzzle_offset(profile) -> tuple[float, float, float]:
     return float(profile.muzzle_x), 0., .2 if profile.mesh == "Study_tkpd" else 0.
 
 
+def magazine_mesh(profile):
+    if profile.mesh == "DisplayCarbine":
+        return "SurveyMagazine"
+    if profile.mesh.removeprefix("Study_") in MAG_CONTACTS:
+        return profile.mesh + "_Mag"
+
+
 def mounted(profile, optic, light, muzzle=None):
     parts = {profile.mesh, "Glove", "Support"}
-    if profile.mesh == "DisplayCarbine":
-        parts.add("SurveyMagazine")
+    if magazine := magazine_mesh(profile):
+        parts.add(magazine)
     if optic in OPTIC_MESH:
         parts.add(optic)
     if light:
@@ -98,21 +105,24 @@ def pose(profile, optic, aim, kick, lower, motion=None):
     push, lift, twist = motion if motion is not None else ((kick/.17)**2, (kick/.17)**2, 0.)
     impulse = profile.recoil * lift
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
-    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower,
+    # Present the magazine beside the receiver, above the lower HUD edge.
+    present = lower if magazine_mesh(profile) else 0.
+    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present,
               14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower)
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
               -9.5 * hip + .72 * twist - 15 * lower,
-              -3 * hip - 1.35 * twist + 57 * lower)
+              -3 * hip - 1.35 * twist + 57 * lower + 21 * present)
     return offset, angles
 
 
 def loading(profile, lower, insert=None):
     """Cosmetic motion only. Keep the support sleeve with the moving insert."""
     x, y, z = profile.support
-    if profile.mesh == "DisplayCarbine":
+    if magazine_mesh(profile):
+        px, pz = MAG_CONTACTS.get(profile.mesh.removeprefix("Study_"), (3.5, -14.))
         drop = 6 * lower if insert is None else 11 * insert
-        return drop, (x + (3.5 - x) * lower, y,
-                      z + (-14 - z) * lower - drop - 18 * lower * (1 - lower))
+        return drop, (x + (px - x) * lower, y,
+                      z + (pz - z) * lower - drop - 18 * lower * (1 - lower))
     travel = 4*lower*(1-lower)
     return 0., (x + (3-x)*lower, y-3.5*travel, z-6*lower-3*travel)

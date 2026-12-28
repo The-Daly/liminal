@@ -61,8 +61,8 @@ def _half_width(item):
     return .49 if item in MESHES else .18
 
 
-def _equipment(world, item, at):
-    """Rest the field model on its side, correcting for off-centre mounting pivots."""
+def equipment_model(world, item, at):
+    """One actor for the whole assembly, with all pieces on the same pivot."""
     name, *extras = MESHES[item] if item in MESHES else (PARTS[item],)
     actor = _scenery(world, name, at)
     for extra in extras:
@@ -72,6 +72,12 @@ def _equipment(world, item, at):
         piece.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         piece.set_static_mesh(u.load_asset("/Game/Expedition/Models/SM_LD_"+extra))
         piece.set_cull_distance(CULL_CM)
+    return actor
+
+
+def _equipment(world, item, at):
+    """Rest the field model on its side, correcting for off-centre mounting pivots."""
+    actor = equipment_model(world, item, at)
     actor.set_actor_rotation(u.Rotator(roll=90),False)
     center, half = actor.get_actor_bounds(False)
     actor.set_actor_location(at + (at-center) + u.Vector(0,0,half.z),False,True)

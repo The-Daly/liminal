@@ -1,11 +1,11 @@
 """One visual identity across field weapons, armory racks and dropped stacks."""
-from long_gun_view import PROFILES
+from long_gun_view import PROFILES, magazine_mesh
 from field_attachments import LIGHT, MUZZLES, OPTICS
 
 PARTS = {**OPTICS, **MUZZLES, LIGHT: "FieldLight"}
 
-MESHES = {key: (profile.mesh,) for key, profile in PROFILES.items()}
-MESHES["weapon_survey_rifle"] += ("SurveyMagazine",)
+MESHES = {key: tuple(filter(None, (profile.mesh, magazine_mesh(profile))))
+          for key, profile in PROFILES.items()}
 MESHES["weapon_service_pistol"] = ("ServicePistol",)
 
 # Centre of the displayed silhouette, in station metres. The service pistol

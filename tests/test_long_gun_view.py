@@ -87,8 +87,12 @@ class PoseTests(unittest.TestCase):
             kick, fired = pose(p, "None", 1., .17, 0.)
             self.assertLess(kick[0], aim[0])
             self.assertGreater(fired[0], angles[0])
-            lowered, tilted = pose(p, "None", 0., 0., 1.)
-            self.assertLess(lowered[2], hip[2])
+            reload_position, tilted = pose(p, "None", 0., 0., 1.)
+            if item == RIFLE:
+                self.assertGreater(reload_position[2], hip[2])
+                self.assertGreater(reload_position[0], hip[0])
+            else:
+                self.assertLess(reload_position[2], hip[2])
             self.assertGreater(tilted[2], 30)
             self.assertEqual(loading(p, 0.), (0., p.support))
             drop, support = loading(p, 1.)
@@ -147,7 +151,8 @@ class ComponentTests(unittest.TestCase):
         drift = self.view.parts["Drift"]
         drift.set_static_mesh.assert_called_once_with("/Game/Expedition/Models/SM_LD_Drift")
         drift.set_relative_location.assert_called_once_with(Vector(42.8, 0., 0.), False, True)
-        self.assertEqual(self.view.active, {"Study_m4a1", "Glove", "Support", "Drift", "Reflex", "FieldLight"})
+        self.assertEqual(self.view.active, {"Study_m4a1", "Study_m4a1_Mag", "Glove", "Support",
+                                            "Drift", "Reflex", "FieldLight"})
         self.session.run.fittings.clear()
         self.show(STUDY)
         drift.set_visibility.assert_called_with(False)

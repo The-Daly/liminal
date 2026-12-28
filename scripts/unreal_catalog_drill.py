@@ -12,6 +12,12 @@ from unreal_play_review import controls, warmup
 
 
 def exercise(s, command, check):
+    def check_assembly(actor, item):
+        actual = [c.static_mesh.get_name() for c in actor.get_components_by_class(u.StaticMeshComponent)
+                  if c.static_mesh]
+        expected = ["SM_LD_"+name for name in MESHES[item]]
+        check(sorted(actual) == sorted(expected), "complete assembly "+item)
+
     settle, key, press, photo = controls(s, command, "CATALOG")
     yield from warmup(s, command, check)
     x, y = X-1.96, -.24
@@ -45,6 +51,7 @@ def exercise(s, command, check):
             s.ground.sync()
             drop = s.run.drops[-1]
             actor = s.ground.actors[drop.id]
+            check_assembly(actor, item)
         else:
             floor = u.Vector(x*100,y*100,.25)
             actor = _scenery(s.world,"Study_"+name,floor)
@@ -96,8 +103,7 @@ def exercise(s, command, check):
             center, half = rack.model.get_actor_bounds(False)
             check((center-rack.center).length() < 1 and half.x <= 73.1 and half.z <= 17.1,
                   "study fits upper cradle")
-            check(rack.model.get_component_by_class(u.StaticMeshComponent).static_mesh.get_name()
-                  == "SM_LD_"+MESHES[item][0], "rack uses field mesh")
+            check_assembly(rack.model, item)
             yield from photo("RACK_STUDY",show_ui=False)
             s.cross(*threshold.START,90)
             yield from settle(.3)
@@ -137,11 +143,18 @@ def exercise(s, command, check):
         while gun.reloading:
             if not recorded and gun.reload_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
+                for name in MESHES[item][1:]:
+                    mag = s.combat.long_view.parts[name]
+                    check(mag.static_mesh.get_name() == "SM_LD_"+name and mag.is_visible()
+                          and mag.get_editor_property("relative_location").z < -8, "withdraw "+item)
                 recorded = True
                 if item in ("weapon_ld_m4a1","weapon_survey_rifle","weapon_pipe_shotgun",PISTOL):
                     yield from photo("RELOAD_"+title,immediate=True)
             yield
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
+        for name in MESHES[item][1:]:
+            mag = s.combat.long_view.parts[name]
+            check(mag.get_editor_property("relative_location").length() < .01, "reseat "+item)
         yield from key("RightMouseButton", True)
         yield from settle(.54)
         view = s.combat.long_view

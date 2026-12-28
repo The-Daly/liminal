@@ -5,6 +5,7 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
+from armory_catalog import MAG_CONTACTS
 from shot_motion import motion, reload_pose, TIMING
 from long_gun_view import PROFILES, loading
 
@@ -20,10 +21,12 @@ class ShotMotionTests(unittest.TestCase):
                 self.assertLess(max(abs(a-b) for a,b in zip(previous,current)), .13)
                 _, reach, insert = current
                 if insert:
-                    self.assertEqual(item, "weapon_survey_rifle")
+                    px, pz = ((3.5, -14.) if item == "weapon_survey_rifle" else
+                              MAG_CONTACTS[item.removeprefix("weapon_ld_")])
                     self.assertEqual(reach,1.)
                     drop, palm = loading(PROFILES[item],reach,insert)
-                    self.assertAlmostEqual(palm[2]+drop,-14.)
+                    self.assertAlmostEqual(palm[0],px)
+                    self.assertAlmostEqual(palm[2]+drop,pz)
         self.assertEqual(reload_pose("weapon_survey_rifle",.5)[2],1.)
 
     def test_all_usable_items_recover(self):

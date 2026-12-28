@@ -2,6 +2,15 @@
 from dataclasses import dataclass
 
 
+# Palm contacts sampled by model_armory_west.py in the shared UE pivot (X, Z).
+MAG_CONTACTS = {
+    "m16a2": (-1.22, -13.68), "727": (4.91, -14.76), "m4a1": (3.03, -15.48),
+    "416a5": (2.91, -15.18), "mcx": (7.51, -16.02), "spear": (1.37, -15.54),
+    "scar_l": (4.42, -14.22), "scar_h": (1.66, -16.62), "g36": (3.9, -16.2),
+    "type20": (1.96, -14.46), "adar": (.43, -11.58), "tx15": (2.41, -14.76),
+}
+
+
 def selected_studies(selection):
     """Validate a comma-separated batch before a tool changes any assets."""
     keys = selection.split(",") if selection is not None else list(STUDIES)

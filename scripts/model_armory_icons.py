@@ -4,6 +4,7 @@ import re
 import sys
 
 from expedition_mesh import OUT as MODELS, ROOT, bpy
+from armory_catalog import MAG_CONTACTS
 from model_pack_studies import OUT, finish, obj
 from mathutils import Matrix, Vector
 import numpy as np
@@ -105,6 +106,9 @@ def verify(path):
 def render(name, source, palette):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(source), use_anim=False, use_image_search=False)
+    if name in MAG_CONTACTS:
+        magazine = source.with_name(source.stem+"_Mag.fbx")
+        bpy.ops.import_scene.fbx(filepath=str(magazine), use_anim=False, use_image_search=False)
     scene = bpy.context.scene
     meshes = [o for o in scene.objects if o.type == "MESH"]
     if not meshes:

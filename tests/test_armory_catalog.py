@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_catalog import PORTABLE, STUDIES, mesh_name, selected_studies
+from armory_catalog import MAG_CONTACTS, PORTABLE, STUDIES, mesh_name, selected_studies
 from armory_models import MESHES
 from expedition_drops import load_drops
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
@@ -103,7 +103,9 @@ class ArmoryCatalogTests(unittest.TestCase):
                 self.assertGreater(min(entry.half_span, entry.crown, entry.depth), 0)
                 self.assertEqual((profile.muzzle_x, profile.crest), (entry.half_span, entry.crown))
                 self.assertTrue(-entry.half_span < profile.grip[0] < profile.support[0] < entry.half_span)
-                self.assertEqual(MESHES[key], (model,))
+                split = key.removeprefix("weapon_ld_") in MAG_CONTACTS
+                expected = (model, model+"_Mag") if split else (model,)
+                self.assertEqual(MESHES[key], expected)
                 self.assertGreater(HANDLING[key].cycle, 0)
                 self.assertEqual(FOOTPRINTS[key], (6 if entry.family == "Compact" else 8, 2))
 
@@ -229,7 +231,7 @@ class ArmoryCatalogTests(unittest.TestCase):
                     self.assertLess(z + profile.crest, 0.)
                     for other in SIGHTS:
                         self.assertEqual(run.fitted_count(other), int(other == part))
-                expected = {PROFILES[key].mesh, "Glove", "Support"}
+                expected = {*MESHES[key], "Glove", "Support"}
                 if optics:
                     expected.add(SIGHTS[optics[-1]])
                 if light:

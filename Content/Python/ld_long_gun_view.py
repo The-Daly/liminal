@@ -3,7 +3,7 @@ import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import reload_pose
-from long_gun_view import OPTIC_MESH, PROFILES, loading, mounted, muzzle_offset, optic_offset, pose
+from long_gun_view import OPTIC_MESH, PROFILES, loading, magazine_mesh, mounted, muzzle_offset, optic_offset, pose
 
 
 def _spawn(session):
@@ -48,7 +48,8 @@ class LongGunView:
         if name.startswith("Study_"):
             # A changing selection only needs one component, even after a menu
             # hides the weapon and clears active. Do not retain every mesh.
-            old = next((key for key in self.parts if key.startswith("Study_")), None)
+            old = next((key for key in self.parts if key.startswith("Study_")
+                        and key.endswith("_Mag") == name.endswith("_Mag")), None)
             if old:
                 part = self.parts.pop(old)
                 self.active.discard(old)
@@ -119,8 +120,8 @@ class LongGunView:
         for name, anchor in (("Glove", profile.grip), ("Support", support)):
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)
-        if "SurveyMagazine" in visible:
-            self.parts["SurveyMagazine"].set_relative_location(u.Vector(0, 0, -drop), False, True)
+        if magazine := magazine_mesh(profile):
+            self.parts[magazine].set_relative_location(u.Vector(0, 0, -drop), False, True)
         for name in self.active ^ visible:
             self.parts[name].set_visibility(name in visible)
         if not self.active:
