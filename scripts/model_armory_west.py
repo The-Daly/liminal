@@ -300,6 +300,24 @@ def _cast_detail(m, side):
         m.box((-107+i*9,side*24,-26),(5,1.1,2),"neutral",.32)
 
 
+def _patrol_cast(m, side):
+    """Separate the high flat crown from the rounded casting below it."""
+    _cast_detail(m, side)
+    _profile(m,[(-144,9),(-131,26),(67,26),(75,16),(65,11),(-104,11),(-125,6)],
+             side*23,5,"neutral_trim",2)
+    m.rod((-124,side*25,23),(60,side*25,23),1.25,"gunmetal",n=10)
+    _profile(m,[(-148,6),(-134,14),(-123,8),(-126,-9),(-143,-11)],
+             side*25,8,"gunmetal",2)
+    for x in (-141,-137,-133,-129):
+        m.box((x,side*29,1),(2,1.5,11),"black",.5,rot=(0,16,0))
+    _profile(m,[(-81,-26),(-54,-25),(-45,-38),(-57,-44),(-78,-41)],
+             side*21,5,"gunmetal",2)
+    _stud(m,-64,side*24,-33,5)
+    for x in (0,58):
+        m.box((x,side*23,-46),(5,4,39),"gunmetal",1.8,rot=(0,-6,0))
+    m.box((30,side*22,-65),(61,4,4),"gunmetal",1.3)
+
+
 def _main_shell(m, s):
     high = s.key in ("scar_l","scar_h","416a5","spear")
     top = 35 if high else 24
@@ -314,7 +332,7 @@ def _main_shell(m, s):
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        if s.key != "m4a1":
+        if s.key not in ("m4a1","416a5"):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
@@ -322,6 +340,8 @@ def _main_shell(m, s):
                  s.inset,1.4)
         if s.key in ("scar_l","scar_h"):
             _slab_detail(m,s,side)
+        elif s.key == "416a5":
+            _patrol_cast(m,side)
         elif s.key == "m4a1":
             _cast_detail(m,side)
             # Raised casting ribs and a narrow shadow seam below the rounded crown.
@@ -345,7 +365,7 @@ def _main_shell(m, s):
                 _stud(m,40,-29,1,3)
                 for j in range(3):
                     m.box((-101+j*7,-24,-31),(4,.8,2),"neutral",.32)
-        if s.key in ("m4a1","scar_l","scar_h"):
+        if s.key in ("m4a1","416a5","scar_l","scar_h"):
             _stud(m,-95,side*22,-39,8)
             m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
             continue
@@ -445,6 +465,22 @@ def _fore(m,s):
                 for j in range(10):
                     x,_,z,w,h = section(.1025+j*.085)
                     m.ell((x,side*w*.81,z+h*.64),(6.1,3.2,3.9),"black",n=10)
+    elif s.fore == "square":
+        # The grooves between the teeth stay visible in the small inventory render.
+        for side in SIDES:
+            m.box((213,side*26,0),(222,6,16),"black",2)
+            for j in range(20):
+                m.box((109+j*11,side*30,0),(7,6,20),"gunmetal",1.45)
+            for row in (-19,19):
+                for j in range(10):
+                    x = 117+j*22
+                    m.box((x,side*24,row),(17,5,9),"gunmetal",1.8)
+                    m.box((x,side*26,row),(14,2,7),"black",.95)
+            for x in (93,330):
+                _stud(m,x,side*27,0,6)
+        m.box((213,0,-34),(222,16,4),"black",1)
+        for j in range(20):
+            m.box((109+j*11,0,-37),(7,20,5),"gunmetal",1.25)
     elif s.fore == "carve":
         for t in (.096,.882):
             rib(t,.041,2.1,"gunmetal")
@@ -467,7 +503,6 @@ def _fore(m,s):
             m.box((x,0,z-h),(5,25,4),"rubber",1.6,rot=(0,3,0))
     else:
         patterns = {
-            "square": (8,(16,-8),19,0),
             "slope": (6,(10,-14),18,-26),
             "keel": (8,(12,-14),25,0),
             "scallop": (5,(12,),23,0),
@@ -485,8 +520,6 @@ def _fore(m,s):
                     m.box((x,side*(w-.65),row),(span,3.6,9),"gunmetal",1.65,rot=(0,angle,0))
                     m.box((x,side*(w+1.1),row+.45),(span-3,1.6,6.8),
                           "black",.76,rot=(0,angle,0))
-        if s.fore=="square":
-            _relief(m,[(98,-19),(313,-19),(308,-31),(103,-31)],24,5,"rubber",2)
         if s.fore=="slope":
             _relief(m,[(91,-28),(213,-25),(198,-36),(110,-43)],24,6,"rubber",2)
         if s.fore=="scallop":
