@@ -132,6 +132,14 @@ def _outline(m, s):
                     (-142,-20),(-170,-21),(-206,-9),(a+66,-13),(a+35,-28),
                     (end+15,low+20),(end,low+4)],0,thick*1.7,s.inset,4)
         if cable:
+            # Molded cheek carrier over the exposed truss.
+            _relief(m,[(a+21,12),(a+47,17),(a+139,12),(a+151,-5),
+                       (a+105,-14),(a+61,-33),(a+28,-54)],13,8,"gunmetal",2)
+            _relief(m,[(a+34,3),(a+113,1),(a+67,-21),(a+38,-39)],17,3,"rubber",1)
+            _studs(m,a+47,19,-13,8)
+            _studs(m,a+127,17,2,4)
+            for i in range(5):
+                m.box((a+78+i*7,0,-15+i*2.8),(4,36,10),"black",1,rot=(0,-23,0))
             m.tube([(end-4,0,low+12),(end+33,0,low+9),(-252,0,-43),
                     (-199,0,-36),(-168,0,-12)],7,"steel",n=14)
             m.tube([(end+10,0,low+32),(-305,0,-35),(-263,0,-3)],6,"gunmetal")
@@ -483,11 +491,11 @@ def _main_shell(m, s):
     _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
     long = s.key in ("type20","mcx","scar_h","g36")
     carry = s.key in ("727","m16a2")
-    if s.key == "m4a1" or carry:
+    if s.key in ("m4a1","tx15") or carry:
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        if not carry and s.key not in ("m4a1","416a5","mcx","spear","g36"):
+        if not carry and s.key not in ("m4a1","tx15","416a5","mcx","spear","g36"):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
@@ -504,7 +512,7 @@ def _main_shell(m, s):
             _patrol_cast(m,side)
         elif s.key in ("mcx","spear"):
             _folding_panels(m,s,side)
-        elif s.key == "m4a1":
+        elif s.key in ("m4a1","tx15"):
             _cast_detail(m,side)
             # Raised casting ribs and a narrow shadow seam below the rounded crown.
             m.box((-33,side*24,-15),(208,3,3),"black",.85)
@@ -527,7 +535,7 @@ def _main_shell(m, s):
                 _stud(m,40,-29,1,3)
                 for j in range(3):
                     m.box((-101+j*7,-24,-31),(4,.8,2),"neutral",.32)
-        if carry or s.key in ("m4a1","416a5","scar_l","scar_h","mcx","spear"):
+        if carry or s.key in ("m4a1","tx15","416a5","scar_l","scar_h","mcx","spear"):
             _stud(m,-95,side*22,-39,8)
             m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
             continue
@@ -588,10 +596,24 @@ def _vented_shell(m, sections, finish, power, section, shape):
     """Cut only the isolated outer skin, before adding ribs or weathering."""
     shell, vents = Model(), Model()
     _skin(shell, sections, finish, power=power, n=36)
-    count = 6 if shape == "sail" else 7 if shape == "ledge" else 5
+    count = {"sail":6, "ledge":7, "scallop":5, "lace":17}[shape]
     for j in range(count):
         x = section(.18+.62*j/(count-1))[0]
-        if shape == "sail":
+        if shape == "lace":
+            # Stagger the highlights on the two rows of rounded reveals.
+            upper = j >= 9
+            x = section(.14+.09*(j-8.5 if upper else j))[0]
+            center = 11 if upper else -3
+            radius = 3.8
+            outline = []
+            for sign in (1,-1):
+                for i in range(9):
+                    angle = tau*(i-4)/16
+                    dx = sign*((5.5 if upper else 8)+radius*cos(angle))
+                    dz = sign*radius*sin(angle)
+                    outline.append((x+dx,center+dz+(.16*dx if upper else 0)))
+            _profile(vents,outline,0,80,"black")
+        elif shape == "sail":
             vents.rod((x,-40,-1),(x,40,-1),9.8,"black",n=24)
         else:
             vents.box((x,0,15),(19,80,8),"black",2.8)
@@ -622,6 +644,10 @@ def _vented_shell(m, sections, finish, power, section, shape):
     # Shadowed inset, well behind both lips.
     if shape == "sail":
         m.box((206,0,-1),(205,17,24),"black",2)
+    elif shape == "lace":
+        m.box((section(.5)[0],0,4),(280,23,26),"black",3)
+        for side in SIDES:
+            m.rod((105,side*11,-6),(380,side*11,-6),1.5,"steel",n=10)
     else:
         m.box((section(.5)[0],0,15),(section(.87)[0]-section(.13)[0],27,15),"black",2)
 
@@ -644,13 +670,21 @@ def _fore(m,s):
 
     body = s.inset if soft or s.fore in ("sail","step") else s.shell
     sections = [section(row[0]) for row in shape]
-    if s.fore in ("sail","scallop","ledge"):
+    if s.fore in ("sail","scallop","ledge","lace"):
         _vented_shell(m,sections,body,power,section,s.fore)
     else:
         _skin(m,sections,body,power=power,n=36)
     rib(.008,.049,1.8,"black")
     rib(.943,.049,1.9,"gunmetal")
-    if s.fore in ("flute","drum","step"):
+    if s.fore == "lace":
+        rib(.083,.013,1.2,"steel")
+        for t in (.065,.92):
+            x,_,_,w,_ = section(t)
+            _studs(m,x,w,1,4)
+        for j in range(18):
+            x,_,z,w,h = section(.118+.043*j)
+            m.box((x,0,z-h),(4,22,4),"gunmetal",1.4)
+    elif s.fore in ("flute","drum","step"):
         count = {"flute":20,"drum":10,"step":8}[s.fore]
         limit = .57 if s.fore=="step" else .85
         for j in range(count):
@@ -730,7 +764,6 @@ def _fore(m,s):
             "slope": (7,(10,-14),20,-10),
             "keel": (9,(15,-8),23,0),
             "tier": (7,(8,),18,22),
-            "lace": (12,(9,-5),16,-18),
         }
         count,rows,span,angle = patterns[s.fore]
         for j in range(count):
@@ -755,10 +788,6 @@ def _fore(m,s):
                 m.box((123+i*16,0,-39),(9,22,6),"gunmetal",1.6)
             for x in (103,374):
                 _studs(m,x,29,0,5.4)
-        if s.fore=="lace":
-            for j in range(18):
-                x,_,z,w,h = section(.118+.043*j)
-                m.box((x,0,z-h),(4,22,4),"gunmetal",1.4)
 
 
 def _carry_sights(m, crest, x):

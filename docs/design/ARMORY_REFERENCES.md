@@ -75,7 +75,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |
 | `op_sks` | [OP-SKS, 2012 exhibition](https://commons.wikimedia.org/wiki/File:ARMS_%26_Hunting_2012_exhibition_(473-18).jpg) | Identified OP-SKS exterior; the wrapped cheek pad is original art |
 | `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg) | Exterior reference |
-| `tx15` | [TX15](https://www.artstation.com/artwork/1xdqdK) | Art reference only |
+| `tx15` | [TX15 DML, top rifle in Tyler Freel's test lineup](https://www.outdoorlife.com/guns/best-5-56-ammo/#:~:text=Primary%20test%20rifles) | Exterior reference; original open stock and staggered handguard, no preset optic |
 | `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only |
 | `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
 | `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only |
