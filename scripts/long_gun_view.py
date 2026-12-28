@@ -1,7 +1,8 @@
 """Field viewmodel art direction. Camera-local UE centimetres, +X forward."""
 from dataclasses import dataclass
 from math import cos, radians, sin
-from armory_catalog import CURVED_CONTACTS, MAG_CONTACTS, PORTABLE, mesh_name
+from armory_catalog import (CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS,
+                            MAG_CONTACTS, PORTABLE, mesh_name)
 from field_attachments import MUZZLES
 
 
@@ -53,14 +54,23 @@ _SEATS = {
 # The common plinth underside sits at 3.25 cm; seat it slightly into the ridges.
 _SEAT_Z = 3.4
 
+# Mid-grip points after model_armory_support's per-model span normalization.
+_SUPPORT_GRIPS = {
+    "rpk74": (-18.14, 0., -10.50), "rpk16": (-15.75, 0., -11.55),
+    "pkm": (-21.76, 0., -12.58), "m249": (-19.42, 0., -13.43),
+    "m60": (-13.42, 0., -12.79), "uk59l": (-18.31, 0., -13.11),
+    "rpd": (-17.48, 0., -11.39), "rpdn": (-17.48, 0., -11.39),
+}
 
 for item, art in PORTABLE.items():
     scale = art.half_span / 45
     reach = min(19, 13*scale)
     grip = 2 if art.label in ("ASh12","AUG A3","MDR") else -11*scale
-    optic_x, surface = _SEATS.get(item.removeprefix("weapon_ld_"), (0., _SEAT_Z))
+    key = item.removeprefix("weapon_ld_")
+    optic_x, surface = _SEATS.get(key, (0., _SEAT_Z))
+    palm = _SUPPORT_GRIPS.get(key, (grip,0,-min(11,art.depth*.65)))
     PROFILES[item] = Profile(mesh_name(item), float(art.half_span), art.crown,
-                             (grip,0,-min(11,art.depth*.65)), (reach,-1.,-4.5), 1.,
+                             palm, (reach,-1.,-4.5), 1.,
                              rise=round(surface-_SEAT_Z, 2),
                              forward=min(10., max(0.,art.half_span-45.)), optic_x=optic_x)
 
@@ -121,11 +131,12 @@ def pose(profile, optic, aim, kick, lower, motion=None):
 
 def magazine_transform(profile, drop):
     """Pitch the shell about its palm contact, not the shared rifle pivot."""
-    contact = CURVED_CONTACTS.get(profile.mesh.removeprefix("Study_"))
+    key = profile.mesh.removeprefix("Study_")
+    contact = CURVED_CONTACTS.get(key) or DRUM_CONTACTS.get(key)
     if not drop or not contact:
         return (0., 0., -drop), 0.
     x, z = contact
-    pitch = 17.*sin(radians(90.*drop/11.))
+    pitch = (-13. if key in DRUM_CONTACTS else 17.)*sin(radians(90.*drop/11.))
     c, s = cos(radians(pitch)), sin(radians(pitch))
     return (x*(1-c)+z*s, 0., z*(1-c)-x*s-drop), pitch
 
@@ -134,8 +145,11 @@ def loading(profile, lower, insert=None):
     """Cosmetic motion only. Keep the support sleeve with the moving insert."""
     x, y, z = profile.support
     if magazine_mesh(profile):
-        px, pz = MAG_CONTACTS.get(profile.mesh.removeprefix("Study_"), (3.5, -14.))
+        key = profile.mesh.removeprefix("Study_")
+        px, pz = MAG_CONTACTS.get(key, (3.5, -14.))
         drop = 6 * lower if insert is None else 11 * insert
+        if key in CASE_CONTACTS or key in DRUM_CONTACTS:
+            y -= (4.6 if key in CASE_CONTACTS else 4.) * lower
         # Route the hand around the near side of the grip on rear-fed models.
         if profile.mesh in REAR_FEED:
             y -= 10 * (4 * lower * (1-lower))

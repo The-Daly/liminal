@@ -1,12 +1,14 @@
 """Sealed support studies for the armory register. +X nose, -Y hero side.
 
 The outlines are drawn in arbitrary illustration units and fitted to the
-display at export. No internal geometry, moving pieces or separate fittings.
+display at export. Portable models have a separate exterior ammo prop.
 """
 from math import cos, sin, tau
 from random import Random
 
-from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
+from armory_parts import Assembly
+from expedition_mesh import OUT, ROOT, bmesh, bpy
+from model_armory_east import export_study
 from model_display_carbine import _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -157,6 +159,7 @@ def _open_tail(m, start, tint, gap, wire=False):
 
 
 def _palm(m, x, z, tint):
+    m.grip_center = (x-16, z-57)
     _skin(m, [(x+dx,0,z+h,a,b) for h,dx,a,b in (
         (-120,-36,22,14),(-115,-35,27,19),(-105,-33,27,20),
         (-87,-28,24,19),(-57,-16,24,20),(-34,-7,22,18),
@@ -387,11 +390,33 @@ def _fork(m, x, z, reach, high):
         _stud(m,x,s*56,z+12,9)
 
 
+def _case(m, x, top, width, height, finish, ribs):
+    """Weathered field tin with pressed cheeks and a stencilled inventory strip."""
+    z = top-height*.5
+    m.box((x,0,z),(width,94,height),finish,7)
+    m.box((x,0,top-9),(width+5,100,18),finish,4)
+    for edge in (top-18, top-height+6):
+        m.box((x,0,edge),(width+2,98,4),"gunmetal",1.4)
+    for side in SIDES:
+        for i in range(ribs):
+            u = x+width*((i+.5)/ribs-.5)*.83
+            m.box((u,side*47,z-8),(10,6,height-51),finish,2.6)
+        m.box((x,side*51,z-4),(68,4,27),"black",1.8)
+        m.box((x,side*53,z-4),(62,1,22),"canvas",.42)
+        for j in range(14):
+            m.box((x-26+j*4,side*53.6,z-4),(1+j%3,.4,13-j%4),"glove")
+        rng = Random(f"{finish}/{side}")
+        for _ in range(22):
+            u = x+rng.uniform(-.44,.44)*width
+            m.box((u,side*50,top-rng.uniform(4,14)),
+                  (rng.uniform(1,7),.4,.7),"steel",rot=(0,rng.uniform(-20,20),0))
+
+
 def _rpk74(m):
     _cast(m,-156,128,24,-62,22,"gunmetal",1)
     _tail(m,-460,"rust",57)
     _palm(m,-101,-54,"leather")
-    _crescent(m,45,"leather")
+    _crescent(m.magazine,45,"leather")
     _nose(m,101,622,14,"flat")
     _rail(m,110,394,25,12)
     _wrap(m,128,314,"rust",28,-31,False)
@@ -405,7 +430,7 @@ def _rpk16(m):
     _cast(m,-168,145,31,-70,34,"bntg",2)
     _open_tail(m,-405,"bntg",94)
     _palm(m,-106,-61,"rubber")
-    _disc(m,49,-142,88,"black","steel")
+    _disc(m.magazine,49,-142,88,"black","steel")
     _nose(m,124,496,18,"tier")
     _sleeve(m,135,334,39,"bntg",3)
     _crest(m,90,54,449)
@@ -415,6 +440,7 @@ def _rpk16(m):
 
 
 def _pkm(m):
+    _case(m.magazine,47,-72,152,139,"meg",4)
     _cast(m,-165,171,36,-77,33,"meg",3)
     _open_tail(m,-463,"leather",112)
     _palm(m,-104,-73,"rust")
@@ -433,7 +459,7 @@ def _m249(m):
     _cast(m,-156,159,36,-82,40,"gunmetal",4)
     _open_tail(m,-391,"rubber",84,True)
     _palm(m,-110,-75,"rubber")
-    _satchel(m,69,-72,164,162,"canvas")
+    _satchel(m.magazine,69,-72,164,162,"canvas")
     _nose(m,118,534,18,"flat")
     _sleeve(m,147,320,30,"black",2)
     _wrap(m,154,308,"meg",39,-44)
@@ -444,6 +470,7 @@ def _m249(m):
 
 
 def _m60(m):
+    _satchel(m.magazine,107,-74,121,133,"glove")
     _cast(m,-179,174,40,-78,34,"black",5)
     _tail(m,-437,"rubber",37,True)
     _palm(m,-23,-70,"rubber")
@@ -471,7 +498,7 @@ def _uk59l(m):
     _arch(m,90,42,147,91,"rust",52)
     _fin(m,460,76,16)
     _sleeve(m,378,424,24,"black")
-    _step(m,10,141,-116,75,"meg")
+    _case(m.magazine,72,-82,132,126,"bntg",3)
 
 
 def _round_pair(m, raised):
@@ -481,7 +508,7 @@ def _round_pair(m, raised):
     _nose(m,112,599,15,"flat")
     _rail(m,114,393,-37,15)
     _wrap(m,121,307,"leather" if raised else "rust",32,-29,raised)
-    _disc(m,61,-146,96,"meg" if raised else "gunmetal","brass")
+    _disc(m.magazine,61,-146,96,"meg" if raised else "gunmetal","brass")
     _fold(m,480,218,-49)
     _fin(m,506,68,15)
     if raised:
@@ -681,14 +708,24 @@ def _wear(m, label):
 
 def build(label):
     draw, span = STUDIES[label]
-    m = Model()
+    m = Assembly()
     draw(m)
     _wear(m,label)
     lo, hi = min(v.co.x for v in m.bm.verts), max(v.co.x for v in m.bm.verts)
+    if m.magazine.bm.verts:
+        from long_gun_view import PROFILES
+        x, z = m.grip_center
+        scale = 100*span/(hi-lo)
+        grip = PROFILES["weapon_ld_"+label].grip
+        if abs(grip[0]-(x-(lo+hi)/2)*scale) > .03 or abs(grip[2]-z*scale) > .03:
+            raise ValueError(f"{label}: first-person grip no longer matches Blender")
     # Same longitudinal centre and Z=0 display axis as the carbine.
-    for v in m.bm.verts:
-        v.co.x -= (lo+hi)/2
-        v.co *= span/(hi-lo)
+    for part in (m, m.magazine):
+        if part is m.magazine and part.bm.verts:
+            _wear(part,label+"_Mag")
+        for v in part.bm.verts:
+            v.co.x -= (lo+hi)/2
+            v.co *= span/(hi-lo)
     return m
 
 
@@ -697,6 +734,10 @@ def main():
     OUT.mkdir(exist_ok=True, parents=True)
     for label in STUDIES:
         model = build(label)
+        if model.magazine.bm.verts:
+            for part, suffix in model.parts(label):
+                export_study(part, suffix)
+            continue
         name = "SM_LD_Study_" + label
         for key in model.slots:
             if not (ROOT/"Content/Expedition/Models"/f"M_Field_{key}.uasset").is_file():

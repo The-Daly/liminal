@@ -40,4 +40,11 @@ def import_studies(pattern="*.png"):
 
 
 if __name__ == "__main__":
-    import_studies()
+    selection = next((arg.split("=", 1)[1] for arg in u.SystemLibrary.get_command_line().split()
+                      if arg.startswith("-LDStudies=")), None)
+    if selection is None:
+        import_studies()
+    else:
+        from armory_catalog import selected_studies
+        for key in selected_studies(selection):
+            import_studies("weapon_ld_"+key+".png")

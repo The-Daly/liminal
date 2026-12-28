@@ -2,7 +2,7 @@
 import unreal as u
 import threshold
 
-from armory_catalog import CURVED_CONTACTS, STUDIES, PORTABLE, selected_studies
+from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, RACK
 from expedition_firearm import PISTOL
 from field_attachments import HUSH, REFLEX, LIGHT
@@ -148,11 +148,11 @@ def exercise(s, command, check):
                     check(mag.static_mesh.get_name() == "SM_LD_"+name and mag.is_visible()
                           and mag.get_editor_property("relative_location").z < -8, "withdraw "+item)
                     angle = mag.get_editor_property("relative_rotation").pitch
-                    curved = item.removeprefix("weapon_ld_") in CURVED_CONTACTS
-                    check(angle > 10 if curved else abs(angle) < .01, "magazine pitch "+item)
+                    study = item.removeprefix("weapon_ld_")
+                    expected = 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
+                    check(abs(angle-expected) < 2, "magazine pitch "+item)
                 recorded = True
-                if selection is not None or item in ("weapon_ld_ak74","weapon_ld_ak103","weapon_ld_m4a1","weapon_survey_rifle","weapon_pipe_shotgun",PISTOL):
-                    yield from photo("RELOAD_"+title,immediate=True)
+                yield from photo("RELOAD_"+title,immediate=True)
             yield
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
         for name in MESHES[item][1:]:

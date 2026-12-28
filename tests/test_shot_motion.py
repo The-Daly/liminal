@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
-from armory_catalog import CURVED_CONTACTS, MAG_CONTACTS
+from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
 from shot_motion import motion, reload_pose, TIMING
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
@@ -31,6 +31,9 @@ class ShotMotionTests(unittest.TestCase):
                 drop, palm = loading(profile, 1., step/100)
                 (dx, dy, dz), tilt = magazine_transform(profile, drop)
                 self.assertEqual(tilt > 0., key in CURVED_CONTACTS and step > 0)
+                self.assertEqual(tilt < 0., key in DRUM_CONTACTS and step > 0)
+                if key in CASE_CONTACTS or key in DRUM_CONTACTS:
+                    self.assertLessEqual(palm[1], -5.)
                 c, s = cos(radians(tilt)), sin(radians(tilt))
                 self.assertAlmostEqual(dx+x*c-z*s, palm[0])
                 self.assertAlmostEqual(dz+x*s+z*c, palm[2])

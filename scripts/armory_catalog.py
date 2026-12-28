@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 # Palm contacts sampled by the Blender exporters in the shared UE pivot (X, Z).
 CURVED_CONTACTS = {
+    "rpk74": (1.86, -19.1),
     "velociraptor": (7.19, -15.31), "vz58": (4.08, -14.65),
     "qbz191": (7.39, -17.93),
     "ak74": (1.28, -13.88), "ak74u": (7.22, -12.44), "akm": (4.75, -14.),
@@ -12,7 +13,13 @@ CURVED_CONTACTS = {
     "mk47": (4.46, -13.94), "rd704": (4.28, -13.4), "nl545": (1.48, -13.7),
 }
 
+DRUM_CONTACTS = {"rpk16": (.99, -16.52), "rpd": (-.78, -16.62), "rpdn": (-.78, -16.62)}
+CASE_CONTACTS = {
+    "pkm": (-5.6, -15.72), "m249": (.43, -17.76),
+    "m60": (1.29, -15.87), "uk59l": (-.86, -16.16),
+}
 MAG_CONTACTS = {
+    **DRUM_CONTACTS, **CASE_CONTACTS,
     **CURVED_CONTACTS,
     "val": (4.15, -13.7), "vss": (3.18, -11.17),
     "vsk94": (4.95, -14.05), "tkpd": (4.88, -11.56),
@@ -103,10 +110,10 @@ STUDIES = {
     "ak50": Entry("AK50", "Long", "S", 67.5, 5.9, 21.1),
     "rpk74": Entry("RPK74", "Support", "S", 52, 6.5, 26.6),
     "rpk16": Entry("RPK16", "Support", "RL", 45, 7, 22.6),
-    "pkm": Entry("PKM", "Support", "R", 56.5, 12.4, 19.1),
+    "pkm": Entry("PKM", "Support", "R", 56.5, 12.4, 20.4),
     "m249": Entry("M249", "Support", "RL", 48, 13.5, 23.8),
-    "m60": Entry("M60", "Support", "R", 55, 11.2, 19.5),
-    "uk59l": Entry("UK59L", "Support", "", 54, 14.6, 19.7),
+    "m60": Entry("M60", "Support", "R", 55, 11.2, 20.8),
+    "uk59l": Entry("UK59L", "Support", "", 54, 14.6, 20.5),
     "rpd": Entry("RPD", "Support", "", 50.5, 6.7, 23.1),
     "rpdn": Entry("RPDN", "Support", "S", 50.5, 8.8, 23.1),
     "nsv": Entry("NSV", "Mounted", "", 66, 17.6, 20.7),

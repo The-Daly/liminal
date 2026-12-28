@@ -1,7 +1,7 @@
 """Time-based first-person animation. Never feeds back into camera aim or traces."""
 from math import sin
 
-from armory_catalog import PORTABLE
+from armory_catalog import CASE_CONTACTS, DRUM_CONTACTS, PORTABLE
 from long_gun_view import PROFILES, magazine_mesh
 
 
@@ -36,6 +36,11 @@ def reload_pose(item, t):
         reach = pulse(.07,.34,.36,.54)+pulse(.46,.65,.69,.92)
         return .64*cant+.09*reach, reach, 0.
     reach = pulse(.045,.28,.72,.96)
+    key = item.removeprefix("weapon_ld_")
+    if key in CASE_CONTACTS:
+        return .9*cant-.13*seat, reach, pulse(.28,.43,.55,.71)
+    if key in DRUM_CONTACTS:
+        return .86*cant-.11*seat, reach, pulse(.28,.45,.52,.7)
     insert = pulse(.28,.46,.5,.68) if magazine_mesh(PROFILES[item]) else 0.
     return .84*cant-.09*seat, reach, insert
 
