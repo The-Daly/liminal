@@ -378,18 +378,30 @@ def exercise(s, command, check):
         if capture_fire:
             # Separate the viewport readbacks and sample inside the short flash.
             yield from settle(.32)
-            command("slomo 0.2")
+            command("slomo 0.1")
             yield from settle(.06)
         cursor = s.combat.smoke.cursor
+        origin = s.combat.camera.get_camera_location()
+        direction = u.MathLibrary.get_forward_vector(s.combat.camera.get_camera_rotation())
+        cards = tuple(obj for obj,_,_ in s.combat.smoke.pool)
         s.combat.fire(*threshold.START)
         # Office shots commit a new pack, invalidating the pre-shot reference.
         pack = s.run._inventory.carried
         check(pack.quantity(ammo) == before-1, "fire "+item)
-        yield from settle(.014 if capture_fire else .04)
+        yield from settle(.007 if capture_fire else .04)
         check(s.combat.smoke.cursor == (cursor+2)%10 and s.combat.shot_item == item,
               "smoke "+item)
         if capture_fire:
+            if item == "weapon_ld_m4a1":
+                yield from photo("ONSET_"+title, show_ui=False, immediate=True)
+                current = u.MathLibrary.get_forward_vector(s.combat.camera.get_camera_rotation())
+                check((direction-current).length() < .01 and s.combat.shot_age < .042,
+                      "steady aim during flash "+item)
             yield from photo("FIRE_"+title, show_ui=False, immediate=True)
+            check((s.combat.camera.get_camera_location()-origin).length() < 2.,
+                  "stable firing camera "+item)
+            check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),
+                  "reused smoke actors "+item)
             if item == "weapon_ld_m4a1":
                 yield from settle(.04)
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
