@@ -1,10 +1,13 @@
 """Editor only. Call build() once, then apply(mesh) after import_field_mesh()."""
 import unreal as u
+from armory_models import PARTS
+from long_gun_view import OPTIC_MESH
 
 from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 
 _PREFIX = "M_LD_Armory_"
+_ATTACHMENTS = {"SM_LD_" + name for name in (*PARTS.values(), *OPTIC_MESH.values())}
 # Linear stain colours from dark growth lines to the pale face of the grain.
 _STAINS = {
     "walnut": ((.037,.012,.007), (.284,.139,.061)),
@@ -254,8 +257,9 @@ def build():
 def apply(mesh):
     """Bind supported imported slots only. No automatic import or material build."""
     if not isinstance(mesh, u.StaticMesh) or not (
-            mesh.get_name().startswith("SM_LD_Study_") or mesh.get_name()=="SM_LD_TrainingCase"):
-        raise ValueError("Expected an SM_LD_Study_ static mesh")
+            mesh.get_name().startswith("SM_LD_Study_") or mesh.get_name()=="SM_LD_TrainingCase"
+            or mesh.get_name() in _ATTACHMENTS):
+        raise ValueError("Expected a weapon study, training case or attachment")
     slots = mesh.get_editor_property("static_materials")
     expected = [slot.get_editor_property("material_interface") for slot in slots]
     replacements = {}
@@ -290,4 +294,9 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    u.log(f"LD: ARMORY SURFACES READY {len(build())}")
+    if "-LDAttachmentFinishes" in u.SystemLibrary.get_command_line():
+        for name in sorted(_ATTACHMENTS):
+            apply(ASSETS.load_asset(FOLDER + "/" + name))
+        u.log(f"LD: ATTACHMENT SURFACES READY {len(_ATTACHMENTS)}")
+    else:
+        u.log(f"LD: ARMORY SURFACES READY {len(build())}")

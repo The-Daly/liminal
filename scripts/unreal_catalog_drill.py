@@ -31,6 +31,10 @@ def exercise(s, command, check):
             check((component.get_editor_property("relative_location")-offset).length()<.01,
                   "mounted position "+name)
         check(sorted(actual) == sorted(expected), "complete assembly "+item)
+        for component in actor.get_components_by_class(u.StaticMeshComponent):
+            if component.static_mesh and component.static_mesh.get_name().removeprefix("SM_LD_") in PARTS.values():
+                check(any(m and m.get_name().startswith("M_LD_Armory_") for m in component.get_materials()),
+                      "attachment finish "+component.static_mesh.get_name())
 
     settle, key, press, photo = controls(s, command, "CATALOG")
     yield from warmup(s, command, check)
