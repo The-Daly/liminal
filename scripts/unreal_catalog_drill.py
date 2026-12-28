@@ -308,8 +308,10 @@ def exercise(s, command, check):
         gun.reload()
         check(gun.reloading, "reload "+item)
         recorded = False
+        second = False
+        double = item == "weapon_sawed_off" and not gun.loaded and gun.reserve >= 2
         while gun.reloading:
-            if not recorded and gun.reload_progress >= .42:
+            if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
                 if item != PISTOL:
                     hands = s.combat.long_view.parts
@@ -332,7 +334,14 @@ def exercise(s, command, check):
                 if item == PISTOL:
                     check(s.combat.long_view.active == {"Support","PistolMagazine"}, "pistol exchange")
                 yield from photo("RELOAD_"+title,immediate=True)
+            elif double and not second and gun.reload_progress > .5 and gun.hand_progress >= .42:
+                check(gun.loaded == 1 and "ReloadShell" in s.combat.long_view.active,
+                      "second shell in hand with one seated")
+                second = True
+                yield from photo("SECOND_"+title,immediate=True)
             yield
+        if double:
+            check(second and gun.loaded == 2 and pack.quantity(ammo) == before, "two shells seated")
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
         check("PistolMagazine" not in s.combat.long_view.active, "pistol insert hidden "+item)
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)

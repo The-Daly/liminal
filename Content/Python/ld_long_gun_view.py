@@ -129,11 +129,12 @@ class LongGunView:
         rotation = u.MathLibrary.compose_rotators(u.Rotator(pitch=pitch, yaw=yaw, roll=roll), view)
         self.actor.set_actor_location_and_rotation(origin, rotation, False, True)
 
-        _, reach, insert = reload_pose(gun.item_id, gun.reload_progress) if lower else (0.,0.,0.)
+        phase = gun.hand_progress if lower else 0.
+        _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
         if lower:
-            support = shell_hand(gun.item_id, gun.reload_progress, support)
-        if lower and (shell := shell_pose(gun.item_id, gun.reload_progress, support)):
+            support = shell_hand(gun.item_id, phase, support)
+        if lower and (shell := shell_pose(gun.item_id, phase, support)):
             location, tilt = shell
             part = self._part("ReloadShell")
             part.set_relative_location(u.Vector(*location), False, True)

@@ -49,9 +49,46 @@ class LongFirearmTests(unittest.TestCase):
     def reload(self, expected):
         self.gun.reload()
         self.assertTrue(self.gun.reloading)
-        self.gun.tick(RELOAD_SECONDS)
+        passes = expected if self.gun.item_id == SHORT else 1
+        self.gun.tick(RELOAD_SECONDS * passes)
         self.assertFalse(self.gun.reloading)
         self.assertEqual(self.gun.loaded, expected)
+
+    def test_two_shell_reload_and_interrupted_top_up(self):
+        self.give(SHORT)
+        self.give(SHELLS, 3)
+        self.equip(SHORT)
+        gun = self.gun
+        gun.reload()
+        gun.tick(.43)
+        self.assertAlmostEqual(gun.hand_progress,.43)
+        self.assertEqual(gun.loaded,0)
+        gun.tick(.88)
+        self.assertAlmostEqual(gun.hand_progress,.43)
+        self.assertEqual((gun.loaded,gun.reserve),(1,2))
+        gun.cancel_reload()
+        gun.tick(2)
+        self.assertEqual((gun.loaded,gun.reserve),(1,2))
+        gun.reload()
+        gun.tick(RELOAD_SECONDS)
+        self.assertFalse(gun.reloading)
+        self.assertEqual((gun.loaded,gun.reserve),(2,1))
+        self.assertEqual(self.pack.quantity(SHELLS),3)
+
+    def test_last_shell_finishes_recovery_without_loading_extra(self):
+        self.give(SHORT)
+        self.give(SHELLS)
+        self.equip(SHORT)
+        gun = self.gun
+        gun.reload()
+        gun.tick(.67)
+        gun.sync()
+        self.assertEqual((gun.loaded,gun.reserve),(1,0))
+        self.assertTrue(gun.reloading)
+        self.give(SHELLS)
+        gun.tick(.33)
+        self.assertFalse(gun.reloading)
+        self.assertEqual((gun.loaded,gun.reserve),(1,1))
 
     def test_trace_patterns_keep_centre_and_tighten_under_aim(self):
         radii = {}

@@ -108,6 +108,9 @@ class PackGunTests(unittest.TestCase):
             self.assertFalse(self.gun.light)
             self.choose(key, "Load magazine")
             self.gun.tick(RELOAD_SECONDS)
+            if key == SHORT:
+                self.assertEqual(self.panel.magazine(), (1, 2, 3, True))
+                self.gun.tick(RELOAD_SECONDS)
             self.assertEqual(self.panel.magazine(), (capacity, capacity, 4-capacity, False))
             self.choose(key, "Unload magazine")
             self.assertEqual(self.panel.magazine(), (0, capacity, 4, False))

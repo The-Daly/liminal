@@ -26,6 +26,8 @@ _OPTICS.update({key: ("None", *(OPTICS[p] for p in compatible_parts(key) if p in
                 for key in PORTABLE})
 _ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
+SHELL_SEATED = .65
+SHELL_REPEAT = .88  # Repeat the wrist track from .06 to .94, not the gun lift.
 
 
 class Firearm:
@@ -61,6 +63,8 @@ class Firearm:
         # Switching releases the loaded subset, never adds rounds to the pack.
         self._loaded = 0
         self._remaining = 0.0
+        self._reload_duration = RELOAD_SECONDS
+        self._shells_pending = 0
         self._noise = ""
 
     @property
@@ -140,7 +144,15 @@ class Firearm:
     @property
     def reload_progress(self) -> float:
         """Normalized animation time, including an immediate reset on cancellation."""
-        return 1. - self._remaining / RELOAD_SECONDS if self.reloading else 0.
+        return 1. - self._remaining / self._reload_duration if self.reloading else 0.
+
+    @property
+    def hand_progress(self) -> float:
+        """One hand pass per shell, while the overall gun pose stays raised."""
+        elapsed = self.reload_progress * self._reload_duration / RELOAD_SECONDS
+        if self._reload_duration > RELOAD_SECONDS and elapsed >= .94:
+            return elapsed - SHELL_REPEAT
+        return elapsed
 
     @property
     def noise(self) -> str:
@@ -205,7 +217,10 @@ class Firearm:
             return "Already full."
         if not self.reserve:
             return "No spare ammo."
-        self._remaining = RELOAD_SECONDS
+        self._shells_pending = (min(self.capacity-self.loaded, self.reserve)
+                                if self.item_id == "weapon_sawed_off" else 0)
+        self._reload_duration = RELOAD_SECONDS * (1 + SHELL_REPEAT * max(0, self._shells_pending-1))
+        self._remaining = self._reload_duration
         return "Reloading."
 
     def cancel_reload(self) -> str:
@@ -244,14 +259,24 @@ class Firearm:
             return
         total = self._total
         self._loaded = min(self._loaded, total)
-        if self._loaded == total:
+        # After seating the last available shell, let the glove return to rest.
+        recovering = self.item_id == "weapon_sawed_off" and not self._shells_pending and self._loaded
+        if self._loaded == total and not recovering:
             self._remaining = 0.0
         if self._remaining <= 0 or dt <= 0 or not math.isfinite(dt):
             return
         self._remaining -= dt
+        # A low frame rate can carry a single tick across both seat events.
+        while self._shells_pending:
+            threshold = 1-SHELL_SEATED + SHELL_REPEAT*(self._shells_pending-1)
+            if self._remaining > threshold*RELOAD_SECONDS + 1e-9:
+                break
+            self._loaded = min(self._loaded+1, self.capacity, total)
+            self._shells_pending -= 1
         if self._remaining <= 1e-9:
             self._remaining = 0.0
-            self._loaded = min(self.capacity, total)
+            if self.item_id != "weapon_sawed_off":
+                self._loaded = min(self.capacity, total)
 
     def fire(self) -> str:
         """Only an empty result issues a shot; read noise immediately afterward."""
