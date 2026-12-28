@@ -63,6 +63,18 @@ class GalleryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "matching dimensions"):
             captures(self.folder, selection="aug_a3")
 
+    def test_comparison_requires_matching_action_and_escapes_spaces_once(self):
+        prior = self.folder / "old views"
+        prior.mkdir()
+        for folder in (prior, self.folder):
+            for name in ("aug_a3", "ADS_AUG A3", "RELOAD_AUG A3"):
+                (folder / (name+".png")).write_bytes(self.header)
+        (self.folder / "FIRE_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, prior, selection="aug_a3")
+        self.assertEqual(shot["beforeViews"], {
+            "Aim": "old%20views/ADS_AUG%20A3.png",
+            "Reload": "old%20views/RELOAD_AUG%20A3.png"})
+
     def test_floor_only_and_invalid_reload(self):
         shot, = captures(self.folder, selection="aug_a3")
         self.assertNotIn("reload", shot)

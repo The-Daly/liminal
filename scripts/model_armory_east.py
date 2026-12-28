@@ -9,7 +9,7 @@ from math import atan, cos, degrees, sin, tau
 from random import Random
 
 from expedition_mesh import Model, OUT, bmesh, bpy
-from armory_catalog import MAG_CONTACTS
+from armory_catalog import MAG_CONTACTS, PORTABLE
 from model_display_carbine import _profile, _round, _skin, _stud
 
 
@@ -511,7 +511,35 @@ def _front(m, d, rng):
                       rng.uniform(3, 9), rng.uniform(1, 3), "steel", .12)
 
 
-def _nose(m, d):
+def _iron_detail(m, d, tower, eye, base):
+    """Frame the projected HUD dot without painting a reticle on the mesh."""
+    if d.back in LAYERED:
+        # Low rail: a raised aperture and ridged side plates, behind the optic seat.
+        rear = -112
+        for depth, radius, finish in ((rear,1.5,"black"), (rear-2,1.25,"gunmetal")):
+            m.tube([(depth,6.8*cos(i*tau/32),eye+6.8*sin(i*tau/32))
+                    for i in range(33)],radius,finish,n=10)
+        for side in SIDES:
+            m.box((rear,side*10,eye-3),(14,4,16),"gunmetal",1.2)
+            for i in range(3):
+                m.box((rear-7,side*10,eye-5+i*3),(1.3,3,1.3),"black",.4)
+            _stud(m,rear,side*12,eye-4,3.5)
+    else:
+        # Tangent leaf: two bevelled shoulders with a clear notch between them.
+        m.box((30,0,eye-10),(13,23,7),"gunmetal",1.3)
+        for side in SIDES:
+            m.box((28,side*8,eye-5),(8,9,10),"black",1.2)
+            m.box((24,side*7,eye-2.4),(1.2,4,1.4),"steel",.35)
+            _stud(m,31,side*11,eye-10,3.1)
+    for side in SIDES:
+        m.tube([(tower,side*y,z) for y,z in
+                ((9,base-2),(10,eye-4),(9,eye+2),(7,eye+6))],
+               1.95,"gunmetal",n=10)
+    m.rod((tower,0,base-2),(tower,0,eye-2),2.2,"black",r2=1.45,n=12)
+    m.rod((tower,0,eye-3),(tower,0,eye-2),1.5,"steel",n=12)
+
+
+def _nose(m, d, eye):
     end, tip = d.reach, d.tip
     short = d.back in ("wire", "square", "wedge", "oval")
     tower = tip-(69 if short else 77)
@@ -526,16 +554,19 @@ def _nose(m, d):
                "black", n=20)
     top = 37 if d.back == "step" else 47
     if d.back in ("bridge", "facet", "split"):
+        base = 34
         _profile(m, [(tower-22, 5), (tower-12, 24), (tower+6, 31),
                      (tower+13, 10), (tower+5, 3)], 0, 22, "gunmetal", 2.2)
         m.box((tower, 0, 32), (28, 25, 7), "black", 1.55)
     else:
+        base = top-9
         _profile(m, [(tower-22, 2), (tower-5, top-12), (tower+9, top-11),
                      (tower+11, 5), (tower+5, -7)], 0, 16, "gunmetal", 1.55)
         for s in SIDES:
             _stud(m, tower, s*8, 23, 3.5)
-            m.box((tower+1, s*9, top-7), (15, 5, 22), "rubber", 1.8)
+            m.box((tower+1, s*9, top-11), (15, 5, 14), "rubber", 1.8)
         m.box((tower+1, 0, top-11), (15, 21, 6), "gunmetal", 1.4)
+    _iron_detail(m, d, tower, eye, base)
     # Graphic end treatments: always opaque, including the dark face.
     if d.back == "wire":
         outline = [(tip-49, 12), (tip-42, 16), (tip-26, 14), (tip-5, 23), (tip, 22)]
@@ -567,7 +598,7 @@ def build(suffix):
     _lower_arc(magazine, d, rng)
     _body(m, d, rng)
     _front(m, d, rng)
-    _nose(m, d)
+    _nose(m, d, 10*(PORTABLE["weapon_ld_"+suffix].crown + .55))
     midpoint = (max(v.co.x for v in m.bm.verts)+min(v.co.x for v in m.bm.verts))*.5
     for part in (m, magazine):
         for v in part.bm.verts:

@@ -37,11 +37,13 @@ if __name__ == "__main__":
             raise ValueError(f"Unexpected game scale {name}: {half}")
         if key in MAG_CONTACTS:
             mag_name = name+"_Mag"
-            if "-LDReplaceStudies" in command or not ASSETS.does_asset_exist(FOLDER+"/"+mag_name):
+            # A shell-only art pass must not overwrite an independently edited magazine.
+            keep_mag = "-LDBodyOnly" in command and ASSETS.does_asset_exist(FOLDER+"/"+mag_name)
+            if not keep_mag and ("-LDReplaceStudies" in command or not ASSETS.does_asset_exist(FOLDER+"/"+mag_name)):
                 mag = import_field_mesh(mag_name, "ARMORY")
             else:
                 mag = ASSETS.load_asset(FOLDER+"/"+mag_name)
-            if polish:
+            if polish and not keep_mag:
                 finishes.apply(mag)
             bounds = mag.get_bounds()
             x, z = MAG_CONTACTS[key]

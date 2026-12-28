@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import struct
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from armory_catalog import PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, PARTS, RACK
@@ -95,6 +95,21 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 if stream.read(24) != header:
                     raise ValueError(f"Comparison needs matching PNG dimensions: {prior}")
             shots[-1]["before"] = quote(Path(os.path.relpath(prior, folder)).as_posix())
+            if portable and shots[-1].get("views"):
+                frames = dict(shots[-1]["views"])
+                if "reload" in shots[-1]:
+                    frames["Reload"] = shots[-1]["reload"]
+                if "second" in shots[-1]:
+                    frames["Next shell"] = shots[-1]["second"]
+                previous = {}
+                for label, filename in frames.items():
+                    prior = baseline / unquote(filename)
+                    if prior.is_file():
+                        with prior.open("rb") as stream:
+                            if stream.read(24) != header:
+                                raise ValueError(f"Comparison needs matching dimensions: {prior}")
+                        previous[label] = quote(Path(os.path.relpath(prior, folder)).as_posix())
+                shots[-1]["beforeViews"] = previous
     if len({shot["file"] for shot in shots}) != len(rows):
         raise ValueError("Duplicate floor capture in catalog")
     return shots
@@ -380,7 +395,6 @@ function show(pos) {
   row.setAttribute("aria-current", "true");
   if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
     list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
-  $("#name").textContent = item.name + (before ? " (before)" : "");
   $("#kind").textContent = item.portable ? "Portable" : "Range only";
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
@@ -394,23 +408,25 @@ function show(pos) {
   if (inHand && item.second && !second) reload.textContent = "Next shell";
   reload.title = item.fitted ? "Toggle fitted view (R)" : "Toggle reload view (R)";
   const aimed = aiming && !!item.aimed;
-  compare.hidden = !item.before && !item.aimed;
-  compare.title = item.aimed ? "Toggle aimed view (B)" : "Toggle previous capture (B)";
-  compare.setAttribute("aria-pressed", String(before || aimed));
-  compare.textContent = item.aimed ? (aimed ? "Loose" : "Aim") : (before ? "After" : "Before");
   const frames = {...item.views};
   if (item.reload) frames.Reload = item.reload;
   if (item.second) frames["Next shell"] = item.second;
-  const selected = !before && frames[action.value] ? action.value : "";
+  const selected = frames[action.value] ? action.value : "";
+  const prior = selected ? item.beforeViews?.[selected] : item.before;
+  if (!prior) before = false;
+  $("#name").textContent = item.name + (before ? " (before)" : "");
+  compare.hidden = !prior && !item.aimed;
+  compare.title = item.aimed ? "Toggle aimed view (B)" : "Toggle previous capture (B)";
+  compare.setAttribute("aria-pressed", String(before || aimed));
+  compare.textContent = item.aimed ? (aimed ? "Loose" : "Aim") : (before ? "After" : "Before");
   action.hidden = !item.views;
   action.replaceChildren(new Option("Floor",""), ...Object.keys(frames).map(label => new Option(label,label)));
-  if (before) action.add(new Option("Before","prior"));
-  action.value = before ? "prior" : selected;
-  const src = frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : before ? item.before : item.file);
+  action.value = selected;
+  const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.file);
   $("#original").href = src;
   const detail = item.fitted ? " fitted to M4A1" : " during reload";
   photo.alt = item.name + (aimed ? " while aiming" : inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
-  if (selected) photo.alt = item.name + " / " + selected;
+  if (selected) photo.alt = item.name + " / " + selected + (before ? " (previous)" : "");
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
@@ -462,7 +478,6 @@ reload.onclick = () => {
   show(matches.indexOf(current));
 };
 compare.onclick = () => {
-  action.value = "";
   if (catalog[current].aimed) aiming = !aiming;
   else before = !before;
   reloadFrame = 0;
@@ -475,8 +490,9 @@ tabs.forEach(tab => tab.onclick = () => { filter = tab.dataset.filter; refresh()
 search.oninput = refresh;
 $(".empty button").onclick = () => { search.value = ""; filter = "all"; refresh(); search.focus(); };
 document.addEventListener("keydown", event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.target === action) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
+  if (event.target === action && key.toLowerCase() !== "b") return;
   if (event.target === search) {
     if (key === "Enter" && matches.length) rows[current].focus();
     if (key === "Escape") { search.value = ""; refresh(); search.blur(); }
