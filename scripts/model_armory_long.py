@@ -32,7 +32,7 @@ def _shell(m, sections, color, power=.60):
     return point
 
 
-def _grain(m, point, left, right, seed, count, palette):
+def _grain(m, point, left, right, seed, count, palette, thickness=1.):
     """Short adjoining streaks follow the convex wood or cast surface."""
     rng = Random(seed)
     for side in SIDES:
@@ -43,7 +43,7 @@ def _grain(m, point, left, right, seed, count, palette):
             slope = rng.uniform(-.09,.09)
             path = [point(start+span*t, h+slope*t+.034*sin(5*t+h), side, -.14)
                     for t in (0,.16,.33,.50,.67,.84,1)]
-            m.tube(path, rng.uniform(.40,.87), rng.choice(palette), n=6)
+            m.tube(path, thickness*rng.uniform(.40,.87), rng.choice(palette), n=6)
 
 
 def _mottle(m, point, left, right, seed):
@@ -466,10 +466,47 @@ def _modern(m, key):
         m.ell((-128,-43,-31),(10,10,15),"gunmetal",rot=(23,0,0))
 
 
+def _field_trim(m, warm, end):
+    """Exterior only: tarnished folded bands and contrasting cast trim."""
+    start = end - (108 if warm else 82)
+    radius = 15 if warm else 18
+    _round(m, [(start, radius-2),(start+4,radius),(end-55,radius),
+               (end-51,radius-1)],"gunmetal")
+    _edging(m,start+6,radius+1,"black",4)
+    _edging(m,end-56,radius+1,"steel",3)
+    for s in SIDES:
+        for i in range(3):
+            x = start+14+i*(12 if warm else 5)
+            m.box((x,s*radius,0),(8 if warm else 3,1.3,9),"black",.55,rot=(0,-18,0))
+        # Inset seam with a folded lip and worn corners on the lower casting.
+        _profile(m,[(-119,-42),(-110,-51),(-54,-51),(-48,-43)],
+                 s*22,2,"black",.8)
+        m.box((-83,s*23,-44),(60,1.2,2.4),"steel",.5)
+        for x in (-116,-50):
+            _pin(m,x,22*s,-46,2.6)
+    if warm:
+        for s in SIDES:
+            for x in (-437,-374):
+                m.box((x,s*26,10),(13,3,27),"leather",1.3)
+                _pin(m,x,s*27,5,3.5,"brass")
+            for i in range(8):
+                x = -428+6*i
+                m.rod((x,s*26,18),(x+3.5,s*26,18),.7,"khaki",n=6)
+    else:
+        for x in (-345,-257):
+            m.rod((x,0,-10),(x+14,0,-10),16,"black",n=24)
+            m.rod((x+3,0,-10),(x+5,0,-10),16.4,"steel",n=24)
+        for s in SIDES:
+            m.box((-324,s*26,16),(83,3,12),"black",1.3)
+            for i in range(9):
+                m.box((-357+8*i,s*27.6,16),(4,1.8,10),"neutral_trim",.7,rot=(0,14,0))
+
+
 def _pair(m, key):
     warm = key=="svd"
     end = 684 if warm else 552
     _nose(m,end,12 if warm else 14,"hood")
+    _field_trim(m,warm,end)
     _spine(m,0 if warm else 11,not warm)
     _guard(m,True)
     _profile(m,[(-214,2),(-164,-11),(76,-16),(113,-26),(86,-61),
@@ -481,7 +518,7 @@ def _pair(m, key):
         side = _shell(m,[(-511,-61,23,61),(-486,-56,26,63),(-449,-38,24,46),
                          (-414,-21,22,27),(-320,-16,20,21),(-266,-14,20,20),
                          (-214,-22,23,26),(-169,-27,22,20)],"leather")
-        _grain(m,side,-478,-217,77,31,("clippers","glove","rust"))
+        _grain(m,side,-478,-217,77,43,("clippers","rust"),.48)
         _profile(m,[(-510,-75),(-463,-74),(-427,-107),(-229,-139),(-185,-68),
                     (-145,-62),(-183,-158),(-218,-169),(-471,-142),(-499,-144)],
                  0,35,"leather",4)
@@ -494,7 +531,7 @@ def _pair(m, key):
         _profile(m,[(66,11),(94,31),(137,31),(153,15)],0,21,"black",2.4)
         fore = _shell(m,[(88,-11,23,23),(118,-8,27,30),(163,-7,26,30),
                          (311,-5,24,27),(344,-5,23,27),(366,-5,20,22)],"leather",.56)
-        _grain(m,fore,125,341,86,27,("clippers","glove","rust"))
+        _grain(m,fore,125,341,86,40,("clippers","rust"),.48)
         for s in SIDES:
             for i in range(7):
                 x = 150+i*28
@@ -519,7 +556,10 @@ def _pair(m, key):
             for i in range(10):
                 x = 127+i*16
                 m.box((x,s*(28.6-4*(i/9)**2),-4),(9,3,37),"black",1.3,rot=(0,-12,0))
-            m.box((201,s*28,-3),(103,3,11),"bntg",1.2)
+            m.box((201,s*29,-3),(103,3,11),"gunmetal",1.2)
+            m.box((201,s*30.5,-3),(54,1,5),"black",.4)
+            for i in range(6):
+                m.box((180+i*8,s*31,-3),(4,1.2,3),"steel",.5)
             _pin(m,164,s*29.6,-3,3)
             _pin(m,238,s*29.6,-3,3)
     edge = 354 if warm else 296
