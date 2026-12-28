@@ -14,7 +14,13 @@ if __name__ == "__main__":
             finishes.build()
     if "-LDArmoryIcons" in u.SystemLibrary.get_command_line():
         from unreal_pack_studies import import_studies
-        import_studies("weapon_ld_*.png")
+        if selection is None:
+            import_studies("weapon_ld_*.png")
+        else:
+            from armory_catalog import PORTABLE
+            for key in keys:
+                if "weapon_ld_"+key in PORTABLE:
+                    import_studies("weapon_ld_"+key+".png")
     for key in keys:
         name = "SM_LD_Study_"+key
         if not (SOURCE / (name+".fbx")).exists():

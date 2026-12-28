@@ -150,6 +150,8 @@ def _outline(m, s):
                         m.box((a+42+i*10,side*27,0),(5,1.7,12),"rubber",.7,rot=(0,-22,0))
                     m.box((a+50,side*18.5,-40),(19,2,5),"gunmetal",.85)
                 _studs(m,a+89,13,-63,3.7)
+                if s.key == "m4a1":
+                    _field_stock(m,a,stop)
             elif s.key=="type20":
                 _profile(m,[(a+25,16),(a+72,31),(a+143,31),(stop+7,14),
                             (a+92,6),(a+26,8)],0,38,"neutral_trim",4)
@@ -160,6 +162,24 @@ def _outline(m, s):
                     m.box((a+46+i*20,side*25,-6),(13,2,4),"black",.92)
         for x in (-169,-158):
             _round(m,[(x-4,15),(x-3,19),(x+2,19),(x+3,15)],"black")
+
+
+def _field_stock(m,a,stop):
+    """Layer the cheek pad, sling eye and cast brace on the open frame."""
+    _round(m,[(stop-5,17),(stop,20),(stop+6,19),(stop+9,16)],"black")
+    _round(m,[(stop+4,19.2),(stop+6,19.2)],"steel")
+    for side in SIDES:
+        m.tube([(a+x,side*19,z) for x,z in
+                ((29,-18),(32,-54),(47,-99),(63,-101),(74,-92))],2.8,"gunmetal")
+        m.tube([(a+x,side*13,z) for x,z in
+                ((70,-94),(118,-42),(126,-25))],2.4,"gunmetal")
+        _profile(m,[(a+83,-25),(a+136,-22),(a+127,-39),(a+94,-42)],
+                 side*17,8,"gunmetal",2)
+        for i in range(6):
+            m.box((a+98+i*5,side*21,-34+i*.28),(2,2,9),"black",.7,rot=(0,-18,0))
+        m.tube([(a+x,side*22,z) for x,z in
+                ((40,-58),(55,-57),(58,-61),(56,-65),(43,-66),(40,-58))],2,"steel")
+        _stud(m,a+52,side*18,-82,5)
 
 
 def _magazine(m, s):
@@ -294,15 +314,37 @@ def _main_shell(m, s):
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
-                    (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
-                 side*23.5,4,s.shell,1.6)
+        if s.key != "m4a1":
+            _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
+                        (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
+                     side*23.5,4,s.shell,1.6)
         _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
                  s.inset,1.4)
         if s.key in ("scar_l","scar_h"):
             _slab_detail(m,s,side)
         elif s.key == "m4a1":
             _cast_detail(m,side)
+            # Raised casting ribs and a narrow shadow seam below the rounded crown.
+            m.box((-33,side*24,-15),(208,3,3),"black",.85)
+            m.rod((-126,side*25,13),(61,side*25,13),1.6,"gunmetal",n=12)
+            _profile(m,[(-145,8),(-129,16),(-114,12),(-104,-9),(-118,-14),(-138,-12)],
+                     side*26,8,"gunmetal",2)
+            for i in range(5):
+                m.box((-132+i*4,side*30,1),(2,1.5,13),"black",.48,rot=(0,19,0))
+            _profile(m,[(-82,-27),(-73,-23),(-57,-26),(-52,-46),(-78,-47)],
+                     side*21,5,"gunmetal",1.7)
+            _stud(m,-68,side*24,-35,4.1)
+            for x in (0,60):
+                m.box((x,side*23,-47),(4,4,39),"gunmetal",1.5,rot=(0,-6,0))
+            m.box((33,side*23,-64),(62,3,3),"gunmetal",1)
+            if side < 0:
+                _profile(m,[(-22,6),(-15,9),(45,9),(52,5),(47,-5),(-20,-5)],
+                         -27,2,"black",.9)
+                m.box((15,-28,2),(57,2,9),"gunmetal",.85)
+                m.box((22,-29,4),(40,.7,1),"steel",.27)
+                _stud(m,40,-29,1,3)
+                for j in range(3):
+                    m.box((-101+j*7,-24,-31),(4,.8,2),"neutral",.32)
         if s.key in ("m4a1","scar_l","scar_h"):
             _stud(m,-95,side*22,-39,8)
             m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
