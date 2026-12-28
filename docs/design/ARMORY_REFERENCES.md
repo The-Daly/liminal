@@ -73,10 +73,10 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Exterior reference |
 | `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
 | `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |
-| `op_sks` | [OP-SKS](https://en.wikipedia.org/wiki/SKS) | Family only |
+| `op_sks` | [OP-SKS, 2012 exhibition](https://commons.wikimedia.org/wiki/File:ARMS_%26_Hunting_2012_exhibition_(473-18).jpg) | Identified OP-SKS exterior; the wrapped cheek pad is original art |
 | `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg) | Exterior reference |
 | `tx15` | [TX15](https://www.artstation.com/artwork/1xdqdK) | Art reference only |
-| `vepr_hunter` | [Vepr Hunter](https://commons.wikimedia.org/wiki/File%3AARMS_%26_Hunting_2013_exhibition_%28529-26%29.jpg) | Exhibition; identity to confirm |
+| `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only |
 | `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
 | `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only |
 | `svd` | [SVD](https://commons.wikimedia.org/wiki/File%3ASVD_rifle.jpg) | Exterior reference |

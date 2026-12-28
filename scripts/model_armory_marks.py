@@ -235,6 +235,33 @@ def _sks(m):
     _tip(m,322,496,34)
 
 
+def _checked_wood(m, corners):
+    """Drape the border and intersecting grain cuts over the stock's curved face."""
+    skin = BVHTree.FromBMesh(m.bm)
+    a,b,c,d = corners
+    for side in SIDES:
+        def sample(u,v):
+            x,z = ((1-v)*((1-u)*p+u*q)+v*((1-u)*s+u*r)
+                   for p,q,r,s in zip(a,b,c,d))
+            hit = skin.ray_cast((x,side*50,z),(0,-side,0))[0]
+            if hit is None or hit.y*side < 10:
+                raise ValueError(f"Checkering off wood: {x}, {z}")
+            return hit
+
+        for edge in (0,1):
+            m.tube([sample(i/16,edge) for i in range(17)],.74,"rubber",n=5)
+            m.tube([sample(edge,i/6) for i in range(7)],.74,"rubber",n=5)
+        for slope in (-.24,.24):
+            for i in range(-4,25):
+                start = i/20
+                lo,hi = sorted((-start/slope,(1-start)/slope))
+                lo,hi = max(0,lo),min(1,hi)
+                if hi-lo < .08:
+                    continue
+                offsets = [lo+(hi-lo)*j/5 for j in range(6)]
+                m.tube([sample(start+slope*v,v) for v in offsets],.43,"rubber",n=4)
+
+
 def _op_sks(m):
     _heel(m,-486,-10,-115,"steel")
     _carve(m,[(-471,-10,-112,20),(-380,-11,-93,24),(-291,-16,-62,22),
@@ -244,6 +271,14 @@ def _op_sks(m):
     _carve(m,[(-456,-6,-36,23),(-424,10,-35,27),(-325,13,-24,26),
               (-301,-6,-20,21)],"fabric",power=.53)
     _strap(m,-394,13,-101,28,"trim")
+    _checked_wood(m,[(-234,-39),(-180,-27),(-192,-63),(-224,-53)])
+    for side in SIDES:
+        for z in (-9,-15):
+            for x in range(-379,-334,6):
+                m.box((x,side*26.6,z),(3.7,1.1,1.1),"khaki",.32)
+        m.box((-394,side*28,-69),(24,3,15),"gunmetal",1.4)
+        m.box((-394,side*29,-69),(18,3,10),"trim",1.1)
+        m.box((-394,side*31,-69),(2,2,13),"steel",.5)
     _spine(m,[(-176,-13),(-151,10),(-124,24),(35,24),(78,15),(88,-20)],"trim","bridge")
     _carve(m,[(67,14,-19,19),(87,19,-19,22),(192,15,-18,21),(244,9,-13,18)],
            "gunmetal",power=.58)
@@ -271,13 +306,13 @@ def _vepr_hunter(m):
     _spine(m,[(-162,-15),(-136,9),(-99,21),(-41,24),(52,17),(78,10),
               (89,-16)], "clippers","disc")
     _round(m,[(62,13),(88,16),(191,15),(250,14),(270,13)], "gunmetal")
-    _flute(m,136,25,-26,128,"leather")
+    _checked_wood(m,[(-230,-35),(-162,-24),(-184,-78),(-210,-61)])
+    _checked_wood(m,[(73,-20),(203,-16),(176,-40),(91,-37)])
     _skirt(m,58,4,"rubber",2)
     _arc(m,-49)
     for s in SIDES:
         _stud(m,-124,s*23,-27,5)
-        for i in range(8):
-            m.box((87+12*i,22*s,-39), (3,5,11),"leather",1,(0,-27,0))
+        _stud(m,222,s*24,-20,4)
     _tip(m,261,457,24)
 
 
