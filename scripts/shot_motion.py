@@ -45,7 +45,25 @@ def reload_pose(item, t):
     return .84*cant-.09*seat, reach, insert
 
 
-def motion(item, age, aim, shot):
+def smoke_profile(item, quiet, aim):
+    """Lifetime and peak opacity. Short actions clear faster between shots."""
+    duration, travel, _ = TIMING[item]
+    lifetime = .29 + .66*duration
+    density = (.15 + .11*travel)*(1-.22*aim)
+    return (lifetime*.7, density*.4) if quiet else (lifetime, density)
+
+
+def motion(item, age, aim, shot, interval=1.):
+    # Every playable action settles within two firing intervals. Carry the
+    # previous impulse through its natural recovery without stacking forever.
+    current = _impulse(item, age, aim, shot)
+    if age + interval >= TIMING[item][0]:
+        return current
+    tail = _impulse(item, age + interval, aim, shot-1)
+    return tuple(a+b for a,b in zip(current, tail))
+
+
+def _impulse(item, age, aim, shot):
     duration, travel, rise = TIMING[item]
     t = age/duration
     if t >= 1 or t < 0:

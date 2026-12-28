@@ -5,7 +5,8 @@ import threshold
 from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, RACK
 from expedition_firearm import PISTOL
-from field_attachments import HUSH, REFLEX, LIGHT
+from field_attachments import DRIFT, HUSH, REFLEX, LIGHT
+from armory_layout import CENTER_Y
 from ld_office_traces import _scenery
 from meg_plan import X
 from unreal_play_review import controls, warmup
@@ -130,6 +131,29 @@ def exercise(s, command, check):
             yield from press("F")
             check(gun.light and gun.optic=="Reflex", "fitted study optic and light")
             yield from photo("LOADOUT")
+            if "-LDMountReview" in u.SystemLibrary.get_command_line():
+                pack = s.run._inventory.carried
+                for part in (HUSH, DRIFT):
+                    if not pack.quantity(part):
+                        pack.add_item(s.run._registry, part)
+                yield from press("RightMouseButton")
+                yield from press("Up")
+                yield from press("F")
+                bench = s.bench
+                check(bench.selected.key == "muzzle" and bench.options == (HUSH, DRIFT),
+                      "both carried muzzle options")
+                yield from photo("MUZZLE_OPTIONS")
+                yield from press("Down")
+                yield from press("F")
+                yield from press("Right")
+                check(DRIFT in s.run.fittings[item] and bench.table.zoom
+                      and bench.table.anchor(bench.selected) == (0, CENTER_Y),
+                      "rotated zoom follows selected fitting")
+                yield from photo("MUZZLE_DETAIL")
+                yield from press("F")
+                yield from press("Down")
+                yield from press("F")
+                check(DRIFT not in s.run.fittings[item], "removed reviewed fitting")
             yield from press("Q")
             yield from photo("PACK")
             yield from press("Tab")

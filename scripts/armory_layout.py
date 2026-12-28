@@ -44,6 +44,14 @@ def contains(rect, point):
     return x <= point[0] < x+w and y <= point[1] < y+h
 
 
+def framing(pivot, span, focus=None):
+    """Use the same inspection centre and field width for camera and leaders."""
+    if focus is None:
+        return pivot, span
+    # Limit the field on long models so the selected fitting stays readable.
+    return focus, min(span, 65 * 1.55)
+
+
 def project(point, pivot, yaw, span, zoom):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
     x, y, z = (v-c for v, c in zip(point, pivot))

@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, project, sockets
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, framing, project, sockets
 from expedition_run import ExpeditionRun
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
@@ -48,6 +48,15 @@ class ArmoryLayoutTests(unittest.TestCase):
             self.assertEqual(choices(run,"weapon_pipe_shotgun",optic),(REFLEX,))
             self.assertEqual(choices(run,"weapon_pipe_shotgun",muzzle),())
             self.assertEqual(choices(run,"weapon_sawed_off",light),(LIGHT,))
+
+    def test_focused_mount_stays_on_screen_through_full_rotation(self):
+        pivot = (0,0,-6)
+        self.assertEqual(framing(pivot, 170), (pivot,170))
+        for point in ((74,0,0),(-5,0,6),(22,-3,0)):
+            center, span = framing(pivot, 170, point)
+            self.assertLessEqual(span/1.55,65)
+            for yaw in range(0,360,15):
+                self.assertEqual(project(point,center,yaw,span,True),(0,CENTER_Y))
 
     def test_leaders_follow_pivot_rotation_and_zoom(self):
         pivot = (5,0,-8)

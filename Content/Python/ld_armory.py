@@ -5,7 +5,7 @@ import unreal as u
 from armory_catalog import PORTABLE
 from armory_models import MESHES, PARTS, RACK
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
-                           contains, project, sockets)
+                           contains, framing, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset, optic_offset
 from field_attachments import MUZZLES, OPTICS, slot_for
 from ld_anchor_signal import _point
@@ -67,6 +67,7 @@ class Turntable:
         self.capture = None
         self.yaw = -90
         self.zoom = False
+        self.focus = None
 
     def build(self, world):
         scale = u.SpawnActorScaleMethod.MULTIPLY_WITH_ROOT
@@ -144,13 +145,21 @@ class Turntable:
                 self.capture.capture_scene()
 
     def anchor(self, mount):
-        p = self.pivot
-        return project(self.anchors[mount.key], (p.x,p.y,p.z), self.yaw, self.width, self.zoom)
+        return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom)
+
+    def select(self, mount):
+        if self.focus != mount:
+            self.focus = mount
+            if self.zoom:
+                self.render()
 
     def render(self):
         rotation = u.Rotator(yaw=self.yaw)
         angle = math.radians(self.yaw)
-        x,y,z = self.pivot.x,self.pivot.y,self.pivot.z
+        p = self.pivot
+        target = self.anchors[self.focus.key] if self.zoom and self.focus else None
+        self.center, self.span = framing((p.x,p.y,p.z), self.width, target)
+        x,y,z = self.center
         origin = STAGE - u.Vector(x*math.cos(angle)-y*math.sin(angle),
                                   x*math.sin(angle)+y*math.cos(angle), z)
         if not self.zoom:
@@ -159,7 +168,7 @@ class Turntable:
             rotated = u.Vector(offset.x*math.cos(angle)-offset.y*math.sin(angle),
                                offset.x*math.sin(angle)+offset.y*math.cos(angle), offset.z)
             actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
-        angle = math.degrees(2*math.atan(self.width/(360*(1.55 if self.zoom else 1.))))
+        angle = math.degrees(2*math.atan(self.span/(360*(1.55 if self.zoom else 1.))))
         self.capture.set_editor_property("fov_angle", angle)
         self.capture.capture_scene()
 
@@ -327,6 +336,7 @@ class Workbench:
 
     def draw(self, s):
         run, hud = s.run, s.hud
+        self.table.select(self.selected)
         fitted = run.fittings.get(self.item, ())
         info = run._registry.item(self.item)
         for key,index in self.cells.items():
@@ -345,7 +355,8 @@ class Workbench:
             self._draw_menu(s,fitted)
         else:
             hud.set(self.cells["menu_back"],"")
-        keys = "LEFT / RIGHT   Rotate        RMB   Zoom"
+        zoom = "Full view" if self.table.zoom else "Zoom to mount" if self.mounts else "Zoom"
+        keys = f"LEFT / RIGHT   Rotate        RMB   {zoom}"
         if self.mounts:
             keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
                      else "        UP / DOWN   Mount        F   View carried parts")

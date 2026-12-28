@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
-from shot_motion import motion, reload_pose, TIMING
+from shot_motion import motion, reload_pose, smoke_profile, TIMING
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
@@ -68,6 +68,25 @@ class ShotMotionTests(unittest.TestCase):
                 self.assertEqual(frames[-1],(0.,0.,0.))
                 self.assertLess(motion(key,duration*.24,1.,1)[1],frames[24][1])
                 self.assertNotEqual(motion(key,duration*.24,0.,2)[2],frames[24][2])
+
+    def test_follow_up_shots_keep_only_the_unfinished_recovery(self):
+        for item, handling in HANDLING.items():
+            cycle = handling.cycle
+            duration = TIMING[item][0]
+            self.assertLessEqual(duration, 2*cycle)
+            previous = motion(item, cycle, 0., 1)
+            first = motion(item, 0., 0., 2)
+            self.assertEqual(motion(item, 0., 0., 2, cycle),
+                             tuple(a+b for a,b in zip(previous, first)))
+            self.assertEqual(motion(item, duration, 0., 2, cycle), (0.,0.,0.))
+
+    def test_smoke_stays_light_and_clears(self):
+        for item in HANDLING:
+            life, hip = smoke_profile(item, False, 0.)
+            aimed = smoke_profile(item, False, 1.)[1]
+            quiet_life, quiet = smoke_profile(item, True, 1.)
+            self.assertTrue(0 < quiet < aimed < hip < .3)
+            self.assertTrue(0 < quiet_life < life < .61)
 
     def test_sample_rate(self):
         for item in TIMING:

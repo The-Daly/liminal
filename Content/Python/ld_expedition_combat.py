@@ -111,6 +111,7 @@ class Combat:
         self.kick = self.hit = 0
         self.shot_age = 1.
         self.shot_item = None
+        self.shot_interval = 1.
         self.smoke.pending = False
         self.down = [0] * len(self.plates)
         self.dummy = Dummy()
@@ -179,6 +180,7 @@ class Combat:
         self.sound.play("shot", pitch=profile.pitch)
         self.kick = .17
         self.shot += 1
+        self.shot_interval = self.shot_age if self.shot_item == weapon.item_id else 1.
         self.shot_age = 0.
         self.shot_item = weapon.item_id
         self.smoke.pending = True
@@ -265,7 +267,7 @@ class Combat:
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
         marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
         self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
-        movement = motion(gun.item_id, self.shot_age, self.aim, self.shot)
+        movement = motion(gun.item_id, self.shot_age, self.aim, self.shot, self.shot_interval)
         if pistol:
             loc, pose = self.pistol_pose(movement)
         else:
@@ -273,7 +275,7 @@ class Combat:
         self.muzzle = loc
         quiet = not pistol and "Hush" in self.long_view.active
         if self.smoke.pending:
-            self.smoke.emit(loc, pose, quiet, self.shot)
+            self.smoke.emit(loc, pose, quiet, self.shot, gun.item_id, self.aim)
             self.smoke.pending = False
         lit = self.shot_age < .042
         self.burst.set_actor_hidden_in_game(not lit or quiet)
