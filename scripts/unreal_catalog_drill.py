@@ -8,7 +8,7 @@ from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, se
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from long_gun_view import PROFILES
 from expedition_firearm import PISTOL
-from field_attachments import DRIFT, HUSH, REFLEX, LIGHT
+from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, compatible_parts
 from armory_layout import CENTER_Y
 from ld_office_traces import _scenery
 from meg_plan import X
@@ -95,8 +95,13 @@ def exercise(s, command, check):
     part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
     if part_review:
         # Reuse the real world-stack path for both halves of each comparison.
+        if selection is not None and len(chosen) != 1:
+            raise ValueError("Select one weapon for the fitted comparison")
+        host = "weapon_ld_" + (selection or "m4a1")
+        if not set(PARTS).issubset(compatible_parts(host)):
+            raise ValueError("Full attachment review requires a host supporting all parts")
         catalog = [(name,item) for part in PARTS for name,item in
-                   ((part,part),("fitted_"+part,"weapon_ld_m4a1"))]
+                   ((part,part),("fitted_"+part,host))]
         firing_only = False
     for name, item in ([] if firing_only else catalog):
         pack = s.run._inventory.carried
@@ -159,6 +164,9 @@ def exercise(s, command, check):
             yield from settle(.6)
             check(s.combat.aim==1 and PARTS[part] in s.combat.long_view.active,
                   "aimed with "+part)
+            if gun.optic in ("Scope","Reflex"):
+                optic_mesh = s.combat.long_view.parts[gun.optic].static_mesh
+                check(optic_mesh.get_name()=="SM_LD_Field"+gun.optic, "open sight mesh "+host)
             yield from photo("aimed_"+part)
             yield from key("RightMouseButton",False)
             gun.equip(PISTOL)

@@ -1,4 +1,6 @@
-"""Open sight housings for the PIE viewmodels. Blender: py -3.13 -B scripts/model_field_optics.py"""
+"""Blender: py -3.13 -B scripts/model_field_optics.py
+Then run unreal_armory_finishes.py with -LDImportOpticView.
+"""
 from math import copysign, cos, sin, tau
 
 import expedition_mesh
@@ -33,6 +35,13 @@ def reflex(m):
     m.rod((-49,0,100),(-49,0,102.5),6.5,"black",n=24)
     m.box((-49,0,102.5),(8,1.3,.5),"steel",.2)
     for sign in (-1, 1):
+        # Recessed fasteners and witness marks on the camera-facing rim.
+        for z in (60,92):
+            y = sign*17.8
+            m.rod((-65,y,z),(-66.7,y,z),1.52,"gunmetal",n=16)
+            m.rod((-66.7,y,z),(-66.9,y,z),.88,"black",n=6)
+        for j in range(3):
+            m.box((-66.6,sign*21.7,73+j*3),(.6,2 if j==1 else 1,.52),"steel")
         m.box((-49, sign*24, 72), (21, 5, 23), "black", 1.5)
         m.rod((-49,sign*26,75),(-49,sign*27.5,75),6.4,"gunmetal",n=24)
         _stud(m, -49, sign*27.5, 75,3.8)
@@ -50,6 +59,20 @@ def reflex(m):
         m.rod((-86.4,y,38),(-86.5,y,38),.98,"black",n=6)
     for y in (-7,0,7):
         m.box((-86.1,y,38),(.3,3.2,1.4),"patch",rot=(-20,0,0))
+
+
+def _etching(m):
+    """Fine interrupted cross on the far glass plane, not a screen overlay."""
+    for sign in (-1,1):
+        for a,b,w in ((2.6,12,.38),(12,18.5,1.05)):
+            mid = sign*(a+b)/2
+            m.box((79,mid,76),(.28,b-a,w),"black")
+            if sign < 0:
+                m.box((79,0,76+mid),(.28,w,b-a),"black")
+        for j in range(1,4):
+            m.box((79,sign*(3+j*2.6),76),(.32,.4,1.45),"black")
+    for j in range(1,4):
+        m.box((79,0,76-3-j*2.6),(.32,1.5+j*.8,.4),"black")
 
 
 def scope(m):
@@ -87,6 +110,13 @@ def scope(m):
         m.rod((-59+y*.51,z*.51,103),(-59+y*.51,z*.51,111),.9,"gunmetal",n=8)
     for side in (-1, 1):
         m.box((-174,side*23,76), (1,4,1), "patch", .2)
+    for i in range(48):
+        a = tau*i/48
+        if i % 24:
+            m.box((-173.15,23.1*cos(a),76+23.1*sin(a)),
+                  (.48,2.6 if i%6==0 else 1.2,.52),
+                  "steel" if i%6==0 else "gunmetal",rot=(360*i/48,0,0))
+    _etching(m)
 
 
 def export():
@@ -96,7 +126,8 @@ def export():
         mesh = Model()
         draw(mesh)
         tree = BVHTree.FromBMesh(mesh.bm)
-        for y,z in ((0,0),(17,0),(-17,0),(0,17),(0,-17)):
+        # Test the clear centre and four quadrants around the etched strokes.
+        for y,z in ((0,0),(2,0),(-2,0),(0,2),(0,-2),(12,12),(-12,12),(12,-12),(-12,-12)):
             hit = tree.ray_cast(Vector((-250,y,76+z)), Vector((1,0,0)))[0]
             if hit is not None:
                 raise ValueError(f"{name}: obscured sight picture at {hit}")

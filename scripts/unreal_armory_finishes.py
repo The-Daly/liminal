@@ -308,7 +308,13 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    if "-LDImportShotgunView" in u.SystemLibrary.get_command_line():
+    if "-LDImportOpticView" in u.SystemLibrary.get_command_line():
+        from unreal_field_models import import_optics
+        import_optics()
+        for name in OPTIC_MESH.values():
+            apply(ASSETS.load_asset(FOLDER + "/SM_LD_" + name))
+        u.log("LD: OPTIC VIEW FINISHED")
+    elif "-LDImportShotgunView" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
         for name in _SHOTGUN_VIEW:
             apply(import_field_mesh(name, "SHOTGUN VIEW"))

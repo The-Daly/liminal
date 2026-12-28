@@ -9,7 +9,7 @@ from urllib.parse import quote, unquote
 
 from armory_catalog import PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, PARTS, RACK
-from field_attachments import slot_for
+from field_attachments import compatible_parts, slot_for
 
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None):
@@ -21,8 +21,11 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             for key, entry in STUDIES.items()]
     rows.extend((MESHES[item][0], labels[item], "Original", True) for item, *_ in RACK)
     if parts:
-        if selection or baseline:
+        if baseline:
             raise ValueError("Attachment review requires a standalone -LDPartReview run")
+        host = selection or "m4a1"
+        if not set(PARTS).issubset(compatible_parts("weapon_ld_"+host)):
+            raise ValueError("Select a single host supporting all attachments")
         rows = [(key, labels[key], slot_for(key).title(), True) for key in PARTS]
     elif selection is not None:
         chosen = set(selected_studies(selection))
@@ -38,6 +41,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         shots.append(dict(file=path.name, name=name, family=family, portable=portable,
                           width=width, height=height))
         if parts:
+            shots[-1]["host"] = STUDIES[host].label
             fitted = folder / ("fitted_"+path.name)
             with fitted.open("rb") as stream:
                 if stream.read(24) != header:
@@ -424,7 +428,8 @@ function show(pos) {
   action.value = selected;
   const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.file);
   $("#original").href = src;
-  const detail = item.fitted ? " fitted to M4A1" : " during reload";
+  const detail = item.fitted ? " fitted to " + item.host : " during reload";
+  if (item.host && (aimed || inHand)) $("#family").textContent += " / " + item.host;
   photo.alt = item.name + (aimed ? " while aiming" : inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
   if (selected) photo.alt = item.name + " / " + selected + (before ? " (previous)" : "");
   photo.width = item.width;

@@ -25,6 +25,10 @@ class GalleryTests(unittest.TestCase):
             fitted.write_bytes(self.header)
             (self.folder / ("aimed_"+key+".png")).write_bytes(self.header)
         shots = captures(self.folder, parts=True)
+        self.assertEqual(shots[0]["host"], "M4A1")
+        self.assertEqual(captures(self.folder, parts=True, selection="ak12")[0]["host"], "AK12")
+        with self.assertRaises(ValueError):
+            captures(self.folder, parts=True, selection="akm")
         self.assertEqual(len(shots),len(PARTS))
         for shot in shots:
             self.assertEqual(shot["fitted"], "fitted_"+shot["file"])

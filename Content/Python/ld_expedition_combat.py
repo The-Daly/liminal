@@ -277,7 +277,7 @@ class Combat:
             light = f"X {'Fitted' if gun.light else 'Light'}   " if LIGHT in compatible_parts(gun.item_id) else ""
             action = sight + light + "L Load"
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
-        marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
+        marker = "" if pistol else "\u2022"
         self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
         movement = motion(gun.item_id, self.shot_age, self.aim, self.shot, self.shot_interval)
         if pistol:
