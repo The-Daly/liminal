@@ -75,12 +75,13 @@ class FieldAttachmentTests(unittest.TestCase):
         run._inventory.carried.remove_item(PIPE)
         self.assertEqual(run.valid_fittings(raw), {RIFLE: (REFLEX, LIGHT)})
 
-    def test_duplicate_guns_share_one_fit_but_different_models_need_copies(self):
+    def test_fitted_part_cannot_be_reserved_by_another_copy_or_model(self):
         run = self.run_state
         self.give(RIFLE, RIFLE, PIPE, LIGHT)
         run.set_attachment(RIFLE, LIGHT, True)
         run.set_attachment(RIFLE, LIGHT, True)
         self.assertTrue(run.can_fit(RIFLE, LIGHT))
+        self.assertFalse(run.can_fit(RIFLE+"#1", LIGHT))
         self.assertFalse(run.can_fit(PIPE, LIGHT))
         run.set_attachment(PIPE, LIGHT, True)
         self.assertEqual(run.fittings, {RIFLE: (LIGHT,)})

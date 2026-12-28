@@ -27,6 +27,17 @@ LOOSE = Row("ammo_9mm_crude", "Loose rounds", 60)
 
 
 class PackLayoutTests(unittest.TestCase):
+    def test_reordered_saved_placements_keep_the_same_weapon_copies(self):
+        other = Row(LONG.key, LONG.name, 1, copy_index=1)
+        grid = PackLayout(mounts=True)
+        grid.sync([LONG, other])
+        saved = grid.snapshot()
+        saved["stacks"].reverse()
+        restored = PackLayout(mounts=True)
+        self.assertTrue(restored.restore(saved))
+        restored.sync([LONG, other])
+        self.assertEqual(restored.cells, grid.cells)
+
     def setUp(self):
         self.grid = PackLayout()
 

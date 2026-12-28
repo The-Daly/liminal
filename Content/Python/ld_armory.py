@@ -30,6 +30,7 @@ class RangeDisplay:
         self.model = None
         self.item = None
         self.last_field_item = None
+        self.last_fit_key = None
         self.contact = None
         self.fittings = ()
         self.exhibit = None
@@ -55,6 +56,7 @@ class RangeDisplay:
         # HQ stows the field weapon. Remember it without keeping combat enabled.
         if gun.controls:
             self.last_field_item = gun.item_id if gun.item_id in PORTABLE else None
+            self.last_fit_key = gun.fit_key
         item = self.last_field_item
         if item and not s.run._inventory.carried.quantity(item):
             self.last_field_item = item = None
@@ -65,7 +67,7 @@ class RangeDisplay:
             item = None
         if self.exhibit:
             item = self.exhibit
-        fittings = s.run.fittings.get(item, ()) if item else ()
+        fittings = s.run.fittings.get(item if self.exhibit else self.last_fit_key, ()) if item else ()
         if self.item == item and self.fittings == fittings:
             return
         if self.contact:
@@ -288,7 +290,10 @@ class Workbench:
             mobile(("name",i),196,60,16)
             mobile(("tag",i),90,60,13,MINT)
 
-    def open(self, s, item):
+    def open(self, s, item, copy_index=0):
+        from field_attachments import fit_key
+        self.copy_index = copy_index
+        self.fit_key = fit_key(item, copy_index)
         self.item = item
         self.mounts = sockets(item)
         self.selected = self.mounts[0] if self.mounts else None
@@ -384,7 +389,7 @@ class Workbench:
 
     def draw(self, s):
         run, hud = s.run, s.hud
-        fitted = run.fittings.get(self.item, ())
+        fitted = run.fittings.get(self.fit_key, ())
         candidate = self.options[self.cursor] if self.menu and self.options and self.preview else None
         shown = preview_parts(run, fitted, candidate)
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
@@ -398,7 +403,10 @@ class Workbench:
             hud.picture(icon,None)
         hud.set(self.cells["mat"], " ")
         hud.set(self.cells["id"], "LD   /   ARMORY")
-        hud.set(self.cells["title"], info["display_name"].upper())
+        title = info["display_name"].upper()
+        if run._inventory.carried.quantity(self.item) > 1:
+            title += f"   /   #{self.copy_index+1}"
+        hud.set(self.cells["title"], title)
         hud.set(self.cells["weight"], assembly_label(run._registry,self.item,fitted,shown,len(self.mounts)))
         for m in self.mounts:
             part = next((p for p in shown if slot_for(p)==m.key), None)
@@ -420,7 +428,7 @@ class Workbench:
         elif s.combat.field.reloading:
             hint = "Wait for reload."
         elif run._inventory.carried.quantity(self.item)>1:
-            hint = "Copies of this model share their fittings."
+            hint = f"Copy #{self.copy_index+1} / Changes apply only to this weapon."
         if shown != fitted:
             action = "Remove" if candidate in fitted else "Fit"
             hint = f'PREVIEW   /   {action} {run._registry.item(candidate)["display_name"]}   /   Not applied'
@@ -445,11 +453,11 @@ class Workbench:
         if not self.options:
             return
         part = self.options[row]
-        fitted = part in s.run.fittings.get(self.item, ())
+        fitted = part in s.run.fittings.get(self.fit_key, ())
         if s.combat.field.reloading:
             self.message = "Wait for reload."
         else:
-            self.message = s.run.set_attachment(self.item,part,not fitted)
+            self.message = s.run.set_attachment(self.fit_key,part,not fitted)
         self.menu = False
         self.draw(s)
 

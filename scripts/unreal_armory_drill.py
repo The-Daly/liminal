@@ -192,4 +192,27 @@ def exercise(s, command, check):
     check("Hush" in s.combat.long_view.active and "Scope" in s.combat.long_view.active,
           "field model matches fitted study")
     yield from photo("FIELD")
+    s.run._inventory.carried.add_item(s.run._registry,study)
+    yield from press("Tab")
+    grid = s.terminal.layout
+    grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == study and r.copy_index == 1))
+    yield from press("Enter")
+    yield from press("Enter")
+    check(bench.active and bench.copy_index == 1 and not {"Scope","Hush"}.intersection(bench.table.names),
+          "second rifle opens bare")
+    yield from photo("SECOND_BARE")
+    pick(optic)
+    pick(optic,0)
+    check(s.run.fittings.get(study+"#1") == (REFLEX,), "second rifle has its own reflex")
+    yield from photo("SECOND_REFLEX")
+    yield from press("Q")
+    yield from press("Tab")
+    s.combat.field.equip(study,1)
+    yield from settle(.4)
+    check(s.combat.field.optic == "Reflex" and "Hush" not in s.combat.long_view.active,
+          "second field rifle has no borrowed suppressor")
+    s.combat.field.equip(study)
+    yield from settle(.4)
+    check(s.combat.field.optic == "Scope" and "Hush" in s.combat.long_view.active,
+          "first rifle retains scope and suppressor")
     u.log("LD: ARMORY PASSED")

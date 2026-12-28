@@ -233,7 +233,7 @@ class RunDropsTests(unittest.TestCase):
         for bad in ([LIGHT,LIGHT], [REFLEX,SCOPE], [WATER], [None], LIGHT):
             self.assertFalse(load_drops(self.run._registry,[dict(asdict(row), fittings=bad)]))
 
-    def test_spare_drops_bare_and_new_optic_wins_on_pickup(self):
+    def test_spare_drops_bare_and_conflicting_optics_stay_on_each_copy(self):
         self.run.in_office = True
         gun = Firearm(self.run)
         for key in (RIFLE,RIFLE,REFLEX,SCOPE):
@@ -246,7 +246,38 @@ class RunDropsTests(unittest.TestCase):
         self.run.set_attachment(RIFLE, SCOPE, True)
         self.run.pickup(loaded.id)
         self.assertEqual(self.run.fittings[RIFLE], (SCOPE,))
+        self.assertEqual(self.run.fittings[RIFLE+"#1"], (REFLEX,))
         self.assertEqual(self.pack.quantity(REFLEX), 1)
+        self.run = ExpeditionRun(self.path)
+        self.run.in_office = True
+        gun = Firearm(self.run)
+        gun.equip(RIFLE, 1)
+        self.assertEqual(gun.optic, "Reflex")
+        gun.equip(RIFLE)
+        self.assertEqual(gun.optic, "Scope")
+        self.assertFalse(self.run.can_drop(RIFLE,1,gun=gun,copy_index=0))
+        gun.equip(RIFLE,1)
+        with patch.object(self.run, "_save", side_effect=OSError):
+            self.assertIn("retained", self.run.drop(RIFLE,1,*XYZ,gun=gun,copy_index=0))
+        self.assertEqual(gun.copy_index, 1)
+        self.assertEqual(self.run.fittings, {RIFLE:(SCOPE,), RIFLE+"#1":(REFLEX,)})
+        self.assertTrue(self.run.drop(RIFLE,1,*XYZ,gun=gun,copy_index=0).startswith("Dropped"))
+        self.assertEqual(self.run.drops[-1].fittings, (SCOPE,))
+        self.assertEqual(self.run.fittings, {RIFLE:(REFLEX,)})
+        self.assertEqual(gun.copy_index, 0)
+        self.assertEqual(gun.optic, "Reflex")
+
+    def test_bare_pickup_never_inherits_existing_kit(self):
+        self.run.in_office = True
+        self.give(RIFLE)
+        self.give(LIGHT)
+        self.run.set_attachment(RIFLE,LIGHT,True)
+        self.assertTrue(self.run._take_loose(RIFLE,1).startswith("Picked up"))
+        gun = Firearm(self.run)
+        gun.equip(RIFLE,1)
+        self.assertFalse(gun.light)
+        self.assertFalse(self.run.can_fit(gun.fit_key,LIGHT))
+        self.assertEqual(self.run.valid_fittings({RIFLE+"#2":[LIGHT], RIFLE+"#01":[LIGHT]}), {})
 
     def test_loaded_ammo_requires_real_field_controller_and_unload(self):
         self.run.in_office = True

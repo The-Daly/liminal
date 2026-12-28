@@ -5,7 +5,7 @@ from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
-from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts
+from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts, fit_key, fit_identity
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 from room_model import LOFT_COST, LOFT_KIT, LOFT_PRICE
 from starter_packs import ISSUE
@@ -20,6 +20,11 @@ class Row:
     name: str
     quantity: int
     price: int = 0
+    copy_index: int = 0
+
+    @property
+    def fit_key(self):
+        return fit_key(self.key, self.copy_index)
 
 
 class Terminal:
@@ -31,6 +36,7 @@ class Terminal:
         self.drop_stack = drop_stack
         self.field_gun = field_gun
         self.inspect_weapon = None
+        self.inspect_copy = 0
         self.mode = mode
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
@@ -122,7 +128,8 @@ class Terminal:
 
     def _menu_target(self, anchor, row):
         # A part's row can stay put while its target weapon changes.
-        return anchor, row, self.equipped_id if row and row.key in ATTACHMENTS else None
+        target = self.field_gun.fit_key if row and row.key in ATTACHMENTS and self.equipped_id else None
+        return anchor, row, target
 
     @property
     def _field_controls(self):
@@ -131,7 +138,7 @@ class Terminal:
 
     @property
     def equipped_id(self):
-        """A field selection is per model, not a transfer to a carry mount."""
+        """Return the model for compatibility checks, not its copy-specific fit key."""
         gun = self.field_gun
         if self._field_controls and gun.owned:
             return gun.item_id
@@ -143,11 +150,13 @@ class Terminal:
             return gun.loaded, gun.capacity, gun.reserve, gun.reloading
         return None
 
-    def weapon_status(self, key):
+    def weapon_status(self, key, copy_index=None):
         """Two short inspection lines shared by the text terminal and pack HUD."""
         if key not in FIELD_WEAPONS or key != self.equipped_id:
             return "", ""
         gun = self.field_gun
+        if copy_index is not None and gun.copy_index != copy_index:
+            return "", ""
         loaded, capacity, reserve, busy = self.magazine()
         state = "LOADING" if busy else "MAG"
         ammo = f"{state} {loaded}/{capacity}   /   {reserve} RESERVE"
@@ -170,25 +179,29 @@ class Terminal:
             owned = self.run._inventory.carried.quantity(key)
             free = owned - self.run.fitted_count(key)
             state = f"{free} free" if free else "in use" if owned else "not owned"
-            if key in self.run.fittings.get(self.equipped_id, ()):
+            if key in self.run.fittings.get(self.field_gun.fit_key, ()):
                 state = "fitted"
             lines.append(f"{OPTICS.get(key, MUZZLES.get(key, 'Light'))}: {state}")
         return "\n".join(lines)
 
     def attachment_status(self, key):
-        """Short rows for the existing inspector; reservations are per model."""
+        """Name the specific copy that owns each reservation."""
         owned = self.run._inventory.carried.quantity(key)
         fitted = self.run.fitted_count(key)
         stock = f"{owned} owned / {fitted} fitted / {owned-fitted} free"
         models = [model for model, parts in self.run.fittings.items() if key in parts]
-        names = [self.run._registry.item(model)["display_name"] for model in models]
+        names = []
+        for owner in models:
+            model, index = fit_identity(owner)
+            suffix = f" #{index+1}" if self.run._inventory.carried.quantity(model)>1 else ""
+            names.append(self.run._registry.item(model)["display_name"] + suffix)
         owners = "Fitted to: " + ", ".join(names) if names else ""
         gun = self.field_gun
         if not self._field_controls:
             status = "Office or expedition only"
         elif not self.equipped_id:
             status = "Equip a weapon first"
-        elif self.equipped_id in models:
+        elif gun.fit_key in models:
             status = f"Fitted: {gun.name}"
         elif key not in self._compatible_parts():
             status = f"Incompatible: {gun.name}"
@@ -199,7 +212,7 @@ class Terminal:
     def _description(self, row, data):
         if self.mode == "pack" and row.key in ATTACHMENTS:
             return "   /   ".join(filter(None, self.attachment_status(row.key)))
-        ammo, fit = self.weapon_status(row.key)
+        ammo, fit = self.weapon_status(row.key, row.copy_index)
         if ammo:
             return "   /   ".join(part for part in ("EQUIPPED", ammo, fit) if part)
         return data["description"]
@@ -219,11 +232,11 @@ class Terminal:
         if row.key in AMMO_BOXES:
             actions.append("Unpack")
         if (row.key in ATTACHMENTS and self.equipped_id and not self.field_gun.reloading
-                and self.run.can_fit(self.equipped_id, row.key)):
-            mounted = row.key in self.run.fittings.get(self.equipped_id, ())
+                and self.run.can_fit(self.field_gun.fit_key, row.key)):
+            mounted = row.key in self.run.fittings.get(self.field_gun.fit_key, ())
             actions.append("Remove" if mounted else "Mount")
         if row.key in FIELD_WEAPONS and self._field_controls:
-            if row.key != self.equipped_id:
+            if row.key != self.equipped_id or row.copy_index != self.field_gun.copy_index:
                 actions.append("Equip")
             else:
                 loaded, capacity, reserve, busy = self.magazine()
@@ -232,9 +245,9 @@ class Terminal:
                 if not busy and loaded:
                     actions.append("Unload magazine")
                 if not busy and row.key in LONG_GUNS:
-                    if any(self.run.can_fit(row.key, part) for part in OPTICS):
+                    if any(self.run.can_fit(row.fit_key, part) for part in OPTICS):
                         actions.append("Cycle optic")
-                    if self.run.can_fit(row.key, LIGHT):
+                    if self.run.can_fit(row.fit_key, LIGHT):
                         actions.append("Remove light" if self.field_gun.light else "Mount light")
         if row.key in LONG_GUNS:
             for slot, index in self.layout.mounts.items():
@@ -246,7 +259,8 @@ class Terminal:
             actions.append("Unequip" if self.run.vest_equipped else "Equip")
         if self._can_discard(row.key):
             actions.append("Discard one")
-        if self.drop_stack and self.run.can_drop(row.key, row.quantity, gun=self.field_gun):
+        if self.drop_stack and self.run.can_drop(row.key, row.quantity, gun=self.field_gun,
+                                                 copy_index=row.copy_index):
             actions.append("Drop stack")
         return tuple(actions)
 
@@ -265,6 +279,7 @@ class Terminal:
         if action == "Inspect":
             if row.key in FIELD_WEAPONS:
                 self.inspect_weapon = row.key
+                self.inspect_copy = row.copy_index
             width, height = self.layout.size(self.layout.cursor)
             data = self.run._registry.item(row.key)
             return f"{row.name}   x{row.quantity}   {width}x{height}   /   {self._description(row, data)}"
@@ -297,7 +312,7 @@ class Terminal:
             if action in ("Mount", "Remove"):
                 return self.field_gun.toggle_attachment(row.key)
             if action == "Equip":
-                return self.field_gun.equip(row.key)
+                return self.field_gun.equip(row.key, row.copy_index)
             if action == "Load magazine":
                 return self.field_gun.reload()
             if action == "Unload magazine":
@@ -312,8 +327,14 @@ class Terminal:
             if not self._can_discard(row.key):
                 return "Item reserved. Discard cancelled."
             before = self.run._inventory.carried.quantity(row.key)
-            result = self.run.discard(row.key)
+            result = self.run.discard(row.key, row.copy_index)
             if row.quantity == 1 and self.run._inventory.carried.quantity(row.key) < before:
+                if self.field_gun and self.field_gun.item_id == row.key:
+                    if self.field_gun.copy_index > row.copy_index:
+                        self.field_gun.copy_index -= 1
+                    elif self.field_gun.copy_index == row.copy_index:
+                        self.field_gun.cancel_reload()
+                        self.field_gun.unload()
                 self.layout.retire(self.layout.cursor)
             return result
         raise ValueError(action)
@@ -375,8 +396,16 @@ class Terminal:
                     for b in self.run.pack_offers]
         if self.mode == "pack":
             # The trade summary combines identical IDs; the grid must not.
-            return [Row(s.item_id, self.run._registry.item(s.item_id)["display_name"], s.quantity)
-                    for s in self.run._inventory.carried.stacks]
+            counts = {}
+            rows = []
+            for stack in self.run._inventory.carried.stacks:
+                key = stack.item_id
+                number = counts.get(key, 0)
+                if key in LONG_GUNS:
+                    counts[key] = number + 1
+                rows.append(Row(key, self.run._registry.item(key)["display_name"], stack.quantity,
+                                copy_index=number))
+            return rows
         if self.action == "Buy":
             stock = [Row(key,name,count,price) for key,name,price,count in self.run.stock]
             if self.run.team == "meg":

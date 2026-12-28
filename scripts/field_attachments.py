@@ -1,4 +1,4 @@
-"""Field fittings reserve carried items per weapon model, never extra loot."""
+"""Each carried weapon reserves its own parts. Legacy saves name copy zero."""
 from armory_catalog import PORTABLE
 
 REFLEX = "attachment_reflex"
@@ -38,6 +38,19 @@ def compatible_parts(weapon):
     return _COMPATIBLE.get(weapon, ())
 
 
+def fit_key(model, copy_index=0):
+    return model if copy_index == 0 else f"{model}#{copy_index}"
+
+
+def fit_identity(key):
+    model, sep, suffix = key.partition("#")
+    if not sep:
+        return model, 0
+    if not suffix.isascii() or not suffix.isdecimal() or len(suffix) > 4 or suffix.startswith("0"):
+        return model, -1
+    return model, int(suffix)
+
+
 class FittingMixin:
     fittings: dict[str, tuple[str, ...]]
 
@@ -49,8 +62,11 @@ class FittingMixin:
         free = {part: quantity(part) for part in ATTACHMENTS}
         clean = {}
         for weapon, parts in raw.items():
-            allowed = _COMPATIBLE.get(weapon)
-            if not allowed or not isinstance(parts, (list, tuple)) or quantity(weapon) < 1:
+            if not isinstance(weapon, str):
+                continue
+            model, index = fit_identity(weapon)
+            allowed = _COMPATIBLE.get(model)
+            if not allowed or not isinstance(parts, (list, tuple)) or not 0 <= index < quantity(model):
                 continue
             # Check tuple membership before using untrusted JSON values as keys.
             chosen = {}
@@ -63,16 +79,30 @@ class FittingMixin:
                     free[part] -= 1
         return clean
 
+    def without_copy(self, model, index):
+        """Close the gap in stack order after removing a specific weapon."""
+        result = {}
+        for key, parts in self.fittings.items():
+            item, number = fit_identity(key)
+            if item != model or number < index:
+                result[key] = parts
+            elif number > index:
+                result[fit_key(item, number-1)] = parts
+        return result
+
     def fitted_count(self, attachment_id: str) -> int:
         return sum(attachment_id in parts for parts in self.fittings.values())
 
     def _fit_error(self, weapon_id, attachment_id):
         if not (self.active or self.in_office):
             return "Fit equipment in the offices or on an expedition."
-        if not isinstance(weapon_id, str) or attachment_id not in _COMPATIBLE.get(weapon_id, ()):
+        if not isinstance(weapon_id, str):
+            return "Attachment not compatible with this weapon."
+        model, index = fit_identity(weapon_id)
+        if attachment_id not in _COMPATIBLE.get(model, ()):
             return "Attachment not compatible with this weapon."
         quantity = self._inventory.carried.quantity
-        if quantity(weapon_id) < 1:
+        if not 0 <= index < quantity(model):
             return "Weapon not in pack."
         count = quantity(attachment_id)
         if count < 1:

@@ -116,7 +116,7 @@ class ComponentTests(unittest.TestCase):
 
     def show(self, item, optic="None", light=False):
         choices = ("None", *(OPTICS[p] for p in compatible_parts(item) if p in OPTICS))
-        gun = SimpleNamespace(item_id=item, optic=optic, optics=choices, light=light)
+        gun = SimpleNamespace(item_id=item, fit_key=item, optic=optic, optics=choices, light=light)
         return self.view.show(gun, self.camera, 1., 0., 0.)
 
     def test_cosmetics_reseat_on_model_change_and_hide_on_removal(self):

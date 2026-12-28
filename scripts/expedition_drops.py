@@ -6,7 +6,7 @@ from re import fullmatch
 from uuid import uuid4
 
 from expedition_injury import VEST
-from field_attachments import LIGHT, REFLEX, compatible_parts, slot_for
+from field_attachments import LIGHT, REFLEX, compatible_parts, fit_key, slot_for
 from inventory_model import InventoryError
 
 
@@ -71,22 +71,24 @@ class DropMixin:
             return None
         return (REFLEX, LIGHT) if self.cycle % 8 == 2 else ()
 
-    def _drop_error(self, item_id, quantity, gun):
+    def _drop_error(self, item_id, quantity, gun, copy_index=None):
         if not _stack(self._registry, item_id, quantity):
             return "Not a droppable stack."
         pack = self._inventory.carried
         if not any(s.item_id == item_id and s.quantity == quantity for s in pack.stacks):
             return "Stack changed. Reopen the pack."
         left = pack.quantity(item_id) - quantity
+        if copy_index is not None and (type(copy_index) is not int or not 0 <= copy_index < pack.quantity(item_id)):
+            return "Stack changed. Reopen the pack."
         if self.active and left < self._kit.item_ids.count(item_id):
             return "Issued equipment cannot be dropped."
         if left < self.fitted_count(item_id):
             return "Remove fitted attachments first."
-        if not left:
-            for part in self.fittings.get(item_id, ()):
-                issued = self._kit.item_ids.count(part) if self.active else 0
-                if pack.quantity(part) < max(issued+1, self.fitted_count(part)):
-                    return "Remove issued or unavailable attachments first."
+        number = left if copy_index is None else copy_index
+        for part in self.fittings.get(fit_key(item_id, number), ()):
+            issued = self._kit.item_ids.count(part) if self.active else 0
+            if pack.quantity(part) < max(issued+1, self.fitted_count(part)):
+                return "Remove issued or unavailable attachments first."
         if not left and item_id == VEST and self.vest_equipped:
             return "Stow the vest first."
         if self.active or self.in_office:
@@ -99,35 +101,38 @@ class DropMixin:
                             for key in ammo["compatible_weapon_ids"])
                         for ammo in self._registry.ammo.values()):
                     return "Check the equipped weapon first."
-            elif gun.item_id == item_id:
+            elif gun.item_id == item_id and (copy_index is None or gun.copy_index == copy_index):
                 return "Switch weapons before dropping this gun."
             elif gun._ammo_id == item_id and (gun.reloading or left < gun.loaded):
                 return "Cancel reload or unload the magazine first."
         return ""
 
-    def can_drop(self, item_id: str, quantity: int, *, gun=None) -> bool:
-        return not self._drop_error(item_id, quantity, gun)
+    def can_drop(self, item_id: str, quantity: int, *, gun=None, copy_index=None) -> bool:
+        return not self._drop_error(item_id, quantity, gun, copy_index)
 
     def drop(self, item_id: str, quantity: int, x: float, y: float, z: float,
-             layer: int = 0, *, gun=None) -> str:
+             layer: int = 0, *, gun=None, copy_index=None) -> str:
         """Move exactly one grid stack; stale rows may not drain a different stack."""
         if not _position(x, y, z, layer):
             return "Invalid drop position."
-        if reason := self._drop_error(item_id, quantity, gun):
+        if reason := self._drop_error(item_id, quantity, gun, copy_index):
             return reason
         pack = deepcopy(self._inventory.carried)
         index = next(i for i, s in enumerate(pack.stacks)
                      if s.item_id == item_id and s.quantity == quantity)
         pack.stacks.pop(index)
-        # Fittings are reserved per model. A spare leaves the fitted copy in the pack.
-        fittings = self.fittings.copy()
-        parts = () if pack.quantity(item_id) else fittings.pop(item_id, ())
+        # Unspecified drops take the last copy, preserving legacy spare-first behavior.
+        number = pack.quantity(item_id) if copy_index is None else copy_index
+        parts = self.fittings.get(fit_key(item_id, number), ())
+        fittings = self.without_copy(item_id, number)
         for part in parts:
             pack.remove_item(part)
         row = WorldDrop(uuid4().hex, item_id, quantity, x, y, z, layer, parts)
         if not self._commit(_inventory=replace(self._inventory, carried=pack), fittings=fittings,
                             drops=self.drops + (row,)):
             return "Could not save. Stack retained."
+        if getattr(gun, "_run", None) is self and gun.item_id == item_id and gun.copy_index > number:
+            gun.copy_index -= 1
         return f"Dropped {self._registry.item(item_id)['display_name']} x{quantity}."
 
     def _take_loose(self, item_id, quantity, parts=(), **changes):
@@ -137,11 +142,8 @@ class DropMixin:
             for part in parts:
                 pack.add_item(self._registry, part)
             if parts:
-                # Never replace a newer fitting on another copy. Conflicts return loose.
-                current = self.fittings.get(item_id, ())
-                occupied = {slot_for(part) for part in current}
-                merged = current + tuple(p for p in parts if slot_for(p) not in occupied)
-                changes["fittings"] = {**self.fittings, item_id: merged}
+                key = fit_key(item_id, pack.quantity(item_id)-1)
+                changes["fittings"] = {**self.fittings, key: tuple(parts)}
         except InventoryError:
             return "Not enough pack space or weight capacity."
         if not self._commit(_inventory=replace(self._inventory, carried=pack), **changes):

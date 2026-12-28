@@ -242,9 +242,7 @@ class GroundLoot:
             return "Stand on level flooring first."
         pos = s.pawn.get_actor_location()
         z = pos.z/100 - EYE
-        # Only the last copy takes the reserved fittings out of the pack.
-        last = s.run._inventory.carried.quantity(row.key) == row.quantity
-        fitted = s.run.fittings.get(row.key, ()) if last else ()
+        fitted = s.run.fittings.get(row.fit_key, ())
         half, depth = _floor_extent(row.key, fitted)
         # Drop on the same floor. A short pawn-channel sweep also rejects
         # invisible furniture footprints that intentionally ignore Visibility.
@@ -268,7 +266,8 @@ class GroundLoot:
                     u.Rotator(), "Pawn", False,
                     [s.pawn], u.DrawDebugTrace.NONE, True)
             if not blocked and self.clear(x, y, z):
-                result = s.run.drop(row.key, row.quantity, x, y, z, s.layer, gun=s.combat.field)
+                result = s.run.drop(row.key, row.quantity, x, y, z, s.layer, gun=s.combat.field,
+                                    copy_index=row.copy_index)
                 self.sync()
                 return result
         return "No room to drop here. Face clear floor."

@@ -421,7 +421,7 @@ class PackViewMixin:
             value = f"{item['weight']:g} kg  /  Base value {item['value_tickets']} T"
             self.set(self.item_value, value)
             description = fill(item["description"], 26)
-            ammo, fit = terminal.weapon_status(row.key)
+            ammo, fit = terminal.weapon_status(row.key, row.copy_index)
             if ammo:
                 self.set(self.inspect_title, "03     /     EQUIPPED")
                 self.set(self.item_value, ammo)
@@ -472,10 +472,10 @@ class PackViewMixin:
         focus = grid.held if grid.held is not None else origins[grid.cursor]
         self.last_magazine = terminal.magazine()
         active = terminal.equipped_id
-        # Identical copies share one model selection. Don't paint a magazine on each copy.
-        copies = [i for i, row in enumerate(grid.cells) if row and row.key == active]
+        copies = [i for i, row in enumerate(grid.cells) if row and row.key == active
+                  and row.copy_index == terminal.field_gun.copy_index]
         self._armed_anchor = copies[0] if len(copies) == 1 else None
-        state = (header, prompt, active, terminal.weapon_status(active), self.last_magazine,
+        state = (header, prompt, active, self._armed_anchor, terminal.weapon_status(active), self.last_magazine,
                  tuple(terminal.run.fittings.items()),
                  tuple(grid.cells), origins, grid.cursor, grid.held,
                  tuple(grid.rotated(i) for i, row in enumerate(grid.cells) if row),

@@ -192,7 +192,7 @@ class LongFirearmTests(unittest.TestCase):
         self.assertEqual((g.optic, g.light), ("Reflex", True))
         self.assertEqual(self.session.pack, before)
 
-    def test_same_model_shares_one_copy_and_busy_controls_do_not_change_parts(self):
+    def test_discard_spare_and_busy_controls_do_not_change_equipped_parts(self):
         for key in (PIPE, PIPE, REFLEX, LIGHT, SHELLS):
             self.give(key)
         self.equip(PIPE)

@@ -126,7 +126,7 @@ class LongGunView:
             self.hide()
             return None
         optic = gun.optic if gun.optic in gun.optics else "None"
-        fitted = self.session.run.fittings.get(gun.item_id, ())
+        fitted = self.session.run.fittings.get(gun.fit_key, ())
         tip = next((MUZZLES[key] for key in fitted
                     if key in MUZZLES and key in compatible_parts(gun.item_id)), None)
         visible = mounted(profile, optic, gun.light, tip)

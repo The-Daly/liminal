@@ -447,7 +447,7 @@ class Session:
                 self.hud.hide_pack()
                 self.hud._pack_state = None
                 self.until = self.time
-                self.bench.open(self, weapon)
+                self.bench.open(self, weapon, self.terminal.inspect_copy)
                 return True
             if self.combat.field.item_id != was_equipped:
                 self.combat.loan = None

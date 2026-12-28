@@ -86,9 +86,9 @@ The starter Flashlight is not an `attachment_light` copy.
 
 ### Ownership and persistence
 
-- **World drops.** Switch away before dropping a gun. Spare copies drop bare. The last copy carries its fittings, subject to issued-gear protections. Pickup needs room for every part. If another copy already has that slot occupied, the recovered part returns loose.
+- **World drops.** Switch away before dropping a gun. Each selected copy carries only its own fittings, subject to issued-gear protections. Pickup needs room for every part and never merges setups.
 
-- **One copy per fitted model.** Two Survey Rifles share one kit. With the only Reflex Sight fitted to the rifle, switching to a Pipe Shotgun does not free it. Remove it first or obtain another. The same rule applies independently to the light.
+- **One kit per weapon.** Inspect or equip each rifle from its own grid cell. A part fitted to one rifle cannot be borrowed by a second rifle. Existing saves assign the old shared kit to the first copy only. Later copies use a zero-based stack suffix, e.g. `weapon_survey_rifle#1` for the second rifle.
 - **Reserve, do not duplicate.** A mounted part still counts once toward carried space. Removing it frees that reservation, not a cell. Moving the item or changing the selected weapon is not a source of parts.
 - **Keep the pair together.** A valid fit persists through extraction and restart. Storing the last matching gun or part releases the fit. Withdrawing it does not automatically refit it. Only spare parts can be discarded. The practice loan and inspection prop never inherit a field kit.
 - **Storage and loss.** Attachments and weapons share the [personal locker cap](../../data/seed/storage.seed.json) of 18 items. A stored part cannot power a carried weapon. On death, carried parts are lost even when mounted.

@@ -262,7 +262,7 @@ class ExpeditionRun(FittingMixin, DropMixin):
             return "Could not save. Box retained."
         return f"Unpacked {rounds} rounds."
 
-    def discard(self, item_id: str) -> str:
+    def discard(self, item_id: str, copy_index=None) -> str:
         """Only disposable items may leave the pack. Extraction retires the issue kit."""
         pack = deepcopy(self._inventory.carried)
         reserved = self._kit.item_ids.count(item_id) if self.active else 0
@@ -270,11 +270,16 @@ class ExpeditionRun(FittingMixin, DropMixin):
             return "Remove the attachment before discarding it."
         if pack.quantity(item_id) <= reserved:
             return "Issued equipment cannot be discarded." if reserved else "Item unavailable."
+        if copy_index is None:
+            copy_index = pack.quantity(item_id)-1
+        if type(copy_index) is not int or not 0 <= copy_index < pack.quantity(item_id):
+            return "Item unavailable."
         pack.remove_item(item_id)
+        fittings = self.without_copy(item_id, copy_index)
         if self.active:
             self._inventory.carried = pack
-            self.fittings = self.valid_fittings(self.fittings)
-        elif not self._commit(_inventory=replace(self._inventory, carried=pack)):
+            self.fittings = self.valid_fittings(fittings)
+        elif not self._commit(_inventory=replace(self._inventory, carried=pack), fittings=fittings):
             return "Could not save. Item retained."
         return "Discarded " + self._registry.item(item_id)["display_name"] + "."
 

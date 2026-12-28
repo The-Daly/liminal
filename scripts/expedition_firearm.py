@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from armory_catalog import PORTABLE
-from field_attachments import LIGHT, OPTICS, SIGHT_ZOOM, compatible_parts
+from field_attachments import LIGHT, OPTICS, SIGHT_ZOOM, compatible_parts, fit_key
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
 from weapon_model import ammo_for_weapon, consume_round, roll_noise_response
@@ -46,7 +46,12 @@ class Firearm:
             if table["level_id"] == run._run["level_id"] and table["source_type"] == "Gunshot"
         )
 
-    def _select(self, item_id: str) -> None:
+    @property
+    def fit_key(self):
+        return fit_key(self.item_id, self.copy_index)
+
+    def _select(self, item_id: str, copy_index=0) -> None:
+        self.copy_index = copy_index
         registry = self._run._registry
         weapon_id = item_id + "_v0"
         ammo = ammo_for_weapon(registry, weapon_id)
@@ -90,7 +95,7 @@ class Firearm:
     def _parts(self) -> tuple[str, ...]:
         if self.item_id == PISTOL:
             return ()
-        return self._run.fittings.get(self.item_id, ())
+        return self._run.fittings.get(self.fit_key, ())
 
     @property
     def optic(self) -> str:
@@ -115,7 +120,7 @@ class Firearm:
 
     @property
     def owned(self) -> bool:
-        return self._pack.quantity(self.item_id) > 0
+        return self._pack.quantity(self.item_id) > self.copy_index
 
     @property
     def capacity(self) -> int:
@@ -167,7 +172,7 @@ class Firearm:
             return "Already reloading."
         return ""
 
-    def equip(self, item_id: str) -> str:
+    def equip(self, item_id: str, copy_index=0) -> str:
         self.sync()
         if not self.controls:
             return "No active expedition."
@@ -175,11 +180,11 @@ class Firearm:
             return "Practice loan: Service Pistol only."
         if not isinstance(item_id, str) or item_id not in _OPTICS:
             return "Not a field firearm."
-        if not self._pack.quantity(item_id):
+        if type(copy_index) is not int or not 0 <= copy_index < self._pack.quantity(item_id):
             return f"No {self._run._registry.item(item_id)['display_name']} in pack."
-        if item_id == self.item_id:
+        if item_id == self.item_id and copy_index == self.copy_index:
             return f"{self.name} already equipped."
-        self._select(item_id)
+        self._select(item_id, copy_index)
         return f"Equipped {self.name}."
 
     def cycle_optic(self) -> str:
@@ -191,11 +196,11 @@ class Firearm:
         current = self.optic
         for name in choices[choices.index(current) + 1:]:
             part = _SIGHTS[name]
-            if self._run.can_fit(self.item_id, part):
+            if self._run.can_fit(self.fit_key, part):
                 # Replacing the previous optic must be a single saved operation.
-                return self._run.set_attachment(self.item_id, part, True)
+                return self._run.set_attachment(self.fit_key, part, True)
         if current != "None":
-            return self._run.set_attachment(self.item_id, _SIGHTS[current], False)
+            return self._run.set_attachment(self.fit_key, _SIGHTS[current], False)
         return "No spare compatible sight in pack."
 
     def toggle_light(self) -> str:
@@ -207,7 +212,7 @@ class Firearm:
         if self.practice:
             return "Practice loan cannot be modified."
         enabled = attachment_id not in self._parts
-        return self._run.set_attachment(self.item_id, attachment_id, enabled)
+        return self._run.set_attachment(self.fit_key, attachment_id, enabled)
 
     def reload(self) -> str:
         if reason := self._blocked():

@@ -278,6 +278,10 @@ class PackLayout:
 
         held = self._at(self.held)
         old = self._saved if self._saved is not None else list(self._placed.values())
+        # Compaction puts slung weapons first. Match duplicate guns in acquisition
+        # order instead, so moving one to a sling cannot exchange their fittings.
+        guns = iter(sorted((p for p in old if p.key in LONG_GUNS), key=lambda p: p.uid))
+        old = [next(guns) if p.key in LONG_GUNS else p for p in old]
         pairs = []
         matched = set()
         # Row has no stack ID. Reserve unchanged stacks before matching partial
