@@ -112,6 +112,24 @@ def _material(key, maps):
         coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
                      u_tiling=frequency, v_tiling=frequency)
     mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
+    if family == "alloy":
+        # Keep the fine brushing and break up repeated scuffs with a broader,
+        # offset sample. Both use mesh UVs so the finish follows moving parts.
+        scale = node(u.MaterialExpressionConstant2Vector,-2040,-1040,r=.39,g=.58)
+        offset = node(u.MaterialExpressionConstant2Vector,-1820,-890,r=.31,g=.73)
+        second = op(add,op(mul,coord,scale,-1820,-1080),offset,-1610,-1080)
+        broad = texture("alloy_mask",second,st.SAMPLERTYPE_MASKS,-1380,-1060)
+        blend = node(u.MaterialExpressionLinearInterpolate,-1100,-1030,const_alpha=.42)
+        link(mask,blend,"A","RGB")
+        link(broad,blend,"B","RGB")
+        # Preserve strong scratches at either scale instead of averaging them away.
+        def channel(source, name, x, y):
+            return link(source,node(u.MaterialExpressionComponentMask,x,y,
+                        r=name=="R",g=name=="G",b=name=="B",a=False))
+        scratches = op(u.MaterialExpressionMax,channel(mask,"B",-900,-1160),
+                       channel(broad,"B",-900,-1310),-680,-1200)
+        color = channel(blend,"R",-890,-1000)
+        sheen = channel(blend,"G",-890,-850)
     dye = node(u.MaterialExpressionConstant3Vector, -560, -680, constant=u.LinearColor(*rgb, 1))
     if family == "timber":
         # A second, broader cut of the same tile breaks up the uniform stain.
@@ -129,12 +147,19 @@ def _material(key, maps):
         link(light,stained,"B")
         link(link(contrast,node(u.MaterialExpressionSaturate,-310,-1050)),stained,"Alpha")
     else:
-        value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.64, const_b=1.52)
-        link(mask, value, "Alpha", "R")
+        low, high = (.24,1.94) if family=="alloy" else (.64,1.52)
+        value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=low, const_b=high)
+        if family=="alloy":
+            link(color,value,"Alpha")
+        else:
+            link(mask, value, "Alpha", "R")
         stained = op(mul, dye, value, -300,-480)
     satin = node(u.MaterialExpressionLinearInterpolate, -850, -170,
                  const_a=roughness-.5*span, const_b=roughness+.5*span)
-    link(mask, satin, "Alpha", "G")
+    if family=="alloy":
+        link(sheen,satin,"Alpha")
+    else:
+        link(mask, satin, "Alpha", "G")
 
     # Curvature proxy from the unperturbed tangent frame. No light-facing
     # rim, screen texture or additional weathering sample.
@@ -146,8 +171,12 @@ def _material(key, maps):
     yy = op(u.MaterialExpressionDotProduct, dy, dy, -1240, 350)
     change = op(add, xx, yy, -1040, 260)
     edge = link(op(mul, change, 7., -870, 260), node(u.MaterialExpressionSaturate, -690, 260))
-    score = node(u.MaterialExpressionMultiply, -830, -350, const_b=2.7)
-    link(mask, score, "A", "B")
+    score = node(u.MaterialExpressionMultiply, -830, -350,
+                 const_b=3.6 if family=="alloy" else 2.7)
+    if family=="alloy":
+        link(scratches,score,"A")
+    else:
+        link(mask, score, "A", "B")
     wear = link(op(mul, op(add, edge, score, -550, 230), abrasion, -360, 230),
                 node(u.MaterialExpressionSaturate,-200,230))
     under = (.32,.33,.32) if family=="alloy" else (.18,.13,.09)
@@ -162,8 +191,14 @@ def _material(key, maps):
     link(flat, normal, "A")
     link(relief, normal, "B", "RGB")
     p = u.MaterialProperty
+    if family=="alloy":
+        metallic = node(u.MaterialExpressionLinearInterpolate,-290,-225,
+                        const_a=metal,const_b=.93)
+        link(wear,metallic,"Alpha")
+    else:
+        metallic = node(u.MaterialExpressionConstant,-280,-225,r=metal)
     for prop, expr in ((p.MP_BASE_COLOR, base), (p.MP_ROUGHNESS, rough),
-                       (p.MP_METALLIC, node(u.MaterialExpressionConstant, -280, -225, r=metal)),
+                       (p.MP_METALLIC, metallic),
                        (p.MP_NORMAL, link(normal, node(u.MaterialExpressionNormalize, -280, 630)))):
         if not lib.connect_material_property(expr, "", prop):
             raise RuntimeError(f"{name}: missing output {prop}")
