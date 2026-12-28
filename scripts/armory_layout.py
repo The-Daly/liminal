@@ -18,7 +18,8 @@ class Mount:
     y: int = -278
 
     def selector(self, edge):
-        return self.x-edge/2, self.y-edge/2, SELECTOR_WIDTH, edge
+        # Cell, gap, name panel, divider and arrow, as drawn by Workbench.
+        return self.x-edge/2, self.y-edge/2, edge+4+240+1+40, edge
 
     def row(self, edge, index):
         return self.x-edge/2, self.y+edge/2+6+index*ROW_HEIGHT, SELECTOR_WIDTH, ROW_HEIGHT-2
@@ -37,6 +38,16 @@ def choices(run, weapon, mount):
     bag = run._inventory.carried
     return tuple(p for p in compatible_parts(weapon)
                  if slot_for(p) == mount.key and bag.quantity(p))
+
+
+def preview_parts(run, fitted, candidate):
+    """Substitute only a free part in the preview, never in the saved loadout."""
+    if not candidate or candidate in fitted:
+        return fitted
+    if run._inventory.carried.quantity(candidate) <= run.fitted_count(candidate):
+        return fitted
+    slot = slot_for(candidate)
+    return tuple(p for p in fitted if slot_for(p) != slot) + (candidate,)
 
 
 def contains(rect, point):

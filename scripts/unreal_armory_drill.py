@@ -104,6 +104,13 @@ def exercise(s, command, check):
             check(bench.edge == s.hud.CELL_W-s.hud.CELL_GAP, "same edge as pack cells")
             pick(optic)
             check(bench.options == (REFLEX,SCOPE), "both carried sights")
+            yield from press("Down")
+            check(bench.table.names[-1] == "Scope" and not s.run.fitted_count(SCOPE),
+                  "scope preview does not install")
+            yield from photo("PREVIEW")
+            yield from press("Escape")
+            check(bench.active and "Scope" not in bench.table.names, "cancel restores bare rifle")
+            pick(optic)
             yield from photo("OPTICS")
             yield from press("F")
             check(s.combat.field.optic == "Reflex", "installed sight on carried weapon")
@@ -166,6 +173,7 @@ def exercise(s, command, check):
     pick(light)
     if s.run._inventory.carried.quantity(LIGHT) == 1:
         yield from photo("RESERVED")
+        check("FieldLight" not in bench.table.names, "no reserved preview")
         pick(light,0)
         check(LIGHT not in s.run.fittings[study], "no borrowing reserved light")
     yield from press("Q")

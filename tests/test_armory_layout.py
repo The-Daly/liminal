@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, framing, project, sockets
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
@@ -18,6 +18,7 @@ class ArmoryLayoutTests(unittest.TestCase):
                 self.assertTrue(contains(m.selector(edge), (m.x,m.y)))
                 x,y,w,h = m.selector(edge)
                 self.assertEqual(h, edge)
+                self.assertTrue(contains(m.selector(edge),(m.x+edge/2+284,m.y)))
                 self.assertFalse(contains(m.selector(edge), (x+w,y)))
                 for row in range(2):
                     a,b,r,t = m.row(edge,row)
@@ -45,6 +46,11 @@ class ArmoryLayoutTests(unittest.TestCase):
             add(run._registry,LIGHT)
             add(run._registry,SCOPE)
             self.assertEqual(choices(run,rifle,optic),(REFLEX,SCOPE))
+            fitted = (REFLEX,LIGHT)
+            self.assertEqual(preview_parts(run,fitted,SCOPE),(LIGHT,SCOPE))
+            self.assertEqual(preview_parts(run,fitted,REFLEX),fitted)
+            self.assertEqual(preview_parts(run,fitted,None),fitted)
+            self.assertFalse(run.fitted_count(SCOPE))
             self.assertEqual(choices(run,"weapon_pipe_shotgun",optic),(REFLEX,))
             self.assertEqual(choices(run,"weapon_pipe_shotgun",muzzle),())
             self.assertEqual(choices(run,"weapon_sawed_off",light),(LIGHT,))

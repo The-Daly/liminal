@@ -7,7 +7,7 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
-                           contains, framing, project, sockets)
+                           contains, framing, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -91,6 +91,7 @@ class Turntable:
     def __init__(self):
         self.actors = []
         self.models = []
+        self.names = ()
         self.target = None
         self.capture = None
         self.yaw = -90
@@ -140,8 +141,12 @@ class Turntable:
             light.set_visibility(True)
 
     def load(self, world, names, profile):
-        for actor in self.models:
-            actor.destroy_actor()
+        if tuple(names) == self.names:
+            return
+        previous = dict(zip(self.names,self.models))
+        for name in previous.keys() - set(names):
+            previous[name].destroy_actor()
+        self.names = tuple(names)
         self.models = []
         self.offsets = []
         self.anchors = {}
@@ -151,7 +156,13 @@ class Turntable:
         for name in names:
             offset = u.Vector(*fitting_offset(profile, name))
             self.offsets.append(offset)
-            self.models.append(_scenery(world, name, STAGE+offset))
+            actor = previous.get(name)
+            if actor is None:
+                actor = _scenery(world, name, STAGE+offset)
+            else:
+                # Measure bounds in the original pose, not the last inspection angle.
+                actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)
+            self.models.append(actor)
         bounds = [model.get_actor_bounds(False) for model in self.models]
         lo = [min(getattr(c,a)-getattr(h,a) for c,h in bounds) for a in "xyz"]
         hi = [max(getattr(c,a)+getattr(h,a) for c,h in bounds) for a in "xyz"]
@@ -278,19 +289,13 @@ class Workbench:
             brush.set_editor_property("resource_object", self.table.target)
             self.image.set_brush(brush)
             self.image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
-            self.refresh(s)
+            self.draw(s)
         except Exception as exc:
             self.close(s)
             s.portrait.show(s)
             hud.show_terminal(s.terminal)
             s.notify("Inspection unavailable. Gear retained.")
             u.log_error(f"Armory inspection: {exc}")
-
-    def refresh(self, s):
-        models = list(MESHES[self.item])
-        models.extend(PARTS[p] for p in s.run.fittings.get(self.item, ()))
-        self.table.load(s.world, models, PROFILES.get(self.item))
-        self.draw(s)
 
     def _place(self, hud, key, x, y, w, h, base, text=" ", angle=0):
         """Move a centred widget to a logical rectangle, applying kit DPI just once."""
@@ -360,8 +365,12 @@ class Workbench:
 
     def draw(self, s):
         run, hud = s.run, s.hud
-        self.table.select(self.selected)
         fitted = run.fittings.get(self.item, ())
+        candidate = self.options[self.cursor] if self.menu and self.options else None
+        shown = preview_parts(run, fitted, candidate)
+        models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
+        self.table.load(s.world, models, PROFILES.get(self.item))
+        self.table.select(self.selected)
         info = run._registry.item(self.item)
         for key,index in self.cells.items():
             if isinstance(key, tuple):
@@ -393,6 +402,8 @@ class Workbench:
             hint = "Wait for reload."
         elif run._inventory.carried.quantity(self.item)>1:
             hint = "Copies of this model share their fittings."
+        if shown != fitted:
+            hint = "PREVIEW   /   " + run._registry.item(candidate)["display_name"] + "   /   Not installed"
         hud.set(self.cells["message"],self.message or hint)
         hud.set(self.cells["turn"],keys)
         hud.set(self.cells["back"],"Q     /     BACK TO PACK")
@@ -401,6 +412,7 @@ class Workbench:
         self.menu = not (self.menu and self.selected == mount)
         self.selected = mount
         self.options = choices(s.run,self.item,mount)
+        self.last_mouse = s.hud._mouse()
         self.cursor = 0
         self.message = ""
         self.draw(s)
@@ -415,10 +427,7 @@ class Workbench:
         else:
             self.message = s.run.set_attachment(self.item,part,not fitted)
         self.menu = False
-        if fitted != (part in s.run.fittings.get(self.item, ())):
-            self.refresh(s)
-        else:
-            self.draw(s)
+        self.draw(s)
 
     def click(self, s, point):
         if contains(self.BACK,point):
@@ -451,6 +460,13 @@ class Workbench:
             self.draw(s)
         if "LeftMouseButton" in pressed and (point := hud._mouse()):
             return self.click(s,point)
+        if self.menu and (point := hud._mouse()) and point != self.last_mouse:
+            self.last_mouse = point
+            for i in range(len(self.options)):
+                if i != self.cursor and contains(self.selected.row(self.edge,i),point):
+                    self.cursor = i
+                    self.draw(s)
+                    break
         delta = ("Down" in pressed) - ("Up" in pressed)
         if self.mounts and delta:
             if self.menu:
