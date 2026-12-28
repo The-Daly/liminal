@@ -112,6 +112,9 @@ def exercise(s, command, check):
             drop = s.run.drops[-1]
             actor = s.ground.actors[drop.id]
             check_assembly(actor, item, fitted)
+            contacts = s.ground.contacts[drop.id]
+            check(len(contacts) == 1+len(fitted) and all(u.SystemLibrary.is_valid(c) for c in contacts),
+                  "floor contacts "+name)
         else:
             floor = u.Vector(x*100,y*100,.25)
             actor = _scenery(s.world,"Study_"+name,floor)
@@ -132,6 +135,8 @@ def exercise(s, command, check):
         yield from settle(.12)
         check(s.ground.focus(x,y-.4)==drop, "focus "+name)
         s.ground.interact(drop, {"F"})
+        check(drop.id not in s.ground.contacts and not any(u.SystemLibrary.is_valid(c) for c in contacts),
+              "cleared contact "+name)
         check(drop.id not in s.ground.actors and s.run._inventory.carried.quantity(item)==1,
               "pickup "+name)
         if fitted:

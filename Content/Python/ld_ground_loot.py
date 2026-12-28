@@ -8,6 +8,7 @@ from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATE
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
 from armory_models import MESHES, PARTS, PROFILES, fitting_offset
+from drop_contact import PAD, tile
 from ld_anchor_signal import _point
 from ld_focus import Sight
 from ld_office_traces import CULL_CM, _blocker, _fit, _pivot, _scenery
@@ -98,6 +99,35 @@ def _equipment(world, item, at, fittings=()):
     return actor
 
 
+def _contacts(world, actor, row):
+    """Project onto the floor only, without expanding the pickup bounds."""
+    material = u.load_asset("/Game/Expedition/M_LD_DropContact")
+    pivot = actor.get_actor_location()
+    for item in (row.item_id, *row.fittings):
+        names = MESHES.get(item) or (PARTS[item],)
+        offset = u.Vector()
+        if item != row.item_id:
+            offset = u.Vector(*fitting_offset(PROFILES[row.item_id],names[0]))
+        bounds = [u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
+                  for name in names]
+        def span(axis):
+            low = min(getattr(b.origin,axis)-getattr(b.box_extent,axis) for b in bounds)
+            high = max(getattr(b.origin,axis)+getattr(b.box_extent,axis) for b in bounds)
+            return (low+high)*.5 + getattr(offset,axis), (high-low)*(.5+PAD)
+
+        # Weapon roll maps local X/Z onto world X/Y. Decal UV uses Z/Y.
+        x,w = span("x")
+        y,h = span("z")
+        point = u.Vector(pivot.x+x,pivot.y+y,row.z*100)
+        size = u.Vector(.65,h,w)
+        decal = u.GameplayStatics.spawn_decal_at_location(
+            world,material,size,point,u.Rotator(pitch=-90),0.)
+        decal.set_fade_screen_size(.006)
+        decal.create_dynamic_material_instance().set_vector_parameter_value(
+            "Tile",u.LinearColor(*tile(item)))
+        yield decal
+
+
 class GroundLoot:
     def __init__(self, session):
         self.session = session
@@ -106,10 +136,16 @@ class GroundLoot:
         self.fixed = ()
         self._cycle = None
         self.actors = {}
+        self.contacts = {}
         self.rows = ()
         self._fixed = self._local = ()
         self._layer = self._drops = self._origin = None
         self.sync()
+
+    def _remove(self,key):
+        for decal in self.contacts.pop(key,()):
+            decal.destroy_component(decal)
+        self.actors.pop(key).destroy_actor()
 
     def sync(self, pos=None):
         """Accept an optional pawn location in UE cm. Only actors are transient."""
@@ -138,7 +174,7 @@ class GroundLoot:
             if self._cycle != run.cycle:
                 # A new visit can keep the same claim key but change the mesh.
                 if "outpost_rifle" in self.actors:
-                    self.actors.pop("outpost_rifle").destroy_actor()
+                    self._remove("outpost_rifle")
                 self.fixed = tuple(WorldDrop(key, run.loose_items[key], 1,
                                              SITE.x+dx, SITE.y+dy, FLOOR, SITE.layer, parts)
                                    for key, (dx,dy) in {**LOOSE,"outpost_rifle":RIFLE_SPOT}.items()
@@ -163,12 +199,13 @@ class GroundLoot:
         self._fixed = fixed
         self.rows = rows
         for key in self.actors.keys() - {row.id for row in self.rows}:
-            self.actors.pop(key).destroy_actor()
+            self._remove(key)
         for row in self.rows:
             if row.id not in self.actors:
                 at = u.Vector(row.x*100, row.y*100, row.z*100+.25)
                 if row.item_id in MESHES or row.item_id in PARTS:
                     self.actors[row.id] = _equipment(s.world, row.item_id, at, row.fittings)
+                    self.contacts[row.id] = tuple(_contacts(s.world,self.actors[row.id],row))
                 else:
                     name = "Loose" + MODELS.get(row.item_id, "Parcel")
                     self.actors[row.id] = _scenery(s.world, name, at)
