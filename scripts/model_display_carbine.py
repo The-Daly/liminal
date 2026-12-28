@@ -8,6 +8,7 @@ from math import copysign, cos, sin, tau
 from random import Random
 
 from expedition_mesh import Model, bpy
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
@@ -285,7 +286,7 @@ def scope(m):
     _round(m,[(82,20.3),(84,20.3)],"glass",z=76,n=48)
 
 
-def field_light(m):
+def field_light(m, lens="glass"):
     m.box((223,-32,-3),(68,14,23),"gunmetal",2.5)
     for x in (202,245):
         m.box((x,-40,-7),(15,20,31),"rubber",2.5)
@@ -296,16 +297,39 @@ def field_light(m):
     _round(m,[(153,8),(161,13),(177,14),(183,13)],"rubber",y,z)
     for x,r in ((176,14),(200,15),(244,15),(269,16),(277,19),(284,19),(300,19)):
         _round(m,[(x,r-1),(x+1,r+1),(x+4,r+1),(x+5,r-1)],"black",y,z)
-    _round(m,[(308,16),(311,16)],"steel",y,z)
-    _round(m,[(310,13),(312,12)],"glass",y,z)
-    _round(m,[(311,7),(312.5,6)],"reflect",y,z)
+    _round(m,[(308,16),(311,16),(312,15)],"steel",y,z)
+    _round(m,[(311,14),(312.4,14)],"black",y,z)
+    _round(m,[(312,13),(313,11),(313.7,6)],lens,y,z,n=48)
+    m.rod((313.5,y,z),(313.9,y,z),3.7,"patch",n=24)
+    m.box((314,y,z),(.4,4.6,4.6),"reflect",.15)
+    for j in range(12):
+        a = tau*j/12
+        m.rod((312.45,y+13*cos(a),z+13*sin(a)),
+              (313.45,y+10*cos(a),z+10*sin(a)),.38,"steel",n=6)
+    # Longitudinal grip ribs follow the head and the narrower rear cap.
+    for x,r,length,count in ((293.5,19,10,32),(169,13.5,10,24)):
+        for j in range(count):
+            a = tau*j/count
+            m.box((x,y+r*cos(a),z+r*sin(a)),(length,1.2,1.65),
+                  "black",rot=(360*j/count,0,0))
+    _round(m,[(184,13),(185,13.6),(187,13.6),(188,13)],"steel",y,z)
+    _round(m,[(146,3),(149,5),(155,6)],"rubber",y,z)
+    for x in (148,151,154):
+        _round(m,[(x,5),(x+.5,5.7),(x+1,5)],"black",y,z,n=16)
     _stamp(m,217,-63,-18)
     m.box((136,-30,0),(43,7,15),"rubber",2.6)
     for i in range(6):
         m.box((121+i*5,-34,0),(2,2,9),"gunmetal",.7)
-    m.tube([(155,y,z),(145,-50,-18),(137,-48,-22),(129,-45,-27),
-            (118,-42,-27),(109,-40,-22),(107,-37,-13),(110,-33,-5),
-            (118,-31,0)],2.3,"sole",n=12)
+    for x in (118,154):
+        _stud(m,x,-33,0,2)
+    cable = [Vector(p) for p in [(155,y,z),(145,-50,-18),(137,-48,-22),
+             (129,-45,-27),(118,-42,-27),(109,-40,-22),(107,-37,-13),
+             (110,-33,-5),(118,-31,0)]]
+    # Corner cutting preserves the plug endpoints and removes faceted bends.
+    for _ in range(2):
+        cable = [cable[0], *(a.lerp(b,t) for a,b in zip(cable,cable[1:])
+                             for t in (.25,.75)), cable[-1]]
+    m.tube(cable,2.3,"sole",n=12)
 
 
 if __name__ == "__main__":

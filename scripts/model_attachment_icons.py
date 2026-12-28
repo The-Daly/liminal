@@ -1,6 +1,6 @@
 """Headless Cycles pack portraits: py -3.13 -B scripts/model_attachment_icons.py"""
 
-from math import cos, radians, sin, tau
+from math import radians
 
 from expedition_mesh import Model, ROOT, bpy
 from mathutils import Matrix, Vector
@@ -18,14 +18,7 @@ def _scope(m):
 
 
 def _light(m):
-    field_light(m)
-    m.ell((312,-50,-18), (1.7,12.6,12.6), "silvered", n=48)
-    m.rod((313.5,-50,-18),(313.9,-50,-18),3.7,"patch",n=24)
-    m.box((314,-50,-18),(.4,4.6,4.6),"reflect",.15)
-    for j in range(12):
-        a = tau*j/12
-        m.rod((312.25,-50+13*cos(a),-18+13*sin(a)),
-              (313.05,-50+10*cos(a),-18+10*sin(a)),.38,"steel",n=6)
+    field_light(m, lens="silvered")
 
 
 # Camera vector, roll and model generator. The Blender mesh has mirrored Y.
