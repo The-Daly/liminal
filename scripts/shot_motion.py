@@ -81,6 +81,15 @@ def smoke_profile(item, quiet, aim):
     return (lifetime*.7, density*.4) if quiet else (lifetime, density)
 
 
+def wisp(t, trailing):
+    """Forward travel fraction, rise in cm, card scale and opacity envelope."""
+    t = min(1., max(0., t))
+    spread = t*(2-t)
+    if trailing:
+        return spread, 17*t+4*t*t, .065+.18*spread, 1-_ease((t-.06)/.94)
+    return spread, 30*t+6*t*t, .09+.26*spread, 1-_ease(t)
+
+
 def motion(item, age, aim, shot, interval=1.):
     # Every playable action settles within two firing intervals. Carry the
     # previous impulse through its natural recovery without stacking forever.

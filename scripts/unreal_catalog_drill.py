@@ -374,16 +374,26 @@ def exercise(s, command, check):
         check(s.combat.aim == 1 and visible, "aim "+item)
         if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700"):
             yield from photo("ADS_"+title)
+        capture_fire = item in ("weapon_ld_m4a1",PISTOL,"weapon_pipe_shotgun")
+        if capture_fire:
+            # Separate the viewport readbacks and sample inside the short flash.
+            yield from settle(.32)
+            command("slomo 0.2")
+            yield from settle(.06)
         cursor = s.combat.smoke.cursor
         s.combat.fire(*threshold.START)
         # Office shots commit a new pack, invalidating the pre-shot reference.
         pack = s.run._inventory.carried
         check(pack.quantity(ammo) == before-1, "fire "+item)
-        yield from settle(.04)
+        yield from settle(.014 if capture_fire else .04)
         check(s.combat.smoke.cursor == (cursor+2)%10 and s.combat.shot_item == item,
               "smoke "+item)
-        if item in ("weapon_ld_m4a1",PISTOL,"weapon_pipe_shotgun"):
-            yield from photo("FIRE_"+title, immediate=True)
+        if capture_fire:
+            yield from photo("FIRE_"+title, show_ui=False, immediate=True)
+            if item == "weapon_ld_m4a1":
+                yield from settle(.04)
+                yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
+            command("slomo 1")
         yield from key("RightMouseButton", False)
         if item == "weapon_ld_m4a1":
             yield from settle(.7)
@@ -421,7 +431,7 @@ def exercise(s, command, check):
             yield from settle(.055)
             state = s.combat.smoke.pool[cursor][2]
             check(state is not None and state[-1] < .15, "reduced smoke with Hush")
-            yield from photo("HUSH",immediate=True)
+            yield from photo("HUSH",show_ui=False,immediate=True)
             yield from settle(.7)
             gun.unload()
             count = s.combat.shot

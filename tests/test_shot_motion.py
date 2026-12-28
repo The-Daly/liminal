@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
 from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose,
-                         smoke_profile, SHOTGUNS, TIMING)
+                         smoke_profile, wisp, SHOTGUNS, TIMING)
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
@@ -116,6 +116,18 @@ class ShotMotionTests(unittest.TestCase):
             quiet_life, quiet = smoke_profile(item, True, 1.)
             self.assertTrue(0 < quiet < aimed < hip < .3)
             self.assertTrue(0 < quiet_life < life < .61)
+
+    def test_smoke_strands_separate_then_fade_without_popping(self):
+        for trailing in (True,False):
+            frames = [wisp(i/60,trailing) for i in range(61)]
+            self.assertEqual(frames[0][:2], (0.,0.))
+            self.assertEqual(frames[0][-1], 1.)
+            self.assertEqual(frames[-1][-1], 0.)
+            for a,b in zip(frames,frames[1:]):
+                self.assertLessEqual(a[-1]-b[-1], .03)
+                self.assertGreaterEqual(a[-1],b[-1])
+                self.assertGreater(b[1],a[1])
+        self.assertLess(wisp(.4,True)[1],wisp(.4,False)[1])
 
     def test_sample_rate(self):
         for item in TIMING:

@@ -2,7 +2,7 @@
 from math import sin
 import unreal as u
 from ld_office_traces import _spawn
-from shot_motion import smoke_profile
+from shot_motion import smoke_profile, wisp
 
 
 class Smoke:
@@ -20,7 +20,7 @@ class Smoke:
         mesh.set_cast_shadow(False)
         mesh.set_static_mesh(u.load_asset("/Engine/BasicShapes/Plane"))
         mat = mesh.create_dynamic_material_instance(0,u.load_asset("/Game/Expedition/M_LD_MuzzleSmoke"))
-        mat.set_vector_parameter_value("Tint",u.LinearColor(10.,10.5,11.,1.))
+        mat.set_vector_parameter_value("Tint",u.LinearColor(21.,23.,25.,1.))
         return obj, mat, None
 
     def emit(self, at, rotation, quiet, shot, item, aim):
@@ -32,9 +32,9 @@ class Smoke:
                 self.pool.append(self._card(at))
             obj, mat, _ = self.pool[self.cursor]
             obj.set_actor_hidden_in_game(False)
-            drift = forward*(9+6*i)+lateral*(4*sin(shot+i*3))
+            drift = forward*(6+11*i)+lateral*(5*sin(shot+i*3))
             # The faster strand disperses first; leave a faint trailing curl.
-            state = (at, drift, 0., lifetime + .08*(1-i), density*(.68 if not i else 1.))
+            state = (at, drift, 0., lifetime + .08*(1-i), i == 0, density*(.68 if not i else 1.))
             self.pool[self.cursor] = obj,mat,state
             self.cursor = (self.cursor+1)%10
 
@@ -42,18 +42,18 @@ class Smoke:
         for index,(obj,mat,state) in enumerate(self.pool):
             if state is None:
                 continue
-            at, drift, age, duration, density = state
+            at, drift, age, duration, trailing, density = state
             age += dt
             t = age/duration
             if t >= 1:
                 obj.set_actor_hidden_in_game(True)
                 self.pool[index] = obj,mat,None
                 continue
-            pos = at+drift*(t*(2-t))+u.Vector(0,0,28*t+4*t*t)
+            travel, rise, size, opacity = wisp(t, trailing)
+            pos = at+drift*travel+u.Vector(0,0,rise)
             facing = u.MathLibrary.make_rot_from_z(camera.get_camera_location()-pos)
             obj.set_actor_location_and_rotation(pos,facing,False,True)
-            size = .078+.29*t
             obj.set_actor_scale3d(u.Vector(size,size*1.2,1))
             mat.set_scalar_parameter_value("Age",t)
-            mat.set_scalar_parameter_value("Density",density*(1-t)**1.5)
-            self.pool[index] = obj,mat,(at,drift,age,duration,density)
+            mat.set_scalar_parameter_value("Density",density*opacity)
+            self.pool[index] = obj,mat,(at,drift,age,duration,trailing,density)
