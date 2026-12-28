@@ -20,6 +20,25 @@ def _ease(x):
     return x*x*(3-2*x)
 
 
+def reload_pose(item, t):
+    """Three overlapping tracks: weapon cant, supporting wrist, loose insert."""
+    def pulse(start, peak, release, end):
+        return _ease((t-start)/(peak-start))*(1-_ease((t-release)/(end-release)))
+
+    if not 0 < t < 1:
+        return 0., 0., 0.
+    cant = pulse(0., .26, .68, 1.)
+    seat = pulse(.55, .68, .7, .82)
+    if item == "weapon_service_pistol":
+        return .9*cant-.16*seat, 0., 0.
+    if item in ("weapon_pipe_shotgun","weapon_sawed_off"):
+        reach = pulse(.07,.34,.36,.54)+pulse(.46,.65,.69,.92)
+        return .64*cant+.09*reach, reach, 0.
+    reach = pulse(.045,.28,.72,.96)
+    insert = pulse(.28,.46,.5,.68) if item == "weapon_survey_rifle" else 0.
+    return .84*cant-.09*seat, reach, insert
+
+
 def motion(item, age, aim, shot):
     duration, travel, rise = TIMING[item]
     t = age/duration

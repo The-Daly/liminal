@@ -133,8 +133,15 @@ def exercise(s, command, check):
         before = pack.quantity(ammo)
         gun.reload()
         check(gun.reloading, "reload "+item)
+        recorded = False
         while gun.reloading:
+            if not recorded and gun.reload_progress >= .42:
+                check(s.combat.lower > .4, "reload pose "+item)
+                recorded = True
+                if item in ("weapon_ld_m4a1","weapon_survey_rifle","weapon_pipe_shotgun",PISTOL):
+                    yield from photo("RELOAD_"+title,immediate=True)
             yield
+        check(recorded and s.combat.lower == 0., "reload recovered "+item)
         yield from key("RightMouseButton", True)
         yield from settle(.54)
         view = s.combat.long_view

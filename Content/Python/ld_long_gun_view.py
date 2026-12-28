@@ -2,6 +2,7 @@
 import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
+from shot_motion import reload_pose
 from long_gun_view import OPTIC_MESH, PROFILES, loading, mounted, muzzle_offset, optic_offset, pose
 
 
@@ -106,7 +107,15 @@ class LongGunView:
         rotation = u.MathLibrary.compose_rotators(u.Rotator(pitch=pitch, yaw=yaw, roll=roll), view)
         self.actor.set_actor_location_and_rotation(origin, rotation, False, True)
 
-        drop, support = loading(profile, lower)
+        _, reach, insert = reload_pose(gun.item_id, gun.reload_progress) if lower else (0.,0.,0.)
+        drop, support = loading(profile, reach, insert)
+        if reach or getattr(self, "_wrist_turned", False):
+            # Recompute the offset around the palm, not the distant camera pivot.
+            wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
+            self.parts["Support"].set_relative_rotation(wrist, False, True)
+            self._hand_offsets["Support"] = u.MathLibrary.transform_location(
+                u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
+            self._wrist_turned = bool(reach)
         for name, anchor in (("Glove", profile.grip), ("Support", support)):
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)

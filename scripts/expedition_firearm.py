@@ -138,6 +138,11 @@ class Firearm:
         return self._remaining > 0 and self.controls and self.owned
 
     @property
+    def reload_progress(self) -> float:
+        """Normalized animation time, including an immediate reset on cancellation."""
+        return 1. - self._remaining / RELOAD_SECONDS if self.reloading else 0.
+
+    @property
     def noise(self) -> str:
         return self._noise if self._run.active else ""
 

@@ -107,11 +107,12 @@ def pose(profile, optic, aim, kick, lower, motion=None):
     return offset, angles
 
 
-def loading(profile, lower):
+def loading(profile, lower, insert=None):
     """Cosmetic motion only. Keep the support sleeve with the moving insert."""
     x, y, z = profile.support
     if profile.mesh == "DisplayCarbine":
-        drop = 6 * lower
+        drop = 6 * lower if insert is None else 11 * insert
         return drop, (x + (3.5 - x) * lower, y,
                       z + (-14 - z) * lower - drop - 18 * lower * (1 - lower))
-    return 0., (x - 7 * lower, y, z - 4 * lower)
+    travel = 4*lower*(1-lower)
+    return 0., (x + (3-x)*lower, y-3.5*travel, z-6*lower-3*travel)

@@ -5,10 +5,27 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
-from shot_motion import motion, TIMING
+from shot_motion import motion, reload_pose, TIMING
+from long_gun_view import PROFILES, loading
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_reload_tracks_recover_and_insert_stays_in_hand(self):
+        for item in HANDLING:
+            frames = [reload_pose(item,i/100) for i in range(101)]
+            self.assertEqual(frames[0], (0.,0.,0.))
+            self.assertEqual(frames[-1], frames[0])
+            self.assertGreater(frames[50][0], .4)
+            for previous, current in zip(frames,frames[1:]):
+                self.assertLess(max(abs(a-b) for a,b in zip(previous,current)), .13)
+                _, reach, insert = current
+                if insert:
+                    self.assertEqual(item, "weapon_survey_rifle")
+                    self.assertEqual(reach,1.)
+                    drop, palm = loading(PROFILES[item],reach,insert)
+                    self.assertAlmostEqual(palm[2]+drop,-14.)
+        self.assertEqual(reload_pose("weapon_survey_rifle",.5)[2],1.)
+
     def test_all_usable_items_recover(self):
         self.assertEqual(set(TIMING),set(HANDLING))
         for key, (duration, _, _) in TIMING.items():

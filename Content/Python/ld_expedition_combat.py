@@ -7,7 +7,7 @@ import expedition_range as annex
 import expedition_scene as scene
 import threshold
 import expedition_viewmodel as model
-from shot_motion import motion
+from shot_motion import motion, reload_pose
 from ld_shot_smoke import Smoke
 from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
@@ -354,7 +354,7 @@ class Combat:
                     self.s.notify(result)
             elif "LeftMouseButton" in pressed:
                 self.fire(x, y)
-        self.lower += (float(usable and self.weapon.reloading) - self.lower) * min(1,dt*12)
+        self.lower = reload_pose(self.weapon.item_id, self.weapon.reload_progress)[0] if usable else 0.
         aim = "RightMouseButton" in self.s.held and not self.weapon.reloading
         handling = 1 - self.s.run.injuries.health.handling_penalty
         handling *= model.HANDLING[self.weapon.item_id].aim_speed
