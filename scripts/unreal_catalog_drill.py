@@ -1,5 +1,7 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
+from types import SimpleNamespace
+from ld_ground_loot import _floor_extent
 import threshold
 
 from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
@@ -235,7 +237,7 @@ def exercise(s, command, check):
                 s.cross(x,y,90)
                 yield from settle(.5)
                 gun.equip(PISTOL)
-                msg = s.run.drop(item,1,x,y,0.,gun=gun)
+                msg = s.ground.drop(SimpleNamespace(key=item,quantity=1))
                 check(msg.startswith("Dropped"), msg)
                 drop = s.run.drops[-1]
                 s.ground.sync()
@@ -243,6 +245,10 @@ def exercise(s, command, check):
                 check_assembly(actor,item,fitted)
                 center, half = actor.get_actor_bounds(False)
                 check(abs(center.z-half.z)<1, "fitted assembly grounded")
+                hx, hy = _floor_extent(item,fitted)
+                check(hx > _floor_extent(item)[0] and abs(hx*100-half.x-3)<1
+                      and abs(hy*100-half.y-3)<1, "placement covers fitted mesh")
+                x,y = drop.x,drop.y
                 height = max(half.x*1.29, half.y*2.35)/100+center.z/100
                 s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
                 s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
@@ -251,6 +257,9 @@ def exercise(s, command, check):
                 s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
                 yield from settle(.12)
                 check(s.ground.focus(x,y-.4)==drop,"focus fitted weapon")
+                yield from photo("FITTED_PROMPT")
+                check(all(PARTS[p].removeprefix("Field") in s.hud.context._last[0] for p in fitted),
+                      "pickup prompt shows all fitted parts")
                 s.ground.interact(drop,{"F"})
                 check(s.run._inventory.carried.quantity(item)==1 and s.run.fittings.get(item)==fitted
                       and drop.id not in s.ground.actors, "fitted pickup restored")

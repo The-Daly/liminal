@@ -1,5 +1,6 @@
 """Play-world outpost, loose supplies and inventory drops. Locations in metres."""
 import math
+from functools import lru_cache
 
 import unreal as u
 
@@ -7,7 +8,6 @@ from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATE
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
 from armory_models import MESHES, PARTS, PROFILES, fitting_offset
-from armory_catalog import PORTABLE
 from ld_anchor_signal import _point
 from ld_focus import Sight
 from ld_office_traces import CULL_CM, _blocker, _fit, _pivot, _scenery
@@ -55,10 +55,22 @@ def _outpost(world):
     return room, trail, bulb, (*actors, room, trail, bulb.get_owner())
 
 
-def _half_width(item):
-    if item in PORTABLE:
-        return PORTABLE[item].half_span / 100 + .03
-    return .49 if item in MESHES else .18
+@lru_cache(maxsize=256)
+def _floor_extent(item, fittings=()):
+    """Measure the complete side-on silhouette in metres, not the model pivot."""
+    if item not in MESHES and item not in PARTS:
+        return .18, .18
+    names = MESHES.get(item) or (PARTS[item],)
+    limits = []
+    for name in (*names, *(PARTS[p] for p in fittings)):
+        bounds = u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
+        center = bounds.origin
+        if name not in names:
+            center += u.Vector(*fitting_offset(PROFILES[item],name))
+        limits.append((center-bounds.box_extent, center+bounds.box_extent))
+    # _equipment rolls the assembly 90 degrees and centres the resulting bounds.
+    return tuple((max(getattr(hi,a) for _,hi in limits) -
+                  min(getattr(lo,a) for lo,_ in limits))/200 + .03 for a in ("x","z"))
 
 
 def equipment_model(world, item, at, fittings=()):
@@ -165,24 +177,30 @@ class GroundLoot:
             return "Stand on level flooring first."
         pos = s.pawn.get_actor_location()
         z = pos.z/100 - EYE
+        # Only the last copy takes the reserved fittings out of the pack.
+        last = s.run._inventory.carried.quantity(row.key) == row.quantity
+        fitted = s.run.fittings.get(row.key, ()) if last else ()
+        half, depth = _floor_extent(row.key, fitted)
         # Drop on the same floor. A short pawn-channel sweep also rejects
         # invisible furniture footprints that intentionally ignore Visibility.
         for delta in (0, 24, -24, 48, -48):
             yaw = math.radians(s.pc.get_control_rotation().yaw + delta)
             x, y = pos.x/100 + .98*math.cos(yaw), pos.y/100 + .98*math.sin(yaw)
-            if not s.run.active and s.layer < 3 and threshold.fall_target(x-threshold.OFFSETS[s.layer], y):
+            if not s.run.active and s.layer < 3 and any(
+                    threshold.fall_target(x+dx-threshold.OFFSETS[s.layer], y+dy)
+                    for dx in (-half,0,half) for dy in (-depth,0,depth)):
                 continue
-            half = _half_width(row.key)
-            if any(r.layer == s.layer and abs(r.y-y)<.36 and
-                   abs(r.x-x)<half+_half_width(r.item_id) for r in self.rows):
+            if any(r.layer == s.layer and abs(r.y-y)<depth+_floor_extent(r.item_id,r.fittings)[1]
+                   and abs(r.x-x)<half+_floor_extent(r.item_id,r.fittings)[0] for r in self.rows):
                 continue
             blocked = u.SystemLibrary.sphere_trace_single_by_profile(
                 s.world, pos, u.Vector(x*100, y*100, pos.z), 16., "Pawn", False,
                 [s.pawn], u.DrawDebugTrace.NONE, True)
-            if not blocked and half > .18:
-                blocked = u.SystemLibrary.sphere_trace_single_by_profile(
-                    s.world, u.Vector((x-half)*100,y*100,pos.z),
-                    u.Vector((x+half)*100,y*100,pos.z), 8., "Pawn", False,
+            if not blocked and row.key in MESHES:
+                blocked = u.SystemLibrary.box_trace_single_by_profile(
+                    s.world, u.Vector(x*100,y*100,z*100+10),
+                    u.Vector(x*100,y*100,z*100+6), u.Vector(half*100,depth*100,4),
+                    u.Rotator(), "Pawn", False,
                     [s.pawn], u.DrawDebugTrace.NONE, True)
             if not blocked and self.clear(x, y, z):
                 result = s.run.drop(row.key, row.quantity, x, y, z, s.layer, gun=s.combat.field)
@@ -222,4 +240,7 @@ class GroundLoot:
                 return
         name = s.run._registry.item(row.item_id)["display_name"]
         label = name if row.quantity == 1 else f"{name} x{row.quantity}"
-        s.hud.context.show("F) Take", label)
+        action = "F) Take"
+        if row.fittings:
+            action += " / " + " + ".join(PARTS[p].removeprefix("Field") for p in row.fittings)
+        s.hud.context.show(action, label, raised=row.item_id in MESHES)
