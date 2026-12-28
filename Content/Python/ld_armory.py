@@ -14,6 +14,7 @@ from ld_anchor_signal import _point
 from ld_office_traces import _blocker, _scenery
 
 STAGE = u.Vector(0, 0, -25000)
+PART_SLOTS = {mesh: slot_for(part) for part, mesh in PARTS.items()}
 PAPER, BRASS, MINT = (.87,.86,.79), (1.,.67,.25), (.47,.84,.74)
 COAL, DARK, STEEL = (.009,.012,.014), (.022,.029,.034), (.043,.059,.064)
 
@@ -164,6 +165,15 @@ class Turntable:
                 actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)
             self.models.append(actor)
         bounds = [model.get_actor_bounds(False) for model in self.models]
+        # Fitted and hovered parts have different pivots and lengths. Measure
+        # their visible centres before rotation; empty sockets use the profile.
+        self.part_extents = {}
+        for name, (center, half) in zip(names, bounds):
+            slot = PART_SLOTS.get(name)
+            if slot:
+                local = center - STAGE
+                self.anchors[slot] = (local.x, local.y, local.z)
+                self.part_extents[slot] = (half.x, half.y, half.z)
         lo = [min(getattr(c,a)-getattr(h,a) for c,h in bounds) for a in "xyz"]
         hi = [max(getattr(c,a)+getattr(h,a) for c,h in bounds) for a in "xyz"]
         self.pivot = u.Vector(*[(a+b)/2 for a,b in zip(lo,hi)]) - STAGE
@@ -193,7 +203,8 @@ class Turntable:
         angle = math.radians(self.yaw)
         p = self.pivot
         target = self.anchors[self.focus.key] if self.zoom and self.focus else None
-        self.center, self.span = framing((p.x,p.y,p.z), self.width, target)
+        half = self.part_extents.get(self.focus.key) if target else None
+        self.center, self.span = framing((p.x,p.y,p.z), self.width, target, half)
         x,y,z = self.center
         origin = STAGE - u.Vector(x*math.cos(angle)-y*math.sin(angle),
                                   x*math.sin(angle)+y*math.cos(angle), z)

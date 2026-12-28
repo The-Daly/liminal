@@ -68,6 +68,16 @@ class ArmoryLayoutTests(unittest.TestCase):
             for yaw in range(0,360,15):
                 self.assertEqual(project(point,center,yaw,span,True),(0,CENTER_Y))
 
+    def test_detail_zoom_tracks_part_size_without_cropping_tall_optics(self):
+        pivot, part = (0,0,0), (34,0,5)
+        _, empty = framing(pivot,160,part)
+        center, compact = framing(pivot,160,part,(3,2,2))
+        self.assertEqual(center,part)
+        self.assertLess(compact,empty)
+        self.assertEqual(compact,framing(pivot,160,part,(2,3,2))[1])
+        self.assertGreater(framing(pivot,160,part,(14,2,2))[1],compact)
+        self.assertGreater(framing(pivot,160,part,(3,2,6))[1],compact)
+
     def test_leaders_follow_pivot_rotation_and_zoom(self):
         pivot = (5,0,-8)
         for yaw in (-90,0,90,180,270):

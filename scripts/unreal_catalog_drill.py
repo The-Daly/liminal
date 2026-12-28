@@ -247,6 +247,7 @@ def exercise(s, command, check):
                 check(bench.selected.key == "muzzle" and bench.options == (HUSH, DRIFT),
                       "both carried muzzle options")
                 yield from photo("MUZZLE_OPTIONS")
+                empty_span = bench.table.span
                 yield from press("Down")
                 yield from press("F")
                 yield from press("Right")
@@ -254,10 +255,16 @@ def exercise(s, command, check):
                       and bench.table.anchor(bench.selected) == (0, CENTER_Y),
                       "rotated zoom follows selected fitting")
                 yield from photo("MUZZLE_DETAIL")
+                from ld_armory import STAGE
+                model = bench.table.models[bench.table.names.index(PARTS[DRIFT])]
+                check((model.get_actor_bounds(False)[0]-STAGE).length() < .1
+                      and bench.table.span < empty_span, "detail centers the visible part")
                 yield from press("F")
                 yield from press("Down")
                 yield from press("F")
                 check(DRIFT not in s.run.fittings[item], "removed reviewed fitting")
+                check("muzzle" not in bench.table.part_extents
+                      and bench.table.span == empty_span, "empty socket restores original framing")
             yield from press("Q")
             yield from photo("PACK")
             yield from press("Tab")

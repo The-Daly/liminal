@@ -1,6 +1,6 @@
 """Inspection in centre-relative Slate units, shared by rendering and hit tests."""
 from dataclasses import dataclass
-from math import cos, radians, sin
+from math import cos, hypot, radians, sin
 
 from field_attachments import compatible_parts, slot_for
 
@@ -67,12 +67,17 @@ def contains(rect, point):
     return x <= point[0] < x+w and y <= point[1] < y+h
 
 
-def framing(pivot, span, focus=None):
+def framing(pivot, span, focus=None, part_half=None):
     """Use the same inspection centre and field width for camera and leaders."""
     if focus is None:
         return pivot, span
-    # Limit the field on long models so the selected fitting stays readable.
-    return focus, min(span, 65 * 1.55)
+    field = 65.
+    if part_half is not None:
+        # Keep room for the neighbouring rail and the selector strip. Use the
+        # horizontal diagonal so turning the item never changes magnification.
+        x, y, z = part_half
+        field = max(34., 3.4*hypot(x,y), 2*z*WIDTH/360)
+    return focus, min(span, field * 1.55)
 
 
 def project(point, pivot, yaw, span, zoom):
