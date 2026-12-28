@@ -73,9 +73,21 @@ def reload_pose(item, t):
     return .84*cant-.09*seat, reach, insert
 
 
+# Art-directed recovery, travel and lift for the fixed range cradles.
+MOUNT_TIMING = {
+    "nsv": (.31, .90, .74), "m2hb": (.35, 1.03, .63), "kpvt": (.38, 1.1, .56),
+    "m240": (.24, .76, .92), "m242": (.41, 1.16, .48),
+    "pkmt": (.27, .83, .68), "m60d": (.29, .86, .82),
+}
+
+
+def _timing(item):
+    return MOUNT_TIMING[item] if item in MOUNT_TIMING else TIMING[item]
+
+
 def smoke_profile(item, quiet, aim):
     """Lifetime and peak opacity. Short actions clear faster between shots."""
-    duration, travel, _ = TIMING[item]
+    duration, travel, _ = _timing(item)
     lifetime = .29 + .66*duration
     density = (.15 + .11*travel)*(1-.22*aim)
     return (lifetime*.7, density*.4) if quiet else (lifetime, density)
@@ -94,14 +106,14 @@ def motion(item, age, aim, shot, interval=1.):
     # Every playable action settles within two firing intervals. Carry the
     # previous impulse through its natural recovery without stacking forever.
     current = _impulse(item, age, aim, shot)
-    if age + interval >= TIMING[item][0]:
+    if age + interval >= _timing(item)[0]:
         return current
     tail = _impulse(item, age + interval, aim, shot-1)
     return tuple(a+b for a,b in zip(current, tail))
 
 
 def _impulse(item, age, aim, shot):
-    duration, travel, rise = TIMING[item]
+    duration, travel, rise = _timing(item)
     t = age/duration
     if t >= 1 or t < 0:
         return 0., 0., 0.

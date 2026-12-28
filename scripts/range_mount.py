@@ -7,6 +7,27 @@ EXHIBITS = tuple(key for key, entry in STUDIES.items() if entry.family == "Mount
 RELOAD = 1.4
 CAPACITY = 12
 
+# Palm contact on the left panel of each centered Blender study (UE cm).
+PALMS = {
+    "nsv": (-27,-8,0), "m2hb": (-44,-9,2), "kpvt": (-50,-9,1),
+    "m240": (-23,-7,1), "m242": (-63,-16,4), "pkmt": (-31,-7,1),
+    "m60d": (-25,-7,0),
+}
+
+
+def reload_track(key, t):
+    """Lower first, reach, press against the side, then retract before settling."""
+    def ease(start, end):
+        v = min(1., max(0.,(t-start)/(end-start)))
+        return v*v*(3-2*v)
+
+    dip = ease(0,.23)*(1-ease(.75,1))
+    reach = ease(.08,.46)*(1-ease(.64,.94))
+    press = ease(.42,.54)*(1-ease(.58,.7))
+    x,y,z = PALMS[key]
+    palm = (x-12*(1-reach), y-21*(1-reach)-3*(1-press), z-64*(1-reach))
+    return dip,reach,press,palm
+
 
 def at_mount(x, y, yaw, pitch):
     dx, dy = x-FIRING_LINE[0], y-FIRING_LINE[1]

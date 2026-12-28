@@ -1,10 +1,9 @@
 """One transient practice model, only while operating the center lane."""
-from math import sin, pi
 import unreal as u
 from armory_catalog import STUDIES
 from expedition_viewmodel import aim_fraction
 from ld_office_traces import _scenery
-from range_mount import CAPACITY, EXHIBITS, RELOAD, RangeMount, at_mount
+from range_mount import CAPACITY, EXHIBITS, RELOAD, RangeMount, at_mount, reload_track
 from shot_motion import motion
 
 
@@ -25,6 +24,7 @@ class MountStation:
         if not combat.loan or panel or not at_mount(x,y,view.yaw,view.pitch):
             if self.gun:
                 combat.aim = 0.
+                combat.long_view.hide()
             self.clear()
             return False
         if "K" in pressed:
@@ -46,6 +46,7 @@ class MountStation:
             if gun.shoot():
                 combat.sound.play("shot", pitch=.72)
                 combat.shot += 1
+                combat.shot_interval = combat.shot_age if combat.shot_item == gun.key else 1.
                 combat.shot_age = 0.
                 combat.shot_item = gun.key
                 combat.smoke.pending = True
@@ -59,17 +60,18 @@ class MountStation:
         combat.visible = True
         aiming = "RightMouseButton" in s.held and not gun.remaining
         combat.aim = aim_fraction(combat.aim,aiming,dt)
-        push,lift,twist = motion("weapon_ld_m249",combat.shot_age,combat.aim,combat.shot)
-        dip = sin(pi*gun.remaining/RELOAD)
+        push,lift,twist = motion(gun.key,combat.shot_age,combat.aim,combat.shot,combat.shot_interval)
+        dip,reach,press,palm = reload_track(gun.key,1-gun.remaining/RELOAD)
         local = u.Vector(art.half_span+15-3*push, 12*(1-combat.aim),
-                         -art.crown-2-7*(1-combat.aim)-5*dip)
+                         -art.crown-2-7*(1-combat.aim)-2*dip)
         base = u.MathLibrary.transform_location(u.Transform(rotation=view,
             location=combat.camera.get_camera_location()),local)
-        tilt = u.Rotator(pitch=lift*1.4-5*dip,yaw=twist*.3,roll=10*dip)
+        tilt = u.Rotator(pitch=lift*1.4-4*dip,yaw=twist*.3-9*dip,roll=10*dip-2*press)
         pose = u.MathLibrary.compose_rotators(tilt,view)
         self.actor.set_actor_location_and_rotation(base,pose,False,True)
+        combat.long_view.mount_reload(base,pose,palm,reach,press)
         muzzle = base+u.MathLibrary.get_forward_vector(pose)*art.half_span
-        combat.muzzle_effects(muzzle,pose,"weapon_ld_m249",False)
+        combat.muzzle_effects(muzzle,pose,gun.key,False)
         s.hud.set(s.hud.reticle, "X" if combat.hit else "+")
         action = "Loading..." if gun.remaining else "L Load   K Next"
         s.hud.set(s.hud.weapon,f"RANGE / {art.label}    {gun.loaded}/{CAPACITY}    {action}")

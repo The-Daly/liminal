@@ -96,6 +96,21 @@ class LongGunView:
         self._wrist_turned = True
         self._show_parts({"Support", "PistolMagazine"})
 
+    def mount_reload(self, origin, rotation, palm, reach, press):
+        """Reuse the support glove, with its fingers anchored in model space."""
+        if not reach:
+            self.hide()
+            return
+        self.actor.set_actor_location_and_rotation(origin,rotation,False,True)
+        hand = self._part("Support")
+        wrist = u.Rotator(pitch=16+18*reach, yaw=24-8*press, roll=-38-22*reach)
+        offset = u.MathLibrary.transform_location(
+            u.Transform(rotation=wrist, scale=[1.,-.82,.78]),u.Vector(36.7,14.3,-18.6))
+        hand.set_relative_rotation(wrist,False,True)
+        hand.set_relative_location(u.Vector(*palm)-offset,False,True)
+        self._wrist_turned = True
+        self._show_parts({"Support"})
+
     def _show_parts(self, visible):
         for name in self.active ^ visible:
             self.parts[name].set_visibility(name in visible)
