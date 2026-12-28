@@ -7,11 +7,11 @@ from pathlib import Path
 import struct
 from urllib.parse import quote
 
-from armory_catalog import PORTABLE, STUDIES
+from armory_catalog import PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, RACK
 
 
-def captures(folder, baseline=None):
+def captures(folder, baseline=None, selection=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -19,6 +19,9 @@ def captures(folder, baseline=None):
     rows = [(key, entry.label, entry.family, "weapon_ld_"+key in PORTABLE)
             for key, entry in STUDIES.items()]
     rows.extend((MESHES[item][0], labels[item], "Original", True) for item, *_ in RACK)
+    if selection is not None:
+        chosen = set(selected_studies(selection))
+        rows = [row for row in rows if row[0] in chosen]
     shots = []
     for key, name, family, portable in rows:
         path = folder / (key + ".png")
@@ -400,9 +403,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
+    parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
     args = parser.parse_args()
     folder = args.folder
-    shots = captures(folder, args.baseline)
+    shots = captures(folder, args.baseline, args.studies)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

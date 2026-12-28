@@ -138,15 +138,25 @@ def _outline(m, s):
             _profile(m,[(a+53,-94),(stop-39,-34),(stop-26,-16),(stop,-17),
                         (stop-13,-42),(a+68,low+5),(a+43,low+6)],0,25,s.inset,3)
             if s.rear=="rake":
-                _relief(m,[(a+40,9),(a+124,8),(a+98,-11),(a+38,-12)],
-                        24.2,3,"trim",1)
+                _relief(m,[(a+28,10),(a+101,11),(a+118,6),(a+98,-14),(a+32,-15)],
+                        24,3.8,"black",1.2)
+                _relief(m,[(a+30,8),(a+102,9),(a+114,5),(a+97,-12),(a+34,-13)],
+                        25.9,2.2,"glove",.9)
+                _relief(m,[(a+34,-30),(a+68,-30),(a+55,-51),(a+38,-51)],
+                        17,2.6,"black",1)
+                for side in SIDES:
+                    for i in range(6):
+                        m.box((a+42+i*10,side*27,0),(5,1.7,12),"rubber",.7,rot=(0,-22,0))
+                    m.box((a+50,side*18.5,-40),(19,2,5),"gunmetal",.85)
+                _studs(m,a+89,13,-63,3.7)
             elif s.key=="type20":
                 _profile(m,[(a+25,16),(a+72,31),(a+143,31),(stop+7,14),
                             (a+92,6),(a+26,8)],0,38,"neutral_trim",4)
         _studs(m,a+49,19 if deep else 17,-57,4.6)
         for side in SIDES:
-            for i in range(4):
-                m.box((a+46+i*20,side*25,-6),(13,2,4),"black",.92)
+            if s.rear!="rake":
+                for i in range(4):
+                    m.box((a+46+i*20,side*25,-6),(13,2,4),"black",.92)
         for x in (-169,-158):
             _round(m,[(x-4,15),(x-3,19),(x+2,19),(x+3,15)],"black")
 
@@ -182,7 +192,11 @@ def _lower(m, s):
                 path.append((x+radius*offset,side*(wide-.5),z))
             m.tube(path,2.15,"black" if heavy else edge,n=8)
         x,z = curve(.25)
-        if s.key in ("727","m4a1","type20","tx15"):
+        if s.key=="m4a1":
+            m.box((x,side*(wide+1.9),z),(42,1.2,9),"canvas",.48,rot=(0,-6,0))
+            for j in range(4):
+                m.box((x-13+j*4,side*(wide+2.55),z-1+j*.45),(2,.42,5),"black",rot=(0,-7,0))
+        elif s.key in ("727","type20","tx15"):
             m.box((x,side*(wide+1.7),z),(48,1.8,12),s.accent,.53,rot=(0,-6,0))
     rake = 38 if s.key in ("adar","tx15","m16a2") else 23
     palm = -108-rake
@@ -195,9 +209,11 @@ def _lower(m, s):
     _relief(m,[(palm-12,-168),(-123,-94),(-99,-96),(palm+14,-169)],19,2.8,
             "rust" if s.key=="adar" else "glove",1)
     for side in SIDES:
-        for i in range(10):
-            m.box((-111+(palm+111)*i/10,side*20,-101-i*6.2),
-                  (18,1.3,1.9),leather,.55,rot=(0,-16,0))
+        for i in range(13):
+            x = -111+(palm+111)*i/13
+            for direction in (-1,1):
+                m.box((x+direction*4.5,side*20.5,-102-i*4.65),
+                      (9.8,1.6,1.95),leather,.63,rot=(0,direction*17,0))
     _studs(m,palm,20,-162,3.5)
     _profile(m,[(-107,-53),(-83,-75),(-72,-79),(-31,-79),(-18,-72),(-11,-51),
                 (-2,-56),(-9,-77),(-26,-87),(-76,-87),(-96,-78)],0,15,s.shell,2)
@@ -222,13 +238,26 @@ def _main_shell(m, s):
         _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
                  s.inset,1.4)
         m.box((-38,side*25.6,top-8),(146,1.3,1.9),"steel",.4)
-        m.box((-25,side*25.8,4),(141 if long else 109,2.4,19),"black",1.1)
-        m.box((-30,side*27.1,5),(112 if long else 82,1.6,13),s.inset,.72)
-        for j in range(6):
-            m.box((-48+6*j,side*28,5),(2.2,1.1,9),"rubber",.35,rot=(0,-16,0))
-        m.box((-117,side*25.6,-2),(17,3.1,17),"gunmetal",1.2)
-        for j in range(3):
-            m.box((-123+j*6,side*27.3,-2),(1.8,1,12),s.accent,rot=(0,22,0))
+        # Stamped metal surround with a dark reveal and a rolled lower lip.
+        left = -93 if long else -76
+        right = 38 if long else 29
+        _profile(m,[(left,-7),(left-4,6),(left+2,13),(right-5,13),
+                    (right,9),(right,-6),(right-5,-10),(left+6,-10)],
+                 side*26,3.4,"black",1.3)
+        _profile(m,[(left+5,-4),(left+3,6),(left+8,10),(right-9,10),
+                    (right-4,6),(right-5,-5),(left+12,-6)],
+                 side*27.8,2.4,"gunmetal" if side<0 else s.shell,1.05)
+        mid = (left+right)/2
+        m.box((mid,side*29,7),(right-left-22,1.1,1.4),"black",.5)
+        for start,end in ((left+8,mid-9),(mid-7,mid+7),(mid+9,right-6)):
+            m.rod((start,side*28,-8),(end,side*28,-8),2.3,"gunmetal",n=12)
+        _stud(m,left+10,side*29,1,2.6)
+        _stud(m,right-11,side*29,1,2.6)
+        for j in range(5):
+            m.box((-130+j*5,side*26,-1),(2.7,2.5,14-j),"black",.9,rot=(0,22,0))
+        m.box((-57,side*21,-38),(24,2,10),"black",.9)
+        for j in range(8):
+            m.box((-66+j*2.5,side*22.1,-38),(1.2,.5,3+(j%3)),"neutral",.2)
         m.box((-102,side*20.6,-34),(32,6,13),"rubber",2.2,rot=(0,-12,0))
         for i in range(5):
             m.box((-114+i*5,side*24,-36+i),(2,1.2,8),"gunmetal",.46)
@@ -435,12 +464,12 @@ def _cap(m,s):
 def _mark(m,s,index):
     """Worn paper and abstract station tally marks, never manufacturer's marks."""
     if s.key=="m4a1":
-        _relief(m,[(3,-32),(41,-31),(48,-35),(43,-39),(47,-41),
-                   (41,-43),(46,-47),(40,-54),(7,-55)],23,1.2,"white",.25)
+        _relief(m,[(8,-37),(36,-37),(39,-40),(36,-42),(39,-44),
+                   (35,-49),(8,-49)],23,1.2,"canvas",.25)
         for side in SIDES:
-            m.box((15,side*23.7,-44),(12,.5,14),"meg")
-            for i in range(5):
-                m.box((25+i*3,side*23.7,-42),(1.7,.5,8+i%3*2),"neutral_trim")
+            m.box((15,side*23.7,-43),(7,.5,7),"black")
+            for i in range(7):
+                m.box((21+i*2,side*23.7,-43),(1.25,.5,5+i%3),"black")
     elif s.key=="416a5":
         for side in SIDES:
             m.tube([(x,side*23,z) for x,z in ((8,-37),(16,-32),(42,-32),(42,-53),

@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_catalog import PORTABLE, STUDIES, mesh_name
+from armory_catalog import PORTABLE, STUDIES, mesh_name, selected_studies
 from armory_models import MESHES
 from expedition_drops import load_drops
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
@@ -60,6 +60,13 @@ class ArmoryCatalogTests(unittest.TestCase):
         self.assertIn(action, panel.context_actions)
         panel.context_index = panel.context_actions.index(action)
         return panel.handle({"Enter"})
+
+    def test_review_selection_requires_unique_registered_ids(self):
+        self.assertEqual(selected_studies(None), list(STUDIES))
+        self.assertEqual(selected_studies("tx15,727"), ["tx15", "727"])
+        for invalid in ("", "727,", "727,727", "m4a1,unknown", "../adar"):
+            with self.subTest(selection=invalid), self.assertRaises(ValueError):
+                selected_studies(invalid)
 
     def test_portable_registry_models_and_inventory(self):
         self.assertEqual({k for k, v in STUDIES.items() if v.family == "Mounted"}, MOUNTED)

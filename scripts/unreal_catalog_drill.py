@@ -2,7 +2,7 @@
 import unreal as u
 import threshold
 
-from armory_catalog import STUDIES, PORTABLE
+from armory_catalog import STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, RACK
 from expedition_firearm import PISTOL
 from expedition_run import RIFLE_AMMO
@@ -25,6 +25,11 @@ def exercise(s, command, check):
     catalog = [(name, "weapon_ld_"+name) for name in STUDIES]
     catalog.extend((MESHES[item][0],item) for item, _, _ in RACK)
     wood_review = "-LDWoodReview" in u.SystemLibrary.get_command_line()
+    selection = next((part.split("=",1)[1] for part in u.SystemLibrary.get_command_line().split()
+                      if part.startswith("-LDStudies=")), None)
+    chosen = set(selected_studies(selection))
+    if selection is not None:
+        catalog = [(name,item) for name,item in catalog if name in chosen]
     if wood_review:
         from unreal_armory_finishes import _WOOD
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
@@ -67,11 +72,14 @@ def exercise(s, command, check):
     if wood_review:
         u.log(f"LD: WOOD FLOOR PASSED {len(catalog)}")
         return
-    u.log("LD: CATALOG FLOOR PASSED")
+    label = "BATCH" if selection is not None else "CATALOG"
+    u.log(f"LD: {label} FLOOR PASSED {len(catalog)}")
 
     s.cross(*threshold.START,90)
     yield from settle(.5)
     for item, entry in PORTABLE.items():
+        if item.removeprefix("weapon_ld_") not in chosen:
+            continue
         pack = s.run._inventory.carried
         pack.add_item(s.run._registry, item)
         if not pack.quantity(RIFLE_AMMO):
@@ -79,6 +87,28 @@ def exercise(s, command, check):
         gun.equip(item)
         check(gun.item_id == item, "equip "+item)
         if item == "weapon_ld_m4a1":
+            s.cross(X-4.952,-3.77,-90,0.,0.)
+            yield from settle(.7)
+            rack = s.range_display
+            check(rack.item == item and rack.model is not None, "equipped study on rack")
+            center, half = rack.model.get_actor_bounds(False)
+            check((center-rack.center).length() < 1 and half.x <= 73.1 and half.z <= 17.1,
+                  "study fits upper cradle")
+            check(rack.model.get_component_by_class(u.StaticMeshComponent).static_mesh.get_name()
+                  == "SM_LD_"+MESHES[item][0], "rack uses field mesh")
+            yield from photo("RACK_STUDY",show_ui=False)
+            s.cross(*threshold.START,90)
+            yield from settle(.3)
+            gun.equip(PISTOL)
+            yield from settle(.2)
+            s.cross(X-4.952,-3.77,-90,0.,0.)
+            yield from settle(.3)
+            check(rack.model is None and all(not a.get_editor_property("hidden") for a in rack.original),
+                  "restored complete rack rifle")
+            s.cross(*threshold.START,90)
+            yield from settle(.5)
+            gun.equip(item)
+            check(gun.item_id == item, "re-equipped after safe zone")
             yield from press("Tab")
             grid = s.terminal.layout
             grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == item))
@@ -113,4 +143,4 @@ def exercise(s, command, check):
         yield from key("RightMouseButton", False)
         gun.equip(PISTOL)
         s.run.discard(item)
-    u.log("LD: CATALOG COMBAT PASSED")
+    u.log(f"LD: {label} COMBAT PASSED")

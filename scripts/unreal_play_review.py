@@ -32,6 +32,10 @@ def controls(s, command, label):
         yield from settle(.38)
 
     def photo(name, *, show_ui=True):
+        # Cold mesh and shader builds can consume the entire settle interval
+        # in one tick. Let the camera and temporal history advance as well.
+        for _ in range(8):
+            yield
         yield from settle(.45)
         shots = root / "Screenshots" / "WindowsEditor"
         before = set(shots.glob("ScreenShot*.png"))

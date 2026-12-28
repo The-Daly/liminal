@@ -2,6 +2,14 @@
 from dataclasses import dataclass
 
 
+def selected_studies(selection):
+    """Validate a comma-separated batch before a tool changes any assets."""
+    keys = selection.split(",") if selection is not None else list(STUDIES)
+    if set(keys)-STUDIES.keys() or len(set(keys)) != len(keys):
+        raise ValueError(f"Unexpected or repeated study: {keys}")
+    return keys
+
+
 @dataclass(frozen=True)
 class Entry:
     label: str

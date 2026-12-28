@@ -2,7 +2,8 @@
 import math
 import unreal as u
 
-from armory_models import MESHES, PARTS
+from armory_catalog import PORTABLE
+from armory_models import MESHES, PARTS, RACK
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
                            contains, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset, optic_offset
@@ -13,6 +14,46 @@ from ld_office_traces import _blocker, _scenery
 STAGE = u.Vector(0, 0, -25000)
 PAPER, BRASS, MINT = (.87,.86,.79), (1.,.67,.25), (.47,.84,.74)
 COAL, DARK, STEEL = (.009,.012,.014), (.022,.029,.034), (.043,.059,.064)
+
+
+class RangeDisplay:
+    """Show the equipped study on the upper cradle, never as a second pickup."""
+
+    def __init__(self, actors):
+        self.original = [actors.get("LD_Rack_"+name) for name in MESHES[RACK[0][0]]]
+        self.center = self.original[0].get_actor_bounds(False)[0] if all(self.original) else None
+        self.model = None
+        self.item = None
+        self.last_field_item = None
+
+    def sync(self, s):
+        if self.center is None:
+            return
+        gun = s.combat.field
+        # HQ stows the field weapon. Remember it without keeping combat enabled.
+        if gun.controls:
+            self.last_field_item = gun.item_id if gun.item_id in PORTABLE else None
+        item = self.last_field_item
+        if item and not s.run._inventory.carried.quantity(item):
+            self.last_field_item = item = None
+        if item and (s.pawn.get_actor_location()-self.center).length() > 1600:
+            item = None
+        if self.item == item:
+            return
+        if self.model:
+            self.model.destroy_actor()
+            self.model = None
+        if item:
+            self.model = _scenery(s.world, MESHES[item][0], self.center)
+            self.model.set_actor_rotation(u.Rotator(yaw=180), False)
+            center, half = self.model.get_actor_bounds(False)
+            # Keep exceptionally long silhouettes inside the two uprights.
+            scale = min(1., 73./half.x, 17./half.z)
+            self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
+            self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
+        for actor in self.original:
+            actor.set_actor_hidden_in_game(item is not None)
+        self.item = item
 
 
 class Turntable:

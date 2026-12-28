@@ -12,7 +12,7 @@ import threshold
 import threshold_atrium as atrium
 from threshold_fluorescence import gallery_exposure
 from ld_inspect import Inspection
-from ld_armory import Workbench
+from ld_armory import RangeDisplay, Workbench
 from ld_convergence import AnchorView
 from input_bindings import InputBindings, MENU_KEYS, menu_pressed
 from ld_field_menu import FieldMenu
@@ -142,6 +142,7 @@ class Session:
         self.operator = OperatorView(self)
         self.inspect = Inspection(self)
         self.bench = Workbench()
+        self.range_display = RangeDisplay(self.actors)
         self.elevation = 0.
         self.takeoff = None
         self.guided = False
@@ -798,6 +799,7 @@ class Session:
     def tick(self, dt):
         self.time += dt
         self.ground.sync()
+        self.range_display.sync(self)
         # The upper offices and three stacked annexes are Level 0. The station
         # and quarters north of this boundary remain safe, even with a loaded kit.
         y = self.pawn.get_actor_location().y / 100.
