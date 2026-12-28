@@ -5,7 +5,11 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 
 _PREFIX = "M_LD_Armory_"
-_STAINS = {"walnut": (.143,.058,.023), "cherry": (.207,.067,.019)}
+# Linear stain colours from dark growth lines to the pale face of the grain.
+_STAINS = {
+    "walnut": ((.037,.012,.007), (.284,.139,.061)),
+    "cherry": ((.066,.011,.005), (.395,.158,.042)),
+}
 # Old Blender exports reuse swatches. Match only unambiguous timber slots:
 # Exact body keys keep the separate AK74_Mag resin out of the wood pass.
 _WOOD = {
@@ -27,6 +31,11 @@ _POLYMER = {
     "neutral_trim": (.045, .045, .039),
 }
 # UV frequency, roughness range, relief and exposed substrate on worn edges.
+_COATINGS = {
+    "gunmetal": ((.091,.107,.128), .41, .68),
+    "steel":    ((.34,.38,.40), .33, .86),
+    "black":    ((.019,.023,.027), .48, .18),
+}
 _LOOKS = {
     **{key:(1., .32, .52, .09) for key in _STAINS},
     "gunmetal": (1., .31, .51, .25),
@@ -77,7 +86,8 @@ def _material(key, maps):
         return link(uv, node(u.MaterialExpressionTextureSample, x, y,
                              texture=maps[source], sampler_type=sampler), "UVs")
 
-    rgb, roughness, metal = (_STAINS[key], .47, 0.) if key in _STAINS else FINISHES[key]
+    rgb, roughness, metal = ((_STAINS[key][0], .40, 0.) if key in _STAINS
+                             else _COATINGS.get(key, FINISHES[key]))
     if key in _POLYMER:
         rgb, roughness, metal = _POLYMER[key], .59, 0.
     frequency, span, strength, abrasion = _LOOKS[key]
@@ -100,10 +110,25 @@ def _material(key, maps):
                      u_tiling=frequency, v_tiling=frequency)
     mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
     dye = node(u.MaterialExpressionConstant3Vector, -560, -680, constant=u.LinearColor(*rgb, 1))
-    value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.64, const_b=1.52)
     if family == "timber":
-        value.set_editor_properties(dict(const_a=.18, const_b=1.84))
-    link(mask, value, "Alpha", "R")
+        # A second, broader cut of the same tile breaks up the uniform stain.
+        # Both samples use local space so the pattern stays put during inspection.
+        broad_uv = op(mul,coord,.43,-1390,-850)
+        broad = texture("timber_mask",broad_uv,st.SAMPLERTYPE_MASKS,-1130,-960)
+        blend = node(u.MaterialExpressionLinearInterpolate,-855,-810,const_alpha=.36)
+        link(mask,blend,"A","R")
+        link(broad,blend,"B","R")
+        contrast = op(u.MaterialExpressionSubtract,op(mul,blend,1.46,-650,-920),.27,-465,-920)
+        light = node(u.MaterialExpressionConstant3Vector,-560,-800,
+                     constant=u.LinearColor(*_STAINS[key][1],1))
+        stained = node(u.MaterialExpressionLinearInterpolate,-270,-880)
+        link(dye,stained,"A")
+        link(light,stained,"B")
+        link(link(contrast,node(u.MaterialExpressionSaturate,-310,-1050)),stained,"Alpha")
+    else:
+        value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=.64, const_b=1.52)
+        link(mask, value, "Alpha", "R")
+        stained = op(mul, dye, value, -300,-480)
     satin = node(u.MaterialExpressionLinearInterpolate, -850, -170,
                  const_a=roughness-.5*span, const_b=roughness+.5*span)
     link(mask, satin, "Alpha", "G")
@@ -120,11 +145,12 @@ def _material(key, maps):
     edge = link(op(mul, change, 7., -870, 260), node(u.MaterialExpressionSaturate, -690, 260))
     score = node(u.MaterialExpressionMultiply, -830, -350, const_b=2.7)
     link(mask, score, "A", "B")
-    wear = op(mul, op(add, edge, score, -550, 230), abrasion, -360, 230)
+    wear = link(op(mul, op(add, edge, score, -550, 230), abrasion, -360, 230),
+                node(u.MaterialExpressionSaturate,-200,230))
     under = (.32,.33,.32) if family=="alloy" else (.18,.13,.09)
     exposed = node(u.MaterialExpressionConstant3Vector, -300,-725,constant=u.LinearColor(*under,1))
     base = node(u.MaterialExpressionLinearInterpolate, -60,-520)
-    link(op(mul, dye, value, -300,-480), base, "A")
+    link(stained, base, "A")
     link(exposed, base, "B")
     link(wear, base, "Alpha")
     rough = op(u.MaterialExpressionSubtract, satin, op(mul, wear, .13, -350,-65), -70,-65)
@@ -163,7 +189,12 @@ def build():
             raise RuntimeError("Missing armory texture: " + key)
     _BOUND.clear()
     command = u.SystemLibrary.get_command_line()
-    refresh = _STAINS if "-LDWoodOnly" in command else _POLYMER if "-LDPolymerOnly" in command else _LOOKS
+    refresh = _LOOKS
+    for flag, subset in (("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),
+                         ("-LDCoatingsOnly", _COATINGS)):
+        if flag in command:
+            refresh = subset
+            break
     for key in _LOOKS:
         path = FOLDER + "/" + _PREFIX + key
         if key not in refresh and ASSETS.does_asset_exist(path):
