@@ -106,6 +106,7 @@ class Turntable:
         self.capture = None
         self.yaw = -90
         self.zoom = False
+        self.locked_frame = None
         self.focus = None
 
     def build(self, world):
@@ -213,12 +214,12 @@ class Turntable:
         p = self.pivot
         target = self.anchors[self.focus.key] if self.zoom and self.focus else None
         half = self.part_extents.get(self.focus.key) if target else None
-        self.center, self.span = framing((p.x,p.y,p.z), self.width, target, half)
+        self.center, self.span = self.locked_frame or framing((p.x,p.y,p.z), self.width, target, half)
         x,y,z = self.center
         origin = STAGE - u.Vector(x*math.cos(angle)-y*math.sin(angle),
                                   x*math.sin(angle)+y*math.cos(angle), z)
         if not self.zoom:
-            origin.z -= REST_Y*self.width/WIDTH
+            origin.z -= REST_Y*self.span/WIDTH
         for actor, offset in zip(self.models,self.offsets):
             rotated = u.Vector(offset.x*math.cos(angle)-offset.y*math.sin(angle),
                                offset.x*math.sin(angle)+offset.y*math.cos(angle), offset.z)
@@ -298,6 +299,7 @@ class Workbench:
         self.mounts = sockets(item)
         self.selected = self.mounts[0] if self.mounts else None
         self.menu = False
+        self.comparing = False
         self.cursor = 0
         self.message = ""
         self.active = True
@@ -392,7 +394,15 @@ class Workbench:
         run, hud = s.run, s.hud
         fitted = run.fittings.get(self.fit_key, ())
         candidate = self.options[self.cursor] if self.menu and self.options and self.preview else None
-        shown = preview_parts(run, fitted, candidate)
+        proposed = preview_parts(run, fitted, candidate)
+        self.comparing = proposed != fitted and "SpaceBar" in s.held
+        comparing = self.comparing
+        # Keep the receiver still even when swapping parts with different bounds.
+        if not comparing:
+            self.table.locked_frame = None
+        elif self.table.locked_frame is None:
+            self.table.locked_frame = (self.table.center, self.table.span)
+        shown = fitted if comparing else proposed
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
         self.table.load(s.world, models, PROFILES.get(self.item))
         self.table.select(self.selected)
@@ -431,9 +441,16 @@ class Workbench:
             hint = "Wait for reload."
         elif run._inventory.carried.quantity(self.item)>1:
             hint = f"Copy #{self.copy_index+1} / Changes apply only to this weapon."
-        if shown != fitted:
-            action = "Remove" if candidate in fitted else "Fit"
-            hint = f'PREVIEW   /   {action} {run._registry.item(candidate)["display_name"]}   /   Not applied'
+        if proposed != fitted:
+            current = next((p for p in fitted if slot_for(p)==self.selected.key), None)
+            before = run._registry.item(current)["display_name"] if current else "Empty"
+            after = "Empty" if candidate == current else run._registry.item(candidate)["display_name"]
+            if comparing:
+                hint = f"INSTALLED   /   {before}   /   Release {s.jump_key} for preview"
+                keys = f"Release {s.jump_key} to resume fitting        ESC   Cancel"
+            else:
+                hint = f"PREVIEW   /   {before}  >  {after}   /   Not applied"
+                keys = f"Hold {s.jump_key}   Compare        Up / Down   Select        F   Confirm        ESC   Cancel"
         elif candidate and candidate not in fitted:
             hint = "In use on another weapon. Remove it there first."
         hud.set(self.cells["message"],self.message or hint)
@@ -452,7 +469,7 @@ class Workbench:
         self.draw(s)
 
     def _choose(self, s, row):
-        if not self.options:
+        if not self.options or self.comparing:
             return
         part = self.options[row]
         fitted = part in s.run.fittings.get(self.fit_key, ())
@@ -495,6 +512,9 @@ class Workbench:
                 return False
             self.menu = False
             self.draw(s)
+        # Only redraw on the key edges. Never commit a hidden preview.
+        if self.menu and ("SpaceBar" in pressed or (self.comparing and "SpaceBar" not in s.held)):
+            self.draw(s)
         if "LeftMouseButton" in pressed and (point := hud._mouse()):
             return self.click(s,point)
         if self.menu and (point := hud._mouse()) and point != self.last_mouse:
@@ -521,7 +541,7 @@ class Workbench:
             else:
                 self._toggle(s,self.selected)
         turn = ("Right" in pressed) - ("Left" in pressed)
-        if turn or "RightMouseButton" in pressed:
+        if not self.comparing and (turn or "RightMouseButton" in pressed):
             self.table.yaw = (self.table.yaw + turn*15) % 360
             self.table.zoom ^= "RightMouseButton" in pressed
             self.table.render()

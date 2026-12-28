@@ -123,6 +123,22 @@ def exercise(s, command, check):
             yield from press("F")
             check(s.combat.field.optic == "Reflex", "installed sight on carried weapon")
             pick(optic)
+            yield from press("Down")
+            check(bench.table.names[-1] == "Scope", "replacement preview")
+            yield from photo("SWAP_PREVIEW")
+            preview_frame = bench.table.center, bench.table.span
+            yield from key("SpaceBar",True)
+            check((bench.table.center,bench.table.span) == preview_frame, "comparison holds camera frame")
+            check(bench.comparing and bench.table.names[-1] == "Reflex" and s.takeoff is None,
+                  "compare shows current sight without jumping")
+            yield from photo("COMPARE")
+            yield from press("F")
+            pick(optic,1)
+            check(bench.menu and s.combat.field.optic == "Reflex" and not s.run.fitted_count(SCOPE),
+                  "compare blocks keyboard and mouse commits")
+            yield from key("SpaceBar",False)
+            check(not bench.comparing and bench.table.names[-1] == "Scope" and bench.cursor == 1,
+                  "release restores candidate without installing it")
             pick(optic,1)
             check(s.combat.field.optic == "Scope" and not s.run.fitted_count(REFLEX), "scope replaced sight")
             pick(light)
