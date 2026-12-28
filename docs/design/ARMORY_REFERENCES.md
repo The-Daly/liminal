@@ -94,10 +94,10 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
 | `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Exterior reference; contrasting chassis, dark recesses, original cheek and heel trim |
 | `ak50` | [Finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Exterior reference; oversized silhouette, original raked cutouts and stock relief |
-| `rpk74` | [RPK74](https://commons.wikimedia.org/wiki/File%3ARPK-74M_%282%29.jpg) | Related variant |
+| `rpk74` | [RPK-74](https://commons.wikimedia.org/wiki/File:Machine_Gun_RPK-74.jpg) | Exterior reference; wood grain and wear are original |
 | `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |
 | `pkm` | [PKM](https://commons.wikimedia.org/wiki/File%3A7%2C62_KK_PKM.JPG) | Exterior reference |
-| `m249` | [M249](https://commons.wikimedia.org/wiki/File%3APEO_M249_Para_ACOG.jpg) | Related variant |
+| `m249` | [M249](https://cpeground.army.mil/Equipment/Equipment-Portfolio/PM-SL-Portfolio/M249-Squad-Automatic-Weapon/) | Exterior reference; original field pouch, no preset optic |
 | `m60` | [M60](https://commons.wikimedia.org/wiki/File%3AM60_machine_gun_DA-ST-92-07295.jpg) | Exterior reference |
 | `uk59l` | [UK59L](https://commons.wikimedia.org/wiki/File%3AKulomet_UK-L_vzor_59.jpg) | Exterior reference |
 | `rpd` | [RPD](https://commons.wikimedia.org/wiki/File%3ARPD_Model_1943.png) | Exterior reference |

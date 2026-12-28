@@ -7,9 +7,9 @@ from math import cos, sin, tau
 from random import Random
 
 from armory_parts import Assembly
-from expedition_mesh import OUT, ROOT, bmesh, bpy
+from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_armory_east import export_study
-from model_display_carbine import _profile, _round, _skin, _stud
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
 
@@ -232,7 +232,7 @@ def _crescent(m, x, tint):
             ribbon(t,t+.023,-34,34,s*19,4,"black")
 
 
-def _satchel(m, x, z, w, h, tint):
+def _satchel(m, x, z, w, h, tint, *, field_patch=False):
     """Waxed fabric silhouette, slightly sagging, with folded binding."""
     _skin(m, [(x+dx,0,z+t*h,w*f,b) for dx,t,f,b in (
         (3,-1,.39,45),(5,-.97,.47,51),(2,-.90,.50,52),(0,-.62,.48,54),
@@ -250,8 +250,24 @@ def _satchel(m, x, z, w, h, tint):
             m.box((u,s*51,z-h*.527),(15,10,h*.89),"leather",3)
             m.box((u,s*56,z-50),(22,5,19),"steel",2)
             m.box((u,s*59,z-50),(14,4,12),"rubber",1)
+            for edge in SIDES:
+                for i in range(23,int(h*.91),7):
+                    if not 39 <= i <= 61:
+                        m.box((u+edge*4,s*56,z-i),(1.2,.7,4),"khaki")
+            m.rod((u-8,s*61,z-49),(u+8,s*61,z-49),1.35,"steel",n=10)
+            m.box((u,s*61,z-46),(2,2,10),"gunmetal",.7)
+        # Keep the seams and cloth trim on the moving prop, not the weapon.
+        m.tube([(x-w*.38,s*50,z-h+8),(x-w*.24,s*52,z-h+5),
+                (x+w*.24,s*52,z-h+5),(x+w*.38,s*50,z-h+9)],1.8,"leather",n=8)
+        if field_patch:
+            _profile(m,[(x-31,z-73),(x+28,z-70),(x+31,z-118),(x-29,z-121)],
+                     s*54,4,"meg",1.6)
+            for j in range(4):
+                m.box((x,s*56,z-79-j*11),(55,3,7),"canvas",1,rot=(0,-3,0))
+            m.box((x,s*58,z-95),(34,2,19),"khaki",.8,rot=(0,-3,0))
             for i in range(5):
-                m.box((u-4,s*56,z-68-8*i),(1,1,4),"khaki")
+                m.box((x-10+i*5,s*59,z-95),(2,1,11),"glove",rot=(0,-49 if i==4 else 0,0))
+            continue
         _profile(m, [(x-24,z-73),(x+24,z-71),(x+24,z-94),(x-24,z-98)],
                  s*53,4,"canvas",1)
         for i in range(3):
@@ -276,12 +292,25 @@ def _nose(m, base, end, r, style):
     _round(m,[(end+1,r*.56),(end+2.5,r*.51)], "black")
 
 
-def _sleeve(m, a, b, r, tint, rows=1):
-    _round(m,[(a,r*.89),(a+5,r),(b-8,r),(b,r*.89)],tint)
+def _sleeve(m, a, b, r, tint, rows=1, *, pierced=False):
+    count = max(3, round((b-a-42)/35))
+    contour = [(a,r*.89),(a+5,r),(b-8,r),(b,r*.89)]
+    if pierced:
+        shell, cuts = Model(), Model()
+        _round(shell,contour,tint,n=40)
+        for i in range(rows):
+            z = 3 + (i-(rows-1)/2)*16
+            for j in range(count):
+                x = a+21+(j+.5)*(b-a-42)/count
+                outline = [(x+12*cos(k*tau/20),z+5.4*sin(k*tau/20)) for k in range(20)]
+                _profile(cuts,outline,0,3*r,"black")
+        _cut_shell(m,shell,cuts,tint,count*rows,"support sleeve")
+        _round(m,[(a+8,r*.64),(b-9,r*.64)],"black")
+    else:
+        _round(m,contour,tint)
     for u in (a+7,b-12):
         _round(m,[(u-5,r-.5),(u-4,r+2),(u+4,r+2),(u+5,r-.5)],"black")
-    count = max(3, round((b-a-42)/35))
-    for j in range(count):
+    for j in range(0 if pierced else count):
         x=a+21+(j+.5)*(b-a-42)/count
         for s in SIDES:
             for i in range(rows):
@@ -412,15 +441,43 @@ def _case(m, x, top, width, height, finish, ribs):
                   (rng.uniform(1,7),.4,.7),"steel",rot=(0,rng.uniform(-20,20),0))
 
 
+def _stock_grain(m):
+    """Follow the actual heel curvature, breaking off at metal and deep grooves."""
+    tree = BVHTree.FromBMesh(m.bm)
+    m.bm.faces.ensure_lookup_table()
+    slots = tuple(m.slots)
+    rng = Random(74)
+    curves = []
+    for side in SIDES:
+        for _ in range(24):
+            start = rng.uniform(-455,-268)
+            end = min(-180,start+rng.uniform(32,140))
+            offset = rng.uniform(-35,34)
+            path = []
+            for i in range(13):
+                x = start+(end-start)*i/12
+                t = (x+460)/310
+                z = -57+39*t+offset*(1-.6*t)+2.1*sin(i*.53+offset)
+                hit,normal,face,_ = tree.ray_cast((x,100*side,z),(0,-side,0))
+                if hit is None or abs(normal.y)<.6 or slots[m.bm.faces[face].material_index]!="rust":
+                    break
+                path.append((x,hit.y-.10*side,z))
+            if len(path)>2:
+                curves.append((path,rng.uniform(.25,.53),rng.choice(("leather","canvas"))))
+    for path,radius,finish in curves:
+        m.tube(path,radius,finish,n=3)
+
+
 def _rpk74(m):
     _cast(m,-156,128,24,-62,22,"gunmetal",1)
     _tail(m,-460,"rust",57)
+    _stock_grain(m)
     _palm(m,-101,-54,"leather")
     _crescent(m.magazine,45,"leather")
     _nose(m,101,622,14,"flat")
     _rail(m,110,394,25,12)
     _wrap(m,128,314,"rust",28,-31,False)
-    _sleeve(m,138,305,24,"leather")
+    _sleeve(m,138,305,24,"leather",pierced=True)
     _fold(m,522,196,-27)
     _fin(m,513,66,14)
     m.box((-62,0,44),(105,26,13),"black",3)
@@ -459,9 +516,9 @@ def _m249(m):
     _cast(m,-156,159,36,-82,40,"gunmetal",4)
     _open_tail(m,-391,"rubber",84,True)
     _palm(m,-110,-75,"rubber")
-    _satchel(m.magazine,69,-72,164,162,"canvas")
+    _satchel(m.magazine,69,-72,164,162,"canvas",field_patch=True)
     _nose(m,118,534,18,"flat")
-    _sleeve(m,147,320,30,"black",2)
+    _sleeve(m,147,320,30,"gunmetal",2,pierced=True)
     _wrap(m,154,308,"meg",39,-44)
     _arch(m,110,47,119,70,"rubber",29)
     _crest(m,-53,60,160)
@@ -477,7 +534,7 @@ def _m60(m):
     _nose(m,141,638,18,"flat")
     _rail(m,139,474,-42,16)
     _wrap(m,140,392,"rubber",43,-34)
-    _sleeve(m,158,376,30,"gunmetal")
+    _sleeve(m,158,376,30,"gunmetal",pierced=True)
     _arch(m,61,42,162,54,"rubber",-12)
     _fold(m,486,271,-53)
     _fin(m,498,66,18)
