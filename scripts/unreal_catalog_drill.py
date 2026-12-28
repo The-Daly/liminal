@@ -383,12 +383,18 @@ def exercise(s, command, check):
         yield from settle(.54)
         view = s.combat.long_view
         mesh = MESHES[item][0]
+        shotgun = mesh in ("PipeShotgun","SawedOff")
+        asset = mesh+"Body" if shotgun else mesh
         visible = s.combat.pistol_visible if item == PISTOL else (
-            mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+mesh)
+            mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+asset)
         check(s.combat.aim == 1 and visible, "aim "+item)
         if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
-        capture_fire = item in ("weapon_ld_m4a1",PISTOL,"weapon_pipe_shotgun")
+        capture_fire = shotgun or item in ("weapon_ld_m4a1",PISTOL)
+        if shotgun:
+            # Snapshot by value; Unreal's property wrapper can follow the live component.
+            start = view.parts["Support"].get_editor_property("relative_location")
+            palm = u.Vector(start.x,start.y,start.z)
         if capture_fire:
             # Separate the viewport readbacks and sample inside the short flash.
             yield from settle(.32)
@@ -412,6 +418,20 @@ def exercise(s, command, check):
                 check((direction-current).length() < .01 and s.combat.shot_age < .042,
                       "steady aim during flash "+item)
             yield from photo("FIRE_"+title, show_ui=False, immediate=True)
+            if shotgun:
+                yield from settle(max(0., .165-s.combat.shot_age))
+                forearm = view.parts[mesh+"Forearm"]
+                offset = forearm.get_editor_property("relative_location")
+                hand = view.parts["Support"].get_editor_property("relative_location")
+                u.log(f"LD: GRIP {item} age={s.combat.shot_age:.3f} travel={offset.x:.3f} "
+                      f"slip={(hand-palm-offset).length():.4f}")
+                check(offset.x < -2 and (hand-palm-offset).length() < .01,
+                      "hand follows moving grip "+item)
+                yield from photo("CYCLE_"+title, show_ui=False, immediate=True)
+                command("slomo 1")
+                yield from settle(.4)
+                check(forearm.get_editor_property("relative_location").length() < .01,
+                      "grip returned "+item)
             if item == PISTOL:
                 yield from settle(.022)
                 slide = s.combat.slide

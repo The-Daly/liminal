@@ -283,7 +283,8 @@ class Combat:
         if pistol:
             loc, pose = self.pistol_pose(movement)
         else:
-            loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower, movement)
+            loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower,
+                                            movement, self.shot_age)
         quiet = not pistol and "Hush" in self.long_view.active
         self.muzzle_effects(loc,pose,gun.item_id,quiet)
 

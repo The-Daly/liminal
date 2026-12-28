@@ -10,6 +10,9 @@ _PREFIX = "M_LD_Armory_"
 _ATTACHMENTS = {"SM_LD_" + name for name in (*PARTS.values(), *OPTIC_MESH.values())}
 _FIELD_WEAPONS = {"SM_LD_" + mesh for item, *_ in RACK for mesh in MESHES[item]}
 _PISTOL_VIEW = ("SM_LD_PistolFrame", "SM_LD_PistolSlide")
+_SHOTGUN_VIEW = tuple("SM_LD_" + model + suffix for model in ("PipeShotgun", "SawedOff")
+                      for suffix in ("Body", "Forearm"))
+_FIELD_WEAPONS.update(_SHOTGUN_VIEW)
 _FIELD_WEAPONS.update((*_PISTOL_VIEW, "SM_LD_PistolMagazine"))
 # Linear stain colours from dark growth lines to the pale face of the grain.
 _STAINS = {
@@ -277,6 +280,8 @@ def apply(mesh):
         if mesh.get_name() in _FIELD_WEAPONS and key in _POLYMER:
             continue
         model = mesh.get_name().removeprefix("SM_LD_").removeprefix("Study_")
+        if mesh.get_name() in _SHOTGUN_VIEW:
+            model = model.removesuffix("Body").removesuffix("Forearm")
         key = _WOOD.get(model, {}).get(key,key)
         if key not in _LOOKS:
             continue
@@ -303,7 +308,12 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    if "-LDImportPistolView" in u.SystemLibrary.get_command_line():
+    if "-LDImportShotgunView" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_models import import_field_mesh
+        for name in _SHOTGUN_VIEW:
+            apply(import_field_mesh(name, "SHOTGUN VIEW"))
+        u.log("LD: SHOTGUN VIEW FINISHED")
+    elif "-LDImportPistolView" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
         for name in _PISTOL_VIEW:
             apply(import_field_mesh(name, "PISTOL VIEW"))

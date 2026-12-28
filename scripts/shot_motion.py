@@ -24,6 +24,15 @@ def _ease(x):
 SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
 
 
+def forearm_travel(item, age):
+    """The support hand follows the grip after the initial recoil impulse."""
+    if item not in SHOTGUNS:
+        return 0.
+    duration, travel = (.34, 3.1) if item == SHOTGUNS[0] else (.29, 2.6)
+    phase = age / duration
+    return travel * _ease((phase-.18)/.32) * (1-_ease((phase-.56)/.44))
+
+
 def shell_hand(item, t, palm):
     """Move the wrist and prop together before releasing the shell."""
     if item not in SHOTGUNS:

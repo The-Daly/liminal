@@ -169,27 +169,27 @@ class ComponentTests(unittest.TestCase):
         self.show(RIFLE, "Scope", True)
         self.assertEqual(self.view.active, hands | {"DisplayCarbine", "SurveyMagazine", "Scope", "FieldLight"})
         self.show(PIPE, "Reflex")
-        self.assertEqual(self.view.active, hands | {"PipeShotgun", "Reflex"})
+        self.assertEqual(self.view.active, hands | {"PipeShotgun", "PipeShotgunForearm", "Reflex"})
         for key in ("Scope", "Reflex"):
             self.view.parts[key].set_static_mesh.assert_called_once_with(
                 "/Game/Expedition/Models/SM_LD_Field" + key)
         self.show(SHORT, "Scope", True)
-        self.assertEqual(self.view.active, hands | {"SawedOff", "FieldLight"})
-        self.assertEqual(len(self.view.parts), 9)
+        self.assertEqual(self.view.active, hands | {"SawedOff", "SawedOffForearm", "FieldLight"})
+        self.assertEqual(len(self.view.parts), 11)
         for name, part in self.view.parts.items():
             part.set_collision_enabled.assert_called_once_with(self.u.CollisionEnabled.NO_COLLISION)
             part.set_cast_shadow.assert_called_once_with(False)
             part.set_only_owner_see.assert_called_once_with(True)
             part.set_visibility.assert_called_with(name in self.view.active)
         self.assertIsNot(self.view.parts["Glove"], self.view.parts["Support"])
-        self.assertEqual(self.u.load_asset.call_count, 9)
+        self.assertEqual(self.u.load_asset.call_count, 11)
         self.view.hide()
         self.view.hide()
         self.assertFalse(self.view.active)
         for part in self.view.parts.values():
             part.set_visibility.assert_called_with(False)
         self.show(RIFLE, "Reflex")
-        self.assertEqual(self.u.load_asset.call_count, 9)
+        self.assertEqual(self.u.load_asset.call_count, 11)
         self.view.actor.set_actor_hidden_in_game.assert_called_with(False)
         self.session.run.active = False
         self.show(PIPE)

@@ -119,12 +119,12 @@ def _casting(m, short):
         m.box((-139,side*7,27),(1.2,3.8,3.8),"khaki",.5)
 
 
-def _front(m, short, end):
+def _front(m, short, end, split=False):
     neck = end-54 if short else 354
     _round(m,[(-6,15),(14,17),(31,16),(end-34,15),(end-12,15)],"gunmetal",n=40)
     _round(m,[(8,13),(21,14),(neck-2,14),(neck+6,13),(neck+10,10)],
            "gunmetal",z=-32,n=32)
-    for x in (23,258,neck):
+    for x in ((258,neck) if split else (23,258,neck)):
         _skin(m,[(x-9,0,-16,16,31),(x-7,0,-16,20,35),
                  (x+6,0,-16,20,35),(x+8,0,-16,18,33)],"black",power=.65)
         _skin(m,[(x-5,0,-16,20.4,35.5),(x+3,0,-16,20.4,35.5)],
@@ -140,6 +140,16 @@ def _front(m, short, end):
     m.box((end-24,0,29),(13,5.2,10),"brass",1.5)
     m.box((end-30.5,0,30),(1,3.8,4),"khaki",.45)
 
+    if not split:
+        _forearm(m, short)
+    # These pads belong to the fixed light overlay, not the moving wood.
+    for x,length in ((136,42),(223,70)):
+        m.box((x,-21,-8),(length,12,19),"gunmetal",2.2)
+        for dx in (-length*.36,length*.36):
+            _stud(m,x+dx,-27,-8,2.7)
+
+
+def _forearm(m, short):
     wood = "rubber" if short else "rust"
     _skin(m,[(35,0,-32,17,19),(39,0,-32,23,24),(48,0,-32,26,26),
              (231,0,-32,26,26),(241,0,-32,24,25),(246,0,-32,17,19)],
@@ -152,11 +162,6 @@ def _front(m, short, end):
     for x in (42,239):
         _skin(m,[(x-3,0,-32,24.5,25.5),(x,0,-32,26,26),
                  (x+4,0,-32,25,25.5)],"black",power=.63)
-    # Shallow pads meet the project's existing FieldLight overlay at unit scale.
-    for x,length in ((136,42),(223,70)):
-        m.box((x,-21,-8),(length,12,19),"gunmetal",2.2)
-        for dx in (-length*.36,length*.36):
-            _stud(m,x+dx,-27,-8,2.7)
 
 
 def _patina(m, short):
@@ -187,6 +192,21 @@ def _patina(m, short):
                     m.box(hit,(rng.uniform(1,7),.67,.56),
                           "khaki" if z == -50 and not short else "steel",
                           rot=(0,rng.uniform(-27,27),0))
+
+
+def export_view(name):
+    """First-person parts share the same origin as the single-piece pickup."""
+    short = name == SHORT
+    body, forearm = Model(), Model()
+    _rear(body, short)
+    _casting(body, short)
+    _front(body, short, TIPS[name], split=True)
+    _patina(body, short)
+    _forearm(forearm, short)
+    for part, suffix in ((body,"Body"), (forearm,"Forearm")):
+        for vertex in part.bm.verts:
+            vertex.co *= .001
+        part.export(name + suffix)
 
 
 def build(name):

@@ -2,7 +2,7 @@
 import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
-from shot_motion import SHOTGUNS, pistol_exchange, reload_pose, shell_hand, shell_pose
+from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
                            mounted, muzzle_offset, optic_offset, pose)
 
@@ -43,6 +43,8 @@ class LongGunView:
             return self.parts[name]
         hand = name in ("Glove", "Support")
         asset = {"Glove":"FieldGlove", "Support":"SupportGlove"}.get(name, OPTIC_MESH.get(name, name))
+        if name in ("PipeShotgun", "SawedOff"):
+            asset += "Body"
         mesh = u.load_asset("/Game/Expedition/Models/SM_LD_" + asset)
         if not mesh:
             raise RuntimeError("Missing field view mesh: " + asset)
@@ -119,7 +121,7 @@ class LongGunView:
             self.actor.set_actor_hidden_in_game(False)
         self.active = visible
 
-    def show(self, gun, camera, aim, kick, lower, motion=None):
+    def show(self, gun, camera, aim, kick, lower, motion=None, shot_age=1.):
         """Place the whole assembly in camera space and return the world FX pose."""
         profile = PROFILES.get(gun.item_id)
         if profile is None or not (self.session.run.active or self.session.run.in_office):
@@ -148,6 +150,12 @@ class LongGunView:
         phase = gun.hand_progress if lower else 0.
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        if gun.item_id in SHOTGUNS:
+            forearm = profile.mesh + "Forearm"
+            visible.add(forearm)
+            travel = forearm_travel(gun.item_id, shot_age) * (1-reach)
+            self._part(forearm).set_relative_location(u.Vector(-travel,0,0), False, True)
+            support = (support[0]-travel, support[1], support[2])
         if lower:
             support = shell_hand(gun.item_id, phase, support)
         if lower and (shell := shell_pose(gun.item_id, phase, support)):
