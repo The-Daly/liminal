@@ -225,6 +225,61 @@ def _lower(m, s):
              0,9,"rubber",1.5)
 
 
+def _slab_detail(m, s, side):
+    """Layered anodized panels. All shadows are sealed cosmetic insets."""
+    heavy = s.key == "scar_h"
+    y = side*26
+    _profile(m,[(-148,23),(-137,32),(84,32),(97,19),(87,-9),
+                (55,-20),(-117,-20),(-148,-10)],side*24,5,s.shell,2)
+    for z in (24,28):
+        m.box((-24,y,z),(213,2.8,2.3),s.shell,.65)
+    # Interrupt the broad highlight with a dark channel and brushed lower edge.
+    end = 46 if heavy else 25
+    _profile(m,[(-115,12),(-108,18),(end,18),(end+6,13),(end,6),(-108,6)],
+             side*26.6,1.7,"black",.7)
+    m.box(((end-108)/2,side*27.5,7),(end+108,.65,1.2),"steel",.27)
+    if side > 0:
+        _profile(m,[(-87,5),(end,5),(end,-9),(-80,-9),(-87,-4)],
+                 side*26.7,2,"gunmetal",.9)
+        m.box((-37,y+side*2,-2),(69,1.4,7),"black",.65)
+    else:
+        for i in range(3 if heavy else 2):
+            m.box((-86+i*14,y+side,0),(9,1.5,2.5),"neutral",.48)
+    for x in (-128,68):
+        m.box((x,y,2),(19,5,36),s.inset,2.2)
+        for z in (-8,12):
+            _stud(m,x,side*28.5,z,4.4)
+    for x in (-147,-141):
+        m.box((x,y,2),(5,5,36),"rubber",1.1)
+    m.box((-26,y,-16),(158,3.7,3.2),s.shell,.95)
+    for i in range(4):
+        m.box((3+i*13,side*23,-55),(6,2,11 if heavy else 6),s.inset,.8)
+
+
+def _cast_detail(m, side):
+    """Rounded forged silhouette with distinct near and far side relief."""
+    _profile(m,[(-139,-20),(-122,-10),(66,-10),(79,-19),(66,-25),(-129,-25)],
+             side*22.5,6,"gunmetal",2)
+    if side > 0:
+        _profile(m,[(-99,9),(-86,16),(-70,9),(-66,-10),(-82,-16),(-96,-9)],
+                 27,12,"gunmetal",2.9)
+        m.box((-14,27,1),(104,4,21),"black",1.8)
+        m.box((-14,29,-1),(99,3,14),"gunmetal",1.1)
+        for x in (-51,-15,21):
+            m.rod((x-14,30,-9),(x+14,30,-9),2.1,"steel",n=12)
+    else:
+        _profile(m,[(-54,8),(-35,12),(-29,6),(-32,-20),(-50,-21)],
+                 -26,6,"gunmetal",1.7)
+        m.box((-42,-30,3),(17,5,15),"rubber",1.5)
+        for z in range(-2,10,3):
+            m.box((-42,-32.5,z),(14,1.4,1.5),"gunmetal",.44)
+        m.box((-32,-23,-28),(42,5,8),"gunmetal",1.6)
+    for x in (-138,69):
+        _stud(m,x,side*25,-18,5.6)
+    for i in range(3):
+        m.box((-107+i*9,side*24,-26),(5,1.1,2),"neutral",.32)
+
+
 def _main_shell(m, s):
     high = s.key in ("scar_l","scar_h","416a5","spear")
     top = 35 if high else 24
@@ -235,12 +290,23 @@ def _main_shell(m, s):
                 (-104,-53),(-122,-65),(-139,-54)],0,41,s.inset,4)
     _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
     long = s.key in ("type20","mcx","scar_h","g36")
+    if s.key == "m4a1":
+        _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
+                 (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
         _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                     (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                  side*23.5,4,s.shell,1.6)
         _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
                  s.inset,1.4)
+        if s.key in ("scar_l","scar_h"):
+            _slab_detail(m,s,side)
+        elif s.key == "m4a1":
+            _cast_detail(m,side)
+        if s.key in ("m4a1","scar_l","scar_h"):
+            _stud(m,-95,side*22,-39,8)
+            m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
+            continue
         m.box((-38,side*25.6,top-8),(146,1.3,1.9),"steel",.4)
         # Stamped metal surround with a dark reveal and a rolled lower lip.
         left = -93 if long else -76
