@@ -105,6 +105,9 @@ def _material(key, maps):
         plane = op(u.MaterialExpressionAppendVector,component("x",-440),across,-1610,-290)
         scale = node(u.MaterialExpressionConstant2Vector,-1610,-120,r=1/63.,g=1/34.)
         coord = op(mul,plane,scale,-1400,-240)
+        if key == "walnut":
+            offset = node(u.MaterialExpressionConstant2Vector,-1390,-80,r=.23,g=.51)
+            coord = op(add,coord,offset,-1230,-220)
     else:
         coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
                      u_tiling=frequency, v_tiling=frequency)
@@ -178,7 +181,16 @@ def build():
     for family in ("alloy","grip","timber"):
         for kind, codec in (("mask", codecs.TC_MASKS), ("normal", codecs.TC_NORMALMAP)):
             key = family+"_"+kind
-            tex = imported("Surfaces", SAVED/"LevelSurfaces"/f"ld_armory_{key}.png")
+            source = SAVED/"LevelSurfaces"/f"ld_armory_{key}.png"
+            if family == "timber" and "-LDRefreshTimber" in u.SystemLibrary.get_command_line():
+                from unreal_expedition_media import ROOT
+                task = u.AssetImportTask()
+                task.set_editor_properties(dict(filename=str(source), destination_path=ROOT+"/Surfaces",
+                                                automated=True, replace_existing=True, save=True))
+                TOOLS.import_asset_tasks([task])
+                if not task.get_editor_property("imported_object_paths"):
+                    raise RuntimeError("Timber reimport failed: "+str(source))
+            tex = imported("Surfaces", source)
             if tex.get_editor_property("srgb") or tex.get_editor_property("compression_settings") != codec:
                 tex.set_editor_properties(dict(srgb=False, compression_settings=codec))
                 if not ASSETS.save_loaded_asset(tex, False):

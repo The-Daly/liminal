@@ -66,9 +66,18 @@ def bake(soft, timber=False):
         # Bend the longitudinal fibres around broad, irregular growth rings.
         # Sample periodic fields so the grain crosses every tile boundary.
         y = np.arange(SIZE,dtype="f")[:,None]
-        bend = 42*noise(3,4)+13*noise(5,8)+2*noise(18,24)
-        phase = (y+bend)*(2*np.pi*38/SIZE)
-        rings = (.5+.5*np.cos(phase))**5
+        x = np.arange(SIZE,dtype="f")[None,:]
+        bend = 30*noise(3,3)+12*noise(6,6)+2*noise(15,18)
+        # Elliptical whorls part the fibres around a few dark inclusions.
+        # Wrapped distances keep both derivatives continuous at the tile edges.
+        knots = np.zeros_like(bend)
+        for cx,cy,rx,ry in ((.39,.91,132,56),(.83,.51,91,49),(.18,.32,178,74),
+                             (.64,.98,105,47),(.6,.19,155,63)):
+            dx = ((x-SIZE*cx+SIZE/2)%SIZE-SIZE/2)/rx
+            dy = ((y-SIZE*cy+SIZE/2)%SIZE-SIZE/2)/ry + .22*dx
+            radius = dx*dx+dy*dy
+            bend -= 1.38*ry*dy*np.exp(-radius*.57)
+            knots += np.exp(-radius*14)+.27*np.exp(-radius*2)*np.cos(20*radius)
         rows = (y+bend+.36*noise(65,180))%SIZE
         lo = rows.astype(int)%SIZE
         frac = (rows-np.floor(rows)).astype("f")
@@ -76,11 +85,13 @@ def bake(soft, timber=False):
             field = noise(nx,ny)
             cols = np.arange(SIZE)
             return field[lo,cols]*(1-frac)+field[(lo+1)%SIZE,cols]*frac
-        sap = fibre(7,108)
+        rings = np.clip(fibre(5,88)-.76,0,1)*(.66+.18*noise(12,32))
+        sap = fibre(9,59)
         threads = fibre(27,585)
         vessels = np.clip(fibre(76,952)-1.05,0,1)
-        tint = .57+.17*sap+.09*threads-.27*rings-.32*vessels+.04*grain
-        sheen = .48+.11*bloom+.23*vessels+.12*rings-.22*wear
+        tint = .53+.082*sap+.055*threads-.16*rings-.22*vessels+.046*grain
+        tint += .052*bloom-.34*knots+.024*noise(118,217)
+        sheen = .48+.13*bloom+.26*vessels+.10*rings-.22*wear+.08*knots
         height = .04*grain+.038*threads-.16*vessels-.05*rings-.22*wear
         normal = np.stack((slope(1),-slope(0),np.ones_like(height)),axis=2)
         normal /= np.linalg.norm(normal,axis=2,keepdims=True)

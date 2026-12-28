@@ -102,7 +102,13 @@ def _solid(m, d, rng):
               d.accent, power=.48)
     for s in SIDES:
         if d.back in TIMBER:
-            _grain(m, rng, x+24, -243, s*20, -35, 45, d.accent, "clippers")
+            if d.back == "saddle":
+                _grain(m, rng, x+24, -243, s*20, -35, 45, d.accent, "clippers")
+            else:
+                # The stained material now supplies these nine lines. Preserve
+                # the random sequence used by the independently exported magazine.
+                for _ in range(18):
+                    rng.random()
             for i in range(4):
                 _chip(m, x+26+i*5, s*20, bottom+25+i*2, 7, 1.8, "khaki", .3)
         else:
@@ -464,7 +470,8 @@ def _front(m, d, rng):
                  (end-24, z-11), (111, z-15), (95, z-9)]
         _profile(m, cheek, 25*s, 4.8, d.panel if wood else "rubber", 2.1)
         if wood:
-            _grain(m, rng, 109, end-29, 27.4*s, z-1, 18, d.accent, "clippers")
+            if d.back == "saddle":
+                _grain(m, rng, 109, end-29, 27.4*s, z-1, 18, d.accent, "clippers")
         elif d.front == "inlay":
             _profile(m, [(107, z+1), (115, z+9), (end-38, z+9), (end-30, z+2),
                          (end-40, z-8), (116, z-9)], 27.5*s, 2.8, d.panel, 1.1)
