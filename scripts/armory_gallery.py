@@ -394,13 +394,20 @@ function show(pos) {
   if (!matches.length) return;
   pos = (pos + matches.length) % matches.length;
   const index = matches[pos], item = catalog[index], row = rows[index];
+  // A fitted or aimed comparison belongs to the previous part, not the next one.
+  if (item.fitted && index !== current) {
+    reloadFrame = 0;
+    aiming = false;
+  }
   if (list.contains(document.activeElement)) row.focus({preventScroll:true});
   rows[current].removeAttribute("aria-current");
   current = index;
   row.setAttribute("aria-current", "true");
   if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
     list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
-  $("#kind").textContent = item.portable ? "Portable" : "Range only";
+  $("#kind").textContent = item.fitted
+    ? (aiming || reloadFrame ? "Mounted" : "Loose part")
+    : (item.portable ? "Portable" : "Range only");
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
