@@ -23,18 +23,22 @@ class GalleryTests(unittest.TestCase):
             (self.folder / (key+".png")).write_bytes(self.header)
             fitted = self.folder / ("fitted_"+key+".png")
             fitted.write_bytes(self.header)
+            (self.folder / ("aimed_"+key+".png")).write_bytes(self.header)
         shots = captures(self.folder, parts=True)
         self.assertEqual(len(shots),len(PARTS))
         for shot in shots:
             self.assertEqual(shot["fitted"], "fitted_"+shot["file"])
+            self.assertEqual(shot["aimed"], "aimed_"+shot["file"])
         fitted.unlink()
         with self.assertRaises(FileNotFoundError):
             captures(self.folder, parts=True)
 
     def test_reload_uses_label_and_floor_uses_asset_key(self):
         (self.folder / "RELOAD_AUG A3.png").write_bytes(self.header)
+        (self.folder / "SECOND_AUG A3.png").write_bytes(self.header)
         shot, = captures(self.folder, selection="aug_a3")
         self.assertEqual(shot["reload"], "RELOAD_AUG%20A3.png")
+        self.assertEqual(shot["second"], "SECOND_AUG%20A3.png")
         self.assertEqual(shot["file"], "aug_a3.png")
 
     def test_floor_only_and_invalid_reload(self):

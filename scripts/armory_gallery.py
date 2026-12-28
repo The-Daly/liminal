@@ -43,6 +43,12 @@ def captures(folder, baseline=None, selection=None, *, parts=False):
                 if stream.read(24) != header:
                     raise ValueError(f"Fitted capture needs matching dimensions: {fitted}")
             shots[-1]["fitted"] = fitted.name
+            aimed = folder / ("aimed_"+path.name)
+            if aimed.is_file():
+                with aimed.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Aimed capture needs matching dimensions: {aimed}")
+                shots[-1]["aimed"] = aimed.name
             continue
         reload_path = folder / ("RELOAD_"+(key if family == "Original" else name)+".png")
         if portable and reload_path.is_file():
@@ -50,6 +56,12 @@ def captures(folder, baseline=None, selection=None, *, parts=False):
                 if stream.read(24) != header:
                     raise ValueError(f"Reload capture needs matching dimensions: {reload_path}")
             shots[-1]["reload"] = quote(reload_path.name)
+            second = folder / reload_path.name.replace("RELOAD_", "SECOND_", 1)
+            if second.is_file():
+                with second.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Second shell needs matching dimensions: {second}")
+                shots[-1]["second"] = quote(second.name)
         if baseline is not None:
             prior = baseline / path.name
             with prior.open("rb") as stream:
@@ -308,7 +320,7 @@ body:not(.expanded) #shrink { display:none }
 </main>
 <script>
 const catalog = __CAPTURES__;
-let before = false, reloading = false;
+let before = false, reloadFrame = 0, aiming = false;
 const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
@@ -345,17 +357,22 @@ function show(pos) {
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
   const alternate = item.fitted || item.reload;
-  const inHand = reloading && !!alternate;
+  const inHand = reloadFrame > 0 && !!alternate;
+  const second = reloadFrame === 2 && !!item.second;
   reload.hidden = !alternate;
   reload.setAttribute("aria-pressed", String(inHand));
   reload.textContent = item.fitted ? (inHand ? "Loose" : "Fitted") : (inHand ? "Floor" : "Reload");
+  if (inHand && item.second && !second) reload.textContent = "Next shell";
   reload.title = item.fitted ? "Toggle fitted view (R)" : "Toggle reload view (R)";
-  compare.setAttribute("aria-pressed", String(before));
-  compare.textContent = before ? "After" : "Before";
-  const src = inHand ? alternate : before ? item.before : item.file;
+  const aimed = aiming && !!item.aimed;
+  compare.hidden = !item.before && !item.aimed;
+  compare.title = item.aimed ? "Toggle aimed view (B)" : "Toggle previous capture (B)";
+  compare.setAttribute("aria-pressed", String(before || aimed));
+  compare.textContent = item.aimed ? (aimed ? "Loose" : "Aim") : (before ? "After" : "Before");
+  const src = aimed ? item.aimed : second ? item.second : inHand ? alternate : before ? item.before : item.file;
   $("#original").href = src;
   const detail = item.fitted ? " fitted to M4A1" : " during reload";
-  photo.alt = item.name + (inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
+  photo.alt = item.name + (aimed ? " while aiming" : inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
@@ -394,14 +411,15 @@ const step = direction => show(matches.indexOf(current)+direction);
 const compare = $("#compare");
 const reload = $("#reload");
 reload.onclick = () => {
+  aiming = false;
   before = false;
-  reloading = !reloading;
+  reloadFrame = reloadFrame === 0 ? 1 : reloadFrame === 1 && catalog[current].second ? 2 : 0;
   show(matches.indexOf(current));
 };
-compare.hidden = !catalog[0].before;
 compare.onclick = () => {
-  before = !before;
-  reloading = false;
+  if (catalog[current].aimed) aiming = !aiming;
+  else before = !before;
+  reloadFrame = 0;
   show(matches.indexOf(current));
 };
 $("#prev").onclick = () => step(-1);
