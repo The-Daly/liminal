@@ -196,6 +196,19 @@ def _grip(m):
                   .0019, "brass", n=12)
 
 
+def magazine(m):
+    """Closed cosmetic reload prop. Local origin is the top of the sleeve."""
+    m.box((0,0,-.045), (.033,.019,.09), "gunmetal", bevel=.0025)
+    m.box((0,0,-.091), (.038,.024,.008), "rubber", bevel=.002)
+    for side in (-1,1):
+        for x in (-.011,.011):
+            m.box((x,side*.0095,-.047),(.003,.001,.072),"gunmetal",bevel=.00045)
+        for k in range(5):
+            y = side*.0095
+            z = -.021-k*.012
+            m.rod((0,y,z),(0,y*1.05,z),.0016,"rubber",n=12)
+
+
 def build(m):
     """Append the static prop to the supplied builder; the hand is separate."""
     _shell(m)

@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
-from shot_motion import motion, reload_pose, smoke_profile, TIMING
+from shot_motion import motion, pistol_exchange, reload_pose, smoke_profile, TIMING
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
@@ -38,6 +38,14 @@ class ShotMotionTests(unittest.TestCase):
                 self.assertAlmostEqual(dx+x*c-z*s, palm[0])
                 self.assertAlmostEqual(dz+x*s+z*c, palm[2])
                 self.assertEqual(dy, 0.)
+
+    def test_pistol_exchange_keeps_contact_until_seated(self):
+        self.assertEqual(pistol_exchange(0), pistol_exchange(1))
+        self.assertEqual(pistol_exchange(.68)[0], pistol_exchange(0)[0])
+        self.assertLess(pistol_exchange(.43)[0][2], -24.3)
+        for frame in range(26,69):
+            top, palm = pistol_exchange(frame/100)
+            self.assertAlmostEqual(top[2]-palm[2],10.1)
 
     def test_reload_tracks_recover_and_insert_stays_in_hand(self):
         for item in HANDLING:

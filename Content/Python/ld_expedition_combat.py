@@ -245,7 +245,7 @@ class Combat:
             for obj in self.gun:
                 obj.set_actor_hidden_in_game(not pistol)
             self.pistol_visible = pistol
-        if not show or pistol:
+        if not show or (pistol and not self.lower):
             self.long_view.hide()
         if not show:
             if self.visible:
@@ -300,9 +300,18 @@ class Combat:
         blend = self.aim*self.aim*(3-2*self.aim)
         origin -= (right*model.SIGHT[1]+up*model.SIGHT[2]) * (100*blend)
         push, lift, twist = movement
-        origin += up * (-7*self.lower + lift*1.2) - fwd * (push*4)
-        tilt = u.Rotator(pitch=lift*4.6-8*self.lower,yaw=twist*.7,roll=-19*self.lower-twist*1.6)
+        origin += up * (lift*1.2) - fwd * (push*4)
+        reload_blend = self.lower/.9
+        tilt = u.Rotator(pitch=lift*4.6+8*reload_blend, yaw=twist*.7-20*reload_blend,
+                         roll=54*reload_blend-twist*1.6)
         pose = u.MathLibrary.compose_rotators(tilt,rot)
+        if reload_blend:
+            # Rotate about the palm instead of swinging the gun around the camera.
+            palm = u.Vector(36.7,14.3,-18.6)
+            target = palm + u.Vector(6,-8,14)*reload_blend
+            origin += u.MathLibrary.transform_location(u.Transform(rotation=rot), target)
+            origin -= u.MathLibrary.transform_location(u.Transform(rotation=pose), palm)
+            self.long_view.pistol_reload(origin, pose, self.weapon.reload_progress)
         for obj in self.gun:
             obj.set_actor_location_and_rotation(origin,pose,False,True)
         loc = u.MathLibrary.transform_location(

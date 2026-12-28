@@ -2,7 +2,7 @@
 import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
-from shot_motion import reload_pose, shell_pose
+from shot_motion import pistol_exchange, reload_pose, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
                            mounted, muzzle_offset, optic_offset, pose)
 
@@ -83,6 +83,26 @@ class LongGunView:
                 self.parts[name].set_visibility(False)
             self.active.clear()
 
+    def pistol_reload(self, origin, rotation, progress):
+        mag, palm = pistol_exchange(progress)
+        self.actor.set_actor_location_and_rotation(origin, rotation, False, True)
+        self._part("PistolMagazine").set_relative_location(u.Vector(*mag), False, True)
+        hand = self._part("Support")
+        wrist = u.Rotator(pitch=18, yaw=12, roll=-53)
+        offset = u.MathLibrary.transform_location(
+            u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
+        hand.set_relative_rotation(wrist, False, True)
+        hand.set_relative_location(u.Vector(*palm)-offset, False, True)
+        self._wrist_turned = True
+        self._show_parts({"Support", "PistolMagazine"})
+
+    def _show_parts(self, visible):
+        for name in self.active ^ visible:
+            self.parts[name].set_visibility(name in visible)
+        if not self.active:
+            self.actor.set_actor_hidden_in_game(False)
+        self.active = visible
+
     def show(self, gun, camera, aim, kick, lower, motion=None):
         """Place the whole assembly in camera space and return the world FX pose."""
         profile = PROFILES.get(gun.item_id)
@@ -134,11 +154,7 @@ class LongGunView:
             if changed or tilt or getattr(self, "_mag_tilt", 0.):
                 part.set_relative_rotation(u.Rotator(pitch=tilt), False, True)
                 self._mag_tilt = tilt
-        for name in self.active ^ visible:
-            self.parts[name].set_visibility(name in visible)
-        if not self.active:
-            self.actor.set_actor_hidden_in_game(False)
-        self.active = visible
+        self._show_parts(visible)
         reach, _, height = muzzle_offset(profile)
         if tip:
             bounds = self.parts[tip].static_mesh.get_bounds()

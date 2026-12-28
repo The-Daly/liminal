@@ -33,6 +33,13 @@ def shell_pose(item, t, palm):
     return (x+3-4*seat, y-4+3*seat, z+6+1.5*seat), 18*(1-seat)
 
 
+def pistol_exchange(t):
+    """Grip-local cm, with the support palm following the magazine heel."""
+    reach = _ease((t-.06)/.2)*(1-_ease((t-.68)/.22))
+    drop = 11*_ease((t-.26)/.16)*(1-_ease((t-.49)/.19))
+    return (35.9,14.3,-14.9-drop), (34.,14.6,-25.-drop-40*(1-reach))
+
+
 def reload_pose(item, t):
     """Three overlapping tracks: weapon cant, supporting wrist, loose insert."""
     def pulse(start, peak, release, end):

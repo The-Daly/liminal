@@ -329,9 +329,12 @@ def exercise(s, command, check):
                     expected = 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
                     check(abs(angle-expected) < 2, "magazine pitch "+item)
                 recorded = True
+                if item == PISTOL:
+                    check(s.combat.long_view.active == {"Support","PistolMagazine"}, "pistol exchange")
                 yield from photo("RELOAD_"+title,immediate=True)
             yield
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
+        check("PistolMagazine" not in s.combat.long_view.active, "pistol insert hidden "+item)
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]

@@ -127,7 +127,7 @@ def finish(name):
 def prepare():
     from unreal_entity_surfaces import FOLDER as entities, finish as entity_finish
     mats = {key:finish(key) for key in FINISHES}
-    for name in ("ServicePistol","FieldGlove","SupportGlove","Patrol","Worker","Scout","Flicker"):
+    for name in ("ServicePistol","PistolMagazine","FieldGlove","SupportGlove","Patrol","Worker","Scout","Flicker"):
         mesh,slots = import_mesh("SM_LD_" + name, entities if name == "Flicker" else FOLDER)
         for i,key in enumerate(slots):
             mesh.set_material(i,entity_finish(name,key) if name == "Flicker" else mats[key])
@@ -137,7 +137,9 @@ def prepare():
 
 
 if __name__ == "__main__":
-    if "-LDSupportOnly" in u.SystemLibrary.get_command_line():
+    if "-LDPistolMagOnly" in u.SystemLibrary.get_command_line():
+        import_field_mesh("SM_LD_PistolMagazine", "PISTOL MAG")
+    elif "-LDSupportOnly" in u.SystemLibrary.get_command_line():
         import_field_mesh("SM_LD_SupportGlove", "SUPPORT")
     elif "-LDGloveOnly" in u.SystemLibrary.get_command_line():
         import_field_mesh("SM_LD_FieldGlove", "GLOVE")

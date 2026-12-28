@@ -157,6 +157,9 @@ def main():
     support = Model()
     model_glove.build(support, support=True)
     support.export("SM_LD_SupportGlove")
+    magazine = Model()
+    model_pistol.magazine(magazine)
+    magazine.export("SM_LD_PistolMagazine")
     for i, role in enumerate(("Patrol","Worker","Scout")):
         m = Model()
         for author in (model_uniform,model_respirator,model_webbing):
