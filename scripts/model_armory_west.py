@@ -35,7 +35,7 @@ STUDIES = (
     Study("m4a1", "rake", "step", "gunmetal", "meg", "white", -411, 273, 446, 153, 39),
     Study("416a5", "deep", "square", "neutral_trim", "gunmetal", "reflect", -399, 343, 425, 148, 25),
     Study("mcx", "fork", "slope", "neutral", "rubber", "canvas", -370, 291, 332, 162, 59),
-    Study("spear", "web", "keel", "glove", "canvas", "brass", -441, 401, 487, 154, 12),
+    Study("spear", "web", "keel", "canvas", "khaki", "neutral", -441, 401, 487, 154, 12),
     Study("scar_l", "arch", "scallop", "khaki", "canvas", "reflect", -394, 284, 405, 132, 43),
     Study("scar_h", "deep", "ledge", "gunmetal", "glove", "khaki", -466, 332, 502, 172, 7),
     Study("g36", "loop", "sail", "rubber", "glove", "neutral", -421, 344, 449, 165, 51),
@@ -120,6 +120,8 @@ def _outline(m, s):
                     s.inset,1)
         _studs(m,a+36,thick*.85,-12,4)
         _studs(m,-171,thick*.85,0,5)
+        if s.key in ("mcx","spear"):
+            _folding_trim(m,s)
     else:
         stop = a+(189 if deep else 141)
         _round(m,[(stop-28,15),(-168,15),(-155,19),(-138,19)],"gunmetal")
@@ -162,6 +164,33 @@ def _outline(m, s):
                     m.box((a+46+i*20,side*25,-6),(13,2,4),"black",.92)
         for x in (-169,-158):
             _round(m,[(x-4,15),(x-3,19),(x+2,19),(x+3,15)],"black")
+
+
+def _folding_trim(m,s):
+    """Keep the compact open frame light; deepen the cheek on the long study."""
+    a = s.heel
+    heavy = s.key == "spear"
+    if heavy:
+        _profile(m,[(a+19,15),(a+150,20),(a+202,11),(a+191,-38),
+                    (a+146,-45),(a+78,-104),(a+47,-119)],0,45,"canvas",5)
+        _relief(m,[(a+34,2),(a+172,3),(a+155,-25),(a+60,-35)],
+                23,3,"rubber",1.3)
+        _relief(m,[(a+43,-3),(a+163,-3),(a+151,-21),(a+61,-30)],
+                24,3,"glove",1.2)
+        _studs(m,a+73,25,-17,7)
+        for i in range(5):
+            _studs(m,-246+i*14,20,1,3.2)
+        _relief(m,[(-384,-44),(-331,-45),(-379,-89)],22,3,"glove",1.3)
+    else:
+        _relief(m,[(a+22,9),(-202,9),(-215,-4),(a+49,-9)],20,3,"gunmetal",1.2)
+        _relief(m,[(a+40,6),(-213,6),(-222,1),(a+48,-5)],21.5,2,"black",.7)
+        for side in SIDES:
+            m.tube([(-321,side*13,-96),(-258,side*13,-85),(-176,side*13,-31)],
+                   2.1,"gunmetal",n=10)
+    for z,length in ((-17,17),(2,19),(22,16)):
+        m.rod((-164,0,z-length/2),(-164,0,z+length/2),24,
+              "gunmetal" if z==2 else "black",n=24)
+    _studs(m,-164,24,2,5)
 
 
 def _field_stock(m,a,stop):
@@ -318,6 +347,41 @@ def _patrol_cast(m, side):
     m.box((30,side*22,-65),(61,4,4),"gunmetal",1.3)
 
 
+def _folding_panels(m,s,side):
+    heavy = s.key == "spear"
+    upper = 32 if heavy else 21
+    _profile(m,[(-146,upper-8),(-128,upper),(74,upper),(86,upper-11),
+                (76,-13),(-40,-16),(-76,-24),(-134,-21)],side*24,5,s.shell,2)
+    m.box((-31,side*26,upper-4),(196,3,3),s.inset,.9)
+    if heavy and side < 0:
+        _profile(m,[(-121,10),(-114,19),(67,19),(70,12),(61,6),(-115,6)],
+                 -27,3,"black",1.3)
+        m.box((-16,-29,9),(153,2,2),"gunmetal",.55)
+        m.rod((-82,-26,12),(-82,-40,12),5,"gunmetal",n=16)
+        m.box((-90,-39,12),(27,7,11),"rubber",2.3)
+        for i in range(5):
+            m.box((-99+i*4,-42.5,12),(1.6,1,7),"gunmetal",.4)
+    elif side > 0:
+        m.box((-17,27,1),(114,4,19),"black",1.9)
+        m.box((-17,29,0),(106,3,14),"gunmetal",1.4)
+        m.rod((-70,30,-8),(34,30,-8),2,"steel",n=10)
+    else:
+        _profile(m,[(-95,6),(-87,12),(58,12),(46,3),(-87,0)],-27,2,"gunmetal",.9)
+        for i in range(6):
+            m.box((-73+i*7,-28,6),(4,1,2),"neutral",.35)
+    _profile(m,[(-61,2),(-51,5),(-43,-1),(-41,-34),(-58,-30)],
+             side*27,5,"gunmetal",1.4)
+    for i in range(4):
+        m.box((-52,side*30,-3-i*3),(13,2,1.6),"rubber",.55)
+    for x in (-134,66):
+        _stud(m,x,side*27,-7,5)
+    for x in (0,58):
+        m.box((x,side*23,-46),(5,4,37),s.shell,1.4,rot=(0,-7,0))
+    m.box((30,side*23,-64),(61,4,5),s.shell,1.2)
+    for i in range(3):
+        m.box((-105+i*10,side*21,-29),(5,1,2),"white" if i<2 else "rust",.4)
+
+
 def _main_shell(m, s):
     high = s.key in ("scar_l","scar_h","416a5","spear")
     top = 35 if high else 24
@@ -332,7 +396,7 @@ def _main_shell(m, s):
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        if s.key not in ("m4a1","416a5"):
+        if s.key not in ("m4a1","416a5","mcx","spear"):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
@@ -342,6 +406,8 @@ def _main_shell(m, s):
             _slab_detail(m,s,side)
         elif s.key == "416a5":
             _patrol_cast(m,side)
+        elif s.key in ("mcx","spear"):
+            _folding_panels(m,s,side)
         elif s.key == "m4a1":
             _cast_detail(m,side)
             # Raised casting ribs and a narrow shadow seam below the rounded crown.
@@ -365,7 +431,7 @@ def _main_shell(m, s):
                 _stud(m,40,-29,1,3)
                 for j in range(3):
                     m.box((-101+j*7,-24,-31),(4,.8,2),"neutral",.32)
-        if s.key in ("m4a1","416a5","scar_l","scar_h"):
+        if s.key in ("m4a1","416a5","scar_l","scar_h","mcx","spear"):
             _stud(m,-95,side*22,-39,8)
             m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
             continue
@@ -503,8 +569,8 @@ def _fore(m,s):
             m.box((x,0,z-h),(5,25,4),"rubber",1.6,rot=(0,3,0))
     else:
         patterns = {
-            "slope": (6,(10,-14),18,-26),
-            "keel": (8,(12,-14),25,0),
+            "slope": (7,(10,-14),20,-10),
+            "keel": (9,(15,-8),23,0),
             "scallop": (5,(12,),23,0),
             "ledge": (6,(13,-11),19,0),
             "tier": (7,(8,),18,22),
@@ -533,7 +599,11 @@ def _fore(m,s):
             for i in range(4):
                 _studs(m,138+31*i,26,-16,3)
         if s.fore=="keel":
-            _relief(m,[(100,-25),(376,-24),(350,-31),(121,-35)],27,4,"brass",1.1)
+            _relief(m,[(100,-25),(376,-24),(350,-31),(121,-35)],27,4,"glove",1.1)
+            for i in range(14):
+                m.box((123+i*16,0,-39),(9,22,6),"gunmetal",1.6)
+            for x in (103,374):
+                _studs(m,x,29,0,5.4)
         if s.fore=="lace":
             for j in range(18):
                 x,_,z,w,h = section(.118+.043*j)
