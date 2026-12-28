@@ -88,7 +88,7 @@ OFFICE_LAYERS = {
 
 
 class ExpeditionRun(FittingMixin, DropMixin):
-    loose_items = {"water": WATER, "battery": BATTERY}
+    loose_items = {"water": WATER, "battery": BATTERY, "outpost_rifle": "weapon_ld_m4a1"}
 
     def __init__(self, save_path: Path):
         self._path = Path(save_path)

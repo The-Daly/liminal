@@ -6,7 +6,7 @@ from re import fullmatch
 from uuid import uuid4
 
 from expedition_injury import VEST
-from field_attachments import compatible_parts, slot_for
+from field_attachments import LIGHT, REFLEX, compatible_parts, slot_for
 from inventory_model import InventoryError
 
 
@@ -62,6 +62,14 @@ def load_drops(registry, rows) -> tuple[WorldDrop, ...]:
 class DropMixin:
     drops: tuple[WorldDrop, ...]
     loose_items: dict[str, str]
+
+    def loose_fittings(self, key):
+        """None means absent; () means a plain find. Never reroll on layer entry."""
+        if key != "outpost_rifle":
+            return ()
+        if self.cycle % 4 != 2:
+            return None
+        return (REFLEX, LIGHT) if self.cycle % 8 == 2 else ()
 
     def _drop_error(self, item_id, quantity, gun):
         if not _stack(self._registry, item_id, quantity):
@@ -156,4 +164,8 @@ class DropMixin:
             return "No outpost pickup here."
         if self.loose_claimed(key):
             return "Already picked up."
-        return self._take_loose(self.loose_items[key], 1, _loose_claims=self._loose_claims | {key})
+        parts = self.loose_fittings(key)
+        if parts is None:
+            return "No outpost pickup here."
+        return self._take_loose(self.loose_items[key], 1, parts,
+                                _loose_claims=self._loose_claims | {key})

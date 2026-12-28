@@ -11,7 +11,7 @@ from armory_models import MESHES, PARTS, PROFILES, fitting_offset
 from ld_anchor_signal import _point
 from ld_focus import Sight
 from ld_office_traces import CULL_CM, _blocker, _fit, _pivot, _scenery
-from outpost_site import DOOR_X, FURNITURE, LOOSE, SITE, WALLS
+from outpost_site import DOOR_X, FURNITURE, LOOSE, RIFLE_SPOT, SITE, WALLS
 import threshold
 
 FLOOR = -SITE.layer * threshold.DEPTH
@@ -103,9 +103,8 @@ class GroundLoot:
         self.session = session
         self.room = self.trail = self.bulb = None
         self._outpost = ()
-        self.fixed = tuple(WorldDrop(key, session.run.loose_items[key], 1,
-                                     SITE.x+dx, SITE.y+dy, FLOOR, SITE.layer)
-                           for key, (dx, dy) in LOOSE.items())
+        self.fixed = ()
+        self._cycle = None
         self.actors = {}
         self.rows = ()
         self._fixed = self._local = ()
@@ -136,6 +135,15 @@ class GroundLoot:
             changed = True
         fixed = ()
         if self._outpost and not run.active:
+            if self._cycle != run.cycle:
+                # A new visit can keep the same claim key but change the mesh.
+                if "outpost_rifle" in self.actors:
+                    self.actors.pop("outpost_rifle").destroy_actor()
+                self.fixed = tuple(WorldDrop(key, run.loose_items[key], 1,
+                                             SITE.x+dx, SITE.y+dy, FLOOR, SITE.layer, parts)
+                                   for key, (dx,dy) in {**LOOSE,"outpost_rifle":RIFLE_SPOT}.items()
+                                   if (parts := run.loose_fittings(key)) is not None)
+                self._cycle = run.cycle
             fixed = tuple(row for row in self.fixed if not run.loose_claimed(row.id))
         if not changed and self._fixed == fixed and not self._local:
             return
@@ -232,7 +240,7 @@ class GroundLoot:
     def interact(self, row, pressed):
         s = self.session
         if "F" in pressed:
-            result = s.run.claim_loose(row.id) if row.id in LOOSE else s.run.pickup(row.id)
+            result = s.run.claim_loose(row.id) if row.id in s.run.loose_items else s.run.pickup(row.id)
             s.notify(result)
             self.sync()
             if row.id not in self.actors:

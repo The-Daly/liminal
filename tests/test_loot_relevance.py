@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from expedition_drops import WorldDrop
+from expedition_drops import DropMixin, WorldDrop
 from expedition_run import WATER
 from ingress_sites import LOCKERS, SCENES
 from locker_phases import phase
@@ -33,6 +33,7 @@ class LootRelevanceTests(unittest.TestCase):
         s.inspect.active = False
         s.run.active, s.run.cycle, s.run.drops = False, 0, ()
         s.run.loose_items = {key: WATER for key in LOOSE}
+        s.run.loose_fittings.side_effect = lambda key: DropMixin.loose_fittings(s.run, key)
         self.claims = set()
         s.run.loose_claimed.side_effect = self.claims.__contains__
         s.pc.get_control_rotation.return_value = SimpleNamespace(yaw=0., pitch=-30.)

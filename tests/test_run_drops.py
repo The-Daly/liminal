@@ -157,6 +157,30 @@ class RunDropsTests(unittest.TestCase):
         self.run.claim_loose("water")
         self.assertEqual(self.pack.quantity(WATER), 1)
 
+    def test_outpost_weapon_is_atomic_and_cycle_specific(self):
+        key = "outpost_rifle"
+        weapon = self.run.loose_items[key]
+        self.assertFalse(self.run.claim_loose(key).startswith("Picked up"))
+        self.run.cycle = 2
+        limit = self.pack.max_slots
+        self.pack.max_slots = 1
+        self.assertFalse(self.run.claim_loose(key).startswith("Picked up"))
+        self.assertFalse(self.run.loose_claimed(key))
+        self.assertFalse(self.pack.quantity(weapon))
+        self.pack.max_slots = limit
+        self.assertTrue(self.run.claim_loose(key).startswith("Picked up"))
+        self.run = ExpeditionRun(self.path)
+        self.assertEqual(self.run.fittings[weapon], (REFLEX,LIGHT))
+        self.assertFalse(self.run.claim_loose(key).startswith("Picked up"))
+        for item in (weapon,REFLEX,LIGHT):
+            self.assertEqual(self.pack.quantity(item),1)
+        self.run = ExpeditionRun(self.path.with_name("bare.json"))
+        self.run.cycle = 6
+        self.assertTrue(self.run.claim_loose(key).startswith("Picked up"))
+        self.assertFalse(self.run.fittings)
+        self.assertEqual(self.pack.quantity(weapon),1)
+        self.assertFalse(self.pack.quantity(REFLEX) or self.pack.quantity(LIGHT))
+
     def test_issued_gear_and_equipment_protected_but_spares_can_move(self):
         self.run.deploy()
         gun = Firearm(self.run)

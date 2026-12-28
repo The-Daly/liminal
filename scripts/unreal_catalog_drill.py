@@ -34,6 +34,36 @@ def exercise(s, command, check):
 
     settle, key, press, photo = controls(s, command, "CATALOG")
     yield from warmup(s, command, check)
+    if "-LDOutpostWeapon" in u.SystemLibrary.get_command_line():
+        from outpost_site import SITE, RIFLE_SPOT
+        x,y = SITE.x+RIFLE_SPOT[0], SITE.y+RIFLE_SPOT[1]
+        key_name = "outpost_rifle"
+        item = s.run.loose_items[key_name]
+        for cycle,parts in ((0,None),(6,()),(2,(REFLEX,LIGHT))):
+            s.run.cycle = cycle
+            s.level(SITE.layer)
+            s.place_depth(x,y,SITE.layer)
+            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
+            yield from settle(.6)
+            if parts is None:
+                check(key_name not in s.ground.actors,"first visit is sparse")
+                continue
+            check_assembly(s.ground.actors[key_name],item,parts)
+            yield from photo("OUTPOST_FITTED" if parts else "OUTPOST_BARE",show_ui=False)
+        s.place_depth(x,y-.85,SITE.layer)
+        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))
+        yield from settle(.5)
+        check(s.ground.focus(x,y-.85).id==key_name,"outpost rifle in reach")
+        yield from photo("OUTPOST_TAKE")
+        yield from press("F")
+        check(key_name not in s.ground.actors and s.run.fittings.get(item)==parts,
+              "outpost fitted pickup")
+        from expedition_run import ExpeditionRun
+        saved = ExpeditionRun(s.run._path)
+        check(saved.loose_claimed(key_name) and saved.fittings.get(item)==parts,
+              "outpost fitted save")
+        u.log("LD: OUTPOST WEAPON PASSED")
+        return
     x, y = X-1.96, -.24
     s.cross(x,y,90)
     yield from settle(.6)
