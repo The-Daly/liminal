@@ -141,6 +141,21 @@ def _frame(m):
         m.rod((.409, y + sign * .003, -.119), (.409, y + sign * .0045, -.119),
               .003, "black", n=12)
 
+    # Curved trigger silhouette, with a worn edge catching the inspection light.
+    m.loft([
+        (.457, .143, -.166, .002, .004),
+        (.456, .143, -.164, .004, .007),
+        (.450, .143, -.158, .004, .007),
+        (.446, .143, -.150, .004, .007),
+        (.445, .143, -.142, .005, .007),
+        (.446, .143, -.134, .008, .008),
+        (.447, .143, -.126, .011, .009),
+    ], "gunmetal", n=16)
+    for side in (-1, 1):
+        y = .143 + side * .006
+        m.tube([(.457, y, -.164), (.452, y, -.158), (.448, y, -.150),
+                (.447, y, -.142), (.449, y, -.134)], .0008, "steel", n=6)
+
     # Swept exterior bow with a raised lip along the visible cheek.
     m.loft([
         (.394, .143, -.169, .015, .009),

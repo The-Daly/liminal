@@ -18,6 +18,12 @@ def exercise(s, command, check):
             actor = s.actors["LD_Rack_"+name]
             origin,half = actor.get_actor_bounds(False)
             check(abs(origin.y/100+5.145)<.1,f"{name} displayed at rack")
+            materials = actor.get_component_by_class(u.StaticMeshComponent).get_materials()
+            finishes = {mat.get_name() for mat in materials if mat}
+            check("M_LD_Armory_gunmetal" in finishes, f"{name} rack metal")
+            timber = {"PipeShotgun": "walnut", "SawedOff": "cherry"}.get(name)
+            if timber:
+                check("M_LD_Armory_" + timber in finishes, f"{name} rack timber")
             u.log(f"LD: MESH {name} {origin} {half}")
     yield from photo("RACK",show_ui=False)
 

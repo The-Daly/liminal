@@ -1,6 +1,6 @@
 """Editor only. Call build() once, then apply(mesh) after import_field_mesh()."""
 import unreal as u
-from armory_models import PARTS
+from armory_models import MESHES, PARTS, RACK
 from long_gun_view import OPTIC_MESH
 
 from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
@@ -8,6 +8,8 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 
 _PREFIX = "M_LD_Armory_"
 _ATTACHMENTS = {"SM_LD_" + name for name in (*PARTS.values(), *OPTIC_MESH.values())}
+_FIELD_WEAPONS = {"SM_LD_" + mesh for item, *_ in RACK for mesh in MESHES[item]}
+_FIELD_WEAPONS.add("SM_LD_PistolMagazine")
 # Linear stain colours from dark growth lines to the pale face of the grain.
 _STAINS = {
     "walnut": ((.037,.012,.007), (.284,.139,.061)),
@@ -16,6 +18,8 @@ _STAINS = {
 # Old Blender exports reuse swatches. Match only unambiguous timber slots:
 # Exact body keys keep the separate AK74_Mag resin out of the wood pass.
 _WOOD = {
+    "PipeShotgun": {"rust": "walnut"},
+    "SawedOff": {"rust": "cherry"},
     "ak74": {"rust":"walnut"},
     "mosin": {"leather":"walnut"}, "svd": {"leather":"cherry"},
     "akm": {"leather":"cherry"}, "adar": {"leather":"walnut"},
@@ -258,8 +262,8 @@ def apply(mesh):
     """Bind supported imported slots only. No automatic import or material build."""
     if not isinstance(mesh, u.StaticMesh) or not (
             mesh.get_name().startswith("SM_LD_Study_") or mesh.get_name()=="SM_LD_TrainingCase"
-            or mesh.get_name() in _ATTACHMENTS):
-        raise ValueError("Expected a weapon study, training case or attachment")
+            or mesh.get_name() in _ATTACHMENTS or mesh.get_name() in _FIELD_WEAPONS):
+        raise ValueError("Expected an armory weapon, training case or attachment")
     slots = mesh.get_editor_property("static_materials")
     expected = [slot.get_editor_property("material_interface") for slot in slots]
     replacements = {}
@@ -268,7 +272,11 @@ def apply(mesh):
         if key in ("", "None"):
             key = str(slot.get_editor_property("material_slot_name"))
         key = key.lower()
-        key = _WOOD.get(mesh.get_name().removeprefix("SM_LD_Study_"), {}).get(key,key)
+        # Preserve the cloth bands on the original field guns, not polymer furniture.
+        if mesh.get_name() in _FIELD_WEAPONS and key in _POLYMER:
+            continue
+        model = mesh.get_name().removeprefix("SM_LD_").removeprefix("Study_")
+        key = _WOOD.get(model, {}).get(key,key)
         if key not in _LOOKS:
             continue
         if key not in _BOUND:
@@ -294,7 +302,15 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    if "-LDAttachmentFinishes" in u.SystemLibrary.get_command_line():
+    if "-LDImportServicePistol" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_models import import_field_mesh
+        apply(import_field_mesh("SM_LD_ServicePistol", "SERVICE PISTOL"))
+        u.log("LD: SERVICE PISTOL FINISHED")
+    elif "-LDFieldFinishes" in u.SystemLibrary.get_command_line():
+        for name in sorted(_FIELD_WEAPONS):
+            apply(ASSETS.load_asset(FOLDER + "/" + name))
+        u.log(f"LD: FIELD SURFACES READY {len(_FIELD_WEAPONS)}")
+    elif "-LDAttachmentFinishes" in u.SystemLibrary.get_command_line():
         for name in sorted(_ATTACHMENTS):
             apply(ASSETS.load_asset(FOLDER + "/" + name))
         u.log(f"LD: ATTACHMENT SURFACES READY {len(_ATTACHMENTS)}")

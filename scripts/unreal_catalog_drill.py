@@ -76,13 +76,15 @@ def exercise(s, command, check):
         if not s.run._inventory.carried.quantity(item):
             s.run._inventory.carried.add_item(s.run._registry,item)
     catalog = [(name, "weapon_ld_"+name) for name in STUDIES]
-    catalog.extend((MESHES[item][0],item) for item, _, _ in RACK)
     wood_review = "-LDWoodReview" in u.SystemLibrary.get_command_line()
     selection = next((part.split("=",1)[1] for part in u.SystemLibrary.get_command_line().split()
                       if part.startswith("-LDStudies=")), None)
     chosen = set(selected_studies(selection))
     if selection is not None:
         catalog = [(name,item) for name,item in catalog if name in chosen]
+    include_originals = selection is None or "-LDOriginals" in u.SystemLibrary.get_command_line()
+    if include_originals:
+        catalog.extend((MESHES[item][0],item) for item, _, _ in RACK)
     if wood_review:
         from unreal_armory_finishes import _WOOD
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
@@ -180,7 +182,7 @@ def exercise(s, command, check):
     yield from settle(.5)
     shots = [(item,entry.label) for item,entry in PORTABLE.items()
              if item.removeprefix("weapon_ld_") in chosen]
-    if selection is None or "-LDOriginals" in u.SystemLibrary.get_command_line():
+    if include_originals:
         shots.extend((item,MESHES[item][0]) for item,_,_ in RACK)
     for item, title in shots:
         pack = s.run._inventory.carried
@@ -384,7 +386,7 @@ def exercise(s, command, check):
         visible = s.combat.pistol_visible if item == PISTOL else (
             mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+mesh)
         check(s.combat.aim == 1 and visible, "aim "+item)
-        if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700"):
+        if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
         capture_fire = item in ("weapon_ld_m4a1",PISTOL,"weapon_pipe_shotgun")
         if capture_fire:

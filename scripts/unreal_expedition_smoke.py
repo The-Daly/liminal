@@ -253,8 +253,11 @@ def check_model(actor, name, hidden=False):
     mesh = component.get_editor_property("static_mesh")
     assert mesh and mesh.get_name() == "SM_LD_" + name, name
     assert actor.get_editor_property("hidden") == hidden, name
+    prefixes = ("M_Field_", "M_LD_Armory_") if name == "ServicePistol" else ("M_Field_",)
     assert component.get_num_materials() >= 4 and all(
-        mat and mat.get_name().startswith("M_Field_") for mat in component.get_materials()), name
+        mat and mat.get_name().startswith(prefixes) for mat in component.get_materials()), name
+    if name == "ServicePistol":
+        assert any(mat.get_name() == "M_LD_Armory_gunmetal" for mat in component.get_materials()), name
     return component
 
 

@@ -15,6 +15,7 @@ separately from the inventory IDs below; a concept or icon alone is not playable
 - Show only the part in loose loot, trader listings and inventory icons. Give it its own neutral finish and wear, not a miniature host gun or a matching weapon skin.
 - Show a found gun with its actual installed parts only. A bare spawn stays bare even if the player owns compatible parts. A pre-fitted spawn keeps its setup through pickup; removing a part returns the standalone item.
 - After reimporting parts, run `scripts/unreal_armory_finishes.py` in Unreal with `-LDAttachmentFinishes` to bind the shared finishes to standalone and first-person meshes. Verify loose and fitted drops with `-LDCatalogReview -LDPartReview`.
+- For the four original range weapons and their detachable magazines, run the same script with `-LDFieldFinishes` after import. Run `-LDArmoryReview` to check the rack materials, floor drops, pickup and bench.
 - Verify a loose floor mesh, pickup, loot source, trader purchase and inventory ownership. Do not grant a part just for inspecting a gun.
 - Document compatible guns and exclusions. Exercise equip, swap and removal with inventory-sized slots, anchored guides, and dropdowns showing carried compatible alternatives.
 - Inspect alignment in the rotating close-up, first-person aim, firing, reload, range display and dropped assembly. Check each supported weapon family in Unreal.
