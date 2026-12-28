@@ -41,6 +41,28 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(shot["second"], "SECOND_AUG%20A3.png")
         self.assertEqual(shot["file"], "aug_a3.png")
 
+    def test_mounted_views_do_not_grant_portable_status(self):
+        training = self.folder / "Range proof"
+        training.mkdir()
+        (self.folder / "nsv.png").write_bytes(self.header)
+        for prefix in ("MOUNT", "RELOAD", "INSERT"):
+            (training / f"{prefix}_nsv.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="nsv", training=training)
+        self.assertFalse(shot["portable"])
+        self.assertEqual(shot["views"]["Insert"], "Range%20proof/INSERT_nsv.png")
+        self.assertNotIn("reload", shot)
+
+    def test_strict_action_coverage_and_dimensions(self):
+        for prefix in ("ADS","FIRE","RELOAD"):
+            with self.assertRaises(FileNotFoundError):
+                captures(self.folder, selection="aug_a3", require_views=True)
+            (self.folder / f"{prefix}_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", require_views=True)
+        self.assertEqual(shot["views"], {"Aim":"ADS_AUG%20A3.png","Fire":"FIRE_AUG%20A3.png"})
+        (self.folder / "FIRE_AUG A3.png").write_bytes(self.header[:-1])
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            captures(self.folder, selection="aug_a3")
+
     def test_floor_only_and_invalid_reload(self):
         shot, = captures(self.folder, selection="aug_a3")
         self.assertNotIn("reload", shot)

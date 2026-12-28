@@ -5,6 +5,27 @@ verified reproductions, technical specifications or an inventory of playable ite
 The [field register](GUNS.md) owns item IDs. Keep art separate from balancing.
 No source photos, third-party game meshes, marks or UI graphics are imported.
 
+## Reviewing actual Unreal captures
+
+Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarters
+-LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
+`CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Use a separate run with
+`-LDHQReview -LDTrainingMounts` instead of the two catalog flags to record
+the mounted range equipment. Keep the same viewport resolution in both.
+
+From the project root, substitute the output folders printed by Unreal:
+
+```powershell
+py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --require-views --training Saved/MegReview-ID
+```
+
+Open the generated `index.html` in the catalog folder. Pick Aim, Fire or
+Reload and use Previous/Next to compare that view across weapons. Switch
+back to Floor to see the loose models. Range-only items have a separate
+Mounted / Reload / Insert sequence. These are earlier or separate sessions,
+not proof of a field pickup. Keep both folders together; pictures are linked,
+not embedded. A complete gallery does not replace checking the Unreal logs.
+
 ## Interaction references
 
 - [Arma inspection](https://www.youtube.com/watch?v=NLn4H_uviPA): keep the item in view while changing a selection.

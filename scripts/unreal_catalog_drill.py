@@ -91,6 +91,7 @@ def exercise(s, command, check):
         check(len(catalog) == len(_WOOD), "every stained model registered")
     # Capture under the same ceiling lights. Mounted props are not takeable.
     firing_only = "-LDFiringOnly" in u.SystemLibrary.get_command_line()
+    capture_all = "-LDAllWeaponViews" in u.SystemLibrary.get_command_line()
     part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
     if part_review:
         # Reuse the real world-stack path for both halves of each comparison.
@@ -388,9 +389,9 @@ def exercise(s, command, check):
         visible = s.combat.pistol_visible if item == PISTOL else (
             mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+asset)
         check(s.combat.aim == 1 and visible, "aim "+item)
-        if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
+        if capture_all or item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
-        capture_fire = shotgun or item in ("weapon_ld_m4a1",PISTOL)
+        capture_fire = capture_all or shotgun or item in ("weapon_ld_m4a1",PISTOL)
         if shotgun:
             # Snapshot by value; Unreal's property wrapper can follow the live component.
             start = view.parts["Support"].get_editor_property("relative_location")

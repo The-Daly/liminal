@@ -12,7 +12,7 @@ from armory_models import MESHES, PARTS, RACK
 from field_attachments import slot_for
 
 
-def captures(folder, baseline=None, selection=None, *, parts=False):
+def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -50,7 +50,34 @@ def captures(folder, baseline=None, selection=None, *, parts=False):
                         raise ValueError(f"Aimed capture needs matching dimensions: {aimed}")
                 shots[-1]["aimed"] = aimed.name
             continue
-        reload_path = folder / ("RELOAD_"+(key if family == "Original" else name)+".png")
+        title = key if family == "Original" else name
+        reload_path = folder / ("RELOAD_"+title+".png")
+        if not portable and training is not None:
+            views = {}
+            for prefix, label in (("MOUNT","Mounted"), ("RELOAD","Reload"), ("INSERT","Insert")):
+                frame = training / f"{prefix}_{key}.png"
+                with frame.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Range capture needs matching dimensions: {frame}")
+                views[label] = quote(Path(os.path.relpath(frame, folder)).as_posix())
+            shots[-1]["views"] = views
+        if portable:
+            views = {}
+            for prefix, label in (("ADS","Aim"), ("ONSET","Flash"), ("FIRE","Fire"),
+                                  ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke")):
+                frame = folder / f"{prefix}_{title}.png"
+                if not frame.is_file():
+                    if require_views and prefix in ("ADS", "FIRE"):
+                        raise FileNotFoundError(frame)
+                    continue
+                with frame.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Action view needs matching dimensions: {frame}")
+                views[label] = quote(frame.name)
+            if views:
+                shots[-1]["views"] = views
+            if require_views and not reload_path.is_file():
+                raise FileNotFoundError(reload_path)
         if portable and reload_path.is_file():
             with reload_path.open("rb") as stream:
                 if stream.read(24) != header:
@@ -110,7 +137,7 @@ header { background:#101214; border-bottom:1px solid var(--line); padding:0 3vw 
 main { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,24vw,380px); min-height:0 }
 .theater { display:grid; place-items:center; min-height:0; padding:0 clamp(24px,3vw,72px) }
 .sheet { width:100%; max-width:max(510px,calc((100dvh - 248px) * 16 / 9)); min-width:0 }
-.heading { justify-content:space-between; align-items:flex-end; margin-bottom:17px }
+.heading { justify-content:space-between; align-items:flex-end; margin-bottom:17px; flex-wrap:wrap; gap:8px }
 .tagline { color:var(--soft); font-size:11px; margin-bottom:7px }
 #kind { color:var(--amber); font-weight:bold; display:inline-flex; gap:8px; align-items:center }
 #kind:before { content:""; background:currentColor; width:7px; height:7px; transform:rotate(45deg) }
@@ -118,7 +145,8 @@ main { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,24vw,380px)
 #kind.display:before { background:none; border:1px solid; width:6px; height:6px }
 #family { padding-left:12px; border-left:1px solid #626364 }
 h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.035em }
-.tools { gap:17px }
+.tools { gap:13px; flex-wrap:wrap }
+#action { background:#17191a; color:var(--amber); padding:0 8px; font:12px var(--mono) }
 #original { color:#c3c4c2; font:12px var(--mono); gap:6px; min-height:40px }
 #original svg { width:16px }
 #original:hover { color:var(--amber) }
@@ -275,6 +303,7 @@ body:not(.expanded) #shrink { display:none }
           <h1 id="name"></h1>
         </div>
         <div class="tools row">
+          <select id="action" class="control" hidden aria-label="Weapon view"></select>
           <button id="reload" class="control" hidden aria-pressed="false" title="Toggle reload view (R)">Reload</button>
           <button id="compare" class="control" hidden aria-pressed="false" title="Toggle previous capture (B)">Before</button>
           <a id="original" class="row" target="_blank" rel="noopener" aria-label="Open full-size PNG in a new tab">
@@ -311,7 +340,7 @@ body:not(.expanded) #shrink { display:none }
       <div class="tabs row" role="group" aria-label="Availability">
         <button data-filter="all" aria-pressed="true">All</button>
         <button data-filter="portable" aria-pressed="false">Portable</button>
-        <button data-filter="display" aria-pressed="false">Display only</button>
+        <button data-filter="display" aria-pressed="false">Range only</button>
       </div>
     </div>
     <nav id="list" aria-label="Select a capture"></nav>
@@ -352,14 +381,14 @@ function show(pos) {
   if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
     list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
   $("#name").textContent = item.name + (before ? " (before)" : "");
-  $("#kind").textContent = item.portable ? "Portable" : "Display only";
+  $("#kind").textContent = item.portable ? "Portable" : "Range only";
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
   const alternate = item.fitted || item.reload;
   const inHand = reloadFrame > 0 && !!alternate;
   const second = reloadFrame === 2 && !!item.second;
-  reload.hidden = !alternate;
+  reload.hidden = !alternate || !!item.views;
   reload.setAttribute("aria-pressed", String(inHand));
   reload.textContent = item.fitted ? (inHand ? "Loose" : "Fitted") : (inHand ? "Floor" : "Reload");
   if (inHand && item.second && !second) reload.textContent = "Next shell";
@@ -369,10 +398,19 @@ function show(pos) {
   compare.title = item.aimed ? "Toggle aimed view (B)" : "Toggle previous capture (B)";
   compare.setAttribute("aria-pressed", String(before || aimed));
   compare.textContent = item.aimed ? (aimed ? "Loose" : "Aim") : (before ? "After" : "Before");
-  const src = aimed ? item.aimed : second ? item.second : inHand ? alternate : before ? item.before : item.file;
+  const frames = {...item.views};
+  if (item.reload) frames.Reload = item.reload;
+  if (item.second) frames["Next shell"] = item.second;
+  const selected = !before && frames[action.value] ? action.value : "";
+  action.hidden = !item.views;
+  action.replaceChildren(new Option("Floor",""), ...Object.keys(frames).map(label => new Option(label,label)));
+  if (before) action.add(new Option("Before","prior"));
+  action.value = before ? "prior" : selected;
+  const src = frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : before ? item.before : item.file);
   $("#original").href = src;
   const detail = item.fitted ? " fitted to M4A1" : " during reload";
   photo.alt = item.name + (aimed ? " while aiming" : inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
+  if (selected) photo.alt = item.name + " / " + selected;
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
@@ -410,13 +448,21 @@ function expand() {
 const step = direction => show(matches.indexOf(current)+direction);
 const compare = $("#compare");
 const reload = $("#reload");
+const action = $("#action");
+action.onchange = () => {
+  before = aiming = false;
+  reloadFrame = 0;
+  show(matches.indexOf(current));
+};
 reload.onclick = () => {
+  action.value = "";
   aiming = false;
   before = false;
   reloadFrame = reloadFrame === 0 ? 1 : reloadFrame === 1 && catalog[current].second ? 2 : 0;
   show(matches.indexOf(current));
 };
 compare.onclick = () => {
+  action.value = "";
   if (catalog[current].aimed) aiming = !aiming;
   else before = !before;
   reloadFrame = 0;
@@ -429,7 +475,7 @@ tabs.forEach(tab => tab.onclick = () => { filter = tab.dataset.filter; refresh()
 search.oninput = refresh;
 $(".empty button").onclick = () => { search.value = ""; filter = "all"; refresh(); search.focus(); };
 document.addEventListener("keydown", event => {
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target === action) return;
   const key = event.key;
   if (event.target === search) {
     if (key === "Enter" && matches.length) rows[current].focus();
@@ -441,6 +487,11 @@ document.addEventListener("keydown", event => {
   else if (key === "Home") show(0);
   else if (key === "End") show(matches.length-1);
   else if (key.toLowerCase() === "b" && !compare.hidden && matches.length) compare.click();
+  else if (key.toLowerCase() === "r" && matches.length && !action.hidden && catalog[current].reload) {
+    action.value = action.value === "Reload" ? (catalog[current].second ? "Next shell" : "")
+                 : action.value === "Next shell" ? "" : "Reload";
+    action.onchange();
+  }
   else if (key.toLowerCase() === "r" && !reload.hidden && matches.length) reload.click();
   else if (key === "Escape" && document.body.classList.contains("expanded")) expand();
   else if (key === "/" && !document.body.classList.contains("expanded")) search.focus();
@@ -460,14 +511,17 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
+    parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
+    parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
     args = parser.parse_args()
     folder = args.folder
-    shots = captures(folder, args.baseline, args.studies, parts=args.parts)
+    shots = captures(folder, args.baseline, args.studies, parts=args.parts,
+                     require_views=args.require_views, training=args.training)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")
     portable = sum(shot["portable"] for shot in shots)
-    print(f"{output}: {len(shots)} captures ({portable} portable, {len(shots)-portable} display only)")
+    print(f"{output}: {len(shots)} captures ({portable} portable, {len(shots)-portable} range only)")
 
 
 if __name__ == "__main__":
