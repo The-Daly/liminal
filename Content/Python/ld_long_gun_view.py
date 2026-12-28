@@ -80,7 +80,7 @@ class LongGunView:
                 self.parts[name].set_visibility(False)
             self.active.clear()
 
-    def show(self, gun, camera, aim, kick, lower):
+    def show(self, gun, camera, aim, kick, lower, motion=None):
         """Place the whole assembly in camera space and return the world FX pose."""
         profile = PROFILES.get(gun.item_id)
         if profile is None or not (self.session.run.active or self.session.run.in_office):
@@ -99,7 +99,7 @@ class LongGunView:
             self.parts[optic].set_relative_location(u.Vector(*optic_offset(profile)), False, True)
         if tip and (changed or tip not in self.active):
             self.parts[tip].set_relative_location(u.Vector(*muzzle_offset(profile)), False, True)
-        offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower)
+        offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower, motion)
         view = camera.get_camera_rotation()
         origin = u.MathLibrary.transform_location(
             u.Transform(location=camera.get_camera_location(), rotation=view), u.Vector(*offset))
@@ -117,5 +117,11 @@ class LongGunView:
         if not self.active:
             self.actor.set_actor_hidden_in_game(False)
         self.active = visible
-        muzzle = origin + u.MathLibrary.get_forward_vector(rotation) * profile.muzzle_x
+        reach, _, height = muzzle_offset(profile)
+        if tip:
+            bounds = self.parts[tip].static_mesh.get_bounds()
+            reach += bounds.origin.x + bounds.box_extent.x
+        muzzle = origin + u.MathLibrary.get_forward_vector(rotation)*reach
+        if height:
+            muzzle += u.MathLibrary.get_up_vector(rotation)*height
         return muzzle, rotation

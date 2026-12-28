@@ -123,7 +123,14 @@ class ComponentTests(unittest.TestCase):
         self.u.MathLibrary.transform_location.side_effect = lambda _, point: point
         self.u.MathLibrary.get_forward_vector.return_value = Vector(1., 0., 0.)
         self.session.run.fittings = {RIFLE: (HUSH,), STUDY: (HUSH,)}
-        self.show(RIFLE, "Reflex")
+        self.view._part("Hush")
+        bounds = self.view.parts["Hush"].static_mesh.get_bounds.return_value
+        bounds.origin.x, bounds.box_extent.x = 5., 7.
+        self.view._part("Drift")
+        bounds = self.view.parts["Drift"].static_mesh.get_bounds.return_value
+        bounds.origin.x, bounds.box_extent.x = 1., 2.
+        muzzle, _ = self.show(RIFLE, "Reflex")
+        self.assertAlmostEqual(muzzle.x, 38.+44.66+12.)
         part = self.view.parts["Hush"]
         part.set_static_mesh.assert_called_once_with("/Game/Expedition/Models/SM_LD_Hush")
         part.set_relative_location.assert_called_once_with(Vector(44.66, 0., 0.), False, True)

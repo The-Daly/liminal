@@ -91,18 +91,19 @@ def mounted(profile, optic, light, muzzle=None):
     return parts
 
 
-def pose(profile, optic, aim, kick, lower):
+def pose(profile, optic, aim, kick, lower, motion=None):
     """Return a pivot offset and (pitch, yaw, roll) relative to the camera."""
     blend = aim * aim * (3 - 2 * aim) * (1 - lower)
     hip = 1 - blend
-    impulse = profile.recoil * (kick / .17) ** 2
+    push, lift, twist = motion if motion is not None else ((kick/.17)**2, (kick/.17)**2, 0.)
+    impulse = profile.recoil * lift
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
-    offset = (38 + profile.forward + 5 * hip - 3.2 * impulse + 4 * lower,
-              14 * hip + .65 * impulse - 5 * lower,
+    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower,
+              14 * hip + .45 * twist - 5 * lower,
               -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
-              -9.5 * hip + .95 * impulse - 15 * lower,
-              -3 * hip - 2.1 * impulse + 57 * lower)
+              -9.5 * hip + .72 * twist - 15 * lower,
+              -3 * hip - 1.35 * twist + 57 * lower)
     return offset, angles
 
 

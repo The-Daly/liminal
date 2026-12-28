@@ -7,6 +7,8 @@ import expedition_range as annex
 import expedition_scene as scene
 import threshold
 import expedition_viewmodel as model
+from shot_motion import motion
+from ld_shot_smoke import Smoke
 from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
 from field_attachments import LIGHT, compatible_parts
@@ -79,8 +81,16 @@ class Combat:
         self.sound = FieldSound(session.world)
         self.gun = [session.actors["LD_ServicePistol"],session.actors["LD_FieldGlove"]]
         self.long_view = LongGunView(session)
+        self.smoke = Smoke(session.world)
+        self.shot = 0
         self.pistol_visible = False
         self.burst = session.actors["LD_Burst"]
+        card = self.burst.get_component_by_class(u.StaticMeshComponent)
+        card.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        card.set_cast_shadow(False)
+        card.set_static_mesh(u.load_asset("/Engine/BasicShapes/Plane"))
+        self.flare = card.create_dynamic_material_instance(0,u.load_asset("/Game/Expedition/M_LD_MuzzleSmoke"))
+        self.flare.set_vector_parameter_value("Tint",u.LinearColor(19.,8.,1.8,1.))
         self.lower = 0
         self.flash = session.actors["LD_Flash"].get_component_by_class(u.PointLightComponent)
         self.plates = [[session.actors[f"LD_Plate_{i}_{j}"] for j in range(len(annex.PLATE))]
@@ -99,6 +109,9 @@ class Combat:
         self.field = Firearm(self.s.run)
         self.loan = None
         self.kick = self.hit = 0
+        self.shot_age = 1.
+        self.shot_item = None
+        self.smoke.pending = False
         self.down = [0] * len(self.plates)
         self.dummy = Dummy()
         self.dress_dummy()
@@ -165,6 +178,10 @@ class Combat:
         self.cooldown = profile.cycle
         self.sound.play("shot", pitch=profile.pitch)
         self.kick = .17
+        self.shot += 1
+        self.shot_age = 0.
+        self.shot_item = weapon.item_id
+        self.smoke.pending = True
         # Collect before mutating targets: a falling plate must still block every
         # ray of this shell. A target with several hit proxies gets one response.
         rays = [self.sightline(*offset) for offset in model.pattern(weapon, self.aim)]
@@ -218,6 +235,9 @@ class Combat:
 
     def display(self, show):
         gun = self.weapon
+        if not show or self.shot_item != gun.item_id:
+            self.shot_age = 1.
+            self.smoke.pending = False
         pistol = show and gun.item_id == PISTOL
         if self.pistol_visible != pistol:
             for obj in self.gun:
@@ -245,19 +265,30 @@ class Combat:
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
         marker = "" if pistol else ("+" if gun.optic == "Scope" else "\u2022")
         self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
+        movement = motion(gun.item_id, self.shot_age, self.aim, self.shot)
         if pistol:
-            loc, pose = self.pistol_pose()
+            loc, pose = self.pistol_pose(movement)
         else:
-            loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower)
+            loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower, movement)
         self.muzzle = loc
-        lit = self.kick > .11
-        self.burst.set_actor_hidden_in_game(not lit)
+        quiet = not pistol and "Hush" in self.long_view.active
+        if self.smoke.pending:
+            self.smoke.emit(loc, pose, quiet, self.shot)
+            self.smoke.pending = False
+        lit = self.shot_age < .042
+        self.burst.set_actor_hidden_in_game(not lit or quiet)
         if lit:
-            self.burst.set_actor_location_and_rotation(loc,pose,False,True)
+            face = u.MathLibrary.make_rot_from_z(self.camera.get_camera_location()-loc)
+            self.burst.set_actor_location_and_rotation(loc,face,False,True)
+            phase = self.shot_age/.042
+            size = .108+.052*phase
+            self.burst.set_actor_scale3d(u.Vector(size,size*.84,1))
+            self.flare.set_scalar_parameter_value("Density",1.25*(1-phase))
+            self.flare.set_scalar_parameter_value("Age",phase)
             self.s.actors["LD_Flash"].set_actor_location(loc,False,True)
-        self.flash.set_intensity(540 if lit else 0)
+        self.flash.set_intensity((65 if quiet else 540)*max(0.,1-self.shot_age/.042)**2)
 
-    def pistol_pose(self):
+    def pistol_pose(self, movement):
         origin = self.camera.get_camera_location()
         rot = self.camera.get_camera_rotation()
         fwd = u.MathLibrary.get_forward_vector(rot)
@@ -266,8 +297,9 @@ class Combat:
         right = u.MathLibrary.get_right_vector(rot)
         blend = self.aim*self.aim*(3-2*self.aim)
         origin -= (right*model.SIGHT[1]+up*model.SIGHT[2]) * (100*blend)
-        origin += up * (-7*self.lower + self.kick*16) - fwd * (self.kick*20)
-        tilt = u.Rotator(pitch=self.kick*21-8*self.lower,yaw=self.kick*3,roll=-19*self.lower)
+        push, lift, twist = movement
+        origin += up * (-7*self.lower + lift*1.2) - fwd * (push*4)
+        tilt = u.Rotator(pitch=lift*4.6-8*self.lower,yaw=twist*.7,roll=-19*self.lower-twist*1.6)
         pose = u.MathLibrary.compose_rotators(tilt,rot)
         for obj in self.gun:
             obj.set_actor_location_and_rotation(origin,pose,False,True)
@@ -280,6 +312,7 @@ class Combat:
         self.sound.tick(x,y,self.s.hunter,float(self.s.run.active))
         self.cooldown = max(0, self.cooldown - dt)
         self.kick = max(0, self.kick - dt)
+        self.shot_age = min(1., self.shot_age+dt)
         self.hit = max(0, self.hit - dt)
         for i, pending in enumerate(self.down):
             if pending:
@@ -327,3 +360,4 @@ class Combat:
         handling *= model.HANDLING[self.weapon.item_id].aim_speed
         self.aim = model.aim_fraction(self.aim,aim,dt*handling if aim else dt) if usable else 0
         self.display(usable)
+        self.smoke.tick(dt if self.shot_age else 0., self.camera)

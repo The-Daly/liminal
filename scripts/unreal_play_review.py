@@ -31,12 +31,13 @@ def controls(s, command, label):
         # Keep successive clicks outside the editor's double-click window.
         yield from settle(.38)
 
-    def photo(name, *, show_ui=True):
+    def photo(name, *, show_ui=True, immediate=False):
         # Cold mesh and shader builds can consume the entire settle interval
         # in one tick. Let the camera and temporal history advance as well.
-        for _ in range(8):
-            yield
-        yield from settle(.45)
+        if not immediate:
+            for _ in range(8):
+                yield
+            yield from settle(.45)
         shots = root / "Screenshots" / "WindowsEditor"
         before = set(shots.glob("ScreenShot*.png"))
         command("Shot ShowUI" if show_ui else "Shot")

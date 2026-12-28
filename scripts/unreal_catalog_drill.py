@@ -5,8 +5,7 @@ import threshold
 from armory_catalog import STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, RACK
 from expedition_firearm import PISTOL
-from expedition_run import RIFLE_AMMO
-from field_attachments import REFLEX, LIGHT
+from field_attachments import HUSH, REFLEX, LIGHT
 from ld_office_traces import _scenery
 from meg_plan import X
 from unreal_play_review import controls, warmup
@@ -35,7 +34,8 @@ def exercise(s, command, check):
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
         check(len(catalog) == len(_WOOD), "every stained model registered")
     # Capture under the same ceiling lights. Mounted props are not takeable.
-    for name, item in catalog:
+    firing_only = "-LDFiringOnly" in u.SystemLibrary.get_command_line()
+    for name, item in ([] if firing_only else catalog):
         pack = s.run._inventory.carried
         if item in MESHES:
             if not pack.quantity(item):
@@ -73,17 +73,19 @@ def exercise(s, command, check):
         u.log(f"LD: WOOD FLOOR PASSED {len(catalog)}")
         return
     label = "BATCH" if selection is not None else "CATALOG"
-    u.log(f"LD: {label} FLOOR PASSED {len(catalog)}")
+    if not firing_only:
+        u.log(f"LD: {label} FLOOR PASSED {len(catalog)}")
 
     s.cross(*threshold.START,90)
     yield from settle(.5)
-    for item, entry in PORTABLE.items():
-        if item.removeprefix("weapon_ld_") not in chosen:
-            continue
+    shots = [(item,entry.label) for item,entry in PORTABLE.items()
+             if item.removeprefix("weapon_ld_") in chosen]
+    if selection is None or "-LDOriginals" in u.SystemLibrary.get_command_line():
+        shots.extend((item,MESHES[item][0]) for item,_,_ in RACK)
+    for item, title in shots:
         pack = s.run._inventory.carried
-        pack.add_item(s.run._registry, item)
-        if not pack.quantity(RIFLE_AMMO):
-            pack.add_item(s.run._registry, RIFLE_AMMO, 12)
+        if not pack.quantity(item):
+            pack.add_item(s.run._registry, item)
         gun.equip(item)
         check(gun.item_id == item, "equip "+item)
         if item == "weapon_ld_m4a1":
@@ -125,7 +127,10 @@ def exercise(s, command, check):
             yield from press("Q")
             yield from photo("PACK")
             yield from press("Tab")
-        before = pack.quantity(RIFLE_AMMO)
+        ammo = gun._ammo_id
+        if not pack.quantity(ammo):
+            pack.add_item(s.run._registry, ammo, 12)
+        before = pack.quantity(ammo)
         gun.reload()
         check(gun.reloading, "reload "+item)
         while gun.reloading:
@@ -134,13 +139,69 @@ def exercise(s, command, check):
         yield from settle(.54)
         view = s.combat.long_view
         mesh = MESHES[item][0]
-        check(s.combat.aim == 1 and mesh in view.active and
-              view.parts[mesh].static_mesh.get_name() == "SM_LD_"+mesh, "aim "+item)
+        visible = s.combat.pistol_visible if item == PISTOL else (
+            mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+mesh)
+        check(s.combat.aim == 1 and visible, "aim "+item)
         if item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700"):
-            yield from photo("ADS_"+entry.label)
+            yield from photo("ADS_"+title)
+        cursor = s.combat.smoke.cursor
         s.combat.fire(*threshold.START)
-        check(s.run._inventory.carried.quantity(RIFLE_AMMO) == before-1, "fire "+item)
+        # Office shots commit a new pack, invalidating the pre-shot reference.
+        pack = s.run._inventory.carried
+        check(pack.quantity(ammo) == before-1, "fire "+item)
+        yield from settle(.04)
+        check(s.combat.smoke.cursor == (cursor+2)%10 and s.combat.shot_item == item,
+              "smoke "+item)
+        if item in ("weapon_ld_m4a1",PISTOL,"weapon_pipe_shotgun"):
+            yield from photo("FIRE_"+title, immediate=True)
         yield from key("RightMouseButton", False)
+        if item == "weapon_ld_m4a1":
+            yield from settle(.7)
+            if "-LDShotSequence" in u.SystemLibrary.get_command_line():
+                if gun.loaded < 2:
+                    pack.add_item(s.run._registry,ammo,3)
+                    gun.reload()
+                    while gun.reloading:
+                        yield
+                yield from photo("HIP_READY",show_ui=False)
+                command("slomo 0.2")
+                yield from settle(.06)
+                start = s.time
+                s.combat.fire(*threshold.START)
+                for delay, name in ((.008,"FLASH"),(.054,"RISE"),(.17,"WISP"),
+                                    (.29,"RECOVERY"),(.72,"CLEAR")):
+                    while s.time-start < delay:
+                        yield
+                    yield from photo("HIP_"+name,show_ui=False,immediate=True)
+                command("slomo 1")
+                pack = s.run._inventory.carried
+            if not pack.quantity(HUSH):
+                pack.add_item(s.run._registry,HUSH)
+            s.run.set_attachment(item,HUSH,True)
+            yield from settle(.35)
+            check("Hush" in view.active and not s.combat.aim, "suppressed hip view")
+            if gun.loaded < 1:
+                if not pack.quantity(ammo):
+                    pack.add_item(s.run._registry,ammo)
+                gun.reload()
+                while gun.reloading:
+                    yield
+            cursor = s.combat.smoke.cursor
+            s.combat.fire(*threshold.START)
+            yield from settle(.055)
+            state = s.combat.smoke.pool[cursor][2]
+            check(state is not None and state[-1] < .15, "reduced smoke with Hush")
+            yield from photo("HUSH",immediate=True)
+            yield from settle(.7)
+            gun.unload()
+            count = s.combat.shot
+            s.combat.fire(*threshold.START)
+            yield from settle(.1)
+            check(s.combat.shot == count and all(state is None for _,_,state in s.combat.smoke.pool),
+                  "dry fire has no recoil or smoke")
         gun.equip(PISTOL)
-        s.run.discard(item)
+        if item != PISTOL:
+            s.run.discard(item)
+    yield from settle(.8)
+    check(all(state is None for _,_,state in s.combat.smoke.pool), "smoke faded")
     u.log(f"LD: {label} COMBAT PASSED")
