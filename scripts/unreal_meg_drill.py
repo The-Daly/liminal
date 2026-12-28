@@ -26,6 +26,38 @@ def exercise(s, command, check):
             site = s.nearby(plan.X+x,y)
             check(site and site.key==expected, f"aim {expected} (found {site})")
 
+    if "-LDTrainingMounts" in u.SystemLibrary.get_command_line():
+        from expedition_range import FIRING_LINE
+        from range_mount import EXHIBITS, CAPACITY
+        yield from view(-4.25,-5.97,-90,-22,"hq_range")
+        yield from press("F")
+        yield from press("F")
+        c = s.combat
+        check(c.loan and c.loan.reserve==16,"training pistol")
+        before = tuple(s.run.pack)
+        x,y = FIRING_LINE
+        yield from view(x-plan.X,y,0)
+        for name in EXHIBITS:
+            yield from press("K")
+            check(c.station.gun and c.station.gun.key==name,"selected "+name)
+            yield from press("L")
+            yield from settle(1.55)
+            check(c.station.gun.loaded==CAPACITY,"loaded "+name)
+            yield from photo("MOUNT_"+name)
+            yield from key("RightMouseButton",True)
+            yield from settle(.6)
+            check(c.aim==1 and c.trace() in c.plates[1],"aimed "+name)
+            if name=="m240":
+                yield from photo("MOUNT_AIM")
+            yield from press("LeftMouseButton")
+            check(c.down[1] and c.station.gun.loaded==CAPACITY-1,"hit "+name)
+            yield from key("RightMouseButton",False)
+        yield from view(x-plan.X-2,y,0)
+        check(not c.station.actor and c.loan.reserve==16 and tuple(s.run.pack)==before,
+              "return to unmodified pistol and field inventory")
+        u.log("LD: TRAINING MOUNTS PASSED")
+        return
+
     def climb(direction, capture=False):
         yield from press("F")
         yield from settle(.46)

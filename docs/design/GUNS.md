@@ -136,7 +136,10 @@ The [catalog](../../scripts/armory_catalog.py) has 67 original Blender mesh stud
 including M4A1. Its 60 portable models use `weapon_ld_<key>` IDs at the Turnstile,
 not new surface-office caches. They share prototype ammo and family timings;
 these are not individually tuned simulations or production scans. The seven
-`Mounted` studies are display art only. Aim at the upper M.E.G. range cradle
+`Mounted` studies are training-only, not backpack weapons. Borrow the pistol
+at the range counter, face the targets at the center line and press **K**
+to select a mount. **L** loads practice ammo, **RMB** aims and **LMB** fires.
+Step away to return to the pistol. Aim at the upper M.E.G. range cradle
 and press **F** to cycle through all seven. The eighth press or walking away
 restores the field display without changing inventory. The four original guns above
 remain distinct. Use **Tab**, right-click a carried weapon and choose **Inspect**

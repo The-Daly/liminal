@@ -13,6 +13,7 @@ from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
 from field_attachments import LIGHT, compatible_parts
 from ld_long_gun_view import LongGunView
+from ld_range_mount import MountStation
 
 
 class FieldSound:
@@ -107,6 +108,7 @@ class Combat:
     def reset(self):
         self.aim = self.lower = self.cooldown = 0.
         self.field = Firearm(self.s.run)
+        self.station = MountStation()
         self.loan = None
         self.kick = self.hit = 0
         self.shot_age = 1.
@@ -272,10 +274,13 @@ class Combat:
             loc, pose = self.pistol_pose(movement)
         else:
             loc, pose = self.long_view.show(gun, self.camera, self.aim, self.kick, self.lower, movement)
-        self.muzzle = loc
         quiet = not pistol and "Hush" in self.long_view.active
+        self.muzzle_effects(loc,pose,gun.item_id,quiet)
+
+    def muzzle_effects(self, loc, pose, item, quiet):
+        self.muzzle = loc
         if self.smoke.pending:
-            self.smoke.emit(loc, pose, quiet, self.shot, gun.item_id, self.aim)
+            self.smoke.emit(loc, pose, quiet, self.shot, item, self.aim)
             self.smoke.pending = False
         lit = self.shot_age < .042
         self.burst.set_actor_hidden_in_game(not lit or quiet)
@@ -345,12 +350,15 @@ class Combat:
                 self.loan = None
                 self.aim = self.kick = self.lower = 0.
             self.s.notify(self.field.equip(item))
+        if self.station.update(self,dt,x,y,pressed,panel):
+            self.smoke.tick(dt if self.shot_age else 0.,self.camera)
+            return
         usable = controls and self.weapon.owned
         if usable and not selection:
             if "V" in pressed and self.s.run.active and annex.inside(x,y):
                 self.s.notify("Armor dummy reset: " + self.dummy.reset())
                 self.dress_dummy()
-            if "K" in pressed:
+            if "K" in pressed and not self.loan:
                 self.s.notify(self.weapon.cycle_optic())
             elif "X" in pressed:
                 self.s.notify(self.weapon.toggle_light())

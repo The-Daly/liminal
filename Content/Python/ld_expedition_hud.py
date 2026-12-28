@@ -31,6 +31,7 @@ class FieldHUD(PackViewMixin):
         panel.set_padding(u.Margin())
         panel.set_brush_color(u.LinearColor(0,0,0,0))
         self.set(self.weapon,"")
+        self.set(self.prompt,"")
         self.set(self.reticle,"")
         self.context = ContextPrompt(self)
         self.trade_lines = []

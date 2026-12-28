@@ -507,7 +507,7 @@ class Session:
             label = scene.LABELS.get(self.target, "TRACE / " + self.target.upper())
             guide = f"{label}    /    {route}    [N] Cycle    [T] Range    [R] Stable"
             if self.combat.loan:
-                guide = f"Armor dummy   /   {self.combat.dummy.label}   /   [V] Reset + cycle kit"
+                guide = f"Center line [K] Mounted guns   /   {self.combat.dummy.label}   /   [V] Cycle kit"
             elif self.target == "range":
                 if route == "On site":
                     guide = "Training   /   Borrow at blue counter [F]   /   [L] Load   /   Left click to fire"
