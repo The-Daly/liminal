@@ -92,8 +92,8 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `dvl10` | [DVL10](https://commons.wikimedia.org/wiki/Category%3ADVL-10) | Exterior reference |
 | `t5000` | [T5000](https://commons.wikimedia.org/wiki/Category%3AORSIS_T-5000) | Exterior reference |
 | `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
-| `axmc` | [AXMC](https://commons.wikimedia.org/wiki/File%3AAXMC308_Malaysian_Army_%28a%29.jpg) | Related variant |
-| `ak50` | [AK50](https://www.theakguy.com/about/) | Creator page; silhouette to confirm |
+| `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Exterior reference; contrasting chassis, dark recesses, original cheek and heel trim |
+| `ak50` | [Finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Exterior reference; oversized silhouette, original raked cutouts and stock relief |
 | `rpk74` | [RPK74](https://commons.wikimedia.org/wiki/File%3ARPK-74M_%282%29.jpg) | Related variant |
 | `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |
 | `pkm` | [PKM](https://commons.wikimedia.org/wiki/File%3A7%2C62_KK_PKM.JPG) | Exterior reference |

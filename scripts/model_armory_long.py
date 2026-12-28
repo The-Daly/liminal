@@ -7,8 +7,8 @@ from math import cos, sin, tau
 from random import Random
 
 from armory_parts import Assembly
-from expedition_mesh import OUT, ROOT, bmesh, bpy
-from model_display_carbine import _profile, _round, _skin, _stud
+from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 
 
 STUDIES = ("mosin", "m700", "sv98", "dvl10", "t5000", "vpo215", "axmc",
@@ -337,9 +337,18 @@ def _frame(m, key, color):
         for s in SIDES:
             _profile(m,[(-467,10),(-381,4),(-361,-27),(-401,-72),(-466,-69)],
                      s*23,7,color,2)
-            m.box((-422,s*26,-37),(65,5,28),"canvas",2)
-            for j in range(6):
-                m.box((-446+j*10,s*28.4,-37),(5,2,21),"glove",.6,rot=(0,16,0))
+            _profile(m,[(-458,-13),(-406,-15),(-385,-28),(-406,-60),(-458,-60)],
+                     s*27,4,"rubber",1.7)
+            for j in range(2):
+                x = -443+j*33
+                _pin(m,x,s*29,-36,13,"gunmetal")
+                _stud(m,x,s*32,-36,5)
+            _profile(m,[(-251,-5),(-201,-8),(-188,-40),(-236,-32)],
+                     s*23,8,color,2)
+            _pin(m,-219,s*27,-20,9)
+            m.rod((-460,s*14,-143),(-343,s*14,-115),2.6,"gunmetal",n=12)
+            for i in range(3):
+                m.box((-479+i*6,s*23,-52),(3,3,107),"black",1)
             for x,z,y in ((-457,-3,26),(-378,-22,26),(-342,-111,15)):
                 _pin(m,x,y*s,z,5)
         _saddle(m,-461,24,141,"leather")
@@ -353,11 +362,51 @@ def _frame(m, key, color):
         for s in SIDES:
             _profile(m,[(-535,14),(-413,11),(-352,-32),(-411,-81),(-512,-93)],
                      s*27,7,"rubber",2.5)
-            for j in range(5):
-                m.box((-504+j*20,s*30,-41),(10,4,59),"black",1.6,rot=(0,26,0))
+            _profile(m,[(-519,-9),(-430,-6),(-391,-34),(-421,-72),(-507,-78)],
+                     s*31,4,"gunmetal",1.8)
+            _profile(m,[(-507,-16),(-435,-14),(-403,-35),(-426,-63),(-498,-68)],
+                     s*33,3,"black",1.2)
+            for j in range(4):
+                m.box((-485+j*17,s*35,-39),(6,3,39),"rubber",1.4,rot=(0,26,0))
+            _pin(m,-509,s*32,-104,11)
+            m.rod((-496,s*18,-150),(-371,s*18,-120),3,"black",n=12)
+            for i in range(3):
+                _pin(m,-294+i*32,s*27,-18,4.3)
             _pin(m,-521,s*30,0,7)
             _pin(m,-378,s*30,-32,7)
         _saddle(m,-524,42,137,"glove")
+
+
+def _pierced_jacket(m, key, end, color, sections):
+    """A single sculpted skin with dark, recessed backing instead of raised slot decals."""
+    heavy = key == "ak50"
+    shell, cuts = Model(), Model()
+    _shell(shell,sections,color,.38)
+    count = 8 if heavy else 9
+    for i in range(count):
+        x = 123+i*(end-177)/(count-1)
+        if heavy:
+            # Broad raked windows in the heavy dark shell.
+            outline = [(-17,11),(-13,18),(13,18),(17,12),(8,-27),
+                       (3,-32),(-18,-32),(-23,-26)]
+            _profile(cuts,[(x+dx,z) for dx,z in outline],0,98,"black")
+        else:
+            for z in (-17,3):
+                outline = [(x+side*(5+5*cos(i*tau/16)), z+side*5*sin(i*tau/16))
+                           for side in SIDES for i in range(-4,5)]
+                _profile(cuts,outline,0,80,"black")
+    _cut_shell(m,shell,cuts,color,count if heavy else count*2,key)
+    width = 36 if heavy else 28
+    m.box(((end+70)/2,0,-7),(end-109,2*width-20,56 if heavy else 37),"black",4)
+    for side in SIDES:
+        for x in (92,end-23):
+            m.box((x,side*(width-3),-7),(15,9,57 if heavy else 42),"gunmetal",2)
+            for z in (6,-20):
+                _pin(m,x,side*(width+2),z,4)
+        for z in ((22,-38) if heavy else (12,-27)):
+            m.rod((101,side*(width-1),z),(end-34,side*(width-3),z),
+                  2.3,"gunmetal" if heavy else "canvas",n=12)
+    _wear(m,123,width,-38 if heavy else -27,end-185,key)
 
 
 def _jacket(m, key, end, color):
@@ -365,21 +414,31 @@ def _jacket(m, key, end, color):
     deep = key=="ak50"
     b = 36 if deep else 28
     h = 43 if deep else 31
-    _shell(m,[(70,-9,b-5,h-6),(98,-8,b,h),(127,-8,b,h+1),
-              (end-44,-8,b-2,h),(end-16,-7,b-2,h),(end,-5,b-6,h-7)],
-           "gunmetal",.38)
+    sections = [(70,-9,b-5,h-6),(98,-8,b,h),(127,-8,b,h+1),
+                (end-44,-8,b-2,h),(end-16,-7,b-2,h),(end,-5,b-6,h-7)]
+    pierced = key in ("axmc","ak50")
+    if pierced:
+        _pierced_jacket(m,key,end,color,sections)
+    else:
+        _shell(m,sections,"gunmetal",.38)
+    if not pierced:
+        _pressed_panels(m,key,end,color,b,h)
+        _wear(m,130,b+3.4,-28,end-205,key)
+    if key!="sv98":
+        m.box(((end+97)/2,0,h-6),(end-109,29,9),"black",1.8)
+        for x in range(106,end-13,12):
+            m.box((x,0,h),(7,28,5),"gunmetal",.85)
+    if deep:
+        _shell(m,[(135,-47,22,10),(180,-55,31,16),(411,-52,29,14),
+                  (439,-42,22,9)],"rubber",.42)
+        for s in SIDES:
+            for i in range(8):
+                m.box((211+i*24,s*30,-54),(16,3,14),"glove",1.3)
+
+
+def _pressed_panels(m,key,end,color,b,h):
     for s in SIDES:
-        if key=="axmc":
-            for j in range(3):
-                x = 94+j*96
-                _profile(m,[(x,3),(x+14,19),(x+95,17),(x+92,-12),
-                            (x+73,-37),(x+9,-36)],s*b,9,color,2)
-                m.box((x+52,s*(b+4),-13),(64,4,23),"canvas",1.6)
-                for i in range(4):
-                    m.box((x+32+14*i,s*(b+6),-13),(9,1.8,16),"black",.8,rot=(0,15,0))
-                _pin(m,x+18,(b+4)*s,5,3.6)
-                _pin(m,x+77,(b+4)*s,6,3.6)
-        elif key=="sv98":
+        if key=="sv98":
             _profile(m,[(77,6),(end-15,4),(end-49,-51),(192,-54),(166,-67),
                         (85,-61)],s*(b-5),17,color,3)
             for i in range(7):
@@ -394,27 +453,12 @@ def _jacket(m, key, end, color):
             for j in range(cols):
                 x = 118+j*32
                 for z in (-18,6):
-                    span = 24 if deep else 19
+                    span = 19
                     m.box((x,s*(b+3),z),(span,3,12),"black",1.45,
                           rot=(0,-15 if key=="t5000" else 0,0))
                     m.box((x+2,s*(b+4.3),z-3),(span-6,1.2,2),"gunmetal",.45)
             for x in (93,end-32):
                 _pin(m,x,s*(b+3),-1,5.2)
-    if key=="axmc":
-        for j in range(3):
-            _wear(m,111+j*96,b+4.4,-29,49,79+j)
-    else:
-        _wear(m,130,b+3.4,-28,end-205,key)
-    if key!="sv98":
-        m.box(((end+97)/2,0,h-6),(end-109,29,9),"black",1.8)
-        for x in range(106,end-13,12):
-            m.box((x,0,h),(7,28,5),"gunmetal",.85)
-    if deep:
-        _shell(m,[(135,-47,22,10),(180,-55,31,16),(411,-52,29,14),
-                  (439,-42,22,9)],"rubber",.42)
-        for s in SIDES:
-            for i in range(8):
-                m.box((211+i*24,s*30,-54),(16,3,14),"glove",1.3)
 
 
 def _modern(m, key):
