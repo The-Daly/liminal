@@ -10,6 +10,7 @@ weapon_ld_rpdn weapon_ld_rpk16 weapon_ld_rpk74 weapon_ld_rsass weapon_ld_sa58 we
 weapon_ld_spear weapon_ld_sr25 weapon_ld_sv98 weapon_ld_svd weapon_ld_svds weapon_ld_t5000 weapon_ld_tkpd weapon_ld_tx15
 weapon_ld_type20 weapon_ld_uk59l weapon_ld_val weapon_ld_velociraptor weapon_ld_vepr_hunter weapon_ld_vpo215 weapon_ld_vsk94 weapon_ld_vss
 weapon_ld_vz58 weapon_pipe_shotgun weapon_sawed_off weapon_service_pistol weapon_survey_rifle
+nsv m2hb kpvt m240 m242 pkmt m60d
 """.split())
 COLS, ROWS = 8, 16
 PAD = .12

@@ -99,6 +99,26 @@ def _equipment(world, item, at, fittings=()):
     return actor
 
 
+def exhibit_contact(world, actor, key, *, rack=False):
+    """Project a single display mesh onto the rack slats or the floor."""
+    center, half = actor.get_actor_bounds(False)
+    if rack:
+        # Backboard slats in meg_west; yaw 180 reverses the mesh's long axis.
+        point = u.Vector(center.x, -530.5, center.z)
+        rotation = u.Rotator(yaw=-90, roll=-90)
+        size = u.Vector(2., half.z*(1+2*PAD), half.x*(1+2*PAD))
+    else:
+        point = u.Vector(center.x, center.y, center.z-half.z)
+        rotation = u.Rotator(pitch=-90)
+        size = u.Vector(.65, half.y*(1+2*PAD), half.x*(1+2*PAD))
+    material = u.load_asset("/Game/Expedition/M_LD_DropContact")
+    decal = u.GameplayStatics.spawn_decal_at_location(world,material,size,point,rotation,0.)
+    decal.set_fade_screen_size(.006)
+    decal.create_dynamic_material_instance().set_vector_parameter_value(
+        "Tile",u.LinearColor(*tile(key)))
+    return decal
+
+
 def _contacts(world, actor, row):
     """Project onto the floor only, without expanding the pickup bounds."""
     material = u.load_asset("/Game/Expedition/M_LD_DropContact")

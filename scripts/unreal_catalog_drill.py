@@ -121,6 +121,9 @@ def exercise(s, command, check):
             actor.set_actor_rotation(u.Rotator(roll=90),False)
             center, half = actor.get_actor_bounds(False)
             actor.set_actor_location(floor+(floor-center)+u.Vector(0,0,half.z),False,True)
+            from ld_ground_loot import exhibit_contact
+            shadow = exhibit_contact(s.world,actor,name)
+            check(u.SystemLibrary.is_valid(shadow), "exhibit floor shadow "+name)
         center, half = actor.get_actor_bounds(False)
         check(abs(center.z-half.z)<1, "grounded "+name)
         height = max(half.x*1.29, half.y*2.35, 19.)/100+center.z/100
@@ -128,6 +131,7 @@ def exercise(s, command, check):
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
         yield from photo(name,show_ui=False)
         if item not in MESHES and item not in PARTS:
+            shadow.destroy_component(shadow)
             actor.destroy_actor()
             continue
         s.place_depth(x,y-.40,0.)
@@ -197,8 +201,11 @@ def exercise(s, command, check):
                 yield from settle(.3)
                 check(bool(rack.focus(s)), "upper cradle in sight")
                 for key_name in rack.exhibits:
+                    old_shadow = rack.contact
                     yield from press("F")
                     yield from settle(.25)
+                    check(u.SystemLibrary.is_valid(rack.contact) and
+                          not u.SystemLibrary.is_valid(old_shadow), "rack shadow "+key_name)
                     display = rack.model.get_component_by_class(u.StaticMeshComponent)
                     check(display.static_mesh.get_name()=="SM_LD_Study_"+key_name,
                           "display mesh "+key_name)
@@ -208,6 +215,7 @@ def exercise(s, command, check):
                     yield from photo("DISPLAY_"+key_name)
                 yield from press("F")
                 check(rack.item==item and tuple(s.run.pack)==before,"display cycle restored loadout")
+                check(rack.contact is None, "cleared display shadow")
                 yield from press("F")
             s.cross(*threshold.START,90)
             yield from settle(.3)

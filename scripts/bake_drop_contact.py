@@ -9,7 +9,7 @@ W, H = 256, 128
 
 def silhouette(item):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for mesh in MESHES.get(item) or (PARTS[item],):
+    for mesh in MESHES.get(item) or (PARTS.get(item, "Study_"+item),):
         path = OUT / ("SM_LD_"+mesh+".fbx")
         if not path.exists():
             path = ROOT / "Saved/FieldGuns" / path.name

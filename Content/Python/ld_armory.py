@@ -30,6 +30,7 @@ class RangeDisplay:
         self.model = None
         self.item = None
         self.last_field_item = None
+        self.contact = None
         self.fittings = ()
         self.exhibit = None
 
@@ -67,6 +68,9 @@ class RangeDisplay:
         fittings = s.run.fittings.get(item, ()) if item else ()
         if self.item == item and self.fittings == fittings:
             return
+        if self.contact:
+            self.contact.destroy_component(self.contact)
+            self.contact = None
         if self.model:
             self.model.destroy_actor()
             self.model = None
@@ -80,6 +84,9 @@ class RangeDisplay:
             scale = min(1., 73./half.x, 17./half.z)
             self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
             self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
+            if self.exhibit:
+                from ld_ground_loot import exhibit_contact
+                self.contact = exhibit_contact(s.world,self.model,self.exhibit,rack=True)
         for actor in self.original:
             actor.set_actor_hidden_in_game(item is not None)
         self.item = item
