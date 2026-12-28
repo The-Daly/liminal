@@ -242,7 +242,15 @@ def _magazine(m, s):
                 path.append((x+radius*offset,side*(wide-.5),z))
             m.tube(path,2.15,"black" if heavy else edge,n=8)
         x,z = curve(.25)
-        if s.key=="m4a1":
+        if s.key=="g36":
+            # Raised moulding pads travel with the removable magazine.
+            for t in (.35,.62):
+                x,z = curve(t)
+                m.box((x,side*18,z),(42,4,17),"rubber",1.8,rot=(0,12,0))
+                for dx in (-13,13):
+                    m.rod((x+dx,side*19,z-dx*.21),(x+dx,side*22,z-dx*.21),5,"gunmetal",n=14)
+                    m.rod((x+dx,side*22,z-dx*.21),(x+dx,side*22.5,z-dx*.21),3,"black",n=12)
+        elif s.key=="m4a1":
             m.box((x,side*(wide+1.9),z),(42,1.2,9),"canvas",.48,rot=(0,-6,0))
             for j in range(4):
                 m.box((x-13+j*4,side*(wide+2.55),z-1+j*.45),(2,.42,5),"black",rot=(0,-7,0))
@@ -382,6 +390,38 @@ def _folding_panels(m,s,side):
         m.box((-105+i*10,side*21,-29),(5,1,2),"white" if i<2 else "rust",.4)
 
 
+def _loop_cast(m, side):
+    # The polymer shell is continuous up to the spine, with a separate hinge collar.
+    _profile(m,[(-148,12),(-130,21),(78,21),(89,10),(83,-14),(13,-17),
+                (-12,-26),(-122,-24),(-144,-16)],side*23,5,"glove",2)
+    m.box((-24,side*25,17),(205,3,4),"rubber",1)
+    for z in (-14, 8):
+        m.rod((-153,side*19,z-9),(-153,side*19,z+9),7,"gunmetal",n=16)
+    m.rod((-153,side*19,-6),(-153,side*19,0),6,"steel",n=14)
+    _profile(m,[(-134,10),(-123,13),(-96,10),(-102,-11),(-127,-13)],
+             side*26,4,"rubber",1.6)
+    for j in range(4):
+        m.box((-126+6*j,side*28,0),(2,1.2,13),"black",.5,rot=(0,16,0))
+    if side < 0:
+        _profile(m,[(-76,9),(43,9),(51,4),(47,-10),(-71,-10),(-80,-4)],
+                 -26,2,"black",.9)
+        m.box((-10,-27,0),(103,2,14),"gunmetal",.9)
+        m.box((-7,-28,5),(94,.7,1.2),"steel",.29)
+        m.box((-75,-28,-1),(12,7,27),"rubber",2,rot=(0,13,0))
+    else:
+        m.box((-17,26,0),(124,2,12),"rubber",.9)
+        for j in range(8):
+            m.box((-59+j*5,27,0),(2,1,5-j%3),"neutral",.4)
+    _stud(m,69,side*26,0,4.5)
+    _stud(m,-97,side*22,-39,9)
+    m.box((-109,side*25,-43),(27,5,8),"gunmetal",2,rot=(0,-17,0))
+    for j in range(3):
+        m.box((-113+j*8,side*21,-27),(4,2,2),"red" if j else "neutral",.55)
+    for x in (1,56):
+        m.box((x,side*23,-46),(5,4,37),"rubber",1.6,rot=(0,-7,0))
+    m.box((29,side*23,-64),(59,3,4),"rubber",1)
+
+
 def _main_shell(m, s):
     high = s.key in ("scar_l","scar_h","416a5","spear")
     top = 35 if high else 24
@@ -396,12 +436,15 @@ def _main_shell(m, s):
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        if s.key not in ("m4a1","416a5","mcx","spear"):
+        if s.key not in ("m4a1","416a5","mcx","spear","g36"):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
         _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
                  s.inset,1.4)
+        if s.key == "g36":
+            _loop_cast(m,side)
+            continue
         if s.key in ("scar_l","scar_h"):
             _slab_detail(m,s,side)
         elif s.key == "416a5":
@@ -486,6 +529,41 @@ CONTOURS = {
 }
 
 
+def _vented_shell(m, sections, finish, power, section):
+    """Cut only the isolated outer skin, before adding ribs or weathering."""
+    shell, vents = Model(), Model()
+    _skin(shell, sections, finish, power=power, n=36)
+    for j in range(6):
+        x = section(.18+j*.124)[0]
+        vents.rod((x,-40,-1),(x,40,-1),9.8,"black",n=24)
+
+    import bmesh
+    objects = []
+    try:
+        for source in (shell, vents):
+            data = bpy.data.meshes.new("VentPreview")
+            bmesh.ops.recalc_face_normals(source.bm,faces=list(source.bm.faces))
+            source.bm.to_mesh(data)
+            obj = bpy.data.objects.new("VentPreview",data)
+            objects.append(obj)
+            bpy.context.collection.objects.link(obj)
+        cut = objects[0].modifiers.new("Recesses","BOOLEAN")
+        cut.operation, cut.solver, cut.object = "DIFFERENCE","EXACT",objects[1]
+        evaluated = objects[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.data
+        if len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons) != 2 - 2*6:
+            raise ValueError("Expected six open vents")
+        m._surface(finish,[v.co.copy() for v in mesh.vertices],
+                   [tuple(p.vertices) for p in mesh.polygons],smooth=False)
+    finally:
+        for obj in objects:
+            data = obj.data
+            bpy.data.objects.remove(obj,do_unlink=True)
+            bpy.data.meshes.remove(data)
+    # Shadowed inset, well behind both lips.
+    m.box((206,0,-1),(205,17,24),"black",2)
+
+
 def _fore(m,s):
     shape = CONTOURS[s.fore]
     soft = s.fore in ("flute","drum","carve")
@@ -503,7 +581,11 @@ def _fore(m,s):
                  section(t+step,-.6)],color,power=power,n=20)
 
     body = s.inset if soft or s.fore in ("sail","step") else s.shell
-    _skin(m,[section(row[0]) for row in shape],body,power=power,n=36)
+    sections = [section(row[0]) for row in shape]
+    if s.fore == "sail":
+        _vented_shell(m,sections,body,power,section)
+    else:
+        _skin(m,sections,body,power=power,n=36)
     rib(.008,.049,1.8,"black")
     rib(.943,.049,1.9,"gunmetal")
     if s.fore in ("flute","drum","step"):
@@ -559,11 +641,10 @@ def _fore(m,s):
     elif s.fore == "sail":
         _relief(m,[(103,-12),(296,-21),(286,-46),(116,-36)],
                 26.1,2.8,"rubber",1.1)
-        for j in range(6):
-            x,_,_,w,_ = section(.18+j*.124)
-            for side in SIDES:
-                m.rod((x,side*(w-4),-1),(x,side*(w+1.4),-1),10,"gunmetal",n=20)
-                m.rod((x,side*(w+1),-1),(x,side*(w+2),-1),8.5,"black",n=20)
+        for side in SIDES:
+            for j in range(3):
+                m.box((202,side*27.4,-20-j*6),(166,2.5,2.6),"glove",.85,rot=(0,3,0))
+            _stud(m,109,side*27,-23,5)
         for j in range(13):
             x,_,z,w,h = section(.183+j*.047)
             m.box((x,0,z-h),(5,25,4),"rubber",1.6,rot=(0,3,0))
@@ -625,6 +706,14 @@ def _crown(m,s,top):
             m.box(((r-170)/2,side*15.3,crest-2),(r+72,1.3,3.1),s.inset,.55)
         _studs(m,-129,14,crest-19,4)
         if long:
+            _relief(m,[(-137,29),(-133,74),(-120,81),(-106,81),(-117,67),(-119,29)],
+                    14,4,"glove",1.5)
+            for side in SIDES:
+                m.box((40,side*15,77),(267,3,4),"gunmetal",1.2)
+                for x in (-87,167):
+                    _stud(m,x,side*16,83,3.3)
+                m.box((-113,side*12,99),(31,3,6),"rubber",1.2)
+                m.rod((-108,side*13,99),(-108,side*17,99),5,"gunmetal",n=16)
             _profile(m,[(-142,crest+3),(-126,crest+18),(-90,crest+18),
                         (-82,crest+2)],0,23,"gunmetal",2)
             m.box((r-64,0,crest+11),(18,22,13),"rubber",2)
