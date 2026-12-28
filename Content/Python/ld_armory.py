@@ -366,7 +366,7 @@ class Workbench:
     def draw(self, s):
         run, hud = s.run, s.hud
         fitted = run.fittings.get(self.item, ())
-        candidate = self.options[self.cursor] if self.menu and self.options else None
+        candidate = self.options[self.cursor] if self.menu and self.options and self.preview else None
         shown = preview_parts(run, fitted, candidate)
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
         self.table.load(s.world, models, PROFILES.get(self.item))
@@ -412,6 +412,7 @@ class Workbench:
         self.menu = not (self.menu and self.selected == mount)
         self.selected = mount
         self.options = choices(s.run,self.item,mount)
+        self.preview = False
         self.last_mouse = s.hud._mouse()
         self.cursor = 0
         self.message = ""
@@ -462,14 +463,17 @@ class Workbench:
             return self.click(s,point)
         if self.menu and (point := hud._mouse()) and point != self.last_mouse:
             self.last_mouse = point
-            for i in range(len(self.options)):
-                if i != self.cursor and contains(self.selected.row(self.edge,i),point):
-                    self.cursor = i
-                    self.draw(s)
-                    break
+            hovered = next((i for i in range(len(self.options))
+                            if contains(self.selected.row(self.edge,i),point)), None)
+            if self.preview != (hovered is not None) or (hovered is not None and hovered != self.cursor):
+                self.preview = hovered is not None
+                if self.preview:
+                    self.cursor = hovered
+                self.draw(s)
         delta = ("Down" in pressed) - ("Up" in pressed)
         if self.mounts and delta:
             if self.menu:
+                self.preview = True
                 self.cursor = (self.cursor+delta) % max(1,len(self.options))
             else:
                 self.selected = self.mounts[(self.mounts.index(self.selected)+delta)%len(self.mounts)]

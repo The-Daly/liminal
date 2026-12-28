@@ -104,6 +104,7 @@ def exercise(s, command, check):
             check(bench.edge == s.hud.CELL_W-s.hud.CELL_GAP, "same edge as pack cells")
             pick(optic)
             check(bench.options == (REFLEX,SCOPE), "both carried sights")
+            check("Reflex" not in bench.table.names, "opening options keeps bare gun bare")
             yield from press("Down")
             check(bench.table.names[-1] == "Scope" and not s.run.fitted_count(SCOPE),
                   "scope preview does not install")
