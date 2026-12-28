@@ -56,6 +56,36 @@ def _studs(m, x, y, z, radius=3.6):
         _stud(m, x, side*y, z, radius)
 
 
+def _slab_stock(m, s, low):
+    """Broad moulded heel, stepped cheek shell and narrower ribbed neck."""
+    a = s.heel
+    heavy = s.key == "scar_h"
+    shoulder = a + (167 if heavy else 142)
+    _skin(m,[(shoulder-25,0,2,19,20),(shoulder,0,2,22,23),
+             (-169,0,2,22,23),(-148,0,2,20,21)],s.inset,power=.41)
+    _profile(m,[(a+12,16),(a+57,24),(shoulder,21),(shoulder+8,9),
+                (shoulder,-27),(a+109,-38),(a+86,-60),(a+70,low+6),
+                (a+37,low+5)],0,45,s.shell,5)
+    _skin(m,[(a+24,0,12,19,7),(a+45,0,17,24,12),
+             (a+64,0,21,25,14),(shoulder-13,0,21,25,14),
+             (shoulder+13,0,13,22,8)],s.inset,power=.57)
+    _relief(m,[(a+31,-13),(a+95,-17),(a+67,-54),(a+58,low+18),
+               (a+45,low+18)],22,3,"rubber",1.3)
+    _relief(m,[(a+37,-19),(a+80,-22),(a+61,-47),(a+53,low+29)],
+            23.6,2,s.inset,.8)
+    for side in SIDES:
+        m.box((a+60,side*23,0),(36,4,10),"black",1.6)
+        m.box((a+60,side*25,0),(23,2,6),"gunmetal",.9)
+        _stud(m,a+103,side*23,-12,5)
+        for j in range(4):
+            x = shoulder+13+j*(-178-shoulder)/4
+            m.box((x,side*22,4),(6,2,14),"rubber",.75)
+        m.box((-159,side*21,1),(19,6,42),"black",2)
+        for z in (-11,10):
+            m.rod((-157,side*22,z-9),(-157,side*22,z+9),6,"gunmetal",n=14)
+        m.rod((-157,side*22,-3),(-157,side*22,3),5,"steel",n=12)
+
+
 def _outline(m, s):
     """Three families of heel: continuous, open truss, and cut-back."""
     a = s.heel
@@ -69,7 +99,9 @@ def _outline(m, s):
             t = (i+.55)/9
             m.box((a+8+t*tilt,side*20.6,16+(low-14)*t),
                   (10,1.4,3.3),"black",.62,rot=(0,8,0))
-    if s.rear in ("solid", "walnut"):
+    if s.key in ("scar_l","scar_h"):
+        _slab_stock(m,s,low)
+    elif s.rear in ("solid", "walnut"):
         wood = s.rear == "walnut"
         _skin(m, [(a+13,0,0,17,18),(a+23,0,-27,21,45),
                   (a+37,0,-51,23,72),(a+49,0,-51,23,73),
@@ -529,13 +561,17 @@ CONTOURS = {
 }
 
 
-def _vented_shell(m, sections, finish, power, section):
+def _vented_shell(m, sections, finish, power, section, shape):
     """Cut only the isolated outer skin, before adding ribs or weathering."""
     shell, vents = Model(), Model()
     _skin(shell, sections, finish, power=power, n=36)
-    for j in range(6):
-        x = section(.18+j*.124)[0]
-        vents.rod((x,-40,-1),(x,40,-1),9.8,"black",n=24)
+    count = 6 if shape == "sail" else 7 if shape == "ledge" else 5
+    for j in range(count):
+        x = section(.18+.62*j/(count-1))[0]
+        if shape == "sail":
+            vents.rod((x,-40,-1),(x,40,-1),9.8,"black",n=24)
+        else:
+            vents.box((x,0,15),(19,80,8),"black",2.8)
 
     import bmesh
     objects = []
@@ -551,8 +587,8 @@ def _vented_shell(m, sections, finish, power, section):
         cut.operation, cut.solver, cut.object = "DIFFERENCE","EXACT",objects[1]
         evaluated = objects[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
         mesh = evaluated.data
-        if len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons) != 2 - 2*6:
-            raise ValueError("Expected six open vents")
+        if len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons) != 2 - 2*count:
+            raise ValueError(f"Expected {count} open vents on {shape}")
         m._surface(finish,[v.co.copy() for v in mesh.vertices],
                    [tuple(p.vertices) for p in mesh.polygons],smooth=False)
     finally:
@@ -561,7 +597,10 @@ def _vented_shell(m, sections, finish, power, section):
             bpy.data.objects.remove(obj,do_unlink=True)
             bpy.data.meshes.remove(data)
     # Shadowed inset, well behind both lips.
-    m.box((206,0,-1),(205,17,24),"black",2)
+    if shape == "sail":
+        m.box((206,0,-1),(205,17,24),"black",2)
+    else:
+        m.box((section(.5)[0],0,15),(section(.87)[0]-section(.13)[0],27,15),"black",2)
 
 
 def _fore(m,s):
@@ -582,8 +621,8 @@ def _fore(m,s):
 
     body = s.inset if soft or s.fore in ("sail","step") else s.shell
     sections = [section(row[0]) for row in shape]
-    if s.fore == "sail":
-        _vented_shell(m,sections,body,power,section)
+    if s.fore in ("sail","scallop","ledge"):
+        _vented_shell(m,sections,body,power,section,s.fore)
     else:
         _skin(m,sections,body,power=power,n=36)
     rib(.008,.049,1.8,"black")
@@ -648,12 +687,25 @@ def _fore(m,s):
         for j in range(13):
             x,_,z,w,h = section(.183+j*.047)
             m.box((x,0,z-h),(5,25,4),"rubber",1.6,rot=(0,3,0))
+    elif s.fore in ("scallop","ledge"):
+        heavy = s.fore == "ledge"
+        end = 273 if heavy else 231
+        y = 28 if heavy else 24
+        z = -12 if heavy else -6
+        for side in SIDES:
+            m.box(((end+99)/2,side*y,z),(end-99,7,19),"rubber",2)
+            for x in range(113,end-9,10):
+                m.box((x,side*(y+4),z),(6,5,16),"gunmetal",1.3)
+            for x in (104,end-5):
+                _stud(m,x,side*(y+4),z,4)
+        floor = -45 if heavy else -29
+        m.box(((end+96)/2,0,floor),(end-96,22,10),"black",2)
+        for x in range(103,end-4,10):
+            m.box((x,0,floor-6),(6,25,6),"gunmetal",1.3)
     else:
         patterns = {
             "slope": (7,(10,-14),20,-10),
             "keel": (9,(15,-8),23,0),
-            "scallop": (5,(12,),23,0),
-            "ledge": (6,(13,-11),19,0),
             "tier": (7,(8,),18,22),
             "lace": (12,(9,-5),16,-18),
         }
@@ -669,11 +721,6 @@ def _fore(m,s):
                           "black",.76,rot=(0,angle,0))
         if s.fore=="slope":
             _relief(m,[(91,-28),(213,-25),(198,-36),(110,-43)],24,6,"rubber",2)
-        if s.fore=="scallop":
-            _relief(m,[(94,-6),(218,-3),(191,-21),(102,-25)],23,4,"canvas",1.6)
-        if s.fore=="ledge":
-            _profile(m,[(103,-29),(267,-34),(270,-53),(120,-57),(103,-48)],
-                     0,43,"black",4)
         if s.fore=="tier":
             _relief(m,[(119,-9),(255,-7),(239,-24),(166,-24),(154,-31),(125,-31)],
                     24,5,"neutral_trim",2)

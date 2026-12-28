@@ -4,18 +4,23 @@ from unreal_expedition_media import ASSETS, ROOT, SAVED, TOOLS
 from drop_contact import COLS, ROWS
 
 
-def build():
+def build(texture_only=False):
     task = u.AssetImportTask()
     task.set_editor_properties(dict(filename=str(SAVED/"T_LD_DropContact.png"),
                                     destination_path=ROOT, automated=True,
                                     replace_existing=True, save=True))
     TOOLS.import_asset_tasks([task])
+    if not task.get_editor_property("imported_object_paths"):
+        raise RuntimeError("Contact atlas import failed")
     texture = ASSETS.load_asset(ROOT+"/T_LD_DropContact")
     texture.set_editor_properties(dict(srgb=False, never_stream=True,
                                        mip_gen_settings=u.TextureMipGenSettings.TMGS_NO_MIPMAPS,
                                        compression_settings=u.TextureCompressionSettings.TC_MASKS))
     if not ASSETS.save_loaded_asset(texture,False):
         raise RuntimeError("Contact atlas save failed")
+    if texture_only:
+        u.log("LD: CONTACT TEXTURE READY")
+        return
     lib = u.MaterialEditingLibrary
     name = "M_LD_DropContact"
     path = ROOT+"/"+name
@@ -58,4 +63,4 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    build(texture_only="-LDContactTextureOnly" in u.SystemLibrary.get_command_line())
