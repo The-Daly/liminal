@@ -8,10 +8,11 @@ import struct
 from urllib.parse import quote
 
 from armory_catalog import PORTABLE, STUDIES, selected_studies
-from armory_models import MESHES, RACK
+from armory_models import MESHES, PARTS, RACK
+from field_attachments import slot_for
 
 
-def captures(folder, baseline=None, selection=None):
+def captures(folder, baseline=None, selection=None, *, parts=False):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -19,7 +20,11 @@ def captures(folder, baseline=None, selection=None):
     rows = [(key, entry.label, entry.family, "weapon_ld_"+key in PORTABLE)
             for key, entry in STUDIES.items()]
     rows.extend((MESHES[item][0], labels[item], "Original", True) for item, *_ in RACK)
-    if selection is not None:
+    if parts:
+        if selection or baseline:
+            raise ValueError("Attachment review requires a standalone -LDPartReview run")
+        rows = [(key, labels[key], slot_for(key).title(), True) for key in PARTS]
+    elif selection is not None:
         chosen = set(selected_studies(selection))
         rows = [row for row in rows if row[0] in chosen]
     shots = []
@@ -32,6 +37,13 @@ def captures(folder, baseline=None, selection=None):
         width, height = struct.unpack(">II", header[16:])
         shots.append(dict(file=path.name, name=name, family=family, portable=portable,
                           width=width, height=height))
+        if parts:
+            fitted = folder / ("fitted_"+path.name)
+            with fitted.open("rb") as stream:
+                if stream.read(24) != header:
+                    raise ValueError(f"Fitted capture needs matching dimensions: {fitted}")
+            shots[-1]["fitted"] = fitted.name
+            continue
         reload_path = folder / ("RELOAD_"+(key if family == "Original" else name)+".png")
         if portable and reload_path.is_file():
             with reload_path.open("rb") as stream:
@@ -332,15 +344,18 @@ function show(pos) {
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
-  const inHand = reloading && !!item.reload;
-  reload.hidden = !item.reload;
+  const alternate = item.fitted || item.reload;
+  const inHand = reloading && !!alternate;
+  reload.hidden = !alternate;
   reload.setAttribute("aria-pressed", String(inHand));
-  reload.textContent = inHand ? "Floor" : "Reload";
+  reload.textContent = item.fitted ? (inHand ? "Loose" : "Fitted") : (inHand ? "Floor" : "Reload");
+  reload.title = item.fitted ? "Toggle fitted view (R)" : "Toggle reload view (R)";
   compare.setAttribute("aria-pressed", String(before));
   compare.textContent = before ? "After" : "Before";
-  const src = inHand ? item.reload : before ? item.before : item.file;
+  const src = inHand ? alternate : before ? item.before : item.file;
   $("#original").href = src;
-  photo.alt = item.name + (inHand ? " during reload" : " on the Level 0 floor") + (before ? " (previous)" : "");
+  const detail = item.fitted ? " fitted to M4A1" : " during reload";
+  photo.alt = item.name + (inHand ? detail : " on the Level 0 floor") + (before ? " (previous)" : "");
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
@@ -426,9 +441,10 @@ def main():
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
+    parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     args = parser.parse_args()
     folder = args.folder
-    shots = captures(folder, args.baseline, args.studies)
+    shots = captures(folder, args.baseline, args.studies, parts=args.parts)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

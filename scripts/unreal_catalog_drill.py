@@ -17,7 +17,8 @@ def exercise(s, command, check):
     def check_assembly(actor, item, parts=()):
         actual = [c.static_mesh.get_name() for c in actor.get_components_by_class(u.StaticMeshComponent)
                   if c.static_mesh]
-        expected = ["SM_LD_"+name for name in MESHES[item]]
+        meshes = (PARTS[item],) if item in PARTS else MESHES[item]
+        expected = ["SM_LD_"+name for name in meshes]
         for part in parts:
             mesh = PARTS[part]
             name = "SM_LD_"+mesh
@@ -52,17 +53,33 @@ def exercise(s, command, check):
         check(len(catalog) == len(_WOOD), "every stained model registered")
     # Capture under the same ceiling lights. Mounted props are not takeable.
     firing_only = "-LDFiringOnly" in u.SystemLibrary.get_command_line()
+    part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
+    if part_review:
+        # Reuse the real world-stack path for both halves of each comparison.
+        catalog = [(name,item) for part in PARTS for name,item in
+                   ((part,part),("fitted_"+part,"weapon_ld_m4a1"))]
+        firing_only = False
     for name, item in ([] if firing_only else catalog):
         pack = s.run._inventory.carried
-        if item in MESHES:
+        fitted = ()
+        if item in MESHES or item in PARTS:
             if not pack.quantity(item):
                 pack.add_item(s.run._registry,item)
+            if part_review and item in MESHES:
+                part = name.removeprefix("fitted_")
+                fitted = (part,)
+                s.cross(*threshold.START,90)
+                yield from settle(.4)
+                s.run.set_attachment(item,part,True)
+                check(s.run.fittings.get(item)==fitted, "installed recovered "+part)
+                s.cross(x,y,90)
+                yield from settle(.4)
             msg = s.run.drop(item,1,x,y,0.,gun=gun)
             check(msg.startswith("Dropped"), msg)
             s.ground.sync()
             drop = s.run.drops[-1]
             actor = s.ground.actors[drop.id]
-            check_assembly(actor, item)
+            check_assembly(actor, item, fitted)
         else:
             floor = u.Vector(x*100,y*100,.25)
             actor = _scenery(s.world,"Study_"+name,floor)
@@ -71,11 +88,11 @@ def exercise(s, command, check):
             actor.set_actor_location(floor+(floor-center)+u.Vector(0,0,half.z),False,True)
         center, half = actor.get_actor_bounds(False)
         check(abs(center.z-half.z)<1, "grounded "+name)
-        height = max(half.x*1.29, half.y*2.35)/100+center.z/100
+        height = max(half.x*1.29, half.y*2.35, 19.)/100+center.z/100
         s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
         yield from photo(name,show_ui=False)
-        if item not in MESHES:
+        if item not in MESHES and item not in PARTS:
             actor.destroy_actor()
             continue
         s.place_depth(x,y-.40,0.)
@@ -85,8 +102,20 @@ def exercise(s, command, check):
         s.ground.interact(drop, {"F"})
         check(drop.id not in s.ground.actors and s.run._inventory.carried.quantity(item)==1,
               "pickup "+name)
-        if item != PISTOL:
+        if fitted:
+            check(s.run.fittings.get(item)==fitted, "retained "+part)
+            s.cross(*threshold.START,90)
+            yield from settle(.4)
+            s.run.set_attachment(item,part,False)
+            check(not s.run.fittings.get(item) and s.run._inventory.carried.quantity(part)==1,
+                  "removed "+part)
+            s.cross(x,y,90)
+            yield from settle(.4)
+        if item != PISTOL and item not in PARTS:
             s.run.discard(item)
+    if part_review:
+        u.log(f"LD: PART REVIEW PASSED {len(PARTS)}")
+        return
     if wood_review:
         u.log(f"LD: WOOD FLOOR PASSED {len(catalog)}")
         return
