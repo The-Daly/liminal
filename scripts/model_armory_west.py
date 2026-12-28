@@ -369,6 +369,24 @@ def _cast_detail(m, side):
         m.box((-107+i*9,side*24,-26),(5,1.1,2),"neutral",.32)
 
 
+def _carry_cast(m, side, finish):
+    """Cast shoulders under the handle and a shallow raised inspection panel."""
+    _cast_detail(m, side)
+    _profile(m,[(-148,8),(-134,20),(-115,18),(-106,4),(-119,-10),(-142,-9)],
+             side*24,8,finish,2)
+    m.rod((-115,side*23,13),(58,side*23,13),2.5,"gunmetal",n=12)
+    m.box((32,side*22,-61),(68,3,4),finish,1.1)
+    for x in (0,62):
+        m.box((x,side*22,-43),(5,4,39),finish,1.7,rot=(0,-6,0))
+    _profile(m,[(-88,-28),(-69,-24),(-58,-27),(-58,-44),(-83,-47)],
+             side*21,5,finish,1.6)
+    _stud(m,-68,side*24,-35,4.6)
+    if side < 0:
+        m.box((16,-24,1),(73,4,12),"black",1.6)
+        m.box((16,-26,2),(68,2,7),finish,.8)
+        m.rod((-13,-27,4),(44,-27,4),.72,"steel",n=8)
+
+
 def _patrol_cast(m, side):
     """Separate the high flat crown from the rounded casting below it."""
     _cast_detail(m, side)
@@ -464,11 +482,12 @@ def _main_shell(m, s):
                 (-104,-53),(-122,-65),(-139,-54)],0,41,s.inset,4)
     _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
     long = s.key in ("type20","mcx","scar_h","g36")
-    if s.key == "m4a1":
+    carry = s.key in ("727","m16a2")
+    if s.key == "m4a1" or carry:
         _skin(m,[(-144,0,-1,20,16),(-135,0,-1,26,20),(-100,0,-1,27,22),
                  (58,0,-1,27,22),(73,0,-1,25,20),(89,0,-1,19,18)],"gunmetal",power=.79)
     for side in SIDES:
-        if s.key not in ("m4a1","416a5","mcx","spear","g36"):
+        if not carry and s.key not in ("m4a1","416a5","mcx","spear","g36"):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
@@ -477,7 +496,9 @@ def _main_shell(m, s):
         if s.key == "g36":
             _loop_cast(m,side)
             continue
-        if s.key in ("scar_l","scar_h"):
+        if carry:
+            _carry_cast(m,side,s.shell)
+        elif s.key in ("scar_l","scar_h"):
             _slab_detail(m,s,side)
         elif s.key == "416a5":
             _patrol_cast(m,side)
@@ -506,7 +527,7 @@ def _main_shell(m, s):
                 _stud(m,40,-29,1,3)
                 for j in range(3):
                     m.box((-101+j*7,-24,-31),(4,.8,2),"neutral",.32)
-        if s.key in ("m4a1","416a5","scar_l","scar_h","mcx","spear"):
+        if carry or s.key in ("m4a1","416a5","scar_l","scar_h","mcx","spear"):
             _stud(m,-95,side*22,-39,8)
             m.box((-105,side*24,-42),(25,5,7),"black",1.7,rot=(0,-15,0))
             continue
@@ -536,7 +557,9 @@ def _main_shell(m, s):
             m.box((-114+i*5,side*24,-36+i),(2,1.2,8),"gunmetal",.46)
     for x,y,z,r in ((-134,25.5,-16,4),(-79,21,-35,4.8),(-27,21,-32,3.2),
                     (56,25.5,4,4.8),(58,23,-58,3.8),(-3,23,-61,3.7)):
-        _studs(m,x,y,z,r)
+        # The carry-handle cast already has a larger rear pin at this shoulder.
+        if not (carry and x == -134):
+            _studs(m,x,y,z,r)
     _lower(m,s)
     return top
 
@@ -738,6 +761,27 @@ def _fore(m,s):
                 m.box((x,0,z-h),(4,22,4),"gunmetal",1.4)
 
 
+def _carry_sights(m, crest, x):
+    """Keep the centre open on the first-person camera axis."""
+    eye = crest + 10.5
+    for depth, radius, finish in ((-132,1.65,"gunmetal"),(-129,2,"black")):
+        m.tube([(depth,6.5*cos(i*tau/32),eye+6.5*sin(i*tau/32))
+                for i in range(33)],radius,finish,n=10)
+    for side in SIDES:
+        _profile(m,[(-141,crest-5),(-140,eye+3),(-134,eye+6),
+                    (-122,eye+2),(-111,crest+1),(-116,crest-6)],
+                 side*12,4,"gunmetal",1)
+        m.rod((-129,side*14,crest-12),(-129,side*19,crest-12),9,"black",n=24)
+        for i in range(18):
+            a = i*tau/18
+            px, pz = -129+9*cos(a), crest-12+9*sin(a)
+            m.rod((px,side*15,pz),(px,side*19,pz),.8,"gunmetal",n=6)
+        _stud(m,-129,side*19,crest-12,4)
+        m.rod((x,side*7,63),(x,side*10,eye+4),2.3,"gunmetal",n=12)
+    m.rod((x,0,62),(x,0,eye-2),2.1,"black",r2=1.45,n=12)
+    m.rod((x,0,eye-3),(x,0,eye-2),1.5,"neutral",n=12)
+
+
 def _crown(m,s,top):
     if s.key in ("g36","727","m16a2"):
         long = s.key=="g36"
@@ -769,6 +813,7 @@ def _crown(m,s,top):
             _profile(m,[(x-27,8),(x-9,56),(x+2,64),(x+10,63),(x+32,10),
                         (x+18,5),(x+2,43),(x-13,7)],0,16,"gunmetal",2)
             m.box((x+1,0,61),(12,21,16),"black",2)
+            _carry_sights(m,crest,x+1)
             _round(m,[(x-20,14),(x-16,17),(x+33,17),(x+36,13)],"black")
         return
     if s.key=="adar":
