@@ -67,6 +67,18 @@ class GalleryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "matching dimensions"):
             captures(self.folder, selection="aug_a3")
 
+    def test_fitted_sights_are_optional_and_do_not_replace_aim(self):
+        for name in ("rpdn", "SCOPE_RPDN", "FIRE_RPDN", "RELOAD_RPDN", "m249", "REFLEX_M249"):
+            (self.folder / (name+".png")).write_bytes(self.header)
+        with self.assertRaisesRegex(FileNotFoundError, "ADS_RPDN"):
+            captures(self.folder, selection="rpdn", require_views=True)
+        (self.folder / "ADS_RPDN.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="rpdn", require_views=True)
+        self.assertEqual(shot["views"]["Scope"], "SCOPE_RPDN.png")
+        self.assertNotIn("Reflex", shot["views"])
+        shot, = captures(self.folder, selection="m249")
+        self.assertEqual(shot["views"], {"Reflex":"REFLEX_M249.png"})
+
     def test_comparison_requires_matching_action_and_escapes_spaces_once(self):
         prior = self.folder / "old views"
         prior.mkdir()

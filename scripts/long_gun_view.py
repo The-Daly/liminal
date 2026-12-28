@@ -49,7 +49,7 @@ _SEATS = {
     "dvl10": (-1., 3.23), "t5000": (-2.5, 3.83), "axmc": (-4.5, 4.13),
     "ak50": (-5.5, 5.03), "rpk74": (-7., 4.78), "rpk16": (0., 6.46),
     "pkm": (-8.3, 6.2), "m249": (-5.6, 7.33), "m60": (-13.4, 6.54),
-    "rpdn": (-1.5, 8.82),
+    "rpdn": (-1.5, 6.26),
 }
 # The common plinth underside sits at 3.25 cm; seat it slightly into the ridges.
 _SEAT_Z = 3.4
@@ -112,7 +112,8 @@ def mounted(profile, optic, light, muzzle=None):
 
 # These guards extend above the notch. Frame the gap, not the mesh bounds.
 _NOTCH = {"Study_rpk74": 7.09, "Study_pkm": 7.74, "Study_m249": 8.96,
-          "Study_m60": 7.95, "Study_uk59l": 8.68}
+          "Study_m60": 7.95, "Study_uk59l": 8.68, "Study_rpk16": 8.03,
+          "Study_rpd": 7.50, "Study_rpdn": 7.78}
 
 
 def pose(profile, optic, aim, kick, lower, motion=None, tip=None):

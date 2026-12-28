@@ -8,7 +8,7 @@ from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, se
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from long_gun_view import PROFILES
 from expedition_firearm import PISTOL
-from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, compatible_parts
+from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts
 from armory_layout import CENTER_Y
 from ld_office_traces import _scenery
 from meg_plan import X
@@ -399,21 +399,27 @@ def exercise(s, command, check):
         check(s.combat.aim == 1 and visible, "aim "+item)
         if capture_all or item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
-        if (item in ("weapon_ld_m249","weapon_ld_m60","weapon_ld_pkm")
-                and "-LDSupportOptics" in u.SystemLibrary.get_command_line()):
-            yield from key("RightMouseButton", False)
-            s.run.set_attachment(item,REFLEX,True)
-            yield from key("RightMouseButton", True)
-            yield from settle(.55)
-            check(gun.optic=="Reflex" and "Reflex" in view.active
-                  and view.parts["Reflex"].static_mesh.get_name()=="SM_LD_FieldReflex",
-                  "support reflex "+item)
-            yield from photo("REFLEX_"+title)
-            yield from key("RightMouseButton", False)
-            s.run.set_attachment(item,REFLEX,False)
-            yield from key("RightMouseButton", True)
-            yield from settle(.55)
-            check("Reflex" not in view.active and s.combat.aim == 1, "restore irons "+item)
+        if ("-LDSupportOptics" in u.SystemLibrary.get_command_line()
+                and item in PORTABLE and PORTABLE[item].family == "Support"):
+            for part, optic in OPTICS.items():
+                if part not in compatible_parts(item):
+                    continue
+                yield from key("RightMouseButton", False)
+                carried = s.run._inventory.carried
+                if carried.quantity(part) <= s.run.fitted_count(part):
+                    carried.add_item(s.run._registry,part)
+                s.run.set_attachment(item,part,True)
+                yield from key("RightMouseButton", True)
+                yield from settle(.55)
+                check(gun.optic==optic and optic in view.active and s.combat.aim == 1
+                      and view.parts[optic].static_mesh.get_name()=="SM_LD_Field"+optic,
+                      "support "+optic+" "+item)
+                yield from photo(optic.upper()+"_"+title)
+                yield from key("RightMouseButton", False)
+                s.run.set_attachment(item,part,False)
+                yield from key("RightMouseButton", True)
+                yield from settle(.55)
+                check(optic not in view.active and s.combat.aim == 1, "restore irons "+item)
         capture_fire = capture_all or shotgun or item in ("weapon_ld_m4a1",PISTOL)
         if shotgun:
             # Snapshot by value; Unreal's property wrapper can follow the live component.

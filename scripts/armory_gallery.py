@@ -67,7 +67,8 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             shots[-1]["views"] = views
         if portable:
             views = {}
-            for prefix, label in (("ADS","Aim"), ("ONSET","Flash"), ("FIRE","Fire"),
+            for prefix, label in (("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
+                                  ("ONSET","Flash"), ("FIRE","Fire"),
                                   ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke")):
                 frame = folder / f"{prefix}_{title}.png"
                 if not frame.is_file():

@@ -509,11 +509,12 @@ def _rpk16(m):
     _palm(m,-106,-61,"rubber")
     _disc(m.magazine,49,-142,88,"black","steel")
     _nose(m,124,496,18,"tier")
-    _sleeve(m,135,334,39,"bntg",3)
+    _sleeve(m,135,334,39,"bntg",3,pierced=True)
     _crest(m,90,54,449)
     m.box((227,0,37),(190,37,25),"bntg",5)
     _step(m,124,336,-72,77,"bntg")
     _fin(m,343,69,18)
+    _support_sights(m,343,69,-118,65,82)
 
 
 def _pkm(m):
@@ -594,14 +595,18 @@ def _round_pair(m, raised):
     _fold(m,480,218,-49)
     _fin(m,506,68,15)
     if raised:
-        _profile(m,[(-146,39),(-123,80),(-11,80),(22,41)],0,42,"black",4)
-        _crest(m,-44,81,192)
-        _sleeve(m,138,283,27,"gunmetal")
+        # Keep the mount below the iron sight line, including when no scope is fitted.
+        _profile(m,[(-146,38),(-123,54),(-11,54),(22,39)],0,42,"black",3)
+        _crest(m,-44,54,192)
+        _sleeve(m,138,283,27,"gunmetal",pierced=True)
+        _support_sights(m,506,68,-126,65,82)
         for s in SIDES:
-            m.box((-68,s*21,61),(100,4,12),"bntg",1.5)
+            m.box((-68,s*21,45),(100,4,10),"bntg",1.5)
             for x in (-113,-26):
-                _stud(m,x,23*s,62,4)
+                _stud(m,x,23*s,45,3)
     else:
+        _stock_grain(m)
+        _support_sights(m,506,68,-103,45,79)
         _skin(m, [(124,0,10,17,11),(141,0,12,28,20),(232,0,13,25,18),
                   (257,0,9,18,13)],"rust")
         for s in SIDES:

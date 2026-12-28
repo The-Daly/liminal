@@ -51,7 +51,8 @@ class PoseTests(unittest.TestCase):
     def test_study_plinths_touch_the_local_surface_and_keep_ads_centred(self):
         # Surface heights from the FBXs. The M4A1's distant crest is not its seat.
         for suffix, surface in (("m4a1", 3.3), ("sa58", 2.3), ("aug_a3", 7.18),
-                                ("m249", 7.33), ("pkm", 6.2), ("m60", 6.54), ("rpdn", 8.82)):
+                                ("m249", 7.33), ("pkm", 6.2), ("m60", 6.54),
+                                ("rpk16", 6.46), ("rpdn", 6.26)):
             profile = PROFILES["weapon_ld_"+suffix]
             x, y, z = optic_offset(profile)
             self.assertEqual(y, 0.)
@@ -68,7 +69,7 @@ class PoseTests(unittest.TestCase):
                 self.assertEqual(angles, (0., 0., 0.))
 
     def test_support_iron_view_sits_inside_the_guard(self):
-        for key in ("m249","m60","pkm","uk59l","rpk74"):
+        for key in ("m249","m60","pkm","uk59l","rpk74","rpk16","rpd","rpdn"):
             profile = PROFILES["weapon_ld_"+key]
             offset, _ = pose(profile, "None", 1., 0., 0.)
             self.assertAlmostEqual(profile.crest+offset[2], .67, delta=.03, msg=key)
