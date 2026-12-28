@@ -12,6 +12,33 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
+def _cut_shell(m, shell, vents, finish, count, shape):
+    """Transfer an isolated Blender cut only if each opening survives as a tunnel."""
+    import bmesh
+    objects = []
+    try:
+        for source in (shell, vents):
+            data = bpy.data.meshes.new("VentPreview")
+            bmesh.ops.recalc_face_normals(source.bm,faces=list(source.bm.faces))
+            source.bm.to_mesh(data)
+            obj = bpy.data.objects.new("VentPreview",data)
+            objects.append(obj)
+            bpy.context.collection.objects.link(obj)
+        cut = objects[0].modifiers.new("Recesses","BOOLEAN")
+        cut.operation, cut.solver, cut.object = "DIFFERENCE","EXACT",objects[1]
+        evaluated = objects[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.data
+        if len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons) != 2 - 2*count:
+            raise ValueError(f"Expected {count} open vents on {shape}")
+        m._surface(finish,[v.co.copy() for v in mesh.vertices],
+                   [tuple(p.vertices) for p in mesh.polygons],smooth=False)
+    finally:
+        for obj in objects:
+            data = obj.data
+            bpy.data.objects.remove(obj,do_unlink=True)
+            bpy.data.meshes.remove(data)
+
+
 def _profile(m, outline, y, width, color, bevel=0):
     """Rolled edge on a closed side silhouette."""
     n = len(outline)

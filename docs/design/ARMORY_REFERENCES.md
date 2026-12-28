@@ -69,7 +69,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `velociraptor` | [Velociraptor](https://gunsamerica.com/digest/aklys-defense-integrally-suppressed-ak/) | Exterior reference |
 | `nl545` | [NL545](https://eft.su/i/custom-guns-nl545-di-545x39-assault-rifle) | Game label only |
 | `mk47` | [Mk47](https://commons.wikimedia.org/wiki/File%3ACMMG_Mk47_Mutant.jpg) | Exterior reference |
-| `rd704` | [RD704](https://www.imfdb.org/wiki/Rifle_Dynamics_RD700_rifle_series) | Family only |
+| `rd704` | [RD704 GT](https://theloadoutblog.com/2020/07/15/rifle-dynamics-releases-the-garand-thumb-rd-704-rifle/) | Pistol variant for exterior cues only; original rifle stock and shroud |
 | `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Exterior reference |
 | `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
 | `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |

@@ -10,7 +10,7 @@ from random import Random
 
 from expedition_mesh import Model, ROOT, bpy
 from armory_catalog import MAG_CONTACTS
-from model_display_carbine import _profile, _round, _skin, _stud
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
 
@@ -618,29 +618,7 @@ def _vented_shell(m, sections, finish, power, section, shape):
         else:
             vents.box((x,0,15),(19,80,8),"black",2.8)
 
-    import bmesh
-    objects = []
-    try:
-        for source in (shell, vents):
-            data = bpy.data.meshes.new("VentPreview")
-            bmesh.ops.recalc_face_normals(source.bm,faces=list(source.bm.faces))
-            source.bm.to_mesh(data)
-            obj = bpy.data.objects.new("VentPreview",data)
-            objects.append(obj)
-            bpy.context.collection.objects.link(obj)
-        cut = objects[0].modifiers.new("Recesses","BOOLEAN")
-        cut.operation, cut.solver, cut.object = "DIFFERENCE","EXACT",objects[1]
-        evaluated = objects[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
-        mesh = evaluated.data
-        if len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons) != 2 - 2*count:
-            raise ValueError(f"Expected {count} open vents on {shape}")
-        m._surface(finish,[v.co.copy() for v in mesh.vertices],
-                   [tuple(p.vertices) for p in mesh.polygons],smooth=False)
-    finally:
-        for obj in objects:
-            data = obj.data
-            bpy.data.objects.remove(obj,do_unlink=True)
-            bpy.data.meshes.remove(data)
+    _cut_shell(m, shell, vents, finish, count, shape)
     # Shadowed inset, well behind both lips.
     if shape == "sail":
         m.box((206,0,-1),(205,17,24),"black",2)

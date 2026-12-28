@@ -10,7 +10,7 @@ from random import Random
 
 from expedition_mesh import Model, OUT, bmesh, bpy
 from armory_catalog import MAG_CONTACTS, PORTABLE
-from model_display_carbine import _profile, _round, _skin, _stud
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 
 
 @dataclass(frozen=True)
@@ -189,6 +189,14 @@ def _open(m, d):
     for s in SIDES:
         _stud(m, x+33, s*18.5, -51, 5)
         _stud(m, -183, s*17, -14, 4)
+        if low:
+            _profile(m, [(x+23,1),(x+49,0),(x+82,-22),(x+47,-59),(x+24,-54)],
+                     18*s,7,"gunmetal",2)
+            _stud(m,x+39,s*22,-32,9)
+            _stud(m,x+39,s*23,-32,5)
+            m.rod((x+64,s*14,-70),(-205,s*14,-35),2.3,"gunmetal",n=12)
+            for j in range(7):
+                m.box((-257+9*j,s*19,-8),(4,4,14),"rubber",1.4,rot=(0,-15,0))
         if rounded:
             # Faded station stencil 07, broken at the curve of the cheek.
             for xx, zz, w, h, angle in ((-7, 8, 11, 3, 0), (-7, -8, 11, 3, 0),
@@ -418,7 +426,14 @@ def _body(m, d, rng):
                         (-49, -40, 3), (49, -17, 3.8), (61, -32, 4)):
             _stud(m, x, s*21, z, r)
         _stud(m, -149, s*24, -17, 5.2)
-        if flat:
+        if d.back == "step":
+            _profile(m,[(-134,1),(-118,13),(42,14),(58,8),(52,2),(-90,-1)],
+                     21*s,4,"gunmetal",1.4)
+            m.rod((-110,23*s,11),(42,23*s,12),1.3,"steel",n=12)
+            _stud(m,-127,s*23,-23,7)
+            _stud(m,36,s*23,-31,4)
+            _label(m,-61,s*23.8,-24)
+        elif flat:
             for j in range(6):
                 xx = -97+j*26
                 _profile(m, [(xx, 3), (xx+10, top-14), (xx+19, top-14), (xx+14, 3)],
@@ -434,13 +449,41 @@ def _body(m, d, rng):
         for j in range(18 if d.back == "step" else 8):
             _chip(m, rng.uniform(-119, 49), s*23.4, rng.uniform(-6.7, -5.4),
                   rng.uniform(1.8, 11), rng.uniform(.5, 1.65), "steel", rng.uniform(-.13, .13))
-        if d.back == "step":
-            for j in range(6):
-                _chip(m, -112+27*j, 21.9*s, 2, 19, 2.8, "steel", .03)
+
+
+def _stepped_front(m, end):
+    """Recessed olive shroud with contrasting scallops above the dark liner."""
+    shell, vents = Model(), Model()
+    _skin(shell,[(68,0,-16,20,17),(88,0,-16,27,23),(end-19,0,-14,26,21),
+                 (end,0,-12,21,17)],"bntg",power=.42,n=32)
+    for j in range(5):
+        x = 110+j*37
+        outline = [(x+sign*(9+5*cos(tau*i/16)),-15+sign*5*sin(tau*i/16))
+                   for sign in (1,-1) for i in range(-4,5)]
+        _profile(vents,outline,0,80,"black")
+    _cut_shell(m,shell,vents,"bntg",5,"rd704")
+    m.box((182,0,-15),(183,34,18),"black",3)
+    _skin(m,[(79,0,12,18,13),(96,0,14,21,15),(end-27,0,15,21,14),
+             (end,0,12,17,11)],"gunmetal",power=.56)
+    for x in (81,end-10):
+        m.box((x,0,-4),(12,55,65),"gunmetal",4)
+        for s in SIDES:
+            _stud(m,x,s*28,-11,4)
+            _stud(m,x,s*28,12,3)
+    for s in SIDES:
+        m.rod((91,s*25,-27),(end-18,s*24,-25),1.9,"gunmetal",n=12)
+        m.rod((92,s*25,-3),(end-20,s*24,-2),1.6,"gunmetal",n=12)
+        for j in range(8):
+            x = 105+j*22
+            _profile(m,[(x-9,9),(x-5,19),(x+9,19),(x+5,9)],s*21,3,"black",1)
+            m.box((x-2,s*22,9),(12,2,1.3),"gunmetal",.45)
 
 
 def _front(m, d, rng):
     end = d.reach
+    if d.back == "step":
+        _stepped_front(m,end)
+        return
     high = d.front in ("block", "long", "shelf", "facet")
     wood = d.back in TIMBER
     z = -12 if high else -17
@@ -505,7 +548,7 @@ def _front(m, d, rng):
         if d.back == "facet":
             for i in range(2):
                 _chip(m, 137+19*i, s*29.72, z, 12, 11, "white", -.35)
-        if d.back in ("wire", "wedge", "step"):
+        if d.back in ("wire", "wedge"):
             for j in range(9):
                 _chip(m, rng.uniform(108, end-28), 27.38*s, z-10+rng.uniform(-1, 1),
                       rng.uniform(3, 9), rng.uniform(1, 3), "steel", .12)
