@@ -175,22 +175,29 @@ def _palm(m, x, z, tint):
             (x+61,0,z-33),(x+72,0,z-26),(x+80,0,z+12)], 5, "gunmetal")
 
 
-def _arch(m, x, z, span, rise, tint, slant=0):
+def _arch(m, x, z, span, rise, tint, slant=0, *, stowed=False):
     a, b = x-span/2, x+span/2
     # Continue the front foot down to the lower silhouette beyond the spine.
     m.box((b,0,z*.5), (21,24,z+4), "gunmetal",4)
+    first = len(m.bm.verts)
     m.tube([(a,0,z-8),(a+slant,0,z+rise-11),(a+slant+11,0,z+rise),
             (b+slant-10,0,z+rise),(b+slant,0,z+rise-10),(b,0,z-8)], 7, "gunmetal")
     _round(m, [(a+slant+11,10),(a+slant+16,15),(b+slant-16,15),
                (b+slant-11,10)], tint, z=z+rise, n=18)
-    for u in (a,b):
-        m.box((u,0,z), (24,31,24), "black", 5)
-        for s in SIDES:
-            _stud(m,u,s*15.5,z+2,5)
     for j in range(7):
         u = x+slant+(j-3)*(span-50)/7
         _round(m,[(u-2,14),(u,16),(u+2,14)], "leather" if tint=="rust" else "rubber",
                z=z+rise,n=14)
+    if stowed:
+        # Rotate only the grip, leaving its two feet on the receiver.
+        for v in list(m.bm.verts)[first:]:
+            y, dz = v.co.y, v.co.z-z
+            v.co.y = .28*y+.96*dz
+            v.co.z = z+.28*dz-.96*y
+    for u in (a,b):
+        m.box((u,0,z), (24,31,24), "black", 5)
+        for s in SIDES:
+            _stud(m,u,s*15.5,z+2,5)
 
 
 def _disc(m, x, z, radius, tint, rim):
@@ -367,6 +374,18 @@ def _crest(m, x, z, length):
         m.box((x,s*17,z-2),(length-12,3,3),"steel",.7)
 
 
+def _support_sights(m, front, base, rear, deck, eye):
+    """Leave the centre clear for the projected dot, including the rear notch."""
+    m.box((rear,0,(deck+eye-7)/2),(18,26,eye-deck-5),"gunmetal",1.4)
+    for s in SIDES:
+        m.box((rear,9*s,eye-4),(13,8,11),"black",1.2)
+        m.box((rear-6.5,8*s,eye-2),(1.2,4,1.6),"steel",.35)
+        m.tube([(front,s*y,z) for y,z in ((10,base),(11,eye-4),(10,eye+2),(8,eye+6))],
+               1.9,"gunmetal",n=10)
+    m.rod((front,0,base),(front,0,eye-2),2.3,"black",r2=1.4,n=12)
+    m.rod((front,0,eye-3),(front,0,eye-2),1.5,"steel",n=12)
+
+
 def _fin(m, x, h, r):
     _round(m,[(x-16,r),(x-13,r+5),(x+10,r+5),(x+13,r)],"black")
     _profile(m, [(x-24,r-4),(x-10,h-7),(x+2,h),(x+11,h-4),(x+9,r-5)],
@@ -481,6 +500,7 @@ def _rpk74(m):
     _fold(m,522,196,-27)
     _fin(m,513,66,14)
     m.box((-62,0,44),(105,26,13),"black",3)
+    _support_sights(m,513,66,-98,49,75)
 
 
 def _rpk16(m):
@@ -503,11 +523,12 @@ def _pkm(m):
     _palm(m,-104,-73,"rust")
     _nose(m,142,686,16,"bell")
     _rail(m,128,427,-39,15)
-    _arch(m,144,31,134,82,"rust",-27)
+    _arch(m,144,31,134,82,"rust",-27,stowed=True)
     _sleeve(m,185,269,28,"gunmetal")
     _fin(m,554,68,16)
     _fold(m,418,214,-56)
-    _crest(m,-78,52,80)
+    _crest(m,-38,52,156)
+    _support_sights(m,554,68,-131,44,80)
     for side in SIDES:
         m.box((31,side*39,-56),(78,6,9),"steel",2)
 
@@ -520,9 +541,10 @@ def _m249(m):
     _nose(m,118,534,18,"flat")
     _sleeve(m,147,320,30,"gunmetal",2,pierced=True)
     _wrap(m,154,308,"meg",39,-44)
-    _arch(m,110,47,119,70,"rubber",29)
-    _crest(m,-53,60,160)
+    _arch(m,110,47,119,70,"rubber",29,stowed=True)
+    _crest(m,-44,60,144)
     _fin(m,383,73,18)
+    _support_sights(m,383,73,-126,55,88)
     _fold(m,372,176,-41)
 
 
@@ -535,7 +557,9 @@ def _m60(m):
     _rail(m,139,474,-42,16)
     _wrap(m,140,392,"rubber",43,-34)
     _sleeve(m,158,376,30,"gunmetal",pierced=True)
-    _arch(m,61,42,162,54,"rubber",-12)
+    _arch(m,61,42,162,54,"rubber",-12,stowed=True)
+    _crest(m,-93,53,108)
+    _support_sights(m,498,66,-155,46,79)
     _fold(m,486,271,-53)
     _fin(m,498,66,18)
     for s in SIDES:
@@ -552,8 +576,9 @@ def _uk59l(m):
     _rail(m,127,381,-43,14)
     _wrap(m,139,238,"rust",34,-36,False)
     _wrap(m,260,369,"leather",31,-31,False)
-    _arch(m,90,42,147,91,"rust",52)
+    _arch(m,90,42,147,91,"rust",52,stowed=True)
     _fin(m,460,76,16)
+    _support_sights(m,460,76,-117,49,88)
     _sleeve(m,378,424,24,"black")
     _case(m.magazine,72,-82,132,126,"bntg",3)
 

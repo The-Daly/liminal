@@ -48,7 +48,7 @@ _SEATS = {
     "vss": (-3.5, 3.), "m700": (2.5, 2.2), "sv98": (-2., 3.63),
     "dvl10": (-1., 3.23), "t5000": (-2.5, 3.83), "axmc": (-4.5, 4.13),
     "ak50": (-5.5, 5.03), "rpk74": (-7., 4.78), "rpk16": (0., 6.46),
-    "pkm": (5., 12.44), "m249": (11.5, 13.46), "m60": (0., 11.22),
+    "pkm": (-8.3, 6.2), "m249": (-5.6, 7.33), "m60": (-13.4, 6.54),
     "rpdn": (-1.5, 8.82),
 }
 # The common plinth underside sits at 3.25 cm; seat it slightly into the ridges.
@@ -110,13 +110,19 @@ def mounted(profile, optic, light, muzzle=None):
     return parts
 
 
+# These guards extend above the notch. Frame the gap, not the mesh bounds.
+_NOTCH = {"Study_rpk74": 7.09, "Study_pkm": 7.74, "Study_m249": 8.96,
+          "Study_m60": 7.95, "Study_uk59l": 8.68}
+
+
 def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     """Return a pivot offset and (pitch, yaw, roll) relative to the camera."""
     blend = aim * aim * (3 - 2 * aim) * (1 - lower)
     hip = 1 - blend
     push, lift, twist = motion if motion is not None else ((kick/.17)**2, (kick/.17)**2, 0.)
     impulse = profile.recoil * lift * (DRIFT_LIFT if tip == MUZZLES[DRIFT] else 1.)
-    sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
+    sight = (OPTIC_CENTER + profile.rise if optic in OPTIC_MESH
+             else _NOTCH.get(profile.mesh, profile.crest + .55))
     # Present the magazine beside the receiver, above the lower HUD edge.
     shotgun = lower if profile.mesh in ("PipeShotgun","SawedOff") else 0.
     present = lower if magazine_mesh(profile) else shotgun

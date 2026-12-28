@@ -51,14 +51,14 @@ class PoseTests(unittest.TestCase):
     def test_study_plinths_touch_the_local_surface_and_keep_ads_centred(self):
         # Surface heights from the FBXs. The M4A1's distant crest is not its seat.
         for suffix, surface in (("m4a1", 3.3), ("sa58", 2.3), ("aug_a3", 7.18),
-                                ("m249", 13.46), ("rpdn", 8.82)):
+                                ("m249", 7.33), ("pkm", 6.2), ("m60", 6.54), ("rpdn", 8.82)):
             profile = PROFILES["weapon_ld_"+suffix]
             x, y, z = optic_offset(profile)
             self.assertEqual(y, 0.)
             self.assertLessEqual(z+3.25, surface)
             self.assertGreater(z+3.25, surface-.3)
             if suffix == "m249":
-                self.assertTrue(3 < x-5 < 12)
+                self.assertTrue(-18 < x-5 < -4)
         for item, profile in PROFILES.items():
             for part in set(compatible_parts(item)) & OPTICS.keys():
                 _, _, rise = optic_offset(profile)
@@ -66,6 +66,12 @@ class PoseTests(unittest.TestCase):
                 self.assertAlmostEqual(offset[2]+rise+OPTIC_CENTER, 0., msg=item)
                 self.assertGreater(rise+OPTIC_CENTER, profile.crest, item)
                 self.assertEqual(angles, (0., 0., 0.))
+
+    def test_support_iron_view_sits_inside_the_guard(self):
+        for key in ("m249","m60","pkm","uk59l","rpk74"):
+            profile = PROFILES["weapon_ld_"+key]
+            offset, _ = pose(profile, "None", 1., 0., 0.)
+            self.assertAlmostEqual(profile.crest+offset[2], .67, delta=.03, msg=key)
 
     def test_hollow_optics_share_exact_camera_axis(self):
         for item, optic in ((RIFLE, "Reflex"), (RIFLE, "Scope"), (PIPE, "Reflex")):
