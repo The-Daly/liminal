@@ -1,6 +1,7 @@
 """Field viewmodel art direction. Camera-local UE centimetres, +X forward."""
 from dataclasses import dataclass
-from armory_catalog import MAG_CONTACTS, PORTABLE, mesh_name
+from math import cos, radians, sin
+from armory_catalog import CURVED_CONTACTS, MAG_CONTACTS, PORTABLE, mesh_name
 from field_attachments import MUZZLES
 
 
@@ -114,6 +115,17 @@ def pose(profile, optic, aim, kick, lower, motion=None):
               -9.5 * hip + .72 * twist - 15 * lower,
               -3 * hip - 1.35 * twist + 57 * lower + 21 * present)
     return offset, angles
+
+
+def magazine_transform(profile, drop):
+    """Pitch the shell about its palm contact, not the shared rifle pivot."""
+    contact = CURVED_CONTACTS.get(profile.mesh.removeprefix("Study_"))
+    if not drop or not contact:
+        return (0., 0., -drop), 0.
+    x, z = contact
+    pitch = 17.*sin(radians(90.*drop/11.))
+    c, s = cos(radians(pitch)), sin(radians(pitch))
+    return (x*(1-c)+z*s, 0., z*(1-c)-x*s-drop), pitch
 
 
 def loading(profile, lower, insert=None):

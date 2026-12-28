@@ -1,16 +1,29 @@
 """The same elapsed time must produce the same pose at any frame rate."""
+from math import cos, radians, sin
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
-from armory_catalog import MAG_CONTACTS
+from armory_catalog import CURVED_CONTACTS, MAG_CONTACTS
 from shot_motion import motion, reload_pose, TIMING
-from long_gun_view import PROFILES, loading
+from long_gun_view import PROFILES, loading, magazine_transform
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_shell_rotates_about_the_moving_hand(self):
+        for key, (x, z) in MAG_CONTACTS.items():
+            profile = PROFILES["weapon_ld_"+key]
+            for step in range(101):
+                drop, palm = loading(profile, 1., step/100)
+                (dx, dy, dz), tilt = magazine_transform(profile, drop)
+                self.assertEqual(tilt > 0., key in CURVED_CONTACTS and step > 0)
+                c, s = cos(radians(tilt)), sin(radians(tilt))
+                self.assertAlmostEqual(dx+x*c-z*s, palm[0])
+                self.assertAlmostEqual(dz+x*s+z*c, palm[2])
+                self.assertEqual(dy, 0.)
+
     def test_reload_tracks_recover_and_insert_stays_in_hand(self):
         for item in HANDLING:
             frames = [reload_pose(item,i/100) for i in range(101)]

@@ -1,7 +1,7 @@
 """Original, sealed exterior studies for the armory register.
 
 Side illustrations use the display carbine's drawing grid. Each study exports
-as one static mesh in metres, +X towards the nose, +Z up, hero side -Y.
+as a body and curved magazine sharing one pivot, +X towards the nose, +Z up.
 """
 
 from dataclasses import dataclass
@@ -9,6 +9,7 @@ from math import atan, cos, degrees, sin, tau
 from random import Random
 
 from expedition_mesh import Model, OUT, bmesh, bpy
+from armory_catalog import MAG_CONTACTS
 from model_display_carbine import _profile, _round, _skin, _stud
 
 
@@ -223,6 +224,15 @@ def _lower_arc(m, d, rng):
         if d.back in ("saddle", "square", "wire"):
             band(.66, .78, 0, 70, 18.2*s, 3.5, d.accent, 1)
             band(.71, .738, 0, 70, 20*s, .7, "canvas")
+    # Fine abrasions on the two raised rails. Don't change the body's random stream.
+    wear = Random(d.back)
+    for side in SIDES:
+        for rail in (-29, 29):
+            for _ in range(19):
+                t = wear.uniform(.15, .89)
+                band(t, t+wear.uniform(.004, .035), rail+wear.uniform(-.75,.75),
+                     wear.uniform(.24,.78), side*18.56, .2,
+                     wear.choice(("neutral", "black", "steel", "rubber")))
 
 
 def _grip(m, d):
@@ -466,15 +476,20 @@ def build(suffix):
     else:
         _open(m, d)
     _grip(m, d)
-    _lower_arc(m, d, rng)
+    magazine = Model()
+    _lower_arc(magazine, d, rng)
     _body(m, d, rng)
     _front(m, d, rng)
     _nose(m, d)
     midpoint = (max(v.co.x for v in m.bm.verts)+min(v.co.x for v in m.bm.verts))*.5
-    for v in m.bm.verts:
-        v.co.x -= midpoint
-        v.co *= .001
-    return m
+    for part in (m, magazine):
+        for v in part.bm.verts:
+            v.co.x -= midpoint
+            v.co *= .001
+    palm = (round((18+d.curl*.36-midpoint)/10, 2), round((-41-d.drop*.6)/10, 2))
+    if palm != MAG_CONTACTS[suffix]:
+        raise ValueError(f"Update MAG_CONTACTS for {suffix} to {palm}")
+    return m, magazine
 
 
 def export_study(model, suffix):
@@ -508,4 +523,6 @@ def export_study(model, suffix):
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for suffix in STUDIES:
-        export_study(build(suffix), suffix)
+        body, magazine = build(suffix)
+        export_study(body, suffix)
+        export_study(magazine, suffix+"_Mag")

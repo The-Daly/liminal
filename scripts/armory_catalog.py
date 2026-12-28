@@ -2,8 +2,16 @@
 from dataclasses import dataclass
 
 
-# Palm contacts sampled by model_armory_west.py in the shared UE pivot (X, Z).
+# Palm contacts sampled by the Blender exporters in the shared UE pivot (X, Z).
+CURVED_CONTACTS = {
+    "ak74": (1.28, -13.88), "ak74u": (7.22, -12.44), "akm": (4.75, -14.),
+    "ak101": (1.53, -13.16), "ak102": (3.61, -11.72), "ak103": (2.43, -14.54),
+    "ak104": (5.52, -13.22), "ak105": (4.99, -13.04), "ak12": (2.3, -14.06),
+    "mk47": (4.46, -13.94), "rd704": (4.28, -13.4), "nl545": (1.48, -13.7),
+}
+
 MAG_CONTACTS = {
+    **CURVED_CONTACTS,
     "m16a2": (-1.22, -13.68), "727": (4.91, -14.76), "m4a1": (3.03, -15.48),
     "416a5": (2.91, -15.18), "mcx": (7.51, -16.02), "spear": (1.37, -15.54),
     "scar_l": (4.42, -14.22), "scar_h": (1.66, -16.62), "g36": (3.9, -16.2),

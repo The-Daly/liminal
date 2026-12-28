@@ -3,7 +3,8 @@ import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import reload_pose
-from long_gun_view import OPTIC_MESH, PROFILES, loading, magazine_mesh, mounted, muzzle_offset, optic_offset, pose
+from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
+                           mounted, muzzle_offset, optic_offset, pose)
 
 
 def _spawn(session):
@@ -121,7 +122,12 @@ class LongGunView:
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)
         if magazine := magazine_mesh(profile):
-            self.parts[magazine].set_relative_location(u.Vector(0, 0, -drop), False, True)
+            location, tilt = magazine_transform(profile, drop)
+            part = self.parts[magazine]
+            part.set_relative_location(u.Vector(*location), False, True)
+            if changed or tilt or getattr(self, "_mag_tilt", 0.):
+                part.set_relative_rotation(u.Rotator(pitch=tilt), False, True)
+                self._mag_tilt = tilt
         for name in self.active ^ visible:
             self.parts[name].set_visibility(name in visible)
         if not self.active:
