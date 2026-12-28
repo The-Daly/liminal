@@ -86,6 +86,19 @@ def contains(rect, point):
     return x <= point[0] < x+w and y <= point[1] < y+h
 
 
+def pin_at(pins, point, radius=27):
+    """Pick the nearest visible diamond, even when viewed end-on."""
+    x, y = point
+    if abs(x) >= WIDTH/2 or not CENTER_Y-HEIGHT/2 <= y < 284:
+        return None
+    nearest = None
+    for mount, (px, py) in pins.items():
+        distance = hypot(px-x, py-y)
+        if distance <= radius:
+            nearest, radius = mount, distance
+    return nearest
+
+
 def framing(pivot, span, focus=None, part_half=None):
     """Use the same inspection centre and field width for camera and leaders."""
     if focus is None:

@@ -108,7 +108,8 @@ def exercise(s, command, check):
 
             optic,muzzle,light = bench.mounts
             check(bench.edge == s.hud.CELL_W-s.hud.CELL_GAP, "same edge as pack cells")
-            pick(optic)
+            check(bench.click(s,bench.table.anchor(optic)) and bench.menu and bench.selected == optic,
+                  "click bare optic marker")
             check(bench.options == (REFLEX,SCOPE), "both carried sights")
             check("Reflex" not in bench.table.names, "opening options keeps bare gun bare")
             yield from press("Down")
@@ -142,7 +143,8 @@ def exercise(s, command, check):
             yield from press("RightMouseButton")
             check(s.bench.table.zoom and s.bench.table.yaw == 285, "rotate and zoom")
             yield from photo("DETAIL")
-            yield from press("F")
+            check(bench.click(s,bench.table.anchor(muzzle)) and bench.menu and bench.selected == muzzle,
+                  "click fitted marker after rotation and zoom")
             yield from press("Down")
             check("Drift" not in bench.table.names and s.run.fitted_count(DRIFT)==1,
                   "removal preview leaves fitted part reserved")

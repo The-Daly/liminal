@@ -7,7 +7,7 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
-                           assembly_label, contains, framing, mount_effect, preview_parts, project, sockets)
+                           assembly_label, contains, framing, mount_effect, pin_at, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -347,12 +347,13 @@ class Workbench:
         color = BRASS if active else MINT if fitted else (.51,.57,.56)
         px, py = self.table.anchor(mount)
         # At high zoom a socket can leave the view. Don't pin a line to empty space.
-        if abs(px) < WIDTH/2-6 and abs(py-CENTER_Y) < HEIGHT/2-6:
+        if abs(px) < WIDTH/2-14 and CENTER_Y-HEIGHT/2+14 < py < 270:
+            self.pins[mount] = (px, py)
             dy, dx = py-y, px-x
             self._place(hud,(mount,"lead"),(x+px)/2,(y+py)/2,math.hypot(dx,dy),
                         2.6 if active else 1.7,color,angle=math.degrees(math.atan2(dy,dx)))
-            self._place(hud,(mount,"point"),px,py,13,13,COAL,angle=45.)
-            self._place(hud,(mount,"pin"),px,py,8,8,color,angle=45.)
+            self._place(hud,(mount,"point"),px,py,19,19,COAL,angle=45.)
+            self._place(hud,(mount,"pin"),px,py,12,12,color,angle=45.)
         self._place(hud,(mount,"frame"),x,y,edge,edge,color)
         self._place(hud,(mount,"socket"),x,y,edge-5,edge-5,COAL," " if fitted else "+")
         if fitted:
@@ -408,6 +409,7 @@ class Workbench:
             title += f"   /   #{self.copy_index+1}"
         hud.set(self.cells["title"], title)
         hud.set(self.cells["weight"], assembly_label(run._registry,self.item,fitted,shown,len(self.mounts)))
+        self.pins = {}
         for m in self.mounts:
             part = next((p for p in shown if slot_for(p)==m.key), None)
             self._draw_mount(s,m,part,shown != fitted and m == self.selected)
@@ -419,7 +421,7 @@ class Workbench:
         keys = f"LEFT / RIGHT   Rotate        RMB   {zoom}"
         if self.mounts:
             keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
-                     else "        UP / DOWN   Mount        F   View carried parts")
+                     else "        UP / DOWN   Mount        F or click diamond   Parts")
         hint = ""
         if not self.mounts:
             hint = "Fixed equipment. No available mounts."
@@ -473,6 +475,9 @@ class Workbench:
             if contains(m.selector(self.edge),point):
                 self._toggle(s,m)
                 return True
+        if mount := pin_at(self.pins, point):
+            self._toggle(s, mount)
+            return True
         self.menu = False
         self.draw(s)
         return True

@@ -8,12 +8,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import mount_effect
+from armory_layout import mount_effect, pin_at
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_click_nearest_drawn_pin_inside_stage(self):
+        optic, muzzle, light = MOUNTS
+        pins = {optic: (0,0), muzzle: (15,5), light: (0,269)}
+        self.assertIs(pin_at(pins,(13,4)), muzzle)
+        self.assertIs(pin_at(pins,(-19,0)), optic)
+        self.assertIsNone(pin_at(pins,(0,285)))
+        self.assertIsNone(pin_at(pins,(50,0)))
+        self.assertIsNone(pin_at({},(0,0)))
+
     def test_preview_matches_visual_lift_and_optic_zoom(self):
         optic, muzzle, light = MOUNTS
         self.assertEqual(mount_effect(optic,(REFLEX,),(SCOPE,)), "1.45x ADS   >   2.30x ADS")
