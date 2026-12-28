@@ -21,6 +21,18 @@ def _ease(x):
     return x*x*(3-2*x)
 
 
+SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
+
+
+def shell_pose(item, t, palm):
+    """Follow the gloved fingers, then disappear behind the receiver."""
+    if item not in SHOTGUNS or not .25 <= t < .65:
+        return None
+    x,y,z = palm
+    seat = _ease((t-.46)/.19)
+    return (x+3-4*seat, y-4+3*seat, z+6+1.5*seat), 18*(1-seat)
+
+
 def reload_pose(item, t):
     """Three overlapping tracks: weapon cant, supporting wrist, loose insert."""
     def pulse(start, peak, release, end):
@@ -32,9 +44,9 @@ def reload_pose(item, t):
     seat = pulse(.55, .68, .7, .82)
     if item == "weapon_service_pistol":
         return .9*cant-.16*seat, 0., 0.
-    if item in ("weapon_pipe_shotgun","weapon_sawed_off"):
-        reach = pulse(.07,.34,.36,.54)+pulse(.46,.65,.69,.92)
-        return .64*cant+.09*reach, reach, 0.
+    if item in SHOTGUNS:
+        reach = pulse(.06,.44,.66,.94)
+        return .86*cant-.08*seat, reach, 0.
     reach = pulse(.045,.28,.72,.96)
     key = item.removeprefix("weapon_ld_")
     if key in CASE_CONTACTS:

@@ -21,13 +21,16 @@ if __name__ == "__main__":
     selected = [optic for optic in ("Scope","Reflex")
                 if f"-LD{optic}Only" in u.SystemLibrary.get_command_line()]
     light = "-LDLightOnly" in u.SystemLibrary.get_command_line()
+    shell = "-LDReloadShellOnly" in u.SystemLibrary.get_command_line()
+    if shell:
+        import_field_mesh("SM_LD_ReloadShell","RELOAD SHELL")
     if light:
         import_field_mesh("SM_LD_FieldLight","LIGHT")
     if selected:
         for optic in selected:
             import_optics(("SM_LD_Field"+optic,))
             import_field_mesh("SM_LD_"+optic,optic.upper())
-    elif not light:
+    elif not light and not shell:
         import_optics()
         prepare()
     u.log("LD: FIELD MODELS READY")

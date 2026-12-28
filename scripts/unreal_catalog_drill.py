@@ -281,6 +281,10 @@ def exercise(s, command, check):
         while gun.reloading:
             if not recorded and gun.reload_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
+                if item in ("weapon_pipe_shotgun","weapon_sawed_off"):
+                    check("ReloadShell" in s.combat.long_view.active
+                          and s.combat.long_view.parts["ReloadShell"].is_visible(),
+                          "held shell "+item)
                 for name in MESHES[item][1:]:
                     mag = s.combat.long_view.parts[name]
                     check(mag.static_mesh.get_name() == "SM_LD_"+name and mag.is_visible()
@@ -293,6 +297,7 @@ def exercise(s, command, check):
                 yield from photo("RELOAD_"+title,immediate=True)
             yield
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
+        check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]
             check(mag.get_editor_property("relative_location").length() < .01

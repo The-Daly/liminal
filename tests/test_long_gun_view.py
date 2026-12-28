@@ -88,11 +88,8 @@ class PoseTests(unittest.TestCase):
             self.assertLess(kick[0], aim[0])
             self.assertGreater(fired[0], angles[0])
             reload_position, tilted = pose(p, "None", 0., 0., 1.)
-            if item == RIFLE:
-                self.assertGreater(reload_position[2], hip[2])
-                self.assertGreater(reload_position[0], hip[0])
-            else:
-                self.assertLess(reload_position[2], hip[2])
+            self.assertGreater(reload_position[2], hip[2])
+            self.assertGreater(reload_position[0], hip[0])
             self.assertGreater(tilted[2], 30)
             self.assertEqual(loading(p, 0.), (0., p.support))
             drop, support = loading(p, 1.)

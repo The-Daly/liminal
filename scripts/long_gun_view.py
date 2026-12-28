@@ -118,7 +118,7 @@ def pose(profile, optic, aim, kick, lower, motion=None):
     impulse = profile.recoil * lift
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
     # Present the magazine beside the receiver, above the lower HUD edge.
-    present = lower if magazine_mesh(profile) else 0.
+    present = lower if magazine_mesh(profile) or profile.mesh in ("PipeShotgun","SawedOff") else 0.
     rear = present if profile.mesh in REAR_FEED else 0.
     offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear,
               14 * hip + .45 * twist - 5 * lower,
@@ -155,5 +155,7 @@ def loading(profile, lower, insert=None):
             y -= 10 * (4 * lower * (1-lower))
         return drop, (x + (px - x) * lower, y,
                       z + (pz - z) * lower - drop - 18 * lower * (1 - lower))
+    if profile.mesh in ("PipeShotgun","SawedOff"):
+        return 0., (x-15*lower, y-1.5*lower, z-11*lower)
     travel = 4*lower*(1-lower)
     return 0., (x + (3-x)*lower, y-3.5*travel, z-6*lower-3*travel)
