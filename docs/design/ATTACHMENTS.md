@@ -25,6 +25,11 @@ separately from the inventory IDs below; a concept or icon alone is not playable
 the compatible parts in your pack. An installed icon fills the square. Choose
 another row to swap, or **Remove** to free the fitted copy. **In use** is a
 reservation on another model, not a spare. Empty menus do not grant items.
+Hover a row or move with **Up/Down** to preview fitting, swapping or removing a
+part. The marked square and model show the proposed setup. The header shows
+its assembled weight in kg, the change from the current setup and occupied
+mounts. Pack weight does not change: the parts are already carried.
+**Esc** discards the preview without changing the weapon.
 **Up/Down** chooses a mount or row, **F/Enter** opens or confirms, **Esc** closes
 the dropdown, **Q** returns to inventory. Left/Right rotates; right mouse zooms.
 The hub preview cannot commit changes. Test with `-LDArmoryReview`.

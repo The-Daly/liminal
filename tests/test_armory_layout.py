@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_layout import CENTER_Y, MOUNTS, REST_Y, choices, contains, framing, preview_parts, project, sockets
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
@@ -48,7 +48,11 @@ class ArmoryLayoutTests(unittest.TestCase):
             self.assertEqual(choices(run,rifle,optic),(REFLEX,SCOPE))
             fitted = (REFLEX,LIGHT)
             self.assertEqual(preview_parts(run,fitted,SCOPE),(LIGHT,SCOPE))
-            self.assertEqual(preview_parts(run,fitted,REFLEX),fitted)
+            self.assertEqual(preview_parts(run,fitted,REFLEX),(LIGHT,))
+            self.assertEqual(assembly_label(run._registry,rifle,fitted,(LIGHT,),3),
+                             "3.52 KG  (-0.16)     /     1 OF 3 MOUNTS USED")
+            self.assertEqual(assembly_label(run._registry,rifle,fitted,(LIGHT,SCOPE),3),
+                             "3.94 KG  (+0.26)     /     2 OF 3 MOUNTS USED")
             self.assertEqual(preview_parts(run,fitted,None),fitted)
             self.assertFalse(run.fitted_count(SCOPE))
             self.assertEqual(choices(run,"weapon_pipe_shotgun",optic),(REFLEX,))

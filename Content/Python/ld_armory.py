@@ -7,7 +7,7 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
-                           contains, framing, preview_parts, project, sockets)
+                           assembly_label, contains, framing, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -316,7 +316,7 @@ class Workbench:
         icon.set_render_translation(u.Vector2D(x*hud._fit, y*hud._fit))
         hud.picture(icon, part)
 
-    def _draw_mount(self, s, mount, fitted):
+    def _draw_mount(self, s, mount, fitted, preview=False):
         hud, edge = s.hud, self.edge
         x,y = mount.x,mount.y
         active = self.selected == mount
@@ -338,7 +338,7 @@ class Workbench:
         left = x+edge/2+4
         title_h = edge*.44
         self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,
-                    bg,mount.key.upper())
+                    bg,mount.key.upper() + ("   /   PREVIEW" if preview else ""))
         self._place(hud,(mount,"part"),left+120,y+title_h/2,240,edge-title_h,bg,name)
         self._place(hud,(mount,"arrow"),left+261,y,40,edge,bg,
                     "^" if self.menu and active else "v")
@@ -380,10 +380,10 @@ class Workbench:
         hud.set(self.cells["mat"], " ")
         hud.set(self.cells["id"], "LD   /   ARMORY")
         hud.set(self.cells["title"], info["display_name"].upper())
-        hud.set(self.cells["weight"], f'{info["weight"]:g} KG BASE     /     {len(fitted)} OF {len(self.mounts)} MOUNTS USED')
+        hud.set(self.cells["weight"], assembly_label(run._registry,self.item,fitted,shown,len(self.mounts)))
         for m in self.mounts:
-            part = next((p for p in fitted if slot_for(p)==m.key), None)
-            self._draw_mount(s,m,part)
+            part = next((p for p in shown if slot_for(p)==m.key), None)
+            self._draw_mount(s,m,part,shown != fitted and m == self.selected)
         if self.menu:
             self._draw_menu(s,fitted)
         else:
@@ -403,7 +403,10 @@ class Workbench:
         elif run._inventory.carried.quantity(self.item)>1:
             hint = "Copies of this model share their fittings."
         if shown != fitted:
-            hint = "PREVIEW   /   " + run._registry.item(candidate)["display_name"] + "   /   Not installed"
+            action = "Remove" if candidate in fitted else "Fit"
+            hint = f'PREVIEW   /   {action} {run._registry.item(candidate)["display_name"]}   /   Not applied'
+        elif candidate and candidate not in fitted:
+            hint = "In use on another weapon. Remove it there first."
         hud.set(self.cells["message"],self.message or hint)
         hud.set(self.cells["turn"],keys)
         hud.set(self.cells["back"],"Q     /     BACK TO PACK")

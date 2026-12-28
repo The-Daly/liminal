@@ -41,13 +41,25 @@ def choices(run, weapon, mount):
 
 
 def preview_parts(run, fitted, candidate):
-    """Substitute only a free part in the preview, never in the saved loadout."""
-    if not candidate or candidate in fitted:
+    """Simulate the highlighted action without editing the saved loadout."""
+    if not candidate:
         return fitted
+    if candidate in fitted:
+        return tuple(p for p in fitted if p != candidate)
     if run._inventory.carried.quantity(candidate) <= run.fitted_count(candidate):
         return fitted
     slot = slot_for(candidate)
     return tuple(p for p in fitted if slot_for(p) != slot) + (candidate,)
+
+
+def assembly_label(registry, weapon, fitted, shown, slots):
+    """Mass of one displayed assembly, not the pack (which already owns each part)."""
+    def mass(parts):
+        return registry.item(weapon)["weight"] + sum(registry.item(p)["weight"] for p in parts)
+
+    weight = mass(shown)
+    change = f"  ({weight-mass(fitted):+.2f})" if shown != fitted else ""
+    return f"{weight:.2f} KG{change}     /     {len(shown)} OF {slots} MOUNTS USED"
 
 
 def contains(rect, point):

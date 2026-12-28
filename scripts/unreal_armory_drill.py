@@ -138,6 +138,9 @@ def exercise(s, command, check):
             yield from photo("DETAIL")
             yield from press("F")
             yield from press("Down")
+            check("Drift" not in bench.table.names and s.run.fitted_count(DRIFT)==1,
+                  "removal preview leaves fitted part reserved")
+            yield from photo("REMOVE_PREVIEW")
             yield from press("F")
             check(not s.run.fitted_count(DRIFT), "removed dampener")
             yield from press("Up")
