@@ -7,7 +7,8 @@ the drawing grid is converted to metres before export. No working components.
 from random import Random
 from math import atan, cos, sin, tau
 
-from expedition_mesh import Model, bpy
+from armory_parts import Assembly
+from expedition_mesh import bpy
 from model_display_carbine import _profile, _round, _skin, _stud
 from model_armory_east import _chip, _grain, _heel, export_study
 
@@ -386,11 +387,11 @@ def _closed_outline(m):
 def build(suffix):
     if suffix not in STUDIES:
         raise KeyError(suffix)
-    m = Model()
+    m = Assembly()
     rng = Random(suffix)
     _rear(m, suffix, rng)
     _palm(m, suffix)
-    _apron(m, suffix, rng)
+    _apron(m.magazine, suffix, rng)
     _housing(m, suffix, rng)
     if suffix in ("val", "vss"):
         _long_outline(m, suffix, rng)
@@ -398,14 +399,11 @@ def build(suffix):
         _closed_outline(m)
     else:
         _angular_outline(m, suffix, rng)
-    center = (min(v.co.x for v in m.bm.verts)+max(v.co.x for v in m.bm.verts))*.5
-    for vertex in m.bm.verts:
-        vertex.co.x -= center
-        vertex.co *= .001
-    return m
+    return m.finish()
 
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for suffix in STUDIES:
-        export_study(build(suffix), suffix)
+        for part, name in build(suffix).parts(suffix):
+            export_study(part, name)

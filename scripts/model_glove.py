@@ -47,7 +47,18 @@ def build(m):
         (.239, .187, -.180, .058, .055),
         (.245, .184, -.179, .052, .049),
     ]
-    m.loft(sleeve, "fabric", axis="x", n=36)
+    # Continue the same loft past the elbow crop for extended reload poses.
+    forearm = [
+        (-.093, .292, -.365, .079, .073),
+        (-.024, .274, -.331, .077, .074),
+        (.047, .254, -.298, .074, .071),
+        (.072, .248, -.282, .078, .072),
+        (.094, .239, -.271, .071, .067),
+        (.114, .231, -.259, .074, .070),
+    ]
+    m.loft(forearm+sleeve, "fabric", axis="x", n=36)
+    fold(forearm[2], forearm[3], 15, 128, .0028, "fabric")
+    fold(forearm[4], forearm[5], 57, 152, .0018, "trim")
     for i, start, end, width, color in (
         (2, 42, 147, .0033, "fabric"),
         (4, 21, 107, .0024, "trim"),

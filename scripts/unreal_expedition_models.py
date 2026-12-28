@@ -137,4 +137,7 @@ def prepare():
 
 
 if __name__ == "__main__":
-    prepare()
+    if "-LDGloveOnly" in u.SystemLibrary.get_command_line():
+        import_field_mesh("SM_LD_FieldGlove", "GLOVE")
+    else:
+        prepare()

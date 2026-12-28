@@ -151,7 +151,7 @@ def exercise(s, command, check):
                     curved = item.removeprefix("weapon_ld_") in CURVED_CONTACTS
                     check(angle > 10 if curved else abs(angle) < .01, "magazine pitch "+item)
                 recorded = True
-                if item in ("weapon_ld_ak74","weapon_ld_ak103","weapon_ld_m4a1","weapon_survey_rifle","weapon_pipe_shotgun",PISTOL):
+                if selection is not None or item in ("weapon_ld_ak74","weapon_ld_ak103","weapon_ld_m4a1","weapon_survey_rifle","weapon_pipe_shotgun",PISTOL):
                     yield from photo("RELOAD_"+title,immediate=True)
             yield
         check(recorded and s.combat.lower == 0., "reload recovered "+item)

@@ -67,6 +67,7 @@ for item, art in PORTABLE.items():
 # Only the hollow field meshes have an open centre at this shared height.
 OPTIC_MESH = {"Reflex": "FieldReflex", "Scope": "FieldScope"}
 OPTIC_CENTER = 7.6
+REAR_FEED = {"Study_aug_a3", "Study_ash12", "Study_mdr"}
 
 
 def optic_offset(profile) -> tuple[float, float, float]:
@@ -108,9 +109,10 @@ def pose(profile, optic, aim, kick, lower, motion=None):
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
     # Present the magazine beside the receiver, above the lower HUD edge.
     present = lower if magazine_mesh(profile) else 0.
-    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present,
+    rear = present if profile.mesh in REAR_FEED else 0.
+    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear,
               14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present)
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
               -9.5 * hip + .72 * twist - 15 * lower,
               -3 * hip - 1.35 * twist + 57 * lower + 21 * present)
@@ -134,6 +136,9 @@ def loading(profile, lower, insert=None):
     if magazine_mesh(profile):
         px, pz = MAG_CONTACTS.get(profile.mesh.removeprefix("Study_"), (3.5, -14.))
         drop = 6 * lower if insert is None else 11 * insert
+        # Route the hand around the near side of the grip on rear-fed models.
+        if profile.mesh in REAR_FEED:
+            y -= 10 * (4 * lower * (1-lower))
         return drop, (x + (px - x) * lower, y,
                       z + (pz - z) * lower - drop - 18 * lower * (1 - lower))
     travel = 4*lower*(1-lower)

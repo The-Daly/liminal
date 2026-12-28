@@ -6,7 +6,8 @@ coordinates. Exported objects share the DisplayCarbine +X / +Z convention.
 from math import cos, sin, tau
 from random import Random
 
-from expedition_mesh import Model, OUT, ROOT, Vector, bmesh, bpy
+from armory_parts import Assembly
+from expedition_mesh import OUT, ROOT, Vector, bmesh, bpy
 from model_display_carbine import _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -74,6 +75,7 @@ def _pad(m, x, z, height, depth, drift, finish):
 
 
 def _lower(m, path, color, trim, ribs):
+    m = m.magazine
     # Solid, fluted silhouette; all the raised channels drape along the bend.
     _sweep(m,path,color,.32,n=24)
     x,z,w,r = path[-1]
@@ -329,7 +331,7 @@ def ash12(m):
               (-156,-242,23,46)],"gunmetal","black",5)
     for z in (-144,-193):
         u = -166 if z==-144 else -162
-        _skin(m,[(u,0,z-4,48,24),(u,0,z+4,48,24)],"black",True,.32)
+        _skin(m.magazine,[(u,0,z-4,48,24),(u,0,z+4,48,24)],"black",True,.32)
     _palm(m,-40,-65,-22,"glove")
     _sweep(m,[(-30,-80,10,7),(0,-106,10,7),(44,-105,11,6),
               (63,-88,12,8),(69,-34,14,11)],"gunmetal",.45)
@@ -380,22 +382,17 @@ def _patina(m,art):
 
 
 def build(art):
-    m = Model()
+    m = Assembly()
     art(m)
     _patina(m,art)
     # The hanging portion must not lower the illustration's origin.
-    xs = [v.co.x for v in m.bm.verts]
-    centre = (min(xs)+max(xs))*.5
-    for v in m.bm.verts:
-        v.co.x -= centre
-        v.co *= .001
-    return m
+    return m.finish()
 
 
 def export_study(mesh, suffix):
     register = (ROOT/"docs/design/GUNS.md").read_text(encoding="utf8")
     available = {p.stem for p in (ROOT/"Content/Expedition/Models").glob("M_Field_*.uasset")}
-    if f"`plat_{suffix}`" not in register:
+    if f"`plat_{suffix.removesuffix('_Mag')}`" not in register:
         raise ValueError("Unknown platform: "+suffix)
     name = "SM_LD_Study_"+suffix
     missing = {"M_Field_"+k for k in mesh.slots} - available
@@ -429,7 +426,8 @@ def export_study(mesh, suffix):
 def main():
     for art in STUDIES:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        export_study(build(art), art.__name__)
+        for part, name in build(art).parts(art.__name__):
+            export_study(part, name)
 
 
 if __name__ == "__main__":

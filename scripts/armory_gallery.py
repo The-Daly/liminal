@@ -32,6 +32,12 @@ def captures(folder, baseline=None, selection=None):
         width, height = struct.unpack(">II", header[16:])
         shots.append(dict(file=path.name, name=name, family=family, portable=portable,
                           width=width, height=height))
+        reload_path = folder / ("RELOAD_"+(key if family == "Original" else name)+".png")
+        if portable and reload_path.is_file():
+            with reload_path.open("rb") as stream:
+                if stream.read(24) != header:
+                    raise ValueError(f"Reload capture needs matching dimensions: {reload_path}")
+            shots[-1]["reload"] = quote(reload_path.name)
         if baseline is not None:
             prior = baseline / path.name
             with prior.open("rb") as stream:
@@ -97,8 +103,11 @@ h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.
   border:1px solid #505253; border-radius:5px; background:#25282a }
 .control:enabled:hover { border-color:var(--amber); color:var(--amber) }
 #expand { width:42px; padding:0 }
-#compare { padding:0 9px; font:12px var(--mono) }
-#compare[aria-pressed=true] { color:var(--amber); border-color:currentColor }
+#compare,#reload { padding:0 9px; font:12px var(--mono) }
+.tools [aria-pressed=true] { color:var(--amber); border-color:currentColor }
+@media(max-width:580px) {
+  .heading:has(#reload:not([hidden])) { flex-wrap:wrap }
+}
 #next { border-color:var(--amber); color:#20190f; background:var(--amber) }
 #next:enabled:hover { background:#ffcb83; color:#151410 }
 #next:focus-visible { outline-color:#101214; outline-offset:-5px }
@@ -242,6 +251,7 @@ body:not(.expanded) #shrink { display:none }
           <h1 id="name"></h1>
         </div>
         <div class="tools row">
+          <button id="reload" class="control" hidden aria-pressed="false" title="Toggle reload view (R)">Reload</button>
           <button id="compare" class="control" hidden aria-pressed="false" title="Toggle previous capture (B)">Before</button>
           <a id="original" class="row" target="_blank" rel="noopener" aria-label="Open full-size PNG in a new tab">
             <span id="dimensions"></span> PNG
@@ -286,7 +296,7 @@ body:not(.expanded) #shrink { display:none }
 </main>
 <script>
 const catalog = __CAPTURES__;
-let before = false;
+let before = false, reloading = false;
 const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
@@ -322,9 +332,15 @@ function show(pos) {
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
-  const src = before ? item.before : item.file;
+  const inHand = reloading && !!item.reload;
+  reload.hidden = !item.reload;
+  reload.setAttribute("aria-pressed", String(inHand));
+  reload.textContent = inHand ? "Floor" : "Reload";
+  compare.setAttribute("aria-pressed", String(before));
+  compare.textContent = before ? "After" : "Before";
+  const src = inHand ? item.reload : before ? item.before : item.file;
   $("#original").href = src;
-  photo.alt = item.name + " on the Level 0 floor" + (before ? " (previous)" : "");
+  photo.alt = item.name + (inHand ? " during reload" : " on the Level 0 floor") + (before ? " (previous)" : "");
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
@@ -361,11 +377,16 @@ function expand() {
 
 const step = direction => show(matches.indexOf(current)+direction);
 const compare = $("#compare");
+const reload = $("#reload");
+reload.onclick = () => {
+  before = false;
+  reloading = !reloading;
+  show(matches.indexOf(current));
+};
 compare.hidden = !catalog[0].before;
 compare.onclick = () => {
   before = !before;
-  compare.setAttribute("aria-pressed", String(before));
-  compare.textContent = before ? "After" : "Before";
+  reloading = false;
   show(matches.indexOf(current));
 };
 $("#prev").onclick = () => step(-1);
@@ -387,6 +408,7 @@ document.addEventListener("keydown", event => {
   else if (key === "Home") show(0);
   else if (key === "End") show(matches.length-1);
   else if (key.toLowerCase() === "b" && !compare.hidden && matches.length) compare.click();
+  else if (key.toLowerCase() === "r" && !reload.hidden && matches.length) reload.click();
   else if (key === "Escape" && document.body.classList.contains("expanded")) expand();
   else if (key === "/" && !document.body.classList.contains("expanded")) search.focus();
   else return;

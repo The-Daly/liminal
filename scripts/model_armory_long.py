@@ -6,7 +6,8 @@ labels only. All contour coordinates are illustration units, not plans.
 from math import cos, sin, tau
 from random import Random
 
-from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
+from armory_parts import Assembly
+from expedition_mesh import OUT, ROOT, bmesh, bpy
 from model_display_carbine import _profile, _round, _skin, _stud
 
 
@@ -162,6 +163,7 @@ def _spine(m, tall=0, ornate=False):
 
 def _insert(m, length, sweep, color):
     """Blind fluted drop shape with an overhanging shoe."""
+    m = m.magazine
     def slab(t, w, d):
         return (16+sweep*t*t,0,-47-length*t,w,d)
     _skin(m, [slab(t,40-5*t,18) for t in (1,.84,.67,.50,.33,.16,0)] +
@@ -535,7 +537,7 @@ def _pair(m, key):
 def build(key):
     if key not in STUDIES:
         raise ValueError(key)
-    m = Model()
+    m = Assembly()
     if key in ("mosin","m700","vpo215"):
         _classic(m,key)
     elif key in ("svd","svds"):
@@ -543,12 +545,7 @@ def build(key):
     else:
         _modern(m,key)
     # Centre the profile horizontally and retain the common top-line datum.
-    xs = [v.co.x for v in m.bm.verts]
-    center = (min(xs)+max(xs))*.5
-    for v in m.bm.verts:
-        v.co.x -= center
-        v.co *= .001
-    return m
+    return m.finish()
 
 
 def _export(mesh, name):
@@ -561,6 +558,7 @@ def _export(mesh, name):
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+    bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     OUT.mkdir(exist_ok=True, parents=True)
@@ -587,7 +585,8 @@ def main():
         for slot in mesh.slots:
             if not (finishes/f"M_Field_{slot}.uasset").is_file():
                 raise ValueError(f"{key}: missing finish {slot}")
-        _export(mesh,"SM_LD_Study_"+key)
+        for part, name in mesh.parts(key):
+            _export(part,"SM_LD_Study_"+name)
 
 
 if __name__ == "__main__":

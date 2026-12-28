@@ -6,7 +6,8 @@ illustration grid is converted to metres on export. +X nose, +Z up.
 from math import cos, pi, sin
 from random import Random
 
-from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
+from armory_parts import Assembly
+from expedition_mesh import OUT, ROOT, bmesh, bpy
 from model_display_carbine import _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -152,6 +153,7 @@ def _arc(m, z):
 
 def _skirt(m, depth, shift, color, lines, curved=False):
     """Graphic lower silhouette with rolled lip and embossed relief."""
+    m = m.magazine
     def path(t, offset):
         sweep = t*t if curved else t
         return (8+shift*sweep+offset, -33-depth*t+offset*shift*sweep/depth)
@@ -524,17 +526,14 @@ def _wear(m, seed):
 
 
 def build(suffix):
-    m = Model()
+    m = Assembly()
     STUDIES[suffix](m)
     _wear(m, suffix)
-    for vertex in m.bm.verts:
-        vertex.co *= .001
-    return m
+    return m.finish(center=False)
 
 
-def export(suffix):
+def export(m, suffix):
     name = "SM_LD_Study_" + suffix
-    m = build(suffix)
     for key in m.slots:
         if not (ROOT / "Content/Expedition/Models" / f"M_Field_{key}.uasset").is_file():
             raise ValueError(f"{name}: missing field finish {key}")
@@ -566,7 +565,8 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     OUT.mkdir(exist_ok=True, parents=True)
     for suffix in STUDIES:
-        export(suffix)
+        for part, name in build(suffix).parts(suffix):
+            export(part, name)
 
 
 if __name__ == "__main__":

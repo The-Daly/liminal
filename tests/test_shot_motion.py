@@ -8,10 +8,22 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CURVED_CONTACTS, MAG_CONTACTS
 from shot_motion import motion, reload_pose, TIMING
-from long_gun_view import PROFILES, loading, magazine_transform
+from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_rear_feed_clears_grip_and_returns_to_contact(self):
+        for key in ("aug_a3", "ash12", "mdr"):
+            profile = PROFILES["weapon_ld_"+key]
+            idle, _ = pose(profile, "None", 0., 0., 0.)
+            raised, _ = pose(profile, "None", 0., 0., .84)
+            self.assertGreater(raised[0] - idle[0], 15.)
+            _, passing = loading(profile, .5, 0.)
+            _, seated = loading(profile, 1., 0.)
+            self.assertLess(passing[1], -9.)
+            self.assertEqual(seated[1], profile.support[1])
+            self.assertLess(seated[0], profile.grip[0])
+
     def test_shell_rotates_about_the_moving_hand(self):
         for key, (x, z) in MAG_CONTACTS.items():
             profile = PROFILES["weapon_ld_"+key]
