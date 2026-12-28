@@ -291,39 +291,11 @@ def reflex(m):
 
 
 def scope(m):
-    for x in (-97,-19):
-        _plinth(m,x,33)
-        m.box((x,0,54),(22,27,21),"gunmetal",2)
-        _round(m,[(x-10,19),(x-8,21),(x+8,21),(x+10,19)],"black",z=76)
-        for s in (-1,1):
-            m.box((x,s*19,75),(20,8,8),"gunmetal",1.4)
-            for offset in (-5,5):
-                _stud(m,x+offset,s*23,75,2.25)
-    _round(m,[(-167,21),(-164,24),(-132,24),(-115,17),(-103,16),
-              (9,16),(19,17),(46,25),(54,27),(81,27),(85,25)],"gunmetal",z=76,n=40)
-    _round(m,[(-173,23),(-170,26),(-154,26),(-150,23)],"rubber",z=76)
-    _round(m,[(-174,19),(-172,20)],"glass",z=76)
-    _round(m,[(84,24),(86,24)],"black",z=76)
-    _round(m,[(85,21),(87,20)],"glass",z=76)
-    for x,r in ((-147,24),(-119,18),(6,17),(53,27),(77,27)):
-        _round(m,[(x,r),(x+1,r+1.6),(x+5,r+1.6),(x+6,r)],"black",z=76)
-    _round(m,[(65,27),(68,27.5)],"patch",z=76)
-    _round(m,[(-139,24),(-126,24)],"rubber",z=76)
-    m.box((-58,0,76),(37,35,36),"gunmetal",6)
-    m.rod((-58,0,90),(-58,0,109),13,"black",n=28)
-    m.rod((-58,0,99),(-58,0,108),15,"gunmetal",n=28)
-    m.rod((-58,-17,76),(-58,-31,76),14,"rubber",n=28)
-    m.rod((-58,-31,76),(-58,-32,76),11,"gunmetal",n=24)
-    _stud(m,-58,-32,76,5)
-    for j in range(28):
-        a = tau*j/28
-        u,v = cos(a),sin(a)
-        m.rod((-139,23.8*u,76+23.8*v),(-127,23.8*u,76+23.8*v),1.35,"black",n=6)
-        m.rod((-58+15*u,15*v,100),(-58+15*u,15*v,107),.8,"black",n=6)
-        m.rod((-58+14*u,-30,76+14*v),(-58+14*u,-22,76+14*v),.86,"gunmetal",n=6)
-        if j%2 == 0:
-            m.rod((-58+13*u,13*v,93),(-58+13*u,13*v,97 if j%4==0 else 95),
-                  .48,"reflect",n=6)
+    # The world prop shares the open sight housing but has visible lens faces.
+    from model_field_optics import scope as housing
+    housing(m)
+    _round(m,[(-172,20.3),(-170,20.3)],"glass",z=76,n=48)
+    _round(m,[(82,20.3),(84,20.3)],"glass",z=76,n=48)
 
 
 def field_light(m):

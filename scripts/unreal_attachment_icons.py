@@ -11,11 +11,11 @@ KEYS = ("attachment_reflex", "attachment_scope", "attachment_light")
 DESTINATION = ROOT + "/PackIcons"
 
 
-def prepare():
+def prepare(keys=KEYS):
     """Import or refresh the named UI textures. Return their game asset paths."""
     if "-run=pythonscript" in u.SystemLibrary.get_command_line().lower():
         raise RuntimeError("Texture reimport requires -ExecutePythonScript, not a commandlet")
-    sources = [SAVED / "AttachmentIcons" / (key + ".png") for key in KEYS]
+    sources = [SAVED / "AttachmentIcons" / (key + ".png") for key in keys]
     # Check the complete set before touching any existing assets. Texture size
     # reported by Interchange can be zero until the next editor render frame.
     for source in sources:
@@ -47,4 +47,4 @@ def prepare():
 
 
 if __name__ == "__main__":
-    prepare()
+    prepare(("attachment_scope",) if "-LDScopeOnly" in u.SystemLibrary.get_command_line() else KEYS)

@@ -106,6 +106,14 @@ def exercise(s, command, check):
             check(s.run.fittings.get(item)==fitted, "retained "+part)
             s.cross(*threshold.START,90)
             yield from settle(.4)
+            gun.equip(item)
+            yield from key("RightMouseButton",True)
+            yield from settle(.6)
+            check(s.combat.aim==1 and PARTS[part] in s.combat.long_view.active,
+                  "aimed with "+part)
+            yield from photo("aimed_"+part)
+            yield from key("RightMouseButton",False)
+            gun.equip(PISTOL)
             s.run.set_attachment(item,part,False)
             check(not s.run.fittings.get(item) and s.run._inventory.carried.quantity(part)==1,
                   "removed "+part)

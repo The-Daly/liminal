@@ -50,8 +50,21 @@ def scope(m):
     for x,r in ((-168,29), (-145,29), (-116,26), (5,23), (57,30), (75,30)):
         rim(m, [(x,r-1),(x+1,r+1),(x+6,r+1),(x+7,r-1)], "black")
     rim(m, [(-174,19),(-174,21),(-170,21),(-170,19)], "glass")
+    # A single matte lining hides overlapping shell interiors in the aimed view.
+    rim(m, [(-173.9,18.3),(-173.9,19.3),(87,19.3),(87,18.3)], "black")
+    # Match the housing's angular samples and recess both edges of the inlay.
+    rim(m, [(65,29.6),(65,30.35),(65.35,30.65),(67.65,30.65),
+            (68,30.35),(68,29.6)], "patch")
+    rim(m, [(83,19),(83,20.5),(86,20.5),(86,19)], "black")
+    rim(m, [(86,19),(86,20.5),(87.2,20.5),(87.2,19)], "steel")
     m.rod((-59,0,96), (-59,0,113), 15, "black")
     m.rod((-59,-19,76), (-59,-34,76), 12, "rubber")
+    m.rod((-59,-33,76), (-59,-34.4,76), 9.6, "gunmetal",n=32)
+    m.box((-59,-34.45,76), (11,.35,1.5), "patch", rot=(0,-20,0))
+    for j in range(24):
+        a = tau*j/24
+        m.rod((-59+14.9*cos(a),14.9*sin(a),98),
+              (-59+14.9*cos(a),14.9*sin(a),102 if j%4 == 0 else 100), .5, "reflect", n=6)
     for i in range(32):
         y, z = 29*cos(tau*i/32), 29*sin(tau*i/32)
         m.rod((-158,y,76+z), (-146,y,76+z), 1, "gunmetal", n=8)
