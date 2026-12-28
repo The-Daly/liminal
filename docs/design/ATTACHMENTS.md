@@ -12,6 +12,8 @@ Apply these acceptance checks to each playable attachment. Track planned art
 separately from the inventory IDs below; a concept or icon alone is not playable.
 
 - Research exterior references and build an original detailed Blender model with material variation, believable wear, and a matching inventory render.
+- Show only the part in loose loot, trader listings and inventory icons. Give it its own neutral finish and wear, not a miniature host gun or a matching weapon skin.
+- Show a found gun with its actual installed parts only. A bare spawn stays bare even if the player owns compatible parts. A pre-fitted spawn keeps its setup through pickup; removing a part returns the standalone item.
 - Verify a loose floor mesh, pickup, loot source, trader purchase and inventory ownership. Do not grant a part just for inspecting a gun.
 - Document compatible guns and exclusions. Exercise equip, swap and removal with inventory-sized slots, anchored guides, and dropdowns showing carried compatible alternatives.
 - Inspect alignment in the rotating close-up, first-person aim, firing, reload, range display and dropped assembly. Check each supported weapon family in Unreal.
