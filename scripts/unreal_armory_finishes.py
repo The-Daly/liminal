@@ -7,8 +7,9 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 _PREFIX = "M_LD_Armory_"
 _STAINS = {"walnut": (.143,.058,.023), "cherry": (.207,.067,.019)}
 # Old Blender exports reuse swatches. Match only unambiguous timber slots:
-# AK74 rust includes a magazine, Vz58 leather includes a strap.
+# Exact body keys keep the separate AK74_Mag resin out of the wood pass.
 _WOOD = {
+    "ak74": {"rust":"walnut"},
     "mosin": {"leather":"walnut"}, "svd": {"leather":"cherry"},
     "akm": {"leather":"cherry"}, "adar": {"leather":"walnut"},
     "sks": {"rust":"cherry"}, "op_sks": {"leather":"walnut"},

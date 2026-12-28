@@ -113,7 +113,23 @@ def _solid(m, d, rng):
                       d.accent, .65, (0, 26, 0))
         _stud(m, x+40, s*20, bottom+37, 4)
         _stud(m, -194, s*20, -21, 4)
-        m.box((x+87, s*20, bottom+32), (26, 2, 7), "black", .9, (0, -16, 0))
+        if d.back == "comb":
+            # A dark lip and a narrow highlight read as a shallow inset.
+            for offset, depth, finish in ((0,20.6,"rubber"),(2,21.1,"leather")):
+                _profile(m, [(x+58+offset,-29),(x+69,-21-offset),(-248,-21-offset),
+                             (-238-offset,-25),(-250,-31+offset),(x+69,-38+offset)],
+                         s*depth,.8,finish,.32)
+            m.box((x+113,s*21.55,-31),(64,.35,1),"clippers",rot=(0,-3,0))
+        elif not swan:
+            m.box((x+87, s*20, bottom+32), (26, 2, 7), "black", .9, (0, -16, 0))
+    if swan:
+        # One worn, hanging loop against the sloped heel.
+        m.box((x+75,0,-105),(34,21,6),"gunmetal",1.6,(0,-16,0))
+        m.rod((x+75,-14,-107),(x+75,14,-107),4,"black",n=18)
+        m.tube([(x+75,-13,-107),(x+69,-17,-119),(x+68,-15,-124),
+                (x+68,-11,-126),(x+68,11,-126),(x+68,15,-124),
+                (x+69,17,-119),(x+75,13,-107)],2.1,"steel",n=12)
+        _stud(m,x+75,-14,-107,3.2)
 
 
 def _open(m, d):
@@ -208,7 +224,16 @@ def _lower_arc(m, d, rng):
     for s in SIDES:
         for xx in (-29, 29):
             band(.11, .947, xx, 4, s*17, 3.1, ribs, 1.1)
-        if d.back in LAYERED or d.back == "wedge":
+        if d.back == "comb":
+            # Smooth resin face with a small mould mark, not stamped steel ribs.
+            band(.14,.185,0,55,s*17,2.1,ribs,.7)
+            band(.87,.921,0,56,s*17,1.8,ribs,.6)
+            px,pz = edge(.79,14)
+            m.rod((px,16.9*s,pz),(px,17.5*s,pz),6,ribs,n=20)
+            m.rod((px,17.4*s,pz),(px,17.8*s,pz),5,shell,n=20)
+            for mark in (-2,0,2):
+                m.box((px+mark,17.9*s,pz),(.85,.3,5-abs(mark)),ribs,rot=(0,-19,0))
+        elif d.back in LAYERED or d.back == "wedge":
             for i in range(4):
                 t = .155+i*.193
                 for xx in (-13, 13):
