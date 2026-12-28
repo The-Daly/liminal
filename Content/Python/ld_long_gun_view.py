@@ -2,7 +2,7 @@
 import unreal as u
 
 from field_attachments import MUZZLES, compatible_parts
-from shot_motion import pistol_exchange, reload_pose, shell_pose
+from shot_motion import SHOTGUNS, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
                            mounted, muzzle_offset, optic_offset, pose)
 
@@ -131,6 +131,8 @@ class LongGunView:
 
         _, reach, insert = reload_pose(gun.item_id, gun.reload_progress) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        if lower:
+            support = shell_hand(gun.item_id, gun.reload_progress, support)
         if lower and (shell := shell_pose(gun.item_id, gun.reload_progress, support)):
             location, tilt = shell
             part = self._part("ReloadShell")
@@ -140,6 +142,8 @@ class LongGunView:
         if reach or getattr(self, "_wrist_turned", False):
             # Recompute the offset around the palm, not the distant camera pivot.
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
+            if gun.item_id in SHOTGUNS:
+                wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
             self.parts["Support"].set_relative_rotation(wrist, False, True)
             self._hand_offsets["Support"] = u.MathLibrary.transform_location(
                 u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))

@@ -24,13 +24,22 @@ def _ease(x):
 SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
 
 
+def shell_hand(item, t, palm):
+    """Move the wrist and prop together before releasing the shell."""
+    if item not in SHOTGUNS:
+        return palm
+    seat = _ease((t-.46)/.19)*(1-_ease((t-.65)/.19))
+    x,y,z = palm
+    return x-4*seat, y+2*seat, z+6*seat
+
+
 def shell_pose(item, t, palm):
     """Follow the gloved fingers, then disappear behind the receiver."""
     if item not in SHOTGUNS or not .25 <= t < .65:
         return None
     x,y,z = palm
     seat = _ease((t-.46)/.19)
-    return (x+3-4*seat, y-4+3*seat, z+6+1.5*seat), 18*(1-seat)
+    return (x+1, y-2, z+4+3*seat), 12*(1-seat)
 
 
 def pistol_exchange(t):

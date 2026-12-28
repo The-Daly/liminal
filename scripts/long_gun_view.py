@@ -118,14 +118,15 @@ def pose(profile, optic, aim, kick, lower, motion=None):
     impulse = profile.recoil * lift
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
     # Present the magazine beside the receiver, above the lower HUD edge.
-    present = lower if magazine_mesh(profile) or profile.mesh in ("PipeShotgun","SawedOff") else 0.
+    shotgun = lower if profile.mesh in ("PipeShotgun","SawedOff") else 0.
+    present = lower if magazine_mesh(profile) else shotgun
     rear = present if profile.mesh in REAR_FEED else 0.
     offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear,
               14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear)
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
-              -9.5 * hip + .72 * twist - 15 * lower,
-              -3 * hip - 1.35 * twist + 57 * lower + 21 * present)
+              -9.5 * hip + .72 * twist - 15 * lower - 29 * shotgun,
+              -3 * hip - 1.35 * twist + 57 * lower + 21 * present - 34 * shotgun)
     return offset, angles
 
 

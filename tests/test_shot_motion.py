@@ -7,7 +7,8 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
-from shot_motion import motion, pistol_exchange, reload_pose, smoke_profile, TIMING
+from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose,
+                         smoke_profile, SHOTGUNS, TIMING)
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
@@ -38,6 +39,26 @@ class ShotMotionTests(unittest.TestCase):
                 self.assertAlmostEqual(dx+x*c-z*s, palm[0])
                 self.assertAlmostEqual(dz+x*s+z*c, palm[2])
                 self.assertEqual(dy, 0.)
+
+    def test_shell_follows_palm_and_clears_after_release(self):
+        for item in SHOTGUNS:
+            profile = PROFILES[item]
+            for frame in range(101):
+                t = frame/100
+                _, reach, insert = reload_pose(item,t)
+                _, base = loading(profile, reach, insert)
+                palm = shell_hand(item,t,base)
+                prop = shell_pose(item,t,palm)
+                if 25 <= frame < 65:
+                    location, _ = prop
+                    self.assertAlmostEqual(location[0]-palm[0],1.)
+                    self.assertAlmostEqual(location[1]-palm[1],-2.)
+                    if frame == 64:
+                        self.assertGreater(location[2], -3.1)
+                else:
+                    self.assertIsNone(prop)
+                if frame in (0,100):
+                    self.assertEqual(palm,profile.support)
 
     def test_pistol_exchange_keeps_contact_until_seated(self):
         self.assertEqual(pistol_exchange(0), pistol_exchange(1))
