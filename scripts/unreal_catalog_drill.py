@@ -116,8 +116,28 @@ def exercise(s, command, check):
                   "study fits upper cradle")
             check_assembly(rack.model, item)
             yield from photo("RACK_STUDY",show_ui=False)
+            if "-LDDisplayReview" in u.SystemLibrary.get_command_line():
+                before = tuple(s.run.pack)
+                s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
+                    s.combat.camera.get_camera_location(),rack.center))
+                yield from settle(.3)
+                check(bool(rack.focus(s)), "upper cradle in sight")
+                for key_name in rack.exhibits:
+                    yield from press("F")
+                    yield from settle(.25)
+                    display = rack.model.get_component_by_class(u.StaticMeshComponent)
+                    check(display.static_mesh.get_name()=="SM_LD_Study_"+key_name,
+                          "display mesh "+key_name)
+                    center,half = rack.model.get_actor_bounds(False)
+                    check((center-rack.center).length()<1 and half.x<=73.1 and half.z<=17.1,
+                          "display bounds "+key_name)
+                    yield from photo("DISPLAY_"+key_name)
+                yield from press("F")
+                check(rack.item==item and tuple(s.run.pack)==before,"display cycle restored loadout")
+                yield from press("F")
             s.cross(*threshold.START,90)
             yield from settle(.3)
+            check(rack.exhibit is None,"left rack display")
             gun.equip(PISTOL)
             yield from settle(.2)
             s.cross(X-4.952,-3.77,-90,0.,0.)

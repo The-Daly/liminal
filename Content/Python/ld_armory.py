@@ -2,7 +2,9 @@
 import math
 import unreal as u
 
-from armory_catalog import PORTABLE
+from armory_catalog import PORTABLE, STUDIES
+from interaction_sight import entry
+from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
                            contains, framing, project, sockets)
@@ -17,7 +19,9 @@ COAL, DARK, STEEL = (.009,.012,.014), (.022,.029,.034), (.043,.059,.064)
 
 
 class RangeDisplay:
-    """Show the equipped study on the upper cradle, never as a second pickup."""
+    """The upper cradle can preview mounted art without issuing field items."""
+
+    exhibits = tuple(key for key, study in STUDIES.items() if study.family == "Mounted")
 
     def __init__(self, actors):
         self.original = [actors.get("LD_Rack_"+name) for name in MESHES[RACK[0][0]]]
@@ -26,6 +30,21 @@ class RangeDisplay:
         self.item = None
         self.last_field_item = None
         self.fittings = ()
+        self.exhibit = None
+
+    def focus(self, s):
+        if self.center is None or s.run.active or (s.pawn.get_actor_location()-self.center).length()>260:
+            return None
+        sight = Sight(s)
+        c = self.center
+        distance = entry(sight.eye, sight.forward, (c.x/100,c.y/100,c.z/100), (.76,.16,.19))
+        if distance <= 2.25 and sight.clear(distance):
+            return STUDIES[self.exhibit].label if self.exhibit else "Range collection"
+
+    def advance(self, s):
+        index = self.exhibits.index(self.exhibit)+1 if self.exhibit else 0
+        self.exhibit = self.exhibits[index] if index < len(self.exhibits) else None
+        self.sync(s)
 
     def sync(self, s):
         if self.center is None:
@@ -37,8 +56,13 @@ class RangeDisplay:
         item = self.last_field_item
         if item and not s.run._inventory.carried.quantity(item):
             self.last_field_item = item = None
-        if item and (s.pawn.get_actor_location()-self.center).length() > 1600:
+        distance = (s.pawn.get_actor_location()-self.center).length()
+        if distance > 300 or gun.controls:
+            self.exhibit = None
+        if item and distance > 1600:
             item = None
+        if self.exhibit:
+            item = self.exhibit
         fittings = s.run.fittings.get(item, ()) if item else ()
         if self.item == item and self.fittings == fittings:
             return
@@ -47,7 +71,8 @@ class RangeDisplay:
             self.model = None
         if item:
             from ld_ground_loot import equipment_model
-            self.model = equipment_model(s.world, item, self.center, fittings)
+            self.model = (_scenery(s.world, "Study_"+self.exhibit, self.center) if self.exhibit
+                          else equipment_model(s.world, item, self.center, fittings))
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
             center, half = self.model.get_actor_bounds(False)
             # Keep exceptionally long silhouettes inside the two uprights.

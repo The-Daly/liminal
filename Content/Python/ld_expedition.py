@@ -891,6 +891,11 @@ class Session:
             self.cross(0.,threshold.EDGE-1.65,-90)
             return
         loose = None if panel else self.ground.focus(x, y)
+        exhibit = None if panel or loose or self.inspect.active else self.range_display.focus(self)
+        if exhibit and "F" in pressed:
+            self.range_display.advance(self)
+            exhibit = self.range_display.focus(self)
+            pressed = pressed - {"F"}
         if (place and place.action=="ladder" and "F" in pressed and
                 not (panel or loose or self.inspect.active) and self.takeoff is None):
             self.mount(place, x, y)
@@ -953,12 +958,14 @@ class Session:
             self.return_at = self.time + .52
         # Clear stale prompts immediately on aim changes, without updating
         # the rest of the HUD at render frequency when the view is steady.
-        focus = (place, loose, blocked)
+        focus = (place, loose, blocked, exhibit)
         if not modal and (focus != self.last_focus or self.time >= self.refresh or pressed):
             self.last_focus = focus
             self.show(x,y,place)
             if loose and loose.id in self.ground.actors:
                 self.ground.interact(loose, set())
+            elif exhibit:
+                self.hud.context.show("F) Next display", exhibit, raised=True)
             self.refresh = self.time + .1
 
 

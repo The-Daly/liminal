@@ -43,6 +43,7 @@ class ContextPrompt:
                     piece(-3, -3, 6, 6, mint, angle=45))
         self.stem = piece(0, -19, 54, 1.5, mint, angle=-45)
         self.elbow = piece(46, -38, 26, 1.5, mint)
+        self.riser = piece(45, -203, 1.5, 166, mint)
         piece(71, -74, 300, 74, ink)
         piece(71, -74, 3, 74, mint)
         self.name = piece(87, -70, 280, 31, clear, 15)
@@ -52,7 +53,7 @@ class ContextPrompt:
         hud.widgets[self.track][0].set_render_transform_pivot(u.Vector2D(0, .5))
         self.show()
 
-    def show(self, action="", name="", *, anchor=None, progress=None):
+    def show(self, action="", name="", *, anchor=None, progress=None, raised=False):
         """Use a world point for stationary props; otherwise follow the sight line."""
         action = (action or "").strip()
         placement = (0., 0., False, False)
@@ -88,6 +89,8 @@ class ContextPrompt:
         for index in self.parts:
             panel, label = self.hud.widgets[index]
             visible = index != self.track or progress is not None
+            if index == self.riser:
+                visible = raised
             if index == self.mark and not str(label.get_text()):
                 visible = False
             panel.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if visible else u.SlateVisibility.COLLAPSED)
@@ -101,6 +104,10 @@ class ContextPrompt:
                 dx, dy = -118, 74.5
             elif index not in self.pin:
                 dx, dy = -442, 74
-            panel.set_render_translation(u.Vector2D(x + (dx if left else 0), y + (dy if below else 0)))
+            if raised and index not in (*self.pin, self.stem, self.riser):
+                y_offset = -165
+            else:
+                y_offset = 0
+            panel.set_render_translation(u.Vector2D(x + (dx if left else 0), y + y_offset + (dy if below else 0)))
         if progress is not None:
             self.hud.widgets[self.track][0].set_render_scale(u.Vector2D(max(0., min(1., progress)), 1.))

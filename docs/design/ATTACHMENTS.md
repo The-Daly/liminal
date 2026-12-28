@@ -5,6 +5,18 @@
 Compatibility here is a game rule, not physical interchangeability. The
 `plat_*` and `att_*` identifiers are documentation keys, not loot or save IDs.
 
+## Active armory goal
+
+Attachments are part of the weapon deliverable, not just an inspection UI.
+Apply these acceptance checks to each playable attachment. Track planned art
+separately from the inventory IDs below; a concept or icon alone is not playable.
+
+- Research exterior references and build an original detailed Blender model with material variation, believable wear, and a matching inventory render.
+- Verify a loose floor mesh, pickup, loot source, trader purchase and inventory ownership. Do not grant a part just for inspecting a gun.
+- Document compatible guns and exclusions. Exercise equip, swap and removal with inventory-sized slots, anchored guides, and dropdowns showing carried compatible alternatives.
+- Inspect alignment in the rotating close-up, first-person aim, firing, reload, range display and dropped assembly. Check each supported weapon family in Unreal.
+- Verify fitted pickup, persistence, full-pack failure and duplicate ownership. Provide individual in-game images of loose and fitted parts alongside weapon captures.
+
 ## Field kits
 
 **Tab > right-click weapon > Inspect.** Click a square or its label to open
@@ -61,6 +73,8 @@ the handheld beam also works on its own; the fitted light boosts it.
 The starter Flashlight is not an `attachment_light` copy.
 
 ### Ownership and persistence
+
+- **World drops.** Switch away before dropping a gun. Spare copies drop bare. The last copy carries its fittings, subject to issued-gear protections. Pickup needs room for every part. If another copy already has that slot occupied, the recovered part returns loose.
 
 - **One copy per fitted model.** Two Survey Rifles share one kit. With the only Reflex Sight fitted to the rifle, switching to a Pipe Shotgun does not free it. Remove it first or obtain another. The same rule applies independently to the light.
 - **Reserve, do not duplicate.** A mounted part still counts once toward carried space. Removing it frees that reservation, not a cell. Moving the item or changing the selected weapon is not a source of parts.

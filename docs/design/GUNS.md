@@ -129,11 +129,16 @@ shows that equipped rifle, not the **U** inspection prop.
 
 ## Catalog studies
 
+The [attachment acceptance checks](ATTACHMENTS.md#active-armory-goal) are
+part of this same goal for every supported weapon, not a separate UI milestone.
+
 The [catalog](../../scripts/armory_catalog.py) has 67 original Blender mesh studies,
 including M4A1. Its 60 portable models use `weapon_ld_<key>` IDs at the Turnstile,
 not new surface-office caches. They share prototype ammo and family timings;
 these are not individually tuned simulations or production scans. The seven
-`Mounted` studies are staged display art only. The four original guns above
+`Mounted` studies are display art only. Aim at the upper M.E.G. range cradle
+and press **F** to cycle through all seven. The eighth press or walking away
+restores the field display without changing inventory. The four original guns above
 remain distinct. Use **Tab**, right-click a carried weapon and choose **Inspect**
 for the [attachment bench](ATTACHMENTS.md#field-kits), not the separate **U** demo.
 
