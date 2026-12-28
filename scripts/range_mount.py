@@ -4,7 +4,7 @@ from armory_catalog import STUDIES
 from expedition_range import FIRING_LINE
 
 EXHIBITS = tuple(key for key, entry in STUDIES.items() if entry.family == "Mounted")
-RELOAD = 1.4
+RELOAD = 2.2
 CAPACITY = 12
 
 # Palm contact on the left panel of each centered Blender study (UE cm).
@@ -16,17 +16,19 @@ PALMS = {
 
 
 def reload_track(key, t):
-    """Lower first, reach, press against the side, then retract before settling."""
+    """Hand off the shared case below the frame between removal and insertion."""
     def ease(start, end):
         v = min(1., max(0.,(t-start)/(end-start)))
         return v*v*(3-2*v)
 
-    dip = ease(0,.23)*(1-ease(.75,1))
-    reach = ease(.08,.46)*(1-ease(.64,.94))
-    press = ease(.42,.54)*(1-ease(.58,.7))
+    dip = ease(0,.18)*(1-ease(.82,1))
+    grasp = ease(.01,.18)*(1-ease(.81,.99))
+    carry = ease(.21,.41)*(1-ease(.48,.72))
+    pull = ease(.18,.27)*(1-ease(.66,.78))
     x,y,z = PALMS[key]
-    palm = (x-12*(1-reach), y-21*(1-reach)-3*(1-press), z-64*(1-reach))
-    return dip,reach,press,palm
+    case = (x-6*carry, y+2-13*pull, z-1+9*pull-74*carry)
+    palm = (case[0]-3,case[1]-10-14*(1-grasp),case[2]-56*(1-grasp))
+    return dip,grasp,1-pull,palm,case
 
 
 def at_mount(x, y, yaw, pitch):

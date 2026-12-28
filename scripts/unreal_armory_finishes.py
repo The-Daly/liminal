@@ -218,7 +218,8 @@ def build():
 
 def apply(mesh):
     """Bind supported imported slots only. No automatic import or material build."""
-    if not isinstance(mesh, u.StaticMesh) or not mesh.get_name().startswith("SM_LD_Study_"):
+    if not isinstance(mesh, u.StaticMesh) or not (
+            mesh.get_name().startswith("SM_LD_Study_") or mesh.get_name()=="SM_LD_TrainingCase"):
         raise ValueError("Expected an SM_LD_Study_ static mesh")
     slots = mesh.get_editor_property("static_materials")
     expected = [slot.get_editor_property("material_interface") for slot in slots]

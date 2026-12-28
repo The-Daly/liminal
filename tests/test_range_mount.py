@@ -16,9 +16,13 @@ class MountedTrainingTests(unittest.TestCase):
         for key in EXHIBITS:
             frames = [reload_track(key,i/120) for i in range(121)]
             self.assertEqual(frames[0],frames[-1])
-            self.assertEqual(frames[66], (1.,1.,1.,PALMS[key]))
+            self.assertLess(frames[54][4][2],frames[0][4][2]-60)
+            for _,grasp,_,hand,case in frames:
+                if grasp==1:
+                    self.assertEqual(tuple(round(a-b,3) for a,b in zip(hand,case)),(-3,-10,0))
             for a,b in zip(frames,frames[1:]):
-                self.assertLess(max(abs(x-y) for x,y in zip(a[3],b[3])),3.)
+                for track in (3,4):
+                    self.assertLess(max(abs(x-y) for x,y in zip(a[track],b[track])),5.)
             self.assertEqual(motion(key,1.,0.,2,.25),(0.,0.,0.))
             self.assertGreater(motion(key,.06,1.,2,.25)[1],0.)
             self.assertGreater(smoke_profile(key,False,0.)[1],0.)

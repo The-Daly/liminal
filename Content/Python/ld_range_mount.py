@@ -61,7 +61,7 @@ class MountStation:
         aiming = "RightMouseButton" in s.held and not gun.remaining
         combat.aim = aim_fraction(combat.aim,aiming,dt)
         push,lift,twist = motion(gun.key,combat.shot_age,combat.aim,combat.shot,combat.shot_interval)
-        dip,reach,press,palm = reload_track(gun.key,1-gun.remaining/RELOAD)
+        dip,reach,press,palm,case = reload_track(gun.key,1-gun.remaining/RELOAD)
         local = u.Vector(art.half_span+15-3*push, 12*(1-combat.aim),
                          -art.crown-2-7*(1-combat.aim)-2*dip)
         base = u.MathLibrary.transform_location(u.Transform(rotation=view,
@@ -69,7 +69,7 @@ class MountStation:
         tilt = u.Rotator(pitch=lift*1.4-4*dip,yaw=twist*.3-9*dip,roll=10*dip-2*press)
         pose = u.MathLibrary.compose_rotators(tilt,view)
         self.actor.set_actor_location_and_rotation(base,pose,False,True)
-        combat.long_view.mount_reload(base,pose,palm,reach,press)
+        combat.long_view.mount_reload(base,pose,palm,reach,press,case)
         muzzle = base+u.MathLibrary.get_forward_vector(pose)*art.half_span
         combat.muzzle_effects(muzzle,pose,gun.key,False)
         s.hud.set(s.hud.reticle, "X" if combat.hit else "+")
