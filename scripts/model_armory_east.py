@@ -308,7 +308,52 @@ def _crown(m, left, right, z, base):
             _chip(m, xx+1, -12.5, z+6, 5, 1.5, "steel", .11)
 
 
+def _legacy_pressing(m, style, side):
+    """Different cast shadows and wear patterns for the three older field props."""
+    y = side*22
+    if style == "swan":
+        # Shallow oval stamping and a worn, folded edge on the timber model.
+        m.ell((20,y,-25),(22,1.8,8.7),"black",n=24)
+        m.ell((20,y+side,-24),(20,1.5,7),"gunmetal",n=24)
+        m.tube([(-133,y,-47),(-114,y,-53),(-95,y,-53),(-84,y,-49)],
+               1.4,"gunmetal",n=8)
+        if side < 0:
+            for j in range(5):
+                _chip(m, -68+j*7,y,-23+j*.35,5,1.4,"steel",.06)
+            _stud(m,-108,y,-25,5)
+    elif style == "wire":
+        _profile(m,[(-154,15),(-140,23),(-125,16),(-123,-35),
+                    (-143,-41),(-154,-34)],y,7,"gunmetal",2)
+        for z in (-31,-12,7):
+            m.box((-148,side*25,z),(16,9,16),"black",2)
+            m.box((-148,side*29,z),(14,3,13),"gunmetal",1.3)
+        _stud(m,-132,side*25,9,4)
+        m.ell((22,y,-25),(18,2,7),"black",n=20)
+        m.ell((22,y+side,-24),(15,1.8,5),"gunmetal",n=20)
+        if side < 0:
+            _profile(m,[(-97,-18),(-79,-14),(-18,-16),(-12,-25),
+                        (-23,-33),(-95,-32)],y,3,"black",1)
+            m.box((-56,-24,-23),(77,3,11),"gunmetal",1.4)
+            for j in range(4):
+                m.box((-81+j*6,-26,-23),(2,1,8),"black",.35,rot=(0,20,0))
+            _stud(m,-25,-26,-23,3)
+    else:
+        _profile(m,[(0,-23),(8,-17),(36,-18),(42,-24),(35,-32),(6,-32)],
+                 y,3,"black",1.4)
+        m.ell((21,y+side,-25),(18,2,6),"gunmetal",n=20)
+        if side < 0:
+            _profile(m,[(-119,-35),(-113,-16),(-89,-14),(-79,-19),
+                        (-27,-18),(-21,-31),(-37,-36)],y,5,"gunmetal",1.7)
+            m.box((-72,-25,-24),(94,4,8),"black",1)
+            m.box((-73,-27,-22),(89,2,5),"gunmetal",.85)
+            for x in (-103,-39):
+                _stud(m,x,-25,-31,3)
+    for x,z in ((56,-10),(67,-20),(54,-35)):
+        m.ell((x,y,z),(3.3,2.5,3.3),"gunmetal",n=12)
+
+
 def _body(m, d, rng):
+    legacy = d.back in ("comb","swan","wire")
     flat = d.back in LAYERED
     top = 21 if d.back == "step" else (35 if d.back == "bridge" else 29)
     _profile(m, [(-156, 11), (83, 11), (88, -37), (67, -42), (53, -55),
@@ -325,10 +370,12 @@ def _body(m, d, rng):
     if flat:
         _crown(m, -126, 82, top+2, "black")
     else:
-        for x in (-106, -89, -72):
+        ribs = {"swan":(-110,-65,-20), "wire":(), "comb":(-116,-105)}.get(
+            d.back, (-106,-89,-72))
+        for x in ribs:
             _skin(m, [(x-2, 0, 9, 22, top-8), (x, 0, 9, 23, top-6),
                       (x+3, 0, 9, 23, top-6), (x+5, 0, 9, 22, top-8)],
-                  "rubber", power=.82, n=20)
+                  "gunmetal" if legacy else "rubber", power=.82, n=20)
         _profile(m, [(24, 24), (48, 40), (76, 39), (85, 21)], 0, 26, "black", 2.6)
         m.box((48, 0, 41), (53, 19, 5), "gunmetal", 1.6, (0, 5, 0))
         for i in range(5):
@@ -337,7 +384,9 @@ def _body(m, d, rng):
         # The two faces have different pressings and framing around the flat.
         m.box((-37, 21.2*s, -7), (203, 3.6, 5), "black", 1.2)
         m.box((-36, 22.7*s, -6), (191, 1.5, 2), "gunmetal", .52)
-        if s < 0:
+        if legacy:
+            _legacy_pressing(m,d.back,s)
+        if s < 0 and not legacy:
             _profile(m, [(-126, -15), (-93, -12), (-79, -17), (-6, -18),
                          (-14, -32), (-103, -37), (-122, -31)],
                      s*21, 3.2, "rubber", 1.4)
@@ -350,14 +399,15 @@ def _body(m, d, rng):
                 for j in range(3):
                     m.box((-96+j*6, -23.65, -24), (3, .7, 7),
                           d.accent if j else "steel", rot=(0, 17, 0))
-        else:
+        elif s > 0:
             _profile(m, [(-108, -24), (-27, -15), (-10, -19), (-18, -24),
                          (-106, -34), (-115, -29)], s*21, 5, "rubber", 2)
             m.box((-58, s*23.5, -24), (68, 1.8, 4), "gunmetal", .8, (0, -7, 0))
             _stud(m, -103, s*23.4, -29, 6)
-        _profile(m, [(1, -18), (35, -15), (41, -23), (31, -33),
-                     (6, -33), (-3, -27)], s*21, 2.9, "black", 1.2)
-        m.box((18, s*22.35, -24), (34, 2.2, 11), "gunmetal", .95)
+        if not legacy:
+            _profile(m, [(1, -18), (35, -15), (41, -23), (31, -33),
+                         (6, -33), (-3, -27)], s*21, 2.9, "black", 1.2)
+            m.box((18, s*22.35, -24), (34, 2.2, 11), "gunmetal", .95)
         for x, z, r in ((-133, -23, 4), (-107, -44, 3.5), (-77, -42, 3),
                         (-49, -40, 3), (49, -17, 3.8), (61, -32, 4)):
             _stud(m, x, s*21, z, r)
@@ -367,6 +417,11 @@ def _body(m, d, rng):
                 xx = -97+j*26
                 _profile(m, [(xx, 3), (xx+10, top-14), (xx+19, top-14), (xx+14, 3)],
                          22*s, 1.5, "black", .55)
+        elif legacy:
+            center = 36 if d.back == "swan" else 14
+            m.box((center, s*22, 9),(61,3,12),"black",1.45)
+            m.box((center+4,s*23.5,10),(49,2,7),"gunmetal",.9)
+            m.rod((center-29,s*24,4),(center+26,s*24,4),1.25,"steel",n=10)
         else:
             m.box((-9, s*21.8, 8), (103, 2.9, 5), "rubber", 1.15)
             m.box((-13, s*23, 8), (86, 1.6, 2.5), "gunmetal", .5)
