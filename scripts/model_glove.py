@@ -3,7 +3,7 @@
 from math import cos, dist, pi, radians, sin
 
 
-def build(m):
+def build(m, *, support=False):
     # On an X loft, zero degrees faces the camera side of the hand (-Y).
     def surface(ring, angle, lift=0):
         x, y, z, ry, rz = ring
@@ -225,6 +225,14 @@ def build(m):
         (.283, .170, -.174, .053, .050),
         (.286, .169, -.174, .049, .047),
     ]
+    if support:
+        # The mirrored hand has a canvas closure, not a second mirrored watch.
+        m.loft(band, "canvas", axis="x", n=36)
+        for i in (1, 4):
+            fold(band[i], band[i+1], -55, 244, .0013, "leather")
+        for angle in (48, 76):
+            seam(band[1:6], [angle]*5, .00075, "trim", True)
+        return
     m.loft(band, "rubber", axis="x", n=40)
     for i in (1, 4):
         fold(band[i], band[i + 1], -34, 222, .0011, "leather")

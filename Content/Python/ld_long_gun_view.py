@@ -42,7 +42,7 @@ class LongGunView:
         if name in self.parts:
             return self.parts[name]
         hand = name in ("Glove", "Support")
-        asset = "FieldGlove" if hand else OPTIC_MESH.get(name, name)
+        asset = {"Glove":"FieldGlove", "Support":"SupportGlove"}.get(name, OPTIC_MESH.get(name, name))
         mesh = u.load_asset("/Game/Expedition/Models/SM_LD_" + asset)
         if not mesh:
             raise RuntimeError("Missing field view mesh: " + asset)

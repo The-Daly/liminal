@@ -154,6 +154,9 @@ def main():
         m = Model()
         author.build(m)
         m.export("SM_LD_" + label)
+    support = Model()
+    model_glove.build(support, support=True)
+    support.export("SM_LD_SupportGlove")
     for i, role in enumerate(("Patrol","Worker","Scout")):
         m = Model()
         for author in (model_uniform,model_respirator,model_webbing):

@@ -311,6 +311,11 @@ def exercise(s, command, check):
         while gun.reloading:
             if not recorded and gun.reload_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
+                if item != PISTOL:
+                    hands = s.combat.long_view.parts
+                    check(hands["Support"].static_mesh.get_name() == "SM_LD_SupportGlove"
+                          and hands["Glove"].static_mesh.get_name() == "SM_LD_FieldGlove",
+                          "distinct glove pair "+item)
                 if item in ("weapon_pipe_shotgun","weapon_sawed_off"):
                     check("ReloadShell" in s.combat.long_view.active
                           and s.combat.long_view.parts["ReloadShell"].is_visible(),

@@ -21,12 +21,14 @@ import model_webbing
 class Probe:
     def __init__(self):
         self.colors = set()
+        self.samples = []
         self.points = []
 
     def record(self, p, color):
         assert len(p)==3 and all(map(math.isfinite,p))
         self.colors.add(color)
         self.points.append(p)
+        self.samples.append((p,color))
 
     def _surface(self, color, points, polygons, bevel=0, smooth=True):
         assert points and polygons and bevel >= 0
@@ -134,10 +136,26 @@ class ExpeditionModels(unittest.TestCase):
         self.verify("FieldGlove",hand)
         self.assertTrue({"gunmetal","mint","leather"} <= pistol.colors)
         self.assertTrue({"glove","canvas","rubber"} <= hand.colors)
-        for x,y,z in pistol.points + hand.points:
+        for x,y,z in pistol.points:
             self.assertGreater(x,.10)
             self.assertGreater(y,.04)
             self.assertLess(z,0)
+        support = Probe()
+        model_glove.build(support,support=True)
+        self.verify("SupportGlove",support)
+        self.assertIn("mint",hand.colors)
+        self.assertNotIn("mint",support.colors)
+        for glove in (hand,support):
+            # The rear sleeve continues behind the eye for extended reloads.
+            # Only jacket material may cross the near plane, below and outside it.
+            self.assertLess(min(p[0] for p in glove.points),0.)
+            for (x,y,z),color in glove.samples:
+                self.assertGreater(y,.04)
+                self.assertLess(z,0)
+                if x <= .10:
+                    self.assertIn(color, ("fabric","trim"))
+                    self.assertGreater(y,.14)
+                    self.assertLess(z,-.15)
         self.assertLess(min(math.dist(p,MUZZLE) for p in pistol.points),.004)
 
     def test_fitted_crew(self):

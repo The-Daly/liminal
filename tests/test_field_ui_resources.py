@@ -17,7 +17,8 @@ from pack_layout import PackLayout
 def load(name, ue):
     spec = spec_from_file_location(name, ROOT / "Content/Python" / (name + ".py"))
     module = module_from_spec(spec)
-    with patch.dict(sys.modules, unreal=ue):
+    with patch.dict(sys.modules, unreal=ue), patch.object(
+            sys, "path", [str(ROOT / "Content/Python"), *sys.path]):
         spec.loader.exec_module(module)
     return module
 
@@ -107,10 +108,10 @@ class FieldUIResources(unittest.TestCase):
         self.ue.load_asset.assert_not_called()
         panel.show(0, None, True)
         cards = tuple(panel.cards)
-        self.assertEqual(len(cards), 25)
+        self.assertEqual(len(cards), len(roster.ROSTER))
         cards[0].set_visibility.assert_called_with(self.ue.SlateVisibility.COLLAPSED)
         panel.show(1, None, False)
-        self.assertEqual(self.ue.load_asset.call_count, 25)
+        self.assertEqual(self.ue.load_asset.call_count, len(roster.ROSTER))
         panel.hide()
         for image in cards:
             image.set_brush.assert_called_once()
@@ -122,6 +123,7 @@ class FieldUIResources(unittest.TestCase):
     def test_capture_reuses_actor_but_releases_target_and_brush(self):
         portrait = load("ld_kit_portrait", self.ue).KitPortrait()
         session = MagicMock(hud=self.hud)
+        session.operator.squad_key = None
         session.run.look.scale = 1.
         self.hud.make_pack(PackLayout())
         lib = self.ue.RenderingLibrary
