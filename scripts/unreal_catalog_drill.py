@@ -317,8 +317,12 @@ def exercise(s, command, check):
         if not pack.quantity(ammo):
             pack.add_item(s.run._registry, ammo, 12)
         before = pack.quantity(ammo)
-        gun.reload()
+        # Exercise the same reload path as the player, including audio and HUD.
+        yield from key("L", True)
+        yield from key("L", False)
         check(gun.reloading, "reload "+item)
+        check(s.message != "Reload required." or s.until <= s.time,
+              "cleared empty weapon prompt "+item)
         recorded = False
         second = False
         double = item == "weapon_sawed_off" and not gun.loaded and gun.reserve >= 2

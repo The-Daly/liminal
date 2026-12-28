@@ -145,6 +145,10 @@ class ExpeditionModels(unittest.TestCase):
         self.verify("SupportGlove",support)
         self.assertIn("mint",hand.colors)
         self.assertNotIn("mint",support.colors)
+        # The support index wraps round the front instead of pointing past it.
+        self.assertLess(max(x for x,_,_ in support.points), max(x for x,_,_ in hand.points)-.025)
+        self.assertTrue(any(x > .418 and y < .14 and -.16 < z < -.143
+                            for x,y,z in support.points))
         for glove in (hand,support):
             # The rear sleeve continues behind the eye for extended reloads.
             # Only jacket material may cross the near plane, below and outside it.
