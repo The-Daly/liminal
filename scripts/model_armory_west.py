@@ -555,10 +555,54 @@ def _mark(m,s,index):
                       s.accent if tall else "neutral",rot=(0,8,0))
 
 
+def _edge_wear(m, surface, faces, side, rng):
+    """Sample exposed bevels, not fixed coordinates shared by every model."""
+    def sample(x,z):
+        p,n,i,_ = surface.ray_cast((x,side*66,z),(0,-side,0))
+        if p is None or side*p.y < 6:
+            return None
+        return p,n,faces[i]
+
+    for _ in range(1400):
+        x,z = rng.uniform(-355,330), rng.uniform(-76,27)
+        hit = sample(x,z)
+        if not hit:
+            continue
+        p,n,base = hit
+        if not .38 < abs(n.y) < .95 or base not in ("black","steel","gunmetal"):
+            continue
+        # Follow the projected tangent and reject edges that cross a seam.
+        length = rng.uniform(1.1,5.2)
+        scale = length/(n.x*n.x+n.z*n.z)**.5
+        dx,dz = -n.z*scale,n.x*scale
+        width = rng.uniform(.19,.55)/length
+        outline = []
+        for t,w in ((-.6,0),(-.18,1),(.4,.32),(.6,0),(.1,-.73),(-.31,-.39)):
+            corner = sample(x+t*dx-w*width*dz,z+t*dz+w*width*dx)
+            if not corner or corner[2]!=base or abs(corner[0].y-p.y) > 1.1:
+                break
+            outline.append(corner[0])
+        else:
+            # Shallow closed flakes avoid the specular ridges of round tubes.
+            points = [(v.x,v.y+side*offset,v.z) for offset in (-.2,.12) for v in outline]
+            polygons = [tuple(range(6)),tuple(range(11,5,-1))]
+            for i in range(6):
+                j = (i+1)%6
+                polygons.append((i,i+6,j+6,j))
+            m._surface("gunmetal" if base=="steel" else "steel",points,polygons,smooth=False)
+
+
 def _weather(m,s,index):
-    """Drape thin, interrupted traces over the skin; skip gaps and hard steps."""
-    rng = Random(317+index)
+    """Keep timber grain separate from chipped metal."""
+    rng = Random(s.key)
     surface = BVHTree.FromBMesh(m.bm)
+    finishes = tuple(m.slots)
+    faces = [finishes[f.material_index] for f in m.bm.faces]
+    for side in SIDES:
+        _edge_wear(m,surface,faces,side,rng)
+    if s.key != "adar":
+        return
+    rng = Random(317+index)
 
     def stroke(x,z,run,rise,radius,finish,side,wave=0):
         points = []
@@ -571,28 +615,12 @@ def _weather(m,s,index):
         m.tube(points,radius,finish,n=5)
 
     for side in SIDES:
-        if s.key=="adar":
-            for a,b,lo,hi in ((s.heel+40,-183,-67,10),(96,294,-32,8)):
-                for _ in range(86):
-                    x = rng.uniform(a,b-25)
-                    stroke(x,rng.uniform(lo,hi),min(b-x,rng.uniform(24,116)),
-                           rng.uniform(-6,7),rng.uniform(.24,.76),
-                           rng.choice(("rust","glove","leather","khaki")),side,rng.uniform(.4,2.8))
-        for a,b,lo,hi in ((s.heel+21,-163,-65,12),(-141,68,-30,19),(89,s.cuff,-26,18)):
-            for _ in range(17):
-                stroke(rng.uniform(a,b-13),rng.uniform(lo,hi),rng.uniform(3,14),
-                       rng.uniform(-5,3),rng.uniform(.22,.55),
-                       rng.choice(("black","neutral","steel")),side,.28)
-        for x,z in ((-123,-21),(-71,12),(47,-55),(113,17),(s.heel+37,-22)):
-            for _ in range(13):
-                stroke(x+rng.uniform(-7,10),z+rng.uniform(-4,4),rng.uniform(1.2,6),
-                       rng.uniform(-1.5,1),rng.uniform(.28,.84),
-                       rng.choice(("neutral","steel","rubber")),side)
-        # Warm nicks interrupt the highlight instead of outlining every edge.
-        for _ in range(25):
-            x = rng.uniform(-122,40)
-            stroke(x,rng.uniform(-18,-15),rng.uniform(2,11),rng.uniform(-1,2),
-                   rng.uniform(.3,.64),rng.choice(("steel","neutral","rust")),side)
+        for a,b,lo,hi in ((s.heel+40,-183,-67,10),(96,294,-32,8)):
+            for _ in range(86):
+                x = rng.uniform(a,b-25)
+                stroke(x,rng.uniform(lo,hi),min(b-x,rng.uniform(24,116)),
+                       rng.uniform(-6,7),rng.uniform(.24,.76),
+                       rng.choice(("rust","glove","leather","khaki")),side,rng.uniform(.4,2.8))
 
 
 def build(s):
