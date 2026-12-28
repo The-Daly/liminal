@@ -3,7 +3,8 @@ import unreal as u
 import threshold
 
 from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
-from armory_models import MESHES, RACK
+from armory_models import MESHES, PARTS, RACK, fitting_offset
+from long_gun_view import PROFILES
 from expedition_firearm import PISTOL
 from field_attachments import DRIFT, HUSH, REFLEX, LIGHT
 from armory_layout import CENTER_Y
@@ -13,10 +14,19 @@ from unreal_play_review import controls, warmup
 
 
 def exercise(s, command, check):
-    def check_assembly(actor, item):
+    def check_assembly(actor, item, parts=()):
         actual = [c.static_mesh.get_name() for c in actor.get_components_by_class(u.StaticMeshComponent)
                   if c.static_mesh]
         expected = ["SM_LD_"+name for name in MESHES[item]]
+        for part in parts:
+            mesh = PARTS[part]
+            name = "SM_LD_"+mesh
+            expected.append(name)
+            component = next(c for c in actor.get_components_by_class(u.StaticMeshComponent)
+                             if c.static_mesh and c.static_mesh.get_name() == name)
+            offset = u.Vector(*fitting_offset(PROFILES[item],mesh))
+            check((component.get_editor_property("relative_location")-offset).length()<.01,
+                  "mounted position "+name)
         check(sorted(actual) == sorted(expected), "complete assembly "+item)
 
     settle, key, press, photo = controls(s, command, "CATALOG")
@@ -157,6 +167,44 @@ def exercise(s, command, check):
             yield from press("Q")
             yield from photo("PACK")
             yield from press("Tab")
+            if "-LDMountReview" in u.SystemLibrary.get_command_line():
+                s.run.set_attachment(item,HUSH,True)
+                fitted = s.run.fittings[item]
+                check(set(fitted)=={REFLEX,LIGHT,HUSH}, "three mounted parts")
+                s.cross(X-4.952,-3.77,-90,0.,0.)
+                yield from settle(.7)
+                check_assembly(rack.model,item,fitted)
+                yield from photo("FITTED_RACK",show_ui=False)
+                s.cross(x,y,90)
+                yield from settle(.5)
+                gun.equip(PISTOL)
+                msg = s.run.drop(item,1,x,y,0.,gun=gun)
+                check(msg.startswith("Dropped"), msg)
+                drop = s.run.drops[-1]
+                s.ground.sync()
+                actor = s.ground.actors[drop.id]
+                check_assembly(actor,item,fitted)
+                center, half = actor.get_actor_bounds(False)
+                check(abs(center.z-half.z)<1, "fitted assembly grounded")
+                height = max(half.x*1.29, half.y*2.35)/100+center.z/100
+                s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
+                s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
+                yield from photo("FITTED_FLOOR",show_ui=False)
+                s.place_depth(x,y-.40,0.)
+                s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
+                yield from settle(.12)
+                check(s.ground.focus(x,y-.4)==drop,"focus fitted weapon")
+                s.ground.interact(drop,{"F"})
+                check(s.run._inventory.carried.quantity(item)==1 and s.run.fittings.get(item)==fitted
+                      and drop.id not in s.ground.actors, "fitted pickup restored")
+                s.cross(*threshold.START,90)
+                yield from settle(.4)
+                gun.equip(item)
+                yield from settle(.3)
+                check(gun.item_id==item and {PARTS[p] for p in fitted} <= s.combat.long_view.active,
+                      "re-equipped all three parts outside HQ")
+                s.run.set_attachment(item,HUSH,False)
+                pack = s.run._inventory.carried
         ammo = gun._ammo_id
         if not pack.quantity(ammo):
             pack.add_item(s.run._registry, ammo, 12)

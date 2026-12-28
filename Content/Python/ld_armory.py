@@ -3,11 +3,11 @@ import math
 import unreal as u
 
 from armory_catalog import PORTABLE
-from armory_models import MESHES, PARTS, RACK
+from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
                            contains, framing, project, sockets)
-from long_gun_view import PROFILES, muzzle_offset, optic_offset
-from field_attachments import MUZZLES, OPTICS, slot_for
+from long_gun_view import PROFILES, muzzle_offset
+from field_attachments import slot_for
 from ld_anchor_signal import _point
 from ld_office_traces import _blocker, _scenery
 
@@ -25,6 +25,7 @@ class RangeDisplay:
         self.model = None
         self.item = None
         self.last_field_item = None
+        self.fittings = ()
 
     def sync(self, s):
         if self.center is None:
@@ -38,14 +39,15 @@ class RangeDisplay:
             self.last_field_item = item = None
         if item and (s.pawn.get_actor_location()-self.center).length() > 1600:
             item = None
-        if self.item == item:
+        fittings = s.run.fittings.get(item, ()) if item else ()
+        if self.item == item and self.fittings == fittings:
             return
         if self.model:
             self.model.destroy_actor()
             self.model = None
         if item:
             from ld_ground_loot import equipment_model
-            self.model = equipment_model(s.world, item, self.center)
+            self.model = equipment_model(s.world, item, self.center, fittings)
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
             center, half = self.model.get_actor_bounds(False)
             # Keep exceptionally long silhouettes inside the two uprights.
@@ -55,6 +57,7 @@ class RangeDisplay:
         for actor in self.original:
             actor.set_actor_hidden_in_game(item is not None)
         self.item = item
+        self.fittings = fittings
 
 
 class Turntable:
@@ -121,11 +124,7 @@ class Turntable:
             self.anchors = {"optic": (profile.optic_x-5.5, 0, 3.4+profile.rise),
                             "muzzle": muzzle_offset(profile), "light": (22.3,-3.2,-.3)}
         for name in names:
-            offset = u.Vector(0,0,0)
-            if name in OPTICS.values():
-                offset = u.Vector(*optic_offset(profile))
-            elif name in MUZZLES.values():
-                offset = u.Vector(*self.anchors["muzzle"])
+            offset = u.Vector(*fitting_offset(profile, name))
             self.offsets.append(offset)
             self.models.append(_scenery(world, name, STAGE+offset))
         bounds = [model.get_actor_bounds(False) for model in self.models]

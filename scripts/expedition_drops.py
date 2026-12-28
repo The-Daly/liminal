@@ -6,6 +6,7 @@ from re import fullmatch
 from uuid import uuid4
 
 from expedition_injury import VEST
+from field_attachments import compatible_parts, slot_for
 from inventory_model import InventoryError
 
 
@@ -18,6 +19,7 @@ class WorldDrop:
     y: float
     z: float
     layer: int
+    fittings: tuple[str, ...] = ()
 
 
 def _position(x, y, z, layer):
@@ -46,7 +48,14 @@ def load_drops(registry, rows) -> tuple[WorldDrop, ...]:
             if (isinstance(drop.id, str) and fullmatch("[0-9a-f]{32}", drop.id)
                     and _stack(registry, drop.item_id, drop.quantity)
                     and _position(drop.x, drop.y, drop.z, drop.layer)):
-                clean.setdefault(drop.id, drop)
+                parts = drop.fittings
+                allowed = compatible_parts(drop.item_id)
+                if (not isinstance(parts, (list, tuple)) or len(parts) > len(allowed)
+                        or any(part not in allowed for part in parts)
+                        or len({slot_for(part) for part in parts}) != len(parts)
+                        or (parts and drop.quantity != 1)):
+                    continue
+                clean.setdefault(drop.id, replace(drop, fittings=tuple(parts)))
     return tuple(clean.values())
 
 
@@ -63,8 +72,13 @@ class DropMixin:
         left = pack.quantity(item_id) - quantity
         if self.active and left < self._kit.item_ids.count(item_id):
             return "Issued equipment cannot be dropped."
-        if left < self.fitted_count(item_id) or (not left and self.fittings.get(item_id)):
+        if left < self.fitted_count(item_id):
             return "Remove fitted attachments first."
+        if not left:
+            for part in self.fittings.get(item_id, ()):
+                issued = self._kit.item_ids.count(part) if self.active else 0
+                if pack.quantity(part) < max(issued+1, self.fitted_count(part)):
+                    return "Remove issued or unavailable attachments first."
         if not left and item_id == VEST and self.vest_equipped:
             return "Stow the vest first."
         if self.active or self.in_office:
@@ -97,16 +111,29 @@ class DropMixin:
         index = next(i for i, s in enumerate(pack.stacks)
                      if s.item_id == item_id and s.quantity == quantity)
         pack.stacks.pop(index)
-        row = WorldDrop(uuid4().hex, item_id, quantity, x, y, z, layer)
-        if not self._commit(_inventory=replace(self._inventory, carried=pack),
+        # Fittings are reserved per model. A spare leaves the fitted copy in the pack.
+        fittings = self.fittings.copy()
+        parts = () if pack.quantity(item_id) else fittings.pop(item_id, ())
+        for part in parts:
+            pack.remove_item(part)
+        row = WorldDrop(uuid4().hex, item_id, quantity, x, y, z, layer, parts)
+        if not self._commit(_inventory=replace(self._inventory, carried=pack), fittings=fittings,
                             drops=self.drops + (row,)):
             return "Could not save. Stack retained."
         return f"Dropped {self._registry.item(item_id)['display_name']} x{quantity}."
 
-    def _take_loose(self, item_id, quantity, **changes):
+    def _take_loose(self, item_id, quantity, parts=(), **changes):
         pack = deepcopy(self._inventory.carried)
         try:
             pack.add_item(self._registry, item_id, quantity)
+            for part in parts:
+                pack.add_item(self._registry, part)
+            if parts:
+                # Never replace a newer fitting on another copy. Conflicts return loose.
+                current = self.fittings.get(item_id, ())
+                occupied = {slot_for(part) for part in current}
+                merged = current + tuple(p for p in parts if slot_for(p) not in occupied)
+                changes["fittings"] = {**self.fittings, item_id: merged}
         except InventoryError:
             return "Not enough pack space or weight capacity."
         if not self._commit(_inventory=replace(self._inventory, carried=pack), **changes):
@@ -117,7 +144,7 @@ class DropMixin:
         row = next((d for d in self.drops if d.id == drop_id), None)
         if row is None:
             return "Drop no longer available."
-        return self._take_loose(row.item_id, row.quantity,
+        return self._take_loose(row.item_id, row.quantity, row.fittings,
                                 drops=tuple(d for d in self.drops if d.id != drop_id))
 
     def loose_claimed(self, key: str) -> bool:

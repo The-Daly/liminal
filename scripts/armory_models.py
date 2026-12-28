@@ -1,8 +1,16 @@
 """One visual identity across field weapons, armory racks and dropped stacks."""
-from long_gun_view import PROFILES, magazine_mesh
+from long_gun_view import PROFILES, magazine_mesh, muzzle_offset, optic_offset
 from field_attachments import LIGHT, MUZZLES, OPTICS
 
 PARTS = {**OPTICS, **MUZZLES, LIGHT: "FieldLight"}
+
+
+def fitting_offset(profile, mesh):
+    if mesh in OPTICS.values():
+        return optic_offset(profile)
+    if mesh in MUZZLES.values():
+        return muzzle_offset(profile)
+    return (0., 0., 0.)
 
 MESHES = {key: tuple(filter(None, (profile.mesh, magazine_mesh(profile))))
           for key, profile in PROFILES.items()}

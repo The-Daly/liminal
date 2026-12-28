@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
 from expedition_run import AMMO, BATTERY, SCRAP, VEST, WATER, ExpeditionRun
-from field_attachments import LIGHT
+from field_attachments import LIGHT, REFLEX, SCOPE, HUSH
+from expedition_drops import load_drops
+from dataclasses import asdict
 
 
 RIFLE = "weapon_survey_rifle"
@@ -164,16 +166,63 @@ class RunDropsTests(unittest.TestCase):
             self.give(key)
         self.assertIn("mounted", self.run.set_attachment(RIFLE, LIGHT, True))
         self.drop(LIGHT, gun=gun)
-        for key in (VEST, PISTOL, RIFLE, LIGHT):
+        for key in (VEST, PISTOL, LIGHT):
             self.assertFalse(self.run.can_drop(key, 1, gun=gun))
             self.assertFalse(self.run.drop(key, 1, *XYZ, gun=gun).startswith("Dropped"))
             self.assertEqual(self.pack.quantity(key), 1)
         self.assertEqual(self.run.fittings, {RIFLE: (LIGHT,)})
         self.run.set_vest_equipped(False)
         self.drop(VEST, gun=gun)
-        self.run.set_attachment(RIFLE, LIGHT, False)
-        self.drop(LIGHT, gun=gun)
-        self.drop(RIFLE, gun=gun)
+        row = self.drop(RIFLE, gun=gun)
+        self.assertEqual(row.fittings, (LIGHT,))
+        self.assertNotIn(RIFLE, self.run.fittings)
+        self.assertEqual(self.pack.quantity(LIGHT), 0)
+        self.run.pickup(row.id)
+        self.assertEqual(self.run.fittings[RIFLE], (LIGHT,))
+
+    def test_fitted_drop_persists_and_pickup_is_atomic(self):
+        self.run.in_office = True
+        gun = Firearm(self.run)
+        self.give(RIFLE)
+        parts = (REFLEX, LIGHT, HUSH)
+        for part in parts:
+            self.give(part)
+            self.run.set_attachment(RIFLE, part, True)
+        with patch.object(self.run, "_save", side_effect=OSError()):
+            self.assertIn("Could not save", self.run.drop(RIFLE, 1, *XYZ, gun=gun))
+        self.assertEqual(self.run.fittings[RIFLE], parts)
+        row = self.drop(RIFLE, gun=gun)
+        self.run = ExpeditionRun(self.path)
+        self.assertEqual(self.run.drops, (row,))
+        self.pack.max_slots = 3
+        self.assertIn("Not enough", self.run.pickup(row.id))
+        self.pack.max_slots = 10
+        with patch.object(self.run, "_save", side_effect=OSError()):
+            self.assertIn("Could not save", self.run.pickup(row.id))
+        self.assertFalse(self.run.fittings)
+        self.assertEqual(self.run.drops, (row,))
+        self.assertIn("Picked up", self.run.pickup(row.id))
+        self.assertEqual(self.run.fittings[RIFLE], parts)
+        self.run.pickup(row.id)
+        for key in (RIFLE,*parts):
+            self.assertEqual(self.pack.quantity(key), 1)
+        for bad in ([LIGHT,LIGHT], [REFLEX,SCOPE], [WATER], [None], LIGHT):
+            self.assertFalse(load_drops(self.run._registry,[dict(asdict(row), fittings=bad)]))
+
+    def test_spare_drops_bare_and_new_optic_wins_on_pickup(self):
+        self.run.in_office = True
+        gun = Firearm(self.run)
+        for key in (RIFLE,RIFLE,REFLEX,SCOPE):
+            self.give(key)
+        self.run.set_attachment(RIFLE, REFLEX, True)
+        spare = self.drop(RIFLE, gun=gun)
+        self.assertFalse(spare.fittings)
+        loaded = self.drop(RIFLE, gun=gun)
+        self.run.pickup(spare.id)
+        self.run.set_attachment(RIFLE, SCOPE, True)
+        self.run.pickup(loaded.id)
+        self.assertEqual(self.run.fittings[RIFLE], (SCOPE,))
+        self.assertEqual(self.pack.quantity(REFLEX), 1)
 
     def test_loaded_ammo_requires_real_field_controller_and_unload(self):
         self.run.in_office = True
