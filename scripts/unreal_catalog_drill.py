@@ -388,6 +388,12 @@ def exercise(s, command, check):
             mag = s.combat.long_view.parts[name]
             check(mag.get_editor_property("relative_location").length() < .01
                   and abs(mag.get_editor_property("relative_rotation").pitch) < .01, "reseat "+item)
+        flags = u.SystemLibrary.get_command_line()
+        review_optics = "-LDAllOptics" in flags or (
+            "-LDSupportOptics" in flags and item in PORTABLE and PORTABLE[item].family == "Support")
+        initial = next((p for p in s.run.fittings.get(item, ()) if p in OPTICS), None)
+        if review_optics and initial:
+            s.run.set_attachment(item, initial, False)
         yield from key("RightMouseButton", True)
         yield from settle(.54)
         view = s.combat.long_view
@@ -399,8 +405,7 @@ def exercise(s, command, check):
         check(s.combat.aim == 1 and visible, "aim "+item)
         if capture_all or item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
-        if ("-LDSupportOptics" in u.SystemLibrary.get_command_line()
-                and item in PORTABLE and PORTABLE[item].family == "Support"):
+        if review_optics:
             for part, optic in OPTICS.items():
                 if part not in compatible_parts(item):
                     continue
@@ -413,13 +418,19 @@ def exercise(s, command, check):
                 yield from settle(.55)
                 check(gun.optic==optic and optic in view.active and s.combat.aim == 1
                       and view.parts[optic].static_mesh.get_name()=="SM_LD_Field"+optic,
-                      "support "+optic+" "+item)
+                      "mounted "+optic+" "+item)
                 yield from photo(optic.upper()+"_"+title)
                 yield from key("RightMouseButton", False)
                 s.run.set_attachment(item,part,False)
                 yield from key("RightMouseButton", True)
                 yield from settle(.55)
                 check(optic not in view.active and s.combat.aim == 1, "restore irons "+item)
+            if initial:
+                yield from key("RightMouseButton", False)
+                s.run.set_attachment(item, initial, True)
+                yield from key("RightMouseButton", True)
+                yield from settle(.55)
+                check(gun.optic == OPTICS[initial], "restore original optic "+item)
         capture_fire = capture_all or shotgun or item in ("weapon_ld_m4a1",PISTOL)
         if shotgun:
             # Snapshot by value; Unreal's property wrapper can follow the live component.

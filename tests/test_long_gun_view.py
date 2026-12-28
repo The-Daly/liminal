@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from field_attachments import DRIFT, HUSH, MUZZLES, OPTICS, compatible_parts
-from long_gun_view import OPTIC_CENTER, PROFILES, loading, mounted, muzzle_offset, optic_offset, pose
+from long_gun_view import (OPTIC_CENTER, PROFILES, loading, mounted, muzzle_offset,
+                           optic_offset, pose, scope_projection)
 
 
 RIFLE = "weapon_survey_rifle"
@@ -36,6 +37,20 @@ class Vector(NamedTuple):
 
 
 class PoseTests(unittest.TestCase):
+    def test_scope_projection_keeps_reticle_centered_and_restores_full_length(self):
+        for item, profile in PROFILES.items():
+            if "Scope" not in [OPTICS.get(part) for part in compatible_parts(item)]:
+                continue
+            with self.subTest(item=item):
+                for aim, lower in ((0., 0.), (.8, 0.), (1., 1.)):
+                    self.assertEqual(scope_projection(profile, aim, lower), (optic_offset(profile), 1.))
+                offset, _ = pose(profile, "Scope", 1., 0., 0.)
+                seat, scale = scope_projection(profile, 1., 0.)
+                self.assertAlmostEqual(offset[0] + seat[0] - 17.4 * scale, 17.5)
+                self.assertAlmostEqual(offset[2] + seat[2] + OPTIC_CENTER, 0.)
+                self.assertAlmostEqual(offset[1] + seat[1], 0.)
+                self.assertGreater(scale, 0.)
+
     def test_end_faces_are_local_and_only_named_cosmetics_are_visible(self):
         for item, profile in PROFILES.items():
             with self.subTest(item=item):

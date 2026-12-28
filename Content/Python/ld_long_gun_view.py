@@ -4,7 +4,7 @@ import unreal as u
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
-                           mounted, muzzle_offset, optic_offset, pose)
+                           mounted, muzzle_offset, optic_offset, pose, scope_projection)
 
 
 def _spawn(session):
@@ -136,7 +136,12 @@ class LongGunView:
         for name in visible - self.active:
             self._part(name)
         # The actor supplies all camera motion. Re-seat a reused part on model changes.
-        if optic in OPTIC_MESH and (changed or optic not in self.active):
+        if optic == "Scope":
+            seat, depth = scope_projection(profile, aim, lower)
+            scope = self.parts[optic]
+            scope.set_relative_scale3d(u.Vector(depth, 1., 1.))
+            scope.set_relative_location(u.Vector(*seat), False, True)
+        elif optic in OPTIC_MESH and (changed or optic not in self.active):
             self.parts[optic].set_relative_location(u.Vector(*optic_offset(profile)), False, True)
         if tip and (changed or tip not in self.active):
             self.parts[tip].set_relative_location(u.Vector(*muzzle_offset(profile)), False, True)

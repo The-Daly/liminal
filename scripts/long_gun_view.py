@@ -85,6 +85,16 @@ def optic_offset(profile) -> tuple[float, float, float]:
     return profile.optic_x, 0., profile.rise
 
 
+def scope_projection(profile, aim, lower):
+    """Collapse optical depth only once the camera lines up with the eyepiece."""
+    t = max(0., min(1., (aim * (1 - lower) - .82) / .18))
+    blend = t * t * (3 - 2 * t)
+    depth = 1 - .91 * blend
+    # Project the rear ring (mesh X = -17.4) at a consistent camera distance.
+    aligned_x = 17.5 - (38 + profile.forward) + 17.4 * depth
+    return (profile.optic_x * (1 - blend) + aligned_x * blend, 0., profile.rise), depth
+
+
 def muzzle_offset(profile) -> tuple[float, float, float]:
     """Centre of the cosmetic end face, before applying the parent's pose."""
     return float(profile.muzzle_x), 0., .2 if profile.mesh == "Study_tkpd" else 0.

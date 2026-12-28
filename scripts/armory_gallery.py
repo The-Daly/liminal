@@ -9,10 +9,11 @@ from urllib.parse import quote, unquote
 
 from armory_catalog import PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, PARTS, RACK
-from field_attachments import compatible_parts, slot_for
+from field_attachments import OPTICS, compatible_parts, slot_for
 
 
-def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None):
+def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None,
+             originals=False, require_optics=False):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -29,7 +30,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         rows = [(key, labels[key], slot_for(key).title(), True) for key in PARTS]
     elif selection is not None:
         chosen = set(selected_studies(selection))
-        rows = [row for row in rows if row[0] in chosen]
+        rows = [row for row in rows if row[0] in chosen or (originals and row[2] == "Original")]
     shots = []
     for key, name, family, portable in rows:
         path = folder / (key + ".png")
@@ -67,12 +68,17 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             shots[-1]["views"] = views
         if portable:
             views = {}
+            required = {"ADS", "FIRE"} if require_views else set()
+            if require_optics:
+                item = (next(item for item, *_ in RACK if MESHES[item][0] == key)
+                        if family == "Original" else "weapon_ld_" + key)
+                required.update(OPTICS[p].upper() for p in compatible_parts(item) if p in OPTICS)
             for prefix, label in (("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
                                   ("ONSET","Flash"), ("FIRE","Fire"),
                                   ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke")):
                 frame = folder / f"{prefix}_{title}.png"
                 if not frame.is_file():
-                    if require_views and prefix in ("ADS", "FIRE"):
+                    if prefix in required:
                         raise FileNotFoundError(frame)
                     continue
                 with frame.open("rb") as stream:
@@ -539,13 +545,16 @@ def main():
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
+    parser.add_argument("--originals", action="store_true", help="Also include the original rack (-LDOriginals)")
+    parser.add_argument("--require-optics", action="store_true", help="Require every compatible sight (-LDAllOptics)")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
     args = parser.parse_args()
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
-                     require_views=args.require_views, training=args.training)
+                     require_views=args.require_views, training=args.training,
+                     originals=args.originals, require_optics=args.require_optics)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")
