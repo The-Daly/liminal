@@ -2,7 +2,26 @@
 from dataclasses import dataclass
 from math import cos, hypot, radians, sin
 
-from field_attachments import compatible_parts, slot_for
+from field_attachments import (DRIFT, DRIFT_LIFT, HUSH, LIGHT, OPTICS, SIGHT_ZOOM,
+                               compatible_parts, slot_for)
+
+
+def mount_effect(mount, fitted, shown):
+    """Compare the selected socket only; previewing never edits inventory."""
+    def effect(parts):
+        if mount.key == "optic":
+            optic = next((OPTICS[p] for p in parts if p in OPTICS), "None")
+            return f"{SIGHT_ZOOM[optic]:.2f}x ADS"
+        if mount.key == "light":
+            return "Weapon light" if LIGHT in parts else "Hand light"
+        if HUSH in parts:
+            return "Low smoke / no flash"
+        if DRIFT in parts:
+            return f"{DRIFT_LIFT:.0%} visual lift"
+        return "Standard"
+
+    current, proposed = effect(fitted), effect(shown)
+    return current if current == proposed else f"{current}   >   {proposed}"
 
 WIDTH, HEIGHT = 1680, 700
 # The image starts below the title. Reserve headroom for the socket controls.

@@ -8,10 +8,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
+from armory_layout import mount_effect
+from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_preview_matches_visual_lift_and_optic_zoom(self):
+        optic, muzzle, light = MOUNTS
+        self.assertEqual(mount_effect(optic,(REFLEX,),(SCOPE,)), "1.45x ADS   >   2.30x ADS")
+        self.assertEqual(mount_effect(muzzle,(HUSH,),(DRIFT,)),
+                         "Low smoke / no flash   >   80% visual lift")
+        self.assertEqual(mount_effect(light,(LIGHT,),()), "Weapon light   >   Hand light")
+        for profile in PROFILES.values():
+            def shot(tip, kick=.17):
+                return pose(profile,"None",1.,kick,0.,tip=tip)
+            base, drift = shot(None), shot("Drift")
+            self.assertEqual(shot(None,0.), shot("Drift",0.))
+            self.assertEqual(base, shot("Hush"))
+            self.assertEqual(base[0][:2], drift[0][:2])
+            self.assertAlmostEqual(drift[1][0], base[1][0]*.8)
+            self.assertGreater(base[1][0],0.)
+
     def test_dynamic_cell_and_row_hit_areas(self):
         for edge in range(40,81):
             for m in MOUNTS:

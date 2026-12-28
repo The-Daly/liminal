@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from armory_catalog import PORTABLE
-from field_attachments import LIGHT, OPTICS, compatible_parts
+from field_attachments import LIGHT, OPTICS, SIGHT_ZOOM, compatible_parts
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
 from weapon_model import ammo_for_weapon, consume_round, roll_noise_response
@@ -24,7 +24,6 @@ _OPTICS = {
 _SIGHTS = {name: part for part, name in OPTICS.items()}
 _OPTICS.update({key: ("None", *(OPTICS[p] for p in compatible_parts(key) if p in OPTICS))
                 for key in PORTABLE})
-_ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 SHELL_SEATED = .65
 SHELL_REPEAT = .88  # Repeat the wrist track from .06 to .94, not the gun lift.
@@ -103,7 +102,7 @@ class Firearm:
 
     @property
     def aim_zoom(self) -> float:
-        return 1.0 if self.item_id == PISTOL else _ZOOM[self.optic]
+        return 1.0 if self.item_id == PISTOL else SIGHT_ZOOM[self.optic]
 
     @property
     def pellets(self) -> int:

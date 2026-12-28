@@ -48,7 +48,10 @@ the carried pack and occupies the same space while mounted.
 | `attachment_drift` | Drift Dampener | None | Survival cabinet | 55 / 2 |
 
 Hush and Drift are mutually exclusive cosmetic game parts. They do not
-change sound or handling. The Survey Rifle and supported portable studies
+change sound, damage or aim. Hush hides the flash and reduces smoke;
+Drift lowers the weapon's animated rise by 20%. The bench compares these
+effects, sight zoom and light placement before confirming a swap.
+The Survey Rifle and supported portable studies
 use one muzzle slot separate from their sight and light. See
 [compatibility rules](../../scripts/field_attachments.py) for exceptions.
 

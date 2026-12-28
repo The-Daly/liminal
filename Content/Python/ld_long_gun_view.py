@@ -122,7 +122,7 @@ class LongGunView:
             self.parts[optic].set_relative_location(u.Vector(*optic_offset(profile)), False, True)
         if tip and (changed or tip not in self.active):
             self.parts[tip].set_relative_location(u.Vector(*muzzle_offset(profile)), False, True)
-        offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower, motion)
+        offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower, motion, tip)
         view = camera.get_camera_rotation()
         origin = u.MathLibrary.transform_location(
             u.Transform(location=camera.get_camera_location(), rotation=view), u.Vector(*offset))

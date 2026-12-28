@@ -7,7 +7,7 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
-                           assembly_label, contains, framing, preview_parts, project, sockets)
+                           assembly_label, contains, framing, mount_effect, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -268,6 +268,7 @@ class Workbench:
         cell("turn", -840,352,1369,76,16,PAPER,STEEL)
         cell("back", *self.BACK,17,PAPER,STEEL)
         cell("message", -826,284,715,46,16,MINT)
+        cell("effect", 104,284,722,46,16,PAPER)
         for m in MOUNTS:
             mobile((m,"lead"),100,4)
             mobile((m,"point"))
@@ -426,6 +427,7 @@ class Workbench:
         elif candidate and candidate not in fitted:
             hint = "In use on another weapon. Remove it there first."
         hud.set(self.cells["message"],self.message or hint)
+        hud.set(self.cells["effect"], mount_effect(self.selected,fitted,shown) if self.selected else "")
         hud.set(self.cells["turn"],keys)
         hud.set(self.cells["back"],"Q     /     BACK TO PACK")
 

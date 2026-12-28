@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from math import cos, radians, sin
 from armory_catalog import (CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS,
                             MAG_CONTACTS, PORTABLE, mesh_name)
-from field_attachments import MUZZLES
+from field_attachments import DRIFT, DRIFT_LIFT, MUZZLES
 
 
 @dataclass(frozen=True)
@@ -110,12 +110,12 @@ def mounted(profile, optic, light, muzzle=None):
     return parts
 
 
-def pose(profile, optic, aim, kick, lower, motion=None):
+def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     """Return a pivot offset and (pitch, yaw, roll) relative to the camera."""
     blend = aim * aim * (3 - 2 * aim) * (1 - lower)
     hip = 1 - blend
     push, lift, twist = motion if motion is not None else ((kick/.17)**2, (kick/.17)**2, 0.)
-    impulse = profile.recoil * lift
+    impulse = profile.recoil * lift * (DRIFT_LIFT if tip == MUZZLES[DRIFT] else 1.)
     sight = OPTIC_CENTER + profile.rise if optic in OPTIC_MESH else profile.crest + .55
     # Present the magazine beside the receiver, above the lower HUD edge.
     shotgun = lower if profile.mesh in ("PipeShotgun","SawedOff") else 0.

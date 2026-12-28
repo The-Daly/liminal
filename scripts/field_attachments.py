@@ -8,6 +8,8 @@ HUSH = "attachment_hush"
 DRIFT = "attachment_drift"
 OPTICS = {REFLEX: "Reflex", SCOPE: "Scope"}
 MUZZLES = {HUSH: "Hush", DRIFT: "Drift"}
+SIGHT_ZOOM = {"None": 1.22, "Reflex": 1.45, "Scope": 2.3}
+DRIFT_LIFT = .8  # Presentation only; never change the camera or shot trace.
 _SLOTS = {**dict.fromkeys(OPTICS, "optic"), LIGHT: "light", **dict.fromkeys(MUZZLES, "muzzle")}
 ATTACHMENTS = tuple(_SLOTS)
 
