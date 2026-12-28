@@ -412,6 +412,16 @@ def exercise(s, command, check):
                 check((direction-current).length() < .01 and s.combat.shot_age < .042,
                       "steady aim during flash "+item)
             yield from photo("FIRE_"+title, show_ui=False, immediate=True)
+            if item == PISTOL:
+                yield from settle(.022)
+                slide = s.combat.slide
+                check(slide.static_mesh.get_name() == "SM_LD_PistolSlide" and
+                      slide.get_editor_property("relative_location").x < -2,
+                      "pistol slide moving independently")
+                yield from photo("SLIDE_"+title, show_ui=False, immediate=True)
+                yield from settle(.105)
+                check(slide.get_editor_property("relative_location").length() < .01,
+                      "pistol slide returns to frame")
             check((s.combat.camera.get_camera_location()-origin).length() < 2.,
                   "stable firing camera "+item)
             check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),

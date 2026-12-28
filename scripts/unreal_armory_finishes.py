@@ -9,7 +9,8 @@ from unreal_expedition_models import ASSETS, FINISHES, FOLDER, TOOLS
 _PREFIX = "M_LD_Armory_"
 _ATTACHMENTS = {"SM_LD_" + name for name in (*PARTS.values(), *OPTIC_MESH.values())}
 _FIELD_WEAPONS = {"SM_LD_" + mesh for item, *_ in RACK for mesh in MESHES[item]}
-_FIELD_WEAPONS.add("SM_LD_PistolMagazine")
+_PISTOL_VIEW = ("SM_LD_PistolFrame", "SM_LD_PistolSlide")
+_FIELD_WEAPONS.update((*_PISTOL_VIEW, "SM_LD_PistolMagazine"))
 # Linear stain colours from dark growth lines to the pale face of the grain.
 _STAINS = {
     "walnut": ((.037,.012,.007), (.284,.139,.061)),
@@ -302,7 +303,12 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    if "-LDImportServicePistol" in u.SystemLibrary.get_command_line():
+    if "-LDImportPistolView" in u.SystemLibrary.get_command_line():
+        from unreal_expedition_models import import_field_mesh
+        for name in _PISTOL_VIEW:
+            apply(import_field_mesh(name, "PISTOL VIEW"))
+        u.log("LD: PISTOL VIEW FINISHED")
+    elif "-LDImportServicePistol" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
         apply(import_field_mesh("SM_LD_ServicePistol", "SERVICE PISTOL"))
         u.log("LD: SERVICE PISTOL FINISHED")

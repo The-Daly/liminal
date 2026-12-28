@@ -42,6 +42,11 @@ def shell_pose(item, t, palm):
     return (x+1, y-2, z+4+3*seat), 12*(1-seat)
 
 
+def slide_travel(age):
+    """Camera prop travel in cm. A brief dwell keeps the accent visible at 30 fps."""
+    return 3.1 * _ease(age/.026) * (1 - _ease((age-.037)/.061))
+
+
 def pistol_exchange(t):
     """Grip-local cm, with the support palm following the magazine heel."""
     reach = _ease((t-.06)/.2)*(1-_ease((t-.68)/.22))

@@ -253,10 +253,10 @@ def check_model(actor, name, hidden=False):
     mesh = component.get_editor_property("static_mesh")
     assert mesh and mesh.get_name() == "SM_LD_" + name, name
     assert actor.get_editor_property("hidden") == hidden, name
-    prefixes = ("M_Field_", "M_LD_Armory_") if name == "ServicePistol" else ("M_Field_",)
+    prefixes = ("M_Field_", "M_LD_Armory_") if name in ("ServicePistol","PistolFrame") else ("M_Field_",)
     assert component.get_num_materials() >= 4 and all(
         mat and mat.get_name().startswith(prefixes) for mat in component.get_materials()), name
-    if name == "ServicePistol":
+    if name in ("ServicePistol","PistolFrame"):
         assert any(mat.get_name() == "M_LD_Armory_gunmetal" for mat in component.get_materials()), name
     return component
 
@@ -275,7 +275,8 @@ def range_drill(s):
     check(s.nearby(*annex.BENCH).action == "practice", "walked from Receiving to the loan counter")
     yield from tap("F")
     check(c.loan and c.visible and c.loan.reserve == 16, "loan issued, pistol visible")
-    check_model(c.gun[0],"ServicePistol")
+    check_model(c.gun[0],"PistolFrame")
+    check(c.slide.static_mesh.get_name()=="SM_LD_PistolSlide", "articulated pistol")
     check_model(c.gun[1],"FieldGlove")
     check(not any(tag.startswith("LD_Gun_") for tag in s.actors), "original pistol and glove meshes, no box rig")
     x,y = annex.FIRING_LINE

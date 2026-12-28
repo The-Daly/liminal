@@ -7,12 +7,22 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
-from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose,
+from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose, slide_travel,
                          smoke_profile, wisp, SHOTGUNS, TIMING)
 from long_gun_view import PROFILES, loading, magazine_transform, pose
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_slide_travel_is_bounded_and_recovers_at_every_frame_rate(self):
+        for fps in (30,60,120,144,240):
+            samples = [slide_travel(i/fps) for i in range(fps//5)]
+            self.assertEqual(samples[0], 0)
+            self.assertEqual(samples[-1], 0)
+            self.assertTrue(3 <= max(samples) <= 3.1)
+            peak = samples.index(max(samples))
+            self.assertEqual(samples[:peak], sorted(samples[:peak]))
+            self.assertEqual(samples[peak:], sorted(samples[peak:], reverse=True))
+
     def test_rear_feed_clears_grip_and_returns_to_contact(self):
         for key in ("aug_a3", "ash12", "mdr"):
             profile = PROFILES["weapon_ld_"+key]

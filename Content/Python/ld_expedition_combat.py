@@ -7,7 +7,7 @@ import expedition_range as annex
 import expedition_scene as scene
 import threshold
 import expedition_viewmodel as model
-from shot_motion import motion, reload_pose
+from shot_motion import motion, reload_pose, slide_travel
 from ld_shot_smoke import Smoke
 from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
@@ -81,6 +81,16 @@ class Combat:
         self.camera = u.GameplayStatics.get_player_camera_manager(session.world, 0)
         self.sound = FieldSound(session.world)
         self.gun = [session.actors["LD_ServicePistol"],session.actors["LD_FieldGlove"]]
+        # Only the local camera prop is articulated. Keep the level asset intact.
+        pistol = self.gun[0]
+        frame = pistol.get_component_by_class(u.StaticMeshComponent)
+        frame.set_static_mesh(u.load_asset("/Game/Expedition/Models/SM_LD_PistolFrame"))
+        self.slide = pistol.call_method("AddComponentByClass", (
+            u.StaticMeshComponent.static_class(), False, u.Transform(), False))
+        self.slide.set_mobility(u.ComponentMobility.MOVABLE)
+        self.slide.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        self.slide.set_cast_shadow(False)
+        self.slide.set_static_mesh(u.load_asset("/Game/Expedition/Models/SM_LD_PistolSlide"))
         self.long_view = LongGunView(session)
         self.smoke = Smoke(session.world)
         self.shot = 0
@@ -319,6 +329,7 @@ class Combat:
             self.long_view.pistol_reload(origin, pose, self.weapon.reload_progress)
         for obj in self.gun:
             obj.set_actor_location_and_rotation(origin,pose,False,True)
+        self.slide.set_relative_location(u.Vector(-slide_travel(self.shot_age),0,0),False,True)
         loc = u.MathLibrary.transform_location(
             u.Transform(location=origin, rotation=pose), u.Vector(*model.MUZZLE)*100)
         return loc, pose

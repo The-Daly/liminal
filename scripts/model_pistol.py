@@ -17,6 +17,10 @@ def _shell(m):
     m.box((.448, .143, -.111), (.263, .056, .006), "black", bevel=.002)
     m.box((.451, .143, -.115), (.245, .053, .005), "steel", bevel=.0016)
 
+    _spine(m)
+
+
+def _nose(m):
     # Flush, opaque face just behind the existing flash point.
     m.loft([
         (.572, .143, -.088, .0260, .0255),
@@ -28,6 +32,8 @@ def _shell(m):
     m.rod((.599, .143, -.088), (.603, .143, -.088), .015, "steel", r2=.0135, n=28)
     m.rod((.602, .143, -.088), (.604, .143, -.088), .011, "black", n=28)
 
+
+def _spine(m):
     # Thin dark spine, stamped center panel, and paired polished shoulders.
     m.box((.447, .143, -.0536), (.213, .013, .0042), "black", bevel=.0017)
     m.box((.435, .143, -.0520), (.068, .010, .0024), "gunmetal", bevel=.001)
@@ -224,11 +230,29 @@ def magazine(m):
             m.rod((0,y,z),(0,y*1.05,z),.0016,"rubber",n=12)
 
 
-def build(m):
-    """Append the static prop to the supplied builder; the hand is separate."""
+def slide(m):
     _shell(m)
     _cheeks(m)
     _backplate(m)
     _sights(m)
+
+
+def frame(m):
+    _nose(m)
     _frame(m)
     _grip(m)
+
+
+def build(m):
+    """Racks and floor drops use the combined mesh at rest."""
+    slide(m)
+    frame(m)
+
+
+if __name__ == "__main__":
+    from expedition_mesh import Model, bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, author in (("PistolFrame", frame), ("PistolSlide", slide)):
+        part = Model()
+        author(part)
+        part.export("SM_LD_" + name)
