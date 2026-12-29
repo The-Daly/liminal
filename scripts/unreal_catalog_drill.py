@@ -396,6 +396,7 @@ def exercise(s, command, check):
             if gun.optic in ("Scope","Reflex"):
                 optic_mesh = s.combat.long_view.parts[gun.optic].static_mesh
                 check(optic_mesh.get_name()=="SM_LD_Field"+gun.optic, "open sight mesh "+host)
+            check(s.hud.reflex_lit == (gun.optic == "Reflex"), "reticle matches "+part)
             yield from photo("aimed_"+part)
             yield from key("RightMouseButton",False)
             gun.equip(PISTOL)
@@ -858,6 +859,7 @@ def exercise(s, command, check):
                 yield from key("RightMouseButton", True)
                 yield from settle(.55)
                 check(optic not in view.active and s.combat.aim == 1, "restore irons "+item)
+                check(not s.hud.reflex_lit, "iron reticle restored "+item)
             if initial:
                 yield from key("RightMouseButton", False)
                 s.run.set_attachment(item, initial, True)

@@ -26,6 +26,7 @@ class FieldHUD(PackViewMixin):
         # Leave the lower right clear for the receiver and firing hand.
         self.weapon = self.line(pc, 32, -154, 672, 52, 18, (1,.84,.52), (0,1))
         self.reticle = self.line(pc, -24, -24, 48, 48, 17, (1,.86,.49), (.5,.5))
+        self.reflex_lit = False
         panel, _ = self.widgets[self.reticle]
         self.widgets[self.reticle][1].set_shadow_color_and_opacity(u.LinearColor(0,0,0,1))
         self.widgets[self.reticle][1].set_shadow_offset(u.Vector2D(1.5,1.5))
@@ -78,8 +79,16 @@ class FieldHUD(PackViewMixin):
                 self.widgets[index][0].set_render_opacity(amount)
             self.station_alpha = amount
 
-    def set(self, index, value):
+    def set(self, index, value, *, reflex=False):
         panel,label = self.widgets[index]
+        if index == self.reticle and reflex != self.reflex_lit:
+            self.reflex_lit = reflex
+            tint = u.SlateColor()
+            tint.set_editor_property("specified_color", u.LinearColor(1,.015,.005,1)
+                                     if reflex else u.LinearColor(1,.86,.49,1))
+            label.set_color_and_opacity(tint)
+            label.set_shadow_color_and_opacity(u.LinearColor(.35,0,0,.8) if reflex else u.LinearColor(0,0,0,1))
+            label.set_shadow_offset(u.Vector2D(.5,.5) if reflex else u.Vector2D(1.5,1.5))
         panel.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if value else u.SlateVisibility.COLLAPSED)
         label.set_text(value)
 

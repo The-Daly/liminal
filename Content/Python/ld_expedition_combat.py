@@ -281,7 +281,9 @@ class Combat:
             action = sight + light + "L Load"
         self.s.hud.set(self.s.hud.weapon, f"{name}    {gun.loaded}/{gun.capacity}  |  {gun.reserve}     {action}")
         marker = "" if pistol else "\u2022"
-        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+")
+        reflex = not pistol and not self.hit and self.aim == 1 and gun.optic == "Reflex"
+        self.s.hud.set(self.s.hud.reticle, "X" if self.hit else marker if self.aim == 1 else "+",
+                       reflex=reflex)
         movement = motion(gun.item_id, self.shot_age, self.aim, self.shot, self.shot_interval)
         if pistol:
             loc, pose = self.pistol_pose(movement)

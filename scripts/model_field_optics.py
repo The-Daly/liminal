@@ -1,12 +1,13 @@
 """Blender: py -3.13 -B scripts/model_field_optics.py
 Then run unreal_armory_finishes.py with -LDImportOpticView.
-Use --scope-kit and then -LDRefreshScope to update all Survey Scope views.
+Use --scope-kit / --reflex-kit and then -LDRefreshScope / -LDRefreshReflex
+to update all views of one optic.
 """
 from math import copysign, cos, sin, tau
 
 import expedition_mesh
 from expedition_mesh import Model, bpy
-from model_display_carbine import _plinth, _stud
+from model_display_carbine import _plinth, _profile, _stud
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 
@@ -43,15 +44,38 @@ def reflex(m):
             m.rod((-66.7,y,z),(-66.9,y,z),.88,"black",n=6)
         for j in range(3):
             m.box((-66.6,sign*21.7,73+j*3),(.6,2 if j==1 else 1,.52),"steel")
-        m.box((-49, sign*24, 72), (21, 5, 23), "black", 1.5)
-        m.rod((-49,sign*26,75),(-49,sign*27.5,75),6.4,"gunmetal",n=24)
-        _stud(m, -49, sign*27.5, 75,3.8)
+        _profile(m,[(-62,61),(-61,78),(-55,85),(-43,85),(-37,79),
+                    (-36,63),(-39,60),(-59,60)],sign*24,5,"black",.8)
+        m.rod((-49,sign*26,75),(-49,sign*27.1,75),8.5,"gunmetal",n=32)
+        m.rod((-49,sign*27,75),(-49,sign*27.8,75),6.5,"rubber",n=32)
+        _stud(m, -49, sign*27.8, 75,4.5)
+        for i in range(16):
+            a = tau*i/16
+            m.box((-49+7.45*cos(a),sign*27.2,75+7.45*sin(a)),
+                  (1.6 if i%4==0 else .9,.35,.4),"patch" if i%4==0 else "steel",
+                  rot=(0,-360*i/16,0))
+        for dx in (-15,15):
+            _profile(m,[(-60+dx,33),(-57+dx,39),(-43+dx,39),(-40+dx,33)],
+                     sign*20.5,1.5,"black",.45)
+            for offset in (-4,0,4):
+                m.box((-50+dx+offset,sign*21.3,36),(1.4,.6,4),
+                      "gunmetal",.15,rot=(0,20,0))
+        m.box((-25,sign*19.5,50),(17,2,7),"gunmetal",.65)
+        _stud(m,-20,sign*20.5,50,1.8)
+        for x in (-31,-28,-25):
+            m.box((x,sign*20.6,50),(1,.3,3),"patch",rot=(0,24,0))
         for i in range(5):
             m.box((-54+i*2.5,sign*26.5,65),(1,.6,3 if i==2 else 1.6),"patch",.18)
         m.box((-68, sign*18, 54), (10, 3, 3), "patch", .6)
         m.box((-73,sign*19.1,51),(16,1.9,8),"gunmetal",.75)
         for i in range(4):
             m.box((-79+i*4,sign*20.1,51),(1.6,.8,5),"black",.28,rot=(0,18,0))
+    # Raised control surround and tactile pads on the player-facing edge.
+    m.box((-83,5,51),(2.6,24,8.7),"gunmetal",.9)
+    for y in (-.5,10.5):
+        m.box((-84.7,y,51),(1.9,9.6,7),"black",.85)
+        m.box((-85.7,y,51),(.4,4.6,.75),"steel")
+    m.box((-85.7,10.5,51),(.4,.75,4.6),"steel")
     for z in (51, 55):
         m.rod((-83,-10,z), (-85,-10,z), 1.6, "red" if z==55 else "steel")
         m.rod((-85,-10,z), (-85.4,-10,z), 1.04, "red" if z==55 else "reflect")
@@ -142,10 +166,13 @@ def scope(m):
     _etching(m)
 
 
-def export(scope_kit=False):
-    from model_display_carbine import scope as display_scope
-    views = (("FieldScope",scope), ("Scope",display_scope)) if scope_kit else (
-        ("FieldReflex",reflex), ("FieldScope",scope))
+def export(scope_kit=False, reflex_kit=False):
+    from model_display_carbine import reflex as display_reflex, scope as display_scope
+    views = [("FieldReflex",reflex), ("FieldScope",scope)]
+    if scope_kit:
+        views = [("FieldScope",scope), ("Scope",display_scope)]
+    elif reflex_kit:
+        views = [("FieldReflex",reflex), ("Reflex",display_reflex)]
     for name, draw in views:
         folder = "FieldGuns" if name.startswith("Field") else "Models"
         expedition_mesh.OUT = expedition_mesh.ROOT / "Saved" / folder
@@ -162,13 +189,15 @@ def export(scope_kit=False):
         for vertex in mesh.bm.verts:
             vertex.co *= .001
         mesh.export("SM_LD_"+name)
-    if scope_kit:
+    if scope_kit or reflex_kit:
         from model_attachment_icons import render
-        render("attachment_scope")
+        render("attachment_scope" if scope_kit else "attachment_reflex")
 
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scope-kit", action="store_true")
-    export(parser.parse_args().scope_kit)
+    kit = parser.add_mutually_exclusive_group()
+    kit.add_argument("--scope-kit", action="store_true")
+    kit.add_argument("--reflex-kit", action="store_true")
+    export(**vars(parser.parse_args()))
