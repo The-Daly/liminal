@@ -18,6 +18,7 @@ _FIELD_WEAPONS.update((*_PISTOL_VIEW, "SM_LD_PistolMagazine"))
 _STAINS = {
     "walnut": ((.037,.012,.007), (.284,.139,.061)),
     "cherry": ((.066,.011,.005), (.395,.158,.042)),
+    "laminate": ((.043,.009,.004), (.49,.161,.049)),
 }
 # Old Blender exports reuse swatches. Match only unambiguous timber slots:
 # Exact body keys keep the separate AK74_Mag resin out of the wood pass.
@@ -29,7 +30,7 @@ _WOOD = {
     "akm": {"leather":"cherry"}, "adar": {"leather":"walnut"},
     "sks": {"rust":"cherry"}, "op_sks": {"leather":"walnut"},
     "vepr_hunter": {"clippers":"walnut"}, "m1a": {"leather":"walnut"},
-    "vz58": {"rust":"cherry"}, "vss": {"rust":"walnut"},
+    "vz58": {"rust":"laminate"}, "vss": {"rust":"walnut"},
 }
 # Blender reuses clothing swatches as part IDs. Only the sealed prop library
 # receives these moulded, non-metallic variants; never edit M_Field_* here.
@@ -151,6 +152,16 @@ def _material(key, maps):
         link(mask,blend,"A","R")
         link(broad,blend,"B","R")
         contrast = op(u.MaterialExpressionSubtract,op(mul,blend,1.46,-650,-920),.27,-465,-920)
+        if key == "laminate":
+            # The shared stipple mask supplies resin chips without extra geometry.
+            # Use local coordinates so the pattern survives turns and reloads.
+            chip_uv = op(mul,plane,node(u.MaterialExpressionConstant2Vector,
+                         -1600,-1480,r=.018,g=.026),-1380,-1390)
+            chips = texture("grip_mask",chip_uv,st.SAMPLERTYPE_MASKS,-1150,-1430)
+            fleck = node(u.MaterialExpressionLinearInterpolate,-920,-1390,
+                         const_a=-.4,const_b=.4)
+            link(chips,fleck,"Alpha","G")
+            contrast = op(add,contrast,fleck,-460,-1310)
         light = node(u.MaterialExpressionConstant3Vector,-560,-800,
                      constant=u.LinearColor(*_STAINS[key][1],1))
         stained = node(u.MaterialExpressionLinearInterpolate,-270,-880)
@@ -167,7 +178,12 @@ def _material(key, maps):
         stained = op(mul, dye, value, -300,-480)
     satin = node(u.MaterialExpressionLinearInterpolate, -850, -170,
                  const_a=roughness-.5*span, const_b=roughness+.5*span)
-    if family=="alloy":
+    if key == "laminate":
+        variation = node(u.MaterialExpressionLinearInterpolate,-1060,-50,const_alpha=.48)
+        link(mask,variation,"A","G")
+        link(chips,variation,"B","G")
+        link(variation,satin,"Alpha")
+    elif family=="alloy":
         link(sheen,satin,"Alpha")
     else:
         link(mask, satin, "Alpha", "G")
@@ -248,7 +264,8 @@ def build():
     _BOUND.clear()
     command = u.SystemLibrary.get_command_line()
     refresh = _LOOKS
-    for flag, subset in (("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),
+    for flag, subset in (("-LDLaminateOnly", {"laminate"}),
+                         ("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),
                          ("-LDCoatingsOnly", _COATINGS)):
         if flag in command:
             refresh = subset

@@ -527,24 +527,6 @@ def _sa58(m):
     _tip(m,376,538,42)
 
 
-def _resin_flecks(m):
-    """Scatter short embedded chips on the laminate, avoiding exposed metal."""
-    surface = BVHTree.FromBMesh(m.bm)
-    slots = list(m.slots)
-    finishes = [slots[f.material_index] for f in m.bm.faces]
-    rng = Random(58)
-    for side in SIDES:
-        for left, right, bottom, top, count in (
-                (-410,-190,-103,-10,650), (85,250,-40,22,330), (-193,-135,-165,-85,110)):
-            for _ in range(count):
-                origin = (rng.uniform(left,right),side*46,rng.uniform(bottom,top))
-                hit, normal, face, _ = surface.ray_cast(origin,(0,-side,0))
-                if hit is None or abs(normal.y) < .88 or finishes[face] != "rust":
-                    continue
-                m.box(hit,(rng.uniform(.9,3.4),.48,rng.uniform(.35,1.2)),
-                      rng.choice(("leather","clippers","leather")),rot=(0,rng.uniform(-70,70),0))
-
-
 def _vz58(m):
     _heel(m,-429,-11,-108,"leather")
     _carve(m,[(-414,-11,-106,20),(-364,-9,-96,24),(-282,-10,-63,24),
@@ -585,7 +567,6 @@ def _vz58(m):
             _stud(m,x,s*23,-16,3.2)
     _carve(m,[(239,13,-29,23),(244,14,-29,24),(249,12,-26,21)],"gunmetal")
     _tip(m,272,429,35)
-    _resin_flecks(m)
 
 
 STUDIES = {
