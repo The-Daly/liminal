@@ -32,6 +32,12 @@ def exercise(s, command, check):
                   "mounted position "+name)
         check(sorted(actual) == sorted(expected), "complete assembly "+item)
         for component in actor.get_components_by_class(u.StaticMeshComponent):
+            if item == "weapon_ld_nl545" and component.static_mesh:
+                finish = {"SM_LD_Study_nl545": "sand", "SM_LD_Study_nl545_Mag": "amber"}.get(
+                    component.static_mesh.get_name())
+                if finish:
+                    check(any(m and m.get_name() == "M_LD_Armory_"+finish for m in component.get_materials()),
+                          "NL545 "+finish+" finish")
             if component.static_mesh and component.static_mesh.get_name() == "SM_LD_Study_vz58":
                 check(any(m and m.get_name() == "M_LD_Armory_laminate" for m in component.get_materials()),
                       "Vz58 laminate finish")

@@ -104,6 +104,9 @@ def verify(path):
 
 
 def render(name, source, palette):
+    if name == "nl545":
+        palette = {**palette, "khaki": ((.30,.207,.121),.46,.28),
+                   "rust": ((.42,.102,.024),.59,0.)}
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(source), use_anim=False, use_image_search=False)
     if name in MAG_CONTACTS:

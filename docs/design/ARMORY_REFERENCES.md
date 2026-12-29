@@ -67,7 +67,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `sa58` | [DSA FAL SA58 side photograph](https://www.gun-tests.com/wp-content/uploads/2020/01/0509-DSA-FAL-SA58-SA58B21CM.pdf), [related variant](https://www.flickr.com/photos/beaty/4181387052) | Dark furniture and continuous stock silhouette; original vented shell, separate from Vz58. |
 | `vz58` | [Vz58](https://weaponsystems.net/system/335-AA04%20-%20Vz%2058), [fixed-stock side photo](https://gunsamerica.com/digest/the-czech-vz-58/) | Split reddish furniture, dark rolled back and tapered solid stock; original resin fleck pattern. |
 | `velociraptor` | [Velociraptor](https://gunsamerica.com/digest/aklys-defense-integrally-suppressed-ak/) | Exterior reference |
-| `nl545` | [NL545](https://eft.su/i/custom-guns-nl545-di-545x39-assault-rifle) | Game label only |
+| `nl545` | [CGNL catalog p.12](https://cgnl.ru/upload/pdf/catalog_2025_4NEW.pdf#page=12) | Sand finish, black stock and amber magazine palette. Original two-tier vent pattern. |
 | `mk47` | [Mk47](https://commons.wikimedia.org/wiki/File%3ACMMG_Mk47_Mutant.jpg) | Exterior reference |
 | `rd704` | [RD704 GT](https://theloadoutblog.com/2020/07/15/rifle-dynamics-releases-the-garand-thumb-rd-704-rifle/) | Pistol variant for exterior cues only; original rifle stock and shroud |
 | `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Exterior reference |

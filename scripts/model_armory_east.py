@@ -229,7 +229,7 @@ def _lower_arc(m, d, rng):
                 points.append(edge(t0+u*(t1-t0), mid+sign*width*.5))
         _profile(m, points, y, depth, color, bevel)
 
-    shell = "rust" if d.back == "comb" else ("black" if d.curl >= 60 else "rubber")
+    shell = "rust" if d.back in ("comb","facet") else ("black" if d.curl >= 60 else "rubber")
     ribs = "leather" if shell == "rust" else "gunmetal"
     band(0, 1, 0, 68, 0, 34, shell, 2.4)
     band(.939, .976, 0, 71, 0, 36, ribs, 1)
@@ -238,7 +238,7 @@ def _lower_arc(m, d, rng):
     for s in SIDES:
         for xx in (-29, 29):
             band(.11, .947, xx, 4, s*17, 3.1, ribs, 1.1)
-        if d.back == "comb":
+        if d.back in ("comb","facet"):
             # Smooth resin face with a small mould mark, not stamped steel ribs.
             band(.14,.185,0,55,s*17,2.1,ribs,.7)
             band(.87,.921,0,56,s*17,1.8,ribs,.6)
@@ -367,18 +367,19 @@ def _legacy_pressing(m, style, side):
 
 
 def _body(m, d, rng):
+    finish = "khaki" if d.back == "facet" else "gunmetal"
     legacy = d.back in ("comb","swan","wire")
     flat = d.back in LAYERED
     top = 21 if d.back == "step" else (35 if d.back == "bridge" else 29)
     _profile(m, [(-156, 11), (83, 11), (88, -37), (67, -42), (53, -55),
                  (-19, -58), (-32, -51), (-86, -52), (-99, -60),
-                 (-129, -58), (-156, -39)], 0, 42, "gunmetal", 3.5)
+                 (-129, -58), (-156, -39)], 0, 42, finish, 3.5)
     _skin(m, [(-159, 0, -12, 21, 21), (-154, 0, -12, 24, 24),
               (-143, 0, -12, 24, 24), (-140, 0, -12, 21, 21)], "black", power=.4)
     _skin(m, [(-151, 0, -1, 17, 10), (-146, 0, 2, 21, 15),
               (-126, 0, 8, 22, top-10), (-107, 0, 9, 22, top-8),
               (38, 0, 9, 22, top-8), (67, 0, 7, 21, top-10), (83, 0, 7, 18, 14)],
-          "gunmetal", power=.34 if flat else .82)
+          finish, power=.34 if flat else .82)
     _profile(m, [(-24, -44), (60, -42), (55, -59), (-19, -62)],
              0, 46, "rubber", 2.2)
     if flat:
@@ -433,6 +434,14 @@ def _body(m, d, rng):
             _stud(m,-127,s*23,-23,7)
             _stud(m,36,s*23,-31,4)
             _label(m,-61,s*23.8,-24)
+        elif d.back == "facet":
+            _profile(m,[(-131,1),(-120,18),(-87,18),(-82,5),(-95,1)],22*s,5,finish,1.7)
+            _stud(m,-110,s*25,10,4.5)
+            _profile(m,[(-74,2),(-69,17),(42,17),(47,3)],22*s,3,"black",1)
+            m.box((-14,s*24,10),(103,2,10),finish,.7)
+            m.rod((-66,s*25,4),(40,s*25,4),1.3,"steel",n=12)
+            for x in (-59,34):
+                _stud(m,x,s*25,10,2.6)
         elif flat:
             for j in range(6):
                 xx = -97+j*26
@@ -479,12 +488,44 @@ def _stepped_front(m, end):
             m.box((x-2,s*22,9),(12,2,1.3),"gunmetal",.45)
 
 
+def _facet_front(m, end):
+    """Two rows of recessed ports with a dark inset behind the rolled lip."""
+    shell, vents = Model(), Model()
+    _skin(shell,[(68,0,-3,20,24),(86,0,-3,26,32),(end-12,0,-3,25,31),
+                 (end,0,-3,22,28)],"khaki",power=.51,n=32)
+    for j in range(6):
+        x = 117+j*35
+        # Extrude a rounded silhouette through the shell. A bevel on the
+        # cutter's end faces would be outside the shell and disappear.
+        for cx, z, run, radius, slope in ((x,-10,8,5,0),(x+3,12,6,4.5,.22)):
+            outline = []
+            for side in (1,-1):
+                for i in range(-5,6):
+                    angle = tau*i/20
+                    dx = side*(run+radius*cos(angle))
+                    outline.append((cx+dx,z+side*radius*sin(angle)+slope*dx))
+            _profile(vents,outline,0,78,"black")
+    _cut_shell(m,shell,vents,"khaki",12,"nl545")
+    m.box((201,0,0),(214,30,37),"black",3)
+    _crown(m,79,end-9,28,"black")
+    for side in SIDES:
+        for x in (88,end-12):
+            _stud(m,x,side*25,-10,4)
+            _stud(m,x,side*24,9,3)
+        m.rod((95,side*25,1),(end-16,side*24,1),1.4,"khaki",n=10)
+        for j in range(6):
+            m.box((117+j*35,side*23,-21),(19,2,2),"gunmetal",.7)
+
+
 def _front(m, d, rng):
     end = d.reach
+    if d.front == "facet":
+        _facet_front(m,end)
+        return
     if d.back == "step":
         _stepped_front(m,end)
         return
-    high = d.front in ("block", "long", "shelf", "facet")
+    high = d.front in ("block", "long", "shelf")
     wood = d.back in TIMBER
     z = -12 if high else -17
     depth = 24 if high else 21
@@ -499,7 +540,7 @@ def _front(m, d, rng):
         _skin(m, [(xx-6, 0, -5, 22, 27), (xx-3, 0, -5, 26, 33),
                   (xx+4, 0, -5, 26, 33), (xx+6, 0, -5, 22, 29)],
               "gunmetal", power=.46, n=24)
-    if d.front in ("shelf", "long", "facet"):
+    if d.front in ("shelf", "long"):
         _crown(m, 79, end-9, 31 if d.front == "long" else 28, "black")
     if d.front in ("fin", "grain"):
         # Asymmetric hooked lower silhouette distinguishes the compact wedge.
@@ -527,11 +568,7 @@ def _front(m, d, rng):
             step = (width-21)/count
             for j in range(count):
                 x = 102+(j+.5)*step
-                if d.front == "facet":
-                    _profile(m, [(x-11, z+8), (x+7, z+8), (x+11, z-9), (x-4, z-9)],
-                             27.3*s, 4, "gunmetal", 1.4)
-                    _profile(m, [(x-9, z+6), (x+5, z+6), (x+8, z-6)], 29.2*s, 1, "black")
-                elif high:
+                if high:
                     m.box((x, 27.5*s, z), (step-5, 3.2, 12), d.panel, 1.3)
                     m.box((x, 29*s, z), (step-9, 1.6, 7), "black", .7)
                 else:
@@ -545,9 +582,6 @@ def _front(m, d, rng):
             m.box((x, 23.2*s, 8.5), (width/n-11, 1.25, 1.7), "gunmetal", .55)
         for x in (80, end-7):
             _stud(m, x, s*26, -6, 3.6)
-        if d.back == "facet":
-            for i in range(2):
-                _chip(m, 137+19*i, s*29.72, z, 12, 11, "white", -.35)
         if d.back in ("wire", "wedge"):
             for j in range(9):
                 _chip(m, rng.uniform(108, end-28), 27.38*s, z-10+rng.uniform(-1, 1),

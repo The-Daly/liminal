@@ -35,6 +35,7 @@ _WOOD = {
 # Blender reuses clothing swatches as part IDs. Only the sealed prop library
 # receives these moulded, non-metallic variants; never edit M_Field_* here.
 _POLYMER = {
+    "amber":        (.42, .102, .024),
     "meg":          (.026, .034, .022),
     "bntg":         (.029, .038, .043),
     "canvas":       (.066, .055, .032),
@@ -44,11 +45,13 @@ _POLYMER = {
 }
 # UV frequency, roughness range, relief and exposed substrate on worn edges.
 _COATINGS = {
+    "sand":     ((.30,.207,.121), .46, .28),
     "gunmetal": ((.091,.107,.128), .41, .68),
     "steel":    ((.34,.38,.40), .33, .86),
     "black":    ((.019,.023,.027), .48, .18),
 }
 _LOOKS = {
+    "sand": (1., .28, .42, .19),
     **{key:(1., .32, .52, .09) for key in _STAINS},
     "gunmetal": (1., .31, .51, .25),
     "steel":    (1.2, .26, .40, .18),
@@ -98,10 +101,12 @@ def _material(key, maps):
         return link(uv, node(u.MaterialExpressionTextureSample, x, y,
                              texture=maps[source], sampler_type=sampler), "UVs")
 
-    rgb, roughness, metal = ((_STAINS[key][0], .40, 0.) if key in _STAINS
-                             else _COATINGS.get(key, FINISHES[key]))
-    if key in _POLYMER:
+    if key in _STAINS:
+        rgb, roughness, metal = _STAINS[key][0], .40, 0.
+    elif key in _POLYMER:
         rgb, roughness, metal = _POLYMER[key], .59, 0.
+    else:
+        rgb, roughness, metal = _COATINGS[key] if key in _COATINGS else FINISHES[key]
     frequency, span, strength, abrasion = _LOOKS[key]
     mul, add = u.MaterialExpressionMultiply, u.MaterialExpressionAdd
     st = u.MaterialSamplerType
@@ -264,7 +269,8 @@ def build():
     _BOUND.clear()
     command = u.SystemLibrary.get_command_line()
     refresh = _LOOKS
-    for flag, subset in (("-LDLaminateOnly", {"laminate"}),
+    for flag, subset in (("-LDNLFinishOnly", {"sand", "amber"}),
+                         ("-LDLaminateOnly", {"laminate"}),
                          ("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),
                          ("-LDCoatingsOnly", _COATINGS)):
         if flag in command:
@@ -300,6 +306,10 @@ def apply(mesh):
         if mesh.get_name() in _SHOTGUN_VIEW:
             model = model.removesuffix("Body").removesuffix("Forearm")
         key = _WOOD.get(model, {}).get(key,key)
+        if model == "nl545" and key == "khaki":
+            key = "sand"
+        elif model == "nl545_Mag" and key == "rust":
+            key = "amber"
         if key not in _LOOKS:
             continue
         if key not in _BOUND:
