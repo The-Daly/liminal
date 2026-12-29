@@ -31,6 +31,25 @@ class ArmoryLayoutTests(unittest.TestCase):
         self.assertLess(assembly_span(boxes,pivot,270,0,True),
                         assembly_span(boxes,pivot,270,0,False))
 
+    def test_open_list_clears_attachment_and_leaves_leader_lane(self):
+        boxes = [((0,0,0),(57,4,9)), ((-8,0,13),(16,4,5)), ((60,0,0),(10,3,3))]
+        for rows, zoom in product((1,2), (False,True)):
+            visible = boxes[1:2] if zoom else boxes
+            pivot, _ = combined_bounds(visible)
+            for mount in MOUNTS:
+                x, y, w, h = mount.row(80, rows-1)
+                self.assertGreater(x, mount.x+40)
+                self.assertLess(x+w, 840)
+            for yaw, roll in product(range(0,360,15), range(-90,91,15)):
+                span = assembly_span(visible,pivot,yaw,roll,False,rows) * (1.55 if zoom else 1)
+                for center, half in visible:
+                    for signs in product((-1,1),repeat=3):
+                        point = tuple(c+s*h for c,s,h in zip(center,signs,half))
+                        px, py = project(point,pivot,yaw,span,zoom,roll,rows=rows)
+                        self.assertGreater(py, y+h+20)
+                        self.assertLess(py, 265)
+                        self.assertLess(abs(px), 791)
+
     def test_closeup_contains_both_muzzle_options_in_either_order(self):
         boxes = [((42,0,0),(4,2,2)), ((51,0,0),(13,2,2))]
         center, half = combined_bounds(boxes)
@@ -86,7 +105,8 @@ class ArmoryLayoutTests(unittest.TestCase):
                 for mount, place in positions.items():
                     self.assertEqual(place.key, mount.key)
                     self.assertTrue(contains(place.selector(80), (place.x, place.y)))
-                    self.assertTrue(contains(place.row(80, 0), (place.x, place.y+60)))
+                    self.assertTrue(contains(place.row(80, 0), (place.x+80, place.y+60)))
+                    self.assertFalse(contains(place.row(80, 0), (place.x, place.y+60)))
                 order = sorted(mounts, key=lambda m: positions[m].x)
                 self.assertEqual(order, sorted(mounts, key=lambda m: m.x, reverse=yaw%360==90))
 

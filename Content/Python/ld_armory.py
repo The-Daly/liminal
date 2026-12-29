@@ -7,8 +7,8 @@ from armory_catalog import PORTABLE, RACK_MODELS, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, cradle_pose, fitting_offset
-from armory_layout import (CENTER_Y, CLEAN_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
-                           assembly_span,
+from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, WIDTH, choices, selector_positions, socket_effect,
+                           assembly_span, stage_layout,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
@@ -198,6 +198,7 @@ class Turntable:
         self.roll = 0
         self.zoom = False
         self.clean = False
+        self.rows = 0
         self.mesh_bounds = {}
         self.alternates = ()
         self.focus = None
@@ -247,11 +248,11 @@ class Turntable:
             light.set_intensity(intensity)
             light.set_visibility(True)
 
-    def load(self, world, names, profile, alternates=(), *, clean=False):
-        layout_changed = clean != self.clean
-        self.clean = clean
+    def load(self, world, names, profile, alternates=(), *, clean=False, rows=0):
+        layout_changed = (clean, rows) != (self.clean, self.rows)
+        self.clean, self.rows = clean, rows
         if tuple(names) == self.names and alternates == self.alternates:
-            if layout_changed and not self.zoom:
+            if layout_changed:
                 self.render()
             return
         self.alternates = alternates
@@ -313,7 +314,7 @@ class Turntable:
 
     def anchor(self, mount):
         return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom, self.roll,
-                       clean=self.clean)
+                       clean=self.clean, rows=self.rows)
 
     def select(self, mount):
         if self.focus != mount:
@@ -331,11 +332,15 @@ class Turntable:
             if parts:
                 target, half = combined_bounds(parts)
         pivot = (p.x,p.y,p.z)
-        width = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, self.clean and not self.zoom)
+        width = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, self.clean and not self.zoom, self.rows)
         self.center, self.span = framing(pivot, width, target, half)
+        if self.rows and half:
+            # Zoom keeps the selected part, rather than the entire rifle, below the list.
+            minimum = assembly_span([(target, half)], target, self.yaw, self.roll, False, self.rows)
+            self.span = max(self.span, minimum * 1.55)
         origin = STAGE - u.Vector(*rotate_local(self.center, self.yaw, self.roll))
-        if not self.zoom:
-            origin.z -= (CLEAN_Y if self.clean else REST_Y)*self.span/WIDTH
+        if not self.zoom or self.rows:
+            origin.z -= stage_layout(self.clean, self.rows)[0]*view_width(self.span, self.zoom)/WIDTH
         for actor, offset in zip(self.models,self.offsets):
             rotated = u.Vector(*rotate_local((offset.x,offset.y,offset.z), self.yaw, self.roll))
             actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
@@ -400,6 +405,7 @@ class Workbench:
             mobile(("scale",i),20,8)
         for m in MOUNTS:
             mobile((m,"lead"),100,4)
+            mobile((m,"stem"),4,100)
             mobile((m,"point"))
             mobile((m,"pin"))
         for m in MOUNTS:
@@ -485,8 +491,12 @@ class Workbench:
         behind = far_side(mount, self.table.yaw, self.table.roll)
         if not behind and abs(px) < WIDTH/2-14 and CENTER_Y-HEIGHT/2+14 < py < 270:
             self.pins[mount] = (px, py)
-            dy, dx = py-y, px-x
-            self._place(hud,(mount,"lead"),(x+px)/2,(y+py)/2,math.hypot(dx,dy),
+            start = y
+            if active and self.table.rows:
+                start = self.positions[mount].row(edge, self.table.rows)[1] + 6
+                self._place(hud,(mount,"stem"),x,(y+start)/2,2.6,start-y,color)
+            dy, dx = py-start, px-x
+            self._place(hud,(mount,"lead"),(x+px)/2,(start+py)/2,math.hypot(dx,dy),
                         2.6 if active else 1.7,color,angle=math.degrees(math.atan2(dy,dx)))
             self._place(hud,(mount,"point"),px,py,19,19,COAL,angle=45.)
             self._place(hud,(mount,"pin"),px,py,12,12,color,angle=45.)
@@ -551,8 +561,9 @@ class Workbench:
         other = proposed if comparing else fitted
         alternates = tuple(PARTS[p] for p in other if p not in shown and PARTS[p] in self.table.mesh_bounds)
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
+        rows = max(1, len(self.options)) if self.menu and not self.clean else 0
         self.table.load(s.world, models, PROFILES.get(self.item), alternates,
-                        clean=self.clean or not self.mounts)
+                        clean=self.clean or not self.mounts, rows=rows)
         self.table.select(self.selected)
         self.positions = selector_positions(self.mounts, self.table.yaw)
         info = run._registry.item(self.item)

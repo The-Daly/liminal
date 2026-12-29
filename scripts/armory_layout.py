@@ -45,7 +45,8 @@ class Mount:
         return self.x-edge/2, self.y-edge/2, edge+4+240+1+40, edge
 
     def row(self, edge, index):
-        return self.x-edge/2, self.y+edge/2+6+index*ROW_HEIGHT, SELECTOR_WIDTH, ROW_HEIGHT-2
+        # Open below the name, leaving the inventory cell's column for the leader.
+        return self.x+edge/2+4, self.y+edge/2+6+index*ROW_HEIGHT, SELECTOR_WIDTH, ROW_HEIGHT-2
 
 
 MOUNTS = (Mount("optic", 316), Mount("muzzle", -704), Mount("light", -201))
@@ -160,14 +161,20 @@ def scale_bar(span, zoom):
     return f"{cm:g} cm", cm*WIDTH/width
 
 
-def assembly_span(boxes, pivot, yaw, roll, clean):
+def stage_layout(clean, rows=0):
+    """Vertical camera shift and first clear model pixel below the controls."""
+    if clean:
+        return CLEAN_Y, -HEIGHT/2+22
+    return REST_Y + rows*ROW_HEIGHT/2, -208 + rows*ROW_HEIGHT
+
+
+def assembly_span(boxes, pivot, yaw, roll, clean, rows=0):
     """Fit rotated corners, including the nearer end of a tilted magazine.
 
     Keep the broadside width as a lower bound so turning end-on never
     magnifies the model. Hidden alternatives share the same camera.
     """
-    offset = CLEAN_Y if clean else REST_Y
-    top = -HEIGHT/2+22 if clean else -208
+    offset, top = stage_layout(clean, rows)
     bottom = 286-22
     span = 0.
     for center, half in boxes:
@@ -180,12 +187,12 @@ def assembly_span(boxes, pivot, yaw, roll, clean):
     return span
 
 
-def project(point, pivot, yaw, span, zoom, roll=0, *, clean=False):
+def project(point, pivot, yaw, span, zoom, roll=0, *, clean=False, rows=0):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
     x, y, z = rotate_local((v-c for v, c in zip(point, pivot)), yaw, roll)
     depth = 180 + x
     scale = WIDTH / view_width(span, zoom)
     px = y * scale * 180/depth
-    offset = CLEAN_Y if clean else REST_Y
-    py = CENTER_Y + ((0 if zoom else offset) - z*scale) * 180/depth
+    offset = 0 if zoom and not rows else stage_layout(clean, rows)[0]
+    py = CENTER_Y + (offset - z*scale) * 180/depth
     return px, py
