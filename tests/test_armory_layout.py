@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, combined_bounds, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
 from armory_layout import far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
@@ -14,6 +14,15 @@ from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_closeup_contains_both_muzzle_options_in_either_order(self):
+        boxes = [((42,0,0),(4,2,2)), ((51,0,0),(13,2,2))]
+        center, half = combined_bounds(boxes)
+        self.assertEqual((center,half), combined_bounds(boxes[::-1]))
+        _, span = framing((0,0,0),155,center,half)
+        for yaw in (90,270):
+            for x in (38,64):
+                self.assertLess(abs(project((x,0,0),center,yaw,span,True)[0]), 820)
+
     def test_scale_matches_centre_plane_at_both_zoom_settings(self):
         for span in (26, 52.7, 81, 145, 213):
             for zoom in (False, True):

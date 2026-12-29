@@ -68,7 +68,9 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             if source is not None:
                 for prefix, label in (("BENCH","Bench"), ("CLEAN","Fitted"), ("REVERSE","Reverse"),
                                       ("CHOICE_OPTIC","Optics"), ("DETAIL_OPTIC","Optic detail"),
+                                      ("INSTALLED_OPTIC","Installed optic"),
                                       ("CHOICE_MUZZLE","Muzzles"), ("DETAIL_MUZZLE","Muzzle detail"),
+                                      ("INSTALLED_MUZZLE","Installed muzzle"),
                                       ("LIGHT_DETAIL","Light detail")):
                     frame = source / f"{prefix}_{title}.png"
                     if prefix != "BENCH" and not frame.is_file():

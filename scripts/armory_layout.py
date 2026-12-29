@@ -109,6 +109,14 @@ def pin_at(pins, point, radius=27):
     return nearest
 
 
+def combined_bounds(boxes):
+    """Enclose both fitting states in weapon space before the turntable rotates."""
+    low = [min(center[i]-half[i] for center, half in boxes) for i in range(3)]
+    high = [max(center[i]+half[i] for center, half in boxes) for i in range(3)]
+    return (tuple((a+b)/2 for a,b in zip(low,high)),
+            tuple((b-a)/2 for a,b in zip(low,high)))
+
+
 def framing(pivot, span, focus=None, part_half=None):
     """Use the same inspection centre and field width for camera and leaders."""
     if focus is None:

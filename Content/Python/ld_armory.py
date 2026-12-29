@@ -8,7 +8,7 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
-                           assembly_label, contains, framing, mount_effect, pin_at, preview_parts,
+                           assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
@@ -153,7 +153,8 @@ class Turntable:
         self.yaw = -90
         self.roll = 0
         self.zoom = False
-        self.locked_frame = None
+        self.mesh_bounds = {}
+        self.alternates = ()
         self.focus = None
 
     def build(self, world):
@@ -201,9 +202,10 @@ class Turntable:
             light.set_intensity(intensity)
             light.set_visibility(True)
 
-    def load(self, world, names, profile):
-        if tuple(names) == self.names:
+    def load(self, world, names, profile, alternates=()):
+        if tuple(names) == self.names and alternates == self.alternates:
             return
+        self.alternates = alternates
         for name in set(self.names) - set(names):
             self.preview_meshes[name].set_actor_hidden_in_game(True)
         self.names = tuple(names)
@@ -234,15 +236,17 @@ class Turntable:
         # their visible centres before rotation; empty sockets use the profile.
         self.part_extents = {}
         for name, (center, half) in zip(names, bounds):
+            local = center - STAGE
+            self.mesh_bounds[name] = ((local.x, local.y, local.z), (half.x, half.y, half.z))
             slot = PART_SLOTS.get(name)
             if slot:
-                local = center - STAGE
                 self.anchors[slot] = (local.x, local.y, local.z)
                 self.part_extents[slot] = (half.x, half.y, half.z)
-        lo = [min(getattr(c,a)-getattr(h,a) for c,h in bounds) for a in "xyz"]
-        hi = [max(getattr(c,a)+getattr(h,a) for c,h in bounds) for a in "xyz"]
-        self.pivot = u.Vector(*[(a+b)/2 for a,b in zip(lo,hi)]) - STAGE
-        self.width = max((hi[0]-lo[0])*1.15, (hi[2]-lo[2])*WIDTH/438)
+        # Include the hidden alternative in framing, never in the visible pins.
+        self.frame_names = self.names + alternates
+        center, half = combined_bounds([self.mesh_bounds[n] for n in self.frame_names])
+        self.pivot = u.Vector(*center)
+        self.width = max(2*half[0]*1.15, 2*half[2]*WIDTH/438)
         self.render()
         # Refresh after proxy registration, then after texture streaming has
         # had time to catch up. Leave a stationary bench idle thereafter.
@@ -272,7 +276,11 @@ class Turntable:
         p = self.pivot
         target = self.anchors[self.focus.key] if self.zoom and self.focus else None
         half = self.part_extents.get(self.focus.key) if target else None
-        self.center, self.span = self.locked_frame or framing((p.x,p.y,p.z), self.width, target, half)
+        if target and self.alternates:
+            parts = [self.mesh_bounds[n] for n in self.frame_names if PART_SLOTS.get(n) == self.focus.key]
+            if parts:
+                target, half = combined_bounds(parts)
+        self.center, self.span = framing((p.x,p.y,p.z), self.width, target, half)
         origin = STAGE - u.Vector(*rotate_local(self.center, self.yaw, self.roll))
         if not self.zoom:
             origin.z -= REST_Y*self.span/WIDTH
@@ -487,14 +495,11 @@ class Workbench:
         proposed = preview_parts(run, fitted, candidate)
         self.comparing = proposed != fitted and "SpaceBar" in s.held
         comparing = self.comparing
-        # Keep the receiver still even when swapping parts with different bounds.
-        if not comparing:
-            self.table.locked_frame = None
-        elif self.table.locked_frame is None:
-            self.table.locked_frame = (self.table.center, self.table.span)
         shown = fitted if comparing else proposed
+        other = proposed if comparing else fitted
+        alternates = tuple(PARTS[p] for p in other if p not in shown and PARTS[p] in self.table.mesh_bounds)
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
-        self.table.load(s.world, models, PROFILES.get(self.item))
+        self.table.load(s.world, models, PROFILES.get(self.item), alternates)
         self.table.select(self.selected)
         self.positions = selector_positions(self.mounts, self.table.yaw)
         info = run._registry.item(self.item)
@@ -561,7 +566,9 @@ class Workbench:
         hud.set(self.cells["effect"], effect)
         if self.clean:
             keys = "H   Show mounts      Drag to turn      [ ] Tilt      V Flip      RMB " + zoom
-            if proposed != fitted:
+            if comparing:
+                keys = f"H   Show mounts      Release {s.jump_key} to resume fitting"
+            elif proposed != fitted:
                 keys += f"      Hold {s.jump_key}   Compare"
         elif self.mounts:
             keys += "      H   Hide mounts"

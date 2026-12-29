@@ -70,6 +70,7 @@ def inspect_catalog(s, shots, key, photo, check):
                     check(bench.comparing and PARTS[part] not in bench.table.names
                           and frame == (bench.table.center, bench.table.span),
                           "same-frame installed view "+part)
+                    yield from photo("INSTALLED_"+mount.key.upper()+"_"+title)
                     yield from key("SpaceBar", False)
                     check(not bench.comparing and PARTS[part] in bench.table.names
                           and frame == (bench.table.center, bench.table.span),
