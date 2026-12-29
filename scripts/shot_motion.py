@@ -40,13 +40,18 @@ def handle_cycle(age, origin, rest, *, modern):
     return x, roll, reach, (palm[0],palm[1]+3*arc,palm[2]-1.5*arc)
 
 
-def round_exchange(t, rest):
-    """Carry one representative round over the receiver, then return empty."""
-    reach = _ease((t-.05)/.32)*(1-_ease((t-.68)/.28))
+def round_exchange(t, rest, *, pose_time=None):
+    """Keep the hand at the pouch across repeat boundaries, not on the barrel."""
+    if pose_time is None:
+        pose_time = t
+    pouch = (6., -18., -34.)
+    release = _ease(pose_time/.17)*(1-_ease((pose_time-.82)/.18))
+    start = tuple(a+(b-a)*release for a,b in zip(rest,pouch))
+    reach = _ease((t-.18)/.25)*(1-_ease((t-.68)/.25))
     seat = _ease((t-.46)/.2)
     arc = 4*reach*(1-reach)
     target = (1., -10.+7*seat, 6.-4*seat)
-    x, y, z = (a+(b-a)*reach for a,b in zip(rest, target))
+    x, y, z = (a+(b-a)*reach for a,b in zip(start, target))
     palm = (x, y-5*arc, z)
     if not .18 <= t < .66:
         return palm, None

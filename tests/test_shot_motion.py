@@ -16,6 +16,18 @@ from long_gun_view import PROFILES, loading, magazine_mesh, magazine_transform, 
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_loose_round_hand_stays_low_between_passes(self):
+        for item in FIXED_FEED:
+            rest = PROFILES[item].support
+            empty = round_exchange(.94, rest, pose_time=.5)
+            self.assertEqual(empty, round_exchange(.06, rest, pose_time=.5))
+            self.assertIsNone(empty[1])
+            self.assertLess(empty[0][2], -25)
+            pickup, prop = round_exchange(.18, rest, pose_time=.5)
+            self.assertEqual(pickup, empty[0])
+            self.assertIsNotNone(prop)
+            self.assertEqual(round_exchange(.5, rest, pose_time=.5), round_exchange(.5, rest))
+
     def test_handle_contact_and_recovery(self):
         for key, origin in ANIMATED_ACTION.items():
             modern = key in MODERN_ACTION

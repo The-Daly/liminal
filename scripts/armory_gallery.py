@@ -89,7 +89,8 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             for prefix, label in (("READY","Ready"), ("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
                                   ("PRESHOT","Before shot"), ("ONSET","Flash"), ("FIRE","Fire"),
                                   ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke"),
-                                  ("ACTION","Cycle"), ("RETURN","Back on grip")):
+                                  ("ACTION","Cycle"), ("RETURN","Back on grip"),
+                                  ("POUCH","Between rounds")):
                 frame = folder / f"{prefix}_{title}.png"
                 if not frame.is_file():
                     if prefix in required:
@@ -554,8 +555,11 @@ document.addEventListener("keydown", event => {
   else if (key === "End") show(matches.length-1);
   else if (key.toLowerCase() === "b" && !compare.hidden && matches.length) compare.click();
   else if (key.toLowerCase() === "r" && matches.length && !action.hidden && catalog[current].reload) {
-    action.value = action.value === "Reload" ? (catalog[current].second ? "Next shell" : "")
-                 : action.value === "Next shell" ? "" : "Reload";
+    const item = catalog[current];
+    const sequence = ["Reload"];
+    if (item.views?.["Between rounds"]) sequence.push("Between rounds");
+    if (item.second) sequence.push("Next shell");
+    action.value = sequence[sequence.indexOf(action.value) + 1] ?? "";
     action.onchange();
   }
   else if (key.toLowerCase() === "r" && !reload.hidden && matches.length) reload.click();
@@ -656,7 +660,7 @@ def verify_firing_views(folder, shots):
             continue
         views = shot["views"]
         start_view = "Before shot" if "Before shot" in views else "Aim"
-        sequences = {start_view: ("Fire", "Smoke", "Flash", "Slide", "Pump")}
+        sequences = {start_view: ("Fire", "Smoke", "Flash", "Slide", "Pump", "Cycle", "Back on grip")}
         if "Hip ready" in views:
             sequences["Hip ready"] = ["Hip " + stage.lower() for stage in HIP_SEQUENCE[1:]]
         for start, labels in sequences.items():

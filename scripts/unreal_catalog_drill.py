@@ -878,6 +878,8 @@ def exercise(s, command, check):
         second = False
         double = item == "weapon_sawed_off" and not gun.loaded and gun.reserve >= 2
         sequential = item in FIXED_FEED and not gun.loaded and gun.reserve >= 2
+        review_pouch = sequential and "-LDGripReview" in u.SystemLibrary.get_command_line()
+        pouch_seen = False
         while gun.reloading:
             if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
@@ -911,6 +913,14 @@ def exercise(s, command, check):
                 if item == PISTOL:
                     check(s.combat.long_view.active == {"Support","PistolMagazine"}, "pistol exchange")
                 yield from photo("RELOAD_"+title,immediate=True)
+            elif review_pouch and not pouch_seen and gun.loaded == 1 and .07 <= gun.hand_progress < .17:
+                view = s.combat.long_view
+                palm = (view.parts["Support"].get_editor_property("relative_location")
+                        + view._hand_offsets["Support"])
+                check(palm.z < -25 and "ReloadRound" not in view.active,
+                      "empty support hand reaches pouch "+item)
+                pouch_seen = True
+                yield from photo("POUCH_"+title, immediate=True)
             elif sequential and not second and gun.loaded == 1 and .42 <= gun.hand_progress < .65:
                 check("ReloadRound" in s.combat.long_view.active and s.combat.lower > .4,
                       "second cartridge in hand with one seated "+item)
@@ -944,6 +954,8 @@ def exercise(s, command, check):
         if item == PISTOL:
             check(s.combat.long_view.active == {"Support"}, "pistol support returned")
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
+        if review_pouch:
+            check(pouch_seen, "captured loose round recovery "+item)
         check("ReloadRound" not in s.combat.long_view.active, "no loose round after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]

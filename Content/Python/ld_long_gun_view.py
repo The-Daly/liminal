@@ -207,7 +207,9 @@ class LongGunView:
                     self._hand_offsets[right] = u.MathLibrary.transform_location(
                         u.Transform(rotation=wrist), self._hand_offsets["Glove"])
         if lower and gun.item_id in FIXED_FEED:
-            support, prop = round_exchange(phase, profile.support)
+            support, prop = round_exchange(phase, profile.support, pose_time=gun.pose_progress)
+            # Keep wrist rotation continuous as the per-round clock wraps.
+            reach = reload_pose(gun.item_id, gun.pose_progress)[1]
             if prop:
                 location, tilt = prop
                 part = self._part("ReloadRound")
