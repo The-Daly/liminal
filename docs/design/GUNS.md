@@ -118,6 +118,11 @@ build. See the [visual verdict and limits](LIMINALITY_REVIEW.md#field-weapons).
 
 ## Separate contexts
 
+**M.E.G. range rack:** Aim at the top cradle. Use comma and period to browse
+models, or the square brackets to switch families. These are bare previews,
+not loot. F restores your fitted display; walking away also ends the preview.
+Outside preview mode, F cycles the mounted exhibits.
+
 **Range loan:** The Service Pistol loan and its practice rounds use a separate
 inventory. Borrowing is not a way to equip a field rifle or refill the pack.
 Return the loan on leaving the range or ending the run. See [firearm state](../../scripts/expedition_firearm.py)

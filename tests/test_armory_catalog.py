@@ -10,7 +10,7 @@ from armory_catalog import MAG_CONTACTS, PORTABLE, STUDIES, mesh_name, selected_
 from armory_models import MESHES
 from expedition_drops import load_drops
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS, SHELL_REPEAT
-from armory_catalog import FIXED_FEED
+from armory_catalog import FIXED_FEED, RACK_FAMILIES, RACK_MODELS, browse_rack
 from expedition_panel import FIELD_WEAPONS, Terminal
 from expedition_run import AMMO, ExpeditionRun, RIFLE_AMMO, TICKET, TURNSTILE
 from expedition_viewmodel import HANDLING, pattern
@@ -28,6 +28,22 @@ SIGHTS = {REFLEX: "Reflex", SCOPE: "Scope"}
 
 
 class ArmoryCatalogTests(unittest.TestCase):
+    def test_rack_arrows_reach_every_portable_without_mounted_loans(self):
+        first = current = browse_rack(None, "Right")
+        visited = []
+        for family in RACK_FAMILIES:
+            for _ in RACK_MODELS[family]:
+                self.assertEqual(PORTABLE[current].family, family)
+                visited.append(current)
+                following = browse_rack(current, "Right")
+                self.assertEqual(browse_rack(following, "Left"), current)
+                current = following
+            following = browse_rack(current, "Down")
+            self.assertEqual(browse_rack(following, "Up"), current)
+            current = following
+        self.assertEqual(current, first)
+        self.assertCountEqual(visited, list(PORTABLE))
+
     @classmethod
     def setUpClass(cls):
         cls.registry = load_registry()

@@ -154,6 +154,24 @@ STUDIES = {
 PORTABLE = {"weapon_ld_"+key: entry for key, entry in STUDIES.items()
             if entry.family != "Mounted"}
 
+RACK_FAMILIES = tuple(dict.fromkeys(entry.family for entry in PORTABLE.values()))
+RACK_MODELS = {family: tuple(item for item, entry in PORTABLE.items() if entry.family == family)
+               for family in RACK_FAMILIES}
+
+
+def browse_rack(current, direction):
+    """Move within a family or jump to the first model of the next family."""
+    step = 1 if direction in ("Right", "Down") else -1
+    if current not in PORTABLE:
+        family = RACK_FAMILIES[0 if step > 0 else -1]
+        return RACK_MODELS[family][0 if step > 0 else -1]
+    family = PORTABLE[current].family
+    if direction in ("Up", "Down"):
+        index = (RACK_FAMILIES.index(family)+step) % len(RACK_FAMILIES)
+        return RACK_MODELS[RACK_FAMILIES[index]][0]
+    models = RACK_MODELS[family]
+    return models[(models.index(current)+step) % len(models)]
+
 
 def mesh_name(item_id):
     return "Study_" + item_id.removeprefix("weapon_ld_")

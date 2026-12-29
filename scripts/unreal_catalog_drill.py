@@ -347,6 +347,43 @@ def exercise(s, command, check):
             check_assembly(rack.model, item)
             initial_shadows = rack.cradle_shadows + rack.lower_shadows
             yield from photo("RACK_STUDY",show_ui=False)
+            if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
+                from armory_catalog import RACK_MODELS
+                before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key
+                s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
+                    s.combat.camera.get_camera_location(), rack.center))
+                yield from settle(.3)
+                seen = set()
+                for family, models in RACK_MODELS.items():
+                    for i, model in enumerate(models):
+                        direction = "RightBracket" if seen and not i else "Period"
+                        last = rack.cradle_shadows[0]
+                        yield from press(direction)
+                        check(rack.preview == model and rack.item == model and not rack.fittings,
+                              f"bare rack model {model}: actual {rack.item}, focus {rack.focus(s)}, "
+                              f"position {s.pawn.get_actor_location()}, rotation {s.pc.get_control_rotation()}")
+                        check_assembly(rack.model, model)
+                        check(len(rack.cradle_shadows)==1 and not u.SystemLibrary.is_valid(last),
+                              "replaced rack contact "+model)
+                        center, half = rack.model.get_actor_bounds(False)
+                        check((center-rack.center).length()<1 and half.x<=73.1 and half.z<=17.1,
+                              "catalog fits cradle "+model)
+                        if not i:
+                            yield from photo("RACK_"+family)
+                        seen.add(model)
+                check(seen == set(PORTABLE), "all portable rack previews")
+                yield from press("LeftBracket")
+                yield from press("Comma")
+                check(rack.preview == RACK_MODELS[PORTABLE[rack.item].family][-1], "reverse browsing")
+                yield from press("F")
+                check(not rack.preview and rack.item == item and
+                      before == (tuple(s.run.pack), s.run.fittings, gun.fit_key), "rack restores owned item")
+                yield from press("Period")
+                s.cross(*threshold.START,90)
+                yield from settle(.3)
+                check(not rack.preview and not rack.model, "walk away retires rack sample")
+                u.log("LD: RACK CATALOG PASSED")
+                return
             if "-LDDisplayReview" in u.SystemLibrary.get_command_line():
                 before = tuple(s.run.pack)
                 s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(

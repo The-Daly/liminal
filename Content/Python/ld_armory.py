@@ -3,7 +3,7 @@ import math
 from time import monotonic
 import unreal as u
 
-from armory_catalog import PORTABLE, STUDIES
+from armory_catalog import PORTABLE, RACK_MODELS, STUDIES, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
@@ -38,6 +38,7 @@ class RangeDisplay:
         self.near = False
         self.fittings = ()
         self.exhibit = None
+        self.preview = None
 
     def focus(self, s):
         if self.center is None or s.run.active or (s.pawn.get_actor_location()-self.center).length()>260:
@@ -46,11 +47,21 @@ class RangeDisplay:
         c = self.center
         distance = entry(sight.eye, sight.forward, (c.x/100,c.y/100,c.z/100), (.76,.16,.19))
         if distance <= 2.25 and sight.clear(distance):
+            if self.preview:
+                entry_data = PORTABLE[self.preview]
+                models = RACK_MODELS[entry_data.family]
+                return f"{entry_data.label} / {entry_data.family}  {models.index(self.preview)+1}/{len(models)}"
             return STUDIES[self.exhibit].label if self.exhibit else "Range collection"
 
-    def advance(self, s):
-        index = self.exhibits.index(self.exhibit)+1 if self.exhibit else 0
-        self.exhibit = self.exhibits[index] if index < len(self.exhibits) else None
+    def advance(self, s, key="F"):
+        if key != "F":
+            self.preview = browse_rack(self.preview, key)
+            self.exhibit = None
+        elif self.preview:
+            self.preview = None
+        else:
+            index = self.exhibits.index(self.exhibit)+1 if self.exhibit else 0
+            self.exhibit = self.exhibits[index] if index < len(self.exhibits) else None
         self.sync(s)
 
     def sync(self, s):
@@ -67,12 +78,16 @@ class RangeDisplay:
         distance = (s.pawn.get_actor_location()-self.center).length()
         if distance > 300 or gun.controls:
             self.exhibit = None
+            self.preview = None
         near = distance <= 1600
         if item and not near:
             item = None
         if self.exhibit:
             item = self.exhibit
-        fittings = s.run.fittings.get(item if self.exhibit else self.last_fit_key, ()) if item else ()
+        # A bare catalog sample never borrows parts from the player's copy.
+        fittings = s.run.fittings.get(self.last_fit_key, ()) if item and not self.exhibit else ()
+        if self.preview:
+            item, fittings = self.preview, ()
         if self.item == item and self.fittings == fittings and self.near == near:
             return
         from ld_ground_loot import assembly_contacts, equipment_model

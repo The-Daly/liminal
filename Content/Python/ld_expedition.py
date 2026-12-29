@@ -78,6 +78,10 @@ DEFAULT_SAVE = profile_path()
 save_path = DEFAULT_SAVE
 session = None
 failure = ""
+# Arrow keys also steer the native spectator pawn, taking focus off the rack.
+RACK_INPUT = {"F": "F", "Comma": "Left", "Period": "Right",
+              "LeftBracket": "Up", "RightBracket": "Down"}
+KEYS.update({name: key(name) for name in RACK_INPUT})
 _handle = None
 
 
@@ -892,10 +896,11 @@ class Session:
             return
         loose = None if panel else self.ground.focus(x, y)
         exhibit = None if panel or loose or self.inspect.active else self.range_display.focus(self)
-        if exhibit and "F" in pressed:
-            self.range_display.advance(self)
+        rack_key = next((k for k in RACK_INPUT if k in pressed), None) if exhibit else None
+        if rack_key:
+            self.range_display.advance(self, RACK_INPUT[rack_key])
             exhibit = self.range_display.focus(self)
-            pressed = pressed - {"F"}
+            pressed = pressed - {rack_key}
         if (place and place.action=="ladder" and "F" in pressed and
                 not (panel or loose or self.inspect.active) and self.takeoff is None):
             self.mount(place, x, y)
@@ -965,7 +970,8 @@ class Session:
             if loose and loose.id in self.ground.actors:
                 self.ground.interact(loose, set())
             elif exhibit:
-                self.hud.context.show("F) Next display", exhibit, raised=True)
+                action = "F) Restore" if self.range_display.preview else "F) Next display"
+                self.hud.context.show(action + "    , . Model    [ ] Group", exhibit, raised=True)
             self.refresh = self.time + .1
 
 

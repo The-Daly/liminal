@@ -19,6 +19,7 @@ _KEYS = {
     *(f"F{i}" for i in range(1, 9)), "F12",
     "Left", "Right", "Up", "Down", "Home", "End", "PageUp", "PageDown",
     "Insert", "Delete", "BackSpace", "Enter", "Tab", "SpaceBar", "CapsLock",
+    "Comma", "Period", "LeftBracket", "RightBracket",
     "LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt",
     "LeftMouseButton", "RightMouseButton", "MiddleMouseButton",
     "ThumbMouseButton", "ThumbMouseButton2",
