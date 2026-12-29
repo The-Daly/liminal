@@ -19,6 +19,13 @@ checks the carried options, previews and installs each compatible part,
 then records the last selection per mount. Fixed weapons get a bare view.
 Keep the same viewport resolution across runs.
 
+For fixed-camera Level 0 reviews, add `--check-firing` to the gallery command
+using Python with Pillow (the Blender ModelTools environment includes it).
+This requires the action frames and rejects a firing view whose outer wall
+samples disagree with the aiming view by more than 30%. It catches stray
+editor camera captures, not animation defects. Inspect recoil and smoke
+visually using `-LDShotSequence` for the follow-through frames.
+
 From the project root, substitute the output folders printed by Unreal:
 
 ```powershell

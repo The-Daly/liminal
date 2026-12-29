@@ -546,6 +546,28 @@ refresh();
 """
 
 
+def verify_firing_views(folder, shots):
+    """Reject stray editor viewport captures in the fixed Level 0 firing drill."""
+    from PIL import Image
+
+    def background(path):
+        # Sample the outer walls above the HUD, avoiding hands, recoil and muzzle flash.
+        with Image.open(path) as image:
+            gray = image.convert("L")
+            return [gray.getpixel((gray.width*x//40, gray.height*y//20))
+                    for x in (*range(2, 11), *range(30, 39)) for y in range(2, 13)]
+
+    for shot in shots:
+        if not shot["portable"]:
+            continue
+        views = shot["views"]
+        aim = background(folder / unquote(views["Aim"]))
+        fire = background(folder / unquote(views["Fire"]))
+        agreement = sum(abs(a-b) < 24 for a,b in zip(aim,fire)) / len(aim)
+        if agreement < .70:
+            raise ValueError(f"{shot['name']}: firing background matches only {agreement:.0%} of aim; recapture")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
@@ -557,11 +579,16 @@ def main():
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
     parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
+    parser.add_argument("--check-firing", action="store_true", help="Check fixed-camera firing backgrounds (Pillow)")
     args = parser.parse_args()
+    if args.check_firing and args.parts:
+        parser.error("--check-firing needs weapon captures, not --parts")
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
-                     require_views=args.require_views, training=args.training,
+                     require_views=args.require_views or args.check_firing, training=args.training,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench)
+    if args.check_firing:
+        verify_firing_views(folder, shots)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

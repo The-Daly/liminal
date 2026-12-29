@@ -125,6 +125,8 @@ def exercise(s, command, check):
 
     settle, key, press, photo = controls(s, command, "CATALOG")
     yield from warmup(s, command, check)
+    # This disposable review drives camera rotations explicitly, not via desktop input.
+    s.pc.set_ignore_look_input(True)
     if "-LDTradeSamples" in u.SystemLibrary.get_command_line():
         from expedition_panel import Terminal
         s.run._inventory.carried.add_item(s.run._registry, "weapon_ld_m4a1")
@@ -802,7 +804,15 @@ def exercise(s, command, check):
                 current = u.MathLibrary.get_forward_vector(s.combat.camera.get_camera_rotation())
                 check((direction-current).length() < .01 and s.combat.shot_age < .042,
                       "steady aim during flash "+item)
+            # Allow the newly visible flash and smoke proxies to reach the render thread.
+            yield from settle(max(0., .021-s.combat.shot_age))
             yield from photo("FIRE_"+title, show_ui=False, immediate=True)
+            camera = s.combat.camera
+            facing = u.MathLibrary.get_forward_vector(camera.get_camera_rotation())
+            barrel = s.combat.muzzle - camera.get_camera_location()
+            check((direction-facing).length() < .01 and barrel.length() > 0
+                  and (barrel/barrel.length()-facing).length() < .45,
+                  "weapon aligned in firing capture "+item)
             if shotgun:
                 yield from settle(max(0., .165-s.combat.shot_age))
                 forearm = view.parts[mesh+"Forearm"]

@@ -38,21 +38,19 @@ def controls(s, command, label):
             for _ in range(8):
                 yield
             yield from settle(.45)
-        shots = root / "Screenshots" / "WindowsEditor"
-        before = set(shots.glob("ScreenShot*.png"))
-        command("Shot ShowUI" if show_ui else "Shot")
+        # Request a private file; concurrent PIE runs share the default screenshot folder.
+        target = review / (name+".png")
+        if target.exists():
+            raise FileExistsError(target)
+        mode = "Shot ShowUI" if show_ui else "Shot"
+        command(f'{mode} filename="{target.as_posix()}" -nosuffix')
         for _ in range(150):
             yield
-            latest = set(shots.glob("ScreenShot*.png")) - before
-            if not latest:
-                continue
-            assert len(latest) == 1
             try:
-                data = latest.pop().read_bytes()
-            except PermissionError:
+                data = target.read_bytes()
+            except (FileNotFoundError, PermissionError):
                 continue
             if data.endswith(b"IEND\xaeB`\x82"):
-                (review / (name+".png")).write_bytes(data)
                 u.log(f"LD: {label} CAPTURE " + name)
                 return
         raise TimeoutError("Missing " + name)
