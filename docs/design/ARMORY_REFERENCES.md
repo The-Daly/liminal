@@ -7,6 +7,12 @@ No source photos, third-party game meshes, marks or UI graphics are imported.
 
 ## Reviewing actual Unreal captures
 
+For only the 64 portable floor views, use `-LDCatalogReview -LDFloorOnly`
+with the station, hub, headquarters and faction flags below. This runs the
+drop and pickup checks, not combat. Expect `CATALOG FLOOR PASSED 64`, then
+run `py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --check-floor`
+with Pillow to reject duplicate or low-contrast floor captures.
+
 Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarters
 -LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
 `CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Include `-LDAllOptics`
@@ -83,11 +89,11 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `ak74` | [AK74](https://commons.wikimedia.org/wiki/File%3AAK-74_112143.jpg) | Exterior reference |
 | `ak74u` | [AK74U](https://commons.wikimedia.org/wiki/Category%3AAKS-74U) | Exterior reference |
 | `akm` | [AKM](https://commons.wikimedia.org/wiki/File%3APolish_AKM_1971%2C_AM.016072%2C_02.jpg) | Exterior reference |
-| `ak101` | [AK101](https://en.wikipedia.org/wiki/AK-101) | Exterior reference |
-| `ak102` | [AK102](https://commons.wikimedia.org/wiki/Category%3AAK-102) | Exterior reference |
-| `ak103` | [AK103](https://en.wikipedia.org/wiki/AK-103) | Exterior reference |
-| `ak104` | [AK104](https://commons.wikimedia.org/wiki/File%3AAK-104_assault_rifle_at_Engineering_Technologies_2012.jpg) | Exterior reference |
-| `ak105` | [AK105](https://en.wikipedia.org/wiki/AK-105) | Exterior reference |
+| `ak101` | [AK-100 display](https://commons.wikimedia.org/wiki/File:AK-100s_displayed.jpg) | Long silhouette; original desert inlay and R-02 stamp. |
+| `ak102` | [AK-102 exhibition](https://commons.wikimedia.org/wiki/File:AK-102_assault_rifle_at_Engineering_Technologies_2012.jpg) | Short silhouette; squared furniture and C-17 stamp. |
+| `ak103` | [AK-103 forum photograph](https://commons.wikimedia.org/wiki/File:AK-103_rifle.jpg) | Original timber finish and W-08 stamp, not a reproduction of the photographed finish. |
+| `ak104` | [AK-104 exhibition](https://commons.wikimedia.org/wiki/File:AK-104_assault_rifle_at_Engineering_Technologies_2012.jpg) | Compact silhouette; original green wedge and K-33 stamp. |
+| `ak105` | [AK-105 photo collection](https://commons.wikimedia.org/wiki/Category:AK-105) | Rounded furniture and E-15 stamp are original station details. |
 | `ak12` | [AK12](https://commons.wikimedia.org/wiki/File%3AAK-12-exhibition.jpg) | Exterior reference |
 | `sa58` | [DSA FAL SA58 side photograph](https://www.gun-tests.com/wp-content/uploads/2020/01/0509-DSA-FAL-SA58-SA58B21CM.pdf), [related variant](https://www.flickr.com/photos/beaty/4181387052) | Dark furniture and continuous stock silhouette; original vented shell, separate from Vz58. |
 | `vz58` | [Vz58](https://weaponsystems.net/system/335-AA04%20-%20Vz%2058), [fixed-stock side photo](https://gunsamerica.com/digest/the-czech-vz-58/) | Split reddish furniture, dark rolled back and tapered solid stock; original resin fleck pattern. |

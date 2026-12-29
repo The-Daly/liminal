@@ -444,6 +444,8 @@ def exercise(s, command, check):
     label = "BATCH" if selection is not None or pistol_only else "CATALOG"
     if not firing_only:
         u.log(f"LD: {label} FLOOR PASSED {len(catalog)}")
+        if "-LDFloorOnly" in u.SystemLibrary.get_command_line():
+            return
 
     s.cross(*threshold.START,90)
     yield from settle(.5)

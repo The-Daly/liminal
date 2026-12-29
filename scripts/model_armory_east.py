@@ -10,6 +10,7 @@ from random import Random
 
 from expedition_mesh import Model, OUT, bmesh, bpy
 from armory_catalog import MAG_CONTACTS, PORTABLE, check_grip
+from model_archive import _type
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 
 
@@ -45,6 +46,7 @@ STUDIES = {
 SIDES = (-1, 1)
 TIMBER = ("comb", "swan", "saddle")
 LAYERED = ("split", "bridge", "step", "facet")
+FIELD_MARKS = {"slab":"R-02", "square":"C-17", "saddle":"W-08", "wedge":"K-33", "oval":"E-15"}
 
 
 def _chip(m, x, y, z, width, height, color, slope=0.):
@@ -366,6 +368,24 @@ def _legacy_pressing(m, style, side):
         m.ell((x,y,z),(3.3,2.5,3.3),"gunmetal",n=12)
 
 
+def _field_pressing(m, d, side):
+    """Scuffed relief and a depot stamp, confined to the exterior panel."""
+    _profile(m,[(-61,2),(-54,15),(39,15),(52,7),(44,1)],side*21.6,3,"black",1)
+    _profile(m,[(-57,4),(-52,13),(37,13),(46,7),(41,4)],side*23,1.7,"gunmetal",.7)
+    m.rod((-52,side*24,4),(41,side*24,4),.86,"steel",n=8)
+    for i in range(3):
+        m.box((27+i*5,side*24,9),(2.1,1.3,6),"rubber",.45,rot=(0,17,0))
+    if side < 0:
+        verts, faces = _type(FIELD_MARKS[d.back])
+        m._surface("white", [(-58-u*12,-24.1-dz*12,-23+v*12) for u,v,dz in verts],
+                   faces,smooth=False)
+        for x in (-116,-41):
+            _stud(m,x,-23,-21,3)
+    else:
+        for j in range(5):
+            m.box((-44+j*4,25,-21+j*.45),(2.2,2,8),"gunmetal",.5,rot=(0,-12,0))
+
+
 def _body(m, d, rng):
     finish = "khaki" if d.back == "facet" else "gunmetal"
     legacy = d.back in ("comb","swan","wire")
@@ -452,9 +472,8 @@ def _body(m, d, rng):
             m.box((center, s*22, 9),(61,3,12),"black",1.45)
             m.box((center+4,s*23.5,10),(49,2,7),"gunmetal",.9)
             m.rod((center-29,s*24,4),(center+26,s*24,4),1.25,"steel",n=10)
-        else:
-            m.box((-9, s*21.8, 8), (103, 2.9, 5), "rubber", 1.15)
-            m.box((-13, s*23, 8), (86, 1.6, 2.5), "gunmetal", .5)
+        elif d.back in FIELD_MARKS:
+            _field_pressing(m,d,s)
         for j in range(18 if d.back == "step" else 8):
             _chip(m, rng.uniform(-119, 49), s*23.4, rng.uniform(-6.7, -5.4),
                   rng.uniform(1.8, 11), rng.uniform(.5, 1.65), "steel", rng.uniform(-.13, .13))
@@ -533,9 +552,21 @@ def _front(m, d, rng):
               (105, 0, z-2, 27, depth+1), (end-36, 0, z, 26, depth),
               (end-13, 0, z+2, 24, depth-2), (end+1, 0, z+4, 21, depth-4)],
           d.panel, power=.36 if high else .64)
-    _skin(m, [(77, 0, 13, 16, 10), (91, 0, 15, 22, 14),
+    upper = Model() if d.back in FIELD_MARKS else m
+    finish = d.panel if wood or d.back == "wire" else "gunmetal"
+    _skin(upper, [(77, 0, 13, 16, 10), (91, 0, 15, 22, 14),
               (end-21, 0, 16, 22, 14), (end-4, 0, 13, 18, 10)],
-          d.panel if wood or d.back == "wire" else "gunmetal", power=.47 if high else .8)
+          finish, power=.47 if high else .8)
+    if upper is not m:
+        cuts = Model()
+        count = 4 if high or d.front == "fin" else 6
+        step = (end-115)/count
+        for i in range(count):
+            cuts.box((94+(i+.5)*step,0,15),(step-7,70,11),"black",3)
+        _cut_shell(m,upper,cuts,finish,count,d.front)
+        m.box(((end+73)/2,0,15),(end-109,19,16),"black",2)
+        for side in SIDES:
+            m.rod((95,side*10,11),(end-22,side*10,11),1.2,"gunmetal",n=10)
     for xx in (80, end-7):
         _skin(m, [(xx-6, 0, -5, 22, 27), (xx-3, 0, -5, 26, 33),
                   (xx+4, 0, -5, 26, 33), (xx+6, 0, -5, 22, 29)],
@@ -575,7 +606,7 @@ def _front(m, d, rng):
                     m.box((x, 27.5*s, z-1), (step*.47, 4, 19), d.panel,
                           1.6, (0, -21 if d.front == "fin" else 13, 0))
         # Deep dark scallops, with a narrow highlight below each depression.
-        n = round(width/(25 if not high else 32))
+        n = 0 if d.back in FIELD_MARKS else round(width/(25 if not high else 32))
         for i in range(n):
             x = 94+(i+.5)*width/n
             m.box((x, 21.4*s, 12), (width/n-6, 4, 10), "black", 1.8)

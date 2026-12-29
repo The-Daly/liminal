@@ -681,6 +681,7 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
     parser.add_argument("--originals", action="store_true", help="Also include the original rack (-LDOriginals)")
+    parser.add_argument("--check-floor", action="store_true", help="Check contrast and distinct floor images without requiring combat views (Pillow)")
     parser.add_argument("--require-optics", action="store_true", help="Require every compatible sight (-LDAllOptics)")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
@@ -700,8 +701,9 @@ def main():
                      require_views=args.require_views or args.check_firing,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
                      require_smoke=args.require_smoke, bench_updates=args.bench_update)
-    if args.check_firing:
+    if args.check_floor or args.check_firing:
         verify_floor_views(folder, shots)
+    if args.check_firing:
         verify_firing_views(folder, shots)
         if args.require_optics:
             verify_optic_views(folder, shots)
