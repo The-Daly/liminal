@@ -9,6 +9,7 @@ from random import Random
 from armory_parts import Assembly
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_armory_east import export_study
+from model_armory_marks import _depot_stamp
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -124,7 +125,7 @@ def _tail(m, start, tint, drop, padded=False):
     for s in SIDES:
         for j in range(8):
             m.box((start-5,s*21,-drop-33+9*j), (9,3,3), "rubber", .8)
-        for j in range(4):
+        for j in range(0 if tint == "rust" else 4):
             path = [(start+span*t,s*y,-drop+v+6*j)
                     for t,y,v in ((.04,21,-3),(.15,23,2),(.3,21,6),(.48,19,11),(.55,18,14))]
             m.tube(path, .8, "glove" if padded else "leather", n=7)
@@ -460,37 +461,10 @@ def _case(m, x, top, width, height, finish, ribs):
                   (rng.uniform(1,7),.4,.7),"steel",rot=(0,rng.uniform(-20,20),0))
 
 
-def _stock_grain(m):
-    """Follow the actual heel curvature, breaking off at metal and deep grooves."""
-    tree = BVHTree.FromBMesh(m.bm)
-    m.bm.faces.ensure_lookup_table()
-    slots = tuple(m.slots)
-    rng = Random(74)
-    curves = []
-    for side in SIDES:
-        for _ in range(24):
-            start = rng.uniform(-455,-268)
-            end = min(-180,start+rng.uniform(32,140))
-            offset = rng.uniform(-35,34)
-            path = []
-            for i in range(13):
-                x = start+(end-start)*i/12
-                t = (x+460)/310
-                z = -57+39*t+offset*(1-.6*t)+2.1*sin(i*.53+offset)
-                hit,normal,face,_ = tree.ray_cast((x,100*side,z),(0,-side,0))
-                if hit is None or abs(normal.y)<.6 or slots[m.bm.faces[face].material_index]!="rust":
-                    break
-                path.append((x,hit.y-.10*side,z))
-            if len(path)>2:
-                curves.append((path,rng.uniform(.25,.53),rng.choice(("leather","canvas"))))
-    for path,radius,finish in curves:
-        m.tube(path,radius,finish,n=3)
-
-
 def _rpk74(m):
     _cast(m,-156,128,24,-62,22,"gunmetal",1)
     _tail(m,-460,"rust",57)
-    _stock_grain(m)
+    _depot_stamp(m,-371,-43,"74",17,"rubber")
     _palm(m,-101,-54,"leather")
     _crescent(m.magazine,45,"leather")
     _nose(m,101,622,14,"flat")
@@ -609,7 +583,8 @@ def _field_can(m, x, z, tint):
 
 
 def _field_stock(m, raised):
-    tint = "leather" if raised else "rust"
+    # Reserve rust for timber so the shared grip can keep its leather finish.
+    tint = "rust"
     _skin(m, [(x,0,z,w,h) for x,z,w,h in (
         (-451,-66,20,60),(-446,-66,24,64),(-427,-65,26,65),
         (-377,-62,26,64),(-349,-60,25,62),(-339,-57,24,57),
@@ -621,7 +596,16 @@ def _field_stock(m, raised):
     m.box((-165,0,-17),(24,50,69),"gunmetal",6)
     if raised:
         _skin(m,[(-439,0,0,17,8),(-426,0,5,25,17),
-                 (-316,0,6,24,17),(-292,0,2,16,10)],"rubber")
+                 (-316,0,6,24,17),(-292,0,2,16,10)],"glove")
+        # Piping and short stitches follow the taper of the cloth pad.
+        for side in SIDES:
+            m.tube([(-426,side*24.6,5),(-316,side*23.6,6)],1.25,"leather",n=6)
+            for i in range(14):
+                t = i/14
+                x = -424+108*t
+                y = side*(24.7-t)
+                m.rod((x,y,8+t),(x+4,y,8.4+t),.62,"khaki",n=5)
+        _depot_stamp(m,-381,-61,"C-9",17,"white",border=True)
     for s in SIDES:
         _stud(m,-167,s*25,-23,5)
         _stud(m,-420,s*26,-69,4)
@@ -633,7 +617,7 @@ def _round_pair(m, raised):
     _palm(m,-99,-63,"leather")
     _nose(m,112,599,15,"flat")
     _rail(m,114,393,-37,15)
-    _wrap(m,121,307,"leather" if raised else "rust",32,-29,raised)
+    _wrap(m,121,307,"rust",32,-29,raised)
     _field_can(m.magazine,61,-146,"meg" if raised else "gunmetal")
     _fold(m,480,218,-49)
     _fin(m,506,68,15)
@@ -648,7 +632,7 @@ def _round_pair(m, raised):
             for x in (-113,-26):
                 _stud(m,x,23*s,45,3)
     else:
-        _stock_grain(m)
+        _depot_stamp(m,-377,-57,"28",21,"rubber")
         _support_sights(m,506,68,-103,45,79)
         _skin(m, [(124,0,10,17,11),(141,0,12,28,20),(232,0,13,25,18),
                   (257,0,9,18,13)],"rust")

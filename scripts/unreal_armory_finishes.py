@@ -31,6 +31,8 @@ _WOOD = {
     "sks": {"rust":"cherry"}, "op_sks": {"leather":"walnut"},
     "vepr_hunter": {"clippers":"walnut"}, "m1a": {"leather":"walnut"},
     "vz58": {"rust":"laminate"}, "vss": {"rust":"walnut"},
+    "rpd": {"rust":"cherry"}, "rpdn": {"rust":"walnut"},
+    "rpk74": {"rust":"laminate"},
 }
 # Blender reuses clothing swatches as part IDs. Only the sealed prop library
 # receives these moulded, non-metallic variants; never edit M_Field_* here.

@@ -144,13 +144,13 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
 | `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Exterior reference; contrasting chassis, dark recesses, original cheek and heel trim |
 | `ak50` | [Creator's cover photo](https://www.youtube.com/watch?v=gisbc8h1tAc), [finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Silver fore-end and paired slot rows from the cover; original stock relief and stamped box silhouette |
-| `rpk74` | [RPK-74](https://commons.wikimedia.org/wiki/File:Machine_Gun_RPK-74.jpg) | Exterior reference; wood grain and wear are original |
+| `rpk74` | [RPK-74](https://commons.wikimedia.org/wiki/File:Machine_Gun_RPK-74.jpg) | Laminate stain and dark 74 depot stamp. The separate magazine retains its own finish. |
 | `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |
 | `pkm` | [PKM](https://commons.wikimedia.org/wiki/File%3A7%2C62_KK_PKM.JPG) | Exterior reference |
 | `m249` | [M249](https://cpeground.army.mil/Equipment/Equipment-Portfolio/PM-SL-Portfolio/M249-Squad-Automatic-Weapon/) | Exterior reference; original field pouch, no preset optic |
 | `m60` | [M60](https://commons.wikimedia.org/wiki/File%3AM60_machine_gun_DA-ST-92-07295.jpg) | Exterior reference |
 | `uk59l` | [UK59L](https://commons.wikimedia.org/wiki/File%3AKulomet_UK-L_vzor_59.jpg) | Exterior reference |
-| `rpd` | [RPD](https://commons.wikimedia.org/wiki/File%3ARPD_Model_1943.png) | Exterior reference |
+| `rpd` | [RPD](https://commons.wikimedia.org/wiki/File%3ARPD_Model_1943.png) | Cherry stain with dark 28 stamp. Contrast with the RPDN's walnut, stitched pad and boxed C-9 inventory mark. |
 | `rpdn` | [RPDN variant discussion](https://www.imfdb.org/wiki/Escape_from_Tarkov/Machine_Guns#RPDN), [RPD family](https://commons.wikimedia.org/wiki/Category%3ARPD_in_Vietnamese_service) | Raised optic silhouette for comparison only. The game's low crest, padded stock and pierced sleeve are original. No built-in optic or claim of a verified reproduction. |
 | `nsv` | [NSV](https://weaponsystems.net/system/954-BB03%20-%20NSV) | Exterior reference |
 | `m2hb` | [M2HB](https://commons.wikimedia.org/wiki/File%3ABrowning_M2HB_USMC.jpg) | Exterior reference |
