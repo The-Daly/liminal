@@ -199,6 +199,31 @@ def _saddle(m, x, z, span, color):
             m.rod((x+19+i*6,s*26.5,z-4),(x+22+i*6,s*26.5,z-4),.68,"canvas",n=6)
 
 
+def _survey_wrap(m):
+    """Faded canvas slipcover; stitch paths follow the taper on both faces."""
+    cloth = _shell(m,[(-431,-49,29,57),(-426,-49,32,60),(-372,-43,32,57),
+                      (-322,-40,29,48),(-312,-40,27,45),(-309,-40,24,42)],
+                   "canvas",.74)
+    for x,z,width,height in ((-410,-48,33,61),(-341,-41,32,54)):
+        _shell(m,[(x+d,z,width+pad,height+pad) for d,pad in
+                  ((-10,-2),(-9,1),(9,1),(10,-2))],"glove",.72)
+        for s in SIDES:
+            m.box((x,s*(width+1),z-4),(23,3,18),"gunmetal",2)
+            m.box((x,s*(width+2.5),z-4),(16,2,11),"glove",1)
+            m.box((x,s*(width+4),z-4),(20,2,3),"steel",.6)
+    for s in SIDES:
+        for h in (-.66,.66):
+            for x in (-426,-395,-354,-326):
+                m.tube([cloth(x+i,h,s,.2) for i in (0,4,8)],1,"glove",n=8)
+            for i in range(6):
+                x = -394+i*7
+                m.rod(cloth(x,h,s,.5),cloth(x+3,h,s,.5),.65,"khaki",n=6)
+        m.box((-378,s*32,-44),(37,3,18),"glove",1.5,rot=(0,-5,0))
+        m.box((-378,s*33.6,-44),(32,1,14),"khaki",.5,rot=(0,-5,0))
+        for i,width in enumerate((2,1,3,1,2,1)):
+            m.box((-389+i*4,s*34.2,-45+i*.35),(width,.5,8),"black")
+
+
 def _classic(m, key):
     if key=="mosin":
         color, back, front, end = "leather", -519, 443, 661
@@ -243,11 +268,10 @@ def _classic(m, key):
                 _pin(m,x,side(x,0,s)[1],side(x,0,s)[2],4,"brass")
         _profile(m,[(94,8),(107,26),(137,27),(149,14)],0,19,"black",1.8)
     elif key=="m700":
-        _saddle(m,-436,7,142,"glove")
+        _survey_wrap(m)
+        _saddle(m,-436,12,142,"glove")
         _shell(m,[(front-18,-13,20,19),(front+3,-13,19,16),(front+12,-11,14,12)],"black")
         for s in SIDES:
-            m.rod((-416,s*28,-41),(-416,s*30,-41),8,"white",n=28)
-            m.rod((-416,s*29,-41),(-416,s*30.4,-41),3,"neutral",n=20)
             for j in range(11):
                 x = 112+j*10
                 m.tube([side(x+8*t,t,s) for t in (-.68,-.4,0,.35,.6)],1.15,"black")
