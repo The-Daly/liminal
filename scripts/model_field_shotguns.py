@@ -173,16 +173,18 @@ def _patina(m, short):
             hit, _, _, _ = skin.ray_cast((x,side*55,z),(0,-side,0))
             return hit if hit is not None and hit.y*side > 5 else None
 
-        for _ in range(42):
+        # Timber shader supplies continuous grain. Only model small nicks in the finish.
+        for _ in range(18 if short else 30):
             x = rng.uniform(-252,-190) if short else rng.uniform(-386,-271)
             slope = .84 if short else .17
             z = (x+226)*slope-69 if short else (x+375)*slope-61
             z += rng.uniform(-16,16) if short else rng.uniform(-30,29)
-            length = min(rng.uniform(12,66), (-165 if short else -229)-x)
-            path = [surface(x+length*t,z+length*slope*t+sin(t*4)*1.35)
+            length = rng.uniform(3,17)
+            slope += rng.uniform(-.32,.32)
+            path = [surface(x+length*t,z+length*slope*t+sin(t*4)*.24)
                     for t in (0,.22,.53,.84,1)]
             if all(p is not None for p in path):
-                m.tube(path,rng.uniform(.22,.54),rng.choice(("leather","leather","canvas")),n=6)
+                m.tube(path,rng.uniform(.13,.28),rng.choice(("leather","leather","canvas")),n=5)
         for x1,x2,z in ((-136,-21,-45),(-124,-35,7),(36,234,-50),
                          (53,TIPS[SHORT if short else PIPE]-30,8)):
             for _ in range(14):

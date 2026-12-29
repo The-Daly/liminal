@@ -119,11 +119,18 @@ def _material(key, maps):
             return link(local, node(u.MaterialExpressionComponentMask,-2180,y,
                                      r=channel=="x",g=channel=="y",b=channel=="z",a=False))
         across = op(add, component("z",-80),op(mul,component("y",-240),.56,-2010,-240),-1820,-170)
-        plane = op(u.MaterialExpressionAppendVector,component("x",-440),across,-1610,-290)
-        scale = node(u.MaterialExpressionConstant2Vector,-1610,-120,r=1/63.,g=1/34.)
+        length = component("x",-440)
+        if key != "laminate":
+            # Follow the comb rather than cutting straight across the wrist.
+            across = op(add,across,op(mul,length,-.15,-2010,-560),-1820,-390)
+        plane = op(u.MaterialExpressionAppendVector,length,across,-1610,-290)
+        width_cm, height_cm = (63., 34.) if key == "laminate" else (42., 23.)
+        scale = node(u.MaterialExpressionConstant2Vector,-1610,-120,r=1/width_cm,g=1/height_cm)
         coord = op(mul,plane,scale,-1400,-240)
-        if key == "walnut":
-            offset = node(u.MaterialExpressionConstant2Vector,-1390,-80,r=.23,g=.51)
+        if key != "laminate":
+            # Stagger the two cuts so their knots and sap lines do not coincide.
+            dx, dy = (.23,.86) if key == "walnut" else (.33,.54)
+            offset = node(u.MaterialExpressionConstant2Vector,-1390,-80,r=dx,g=dy)
             coord = op(add,coord,offset,-1230,-220)
     else:
         coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
@@ -156,7 +163,8 @@ def _material(key, maps):
         blend = node(u.MaterialExpressionLinearInterpolate,-855,-810,const_alpha=.36)
         link(mask,blend,"A","R")
         link(broad,blend,"B","R")
-        contrast = op(u.MaterialExpressionSubtract,op(mul,blend,1.46,-650,-920),.27,-465,-920)
+        gain, bias = (1.46,.27) if key == "laminate" else (2.12,.59)
+        contrast = op(u.MaterialExpressionSubtract,op(mul,blend,gain,-650,-920),bias,-465,-920)
         if key == "laminate":
             # The shared stipple mask supplies resin chips without extra geometry.
             # Use local coordinates so the pattern survives turns and reloads.
@@ -270,6 +278,7 @@ def build():
     command = u.SystemLibrary.get_command_line()
     refresh = _LOOKS
     for flag, subset in (("-LDNLFinishOnly", {"sand", "amber"}),
+                         ("-LDHardwoodOnly", {"walnut", "cherry"}),
                          ("-LDLaminateOnly", {"laminate"}),
                          ("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),
                          ("-LDCoatingsOnly", _COATINGS)):
@@ -343,6 +352,10 @@ if __name__ == "__main__":
         u.log("LD: OPTIC VIEW FINISHED")
     elif "-LDImportShotgunView" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
+        if "-LDIncludeShotgunProps" in u.SystemLibrary.get_command_line():
+            from unreal_field_shotguns import prepare
+            for path in prepare():
+                apply(ASSETS.load_asset(path))
         for name in _SHOTGUN_VIEW:
             apply(import_field_mesh(name, "SHOTGUN VIEW"))
         u.log("LD: SHOTGUN VIEW FINISHED")
