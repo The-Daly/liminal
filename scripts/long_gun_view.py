@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 from math import cos, radians, sin
 from armory_catalog import (CASE_CONTACTS, COMPACT_GRIPS, CURVED_CONTACTS, DRUM_CONTACTS, GRIP_X,
-                            FIXED_FEED, MAG_CONTACTS, PORTABLE, mesh_name)
+                            FIXED_FEED, LONG_GRIPS, MAG_CONTACTS, MARKS_GRIPS, PORTABLE,
+                            SHADOW_GRIPS, mesh_name)
 from field_attachments import DRIFT, DRIFT_LIFT, MUZZLES
 
 
@@ -62,16 +63,19 @@ _SUPPORT_GRIPS = {
     "rpd": (-17.48, 0., -11.39), "rpdn": (-17.48, 0., -11.39),
 }
 
+_GRIP_CENTERS = {key: (x, -10.2) for key, x in GRIP_X.items()}
+_GRIP_CENTERS.update(COMPACT_GRIPS | LONG_GRIPS | MARKS_GRIPS | SHADOW_GRIPS)
+
 for item, art in PORTABLE.items():
     scale = art.half_span / 45
     reach = min(19, 13*scale)
-    grip = -11*scale
     key = item.removeprefix("weapon_ld_")
     optic_x, surface = _SEATS.get(key, (0., _SEAT_Z))
-    palm = _SUPPORT_GRIPS.get(key, (grip,0,-min(11,art.depth*.65)))
-    if key in GRIP_X or key in COMPACT_GRIPS:
+    if key in _SUPPORT_GRIPS:
+        palm = _SUPPORT_GRIPS[key]
+    else:
         # Leave room for the curled finger pads in front of the grip.
-        x, z = COMPACT_GRIPS[key] if key in COMPACT_GRIPS else (GRIP_X[key], -10.2)
+        x, z = _GRIP_CENTERS[key]
         palm = (x - .95, 0., z)
     PROFILES[item] = Profile(mesh_name(item), float(art.half_span), art.crown,
                              palm, (reach,-1.,-4.5), 1.,

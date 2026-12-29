@@ -28,6 +28,15 @@ SIGHTS = {REFLEX: "Reflex", SCOPE: "Scope"}
 
 
 class ArmoryCatalogTests(unittest.TestCase):
+    def test_each_portable_has_one_explicit_grip(self):
+        from armory_catalog import COMPACT_GRIPS, GRIP_X, LONG_GRIPS, MARKS_GRIPS, SHADOW_GRIPS
+        from long_gun_view import _SUPPORT_GRIPS
+        families = (COMPACT_GRIPS, GRIP_X, LONG_GRIPS, MARKS_GRIPS, SHADOW_GRIPS, _SUPPORT_GRIPS)
+        self.assertCountEqual(("weapon_ld_"+key for family in families for key in family), PORTABLE.keys())
+        for family in (LONG_GRIPS, MARKS_GRIPS, SHADOW_GRIPS):
+            for key, (x,z) in family.items():
+                self.assertEqual(PROFILES["weapon_ld_"+key].grip, (x-.95, 0., z))
+
     def test_rack_arrows_reach_every_portable_without_mounted_loans(self):
         first = current = browse_rack(None, "Right")
         visited = []

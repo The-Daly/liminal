@@ -16,6 +16,27 @@ GRIP_X = {
 }
 
 
+# Stock wrists and sculpted handles in the centred long-model artwork (X, Z).
+LONG_GRIPS = {
+    "mosin": (-28.75, -5.6), "m700": (-27.15, -7.5), "vpo215": (-24., -6.2),
+    "sv98": (-22.48, -10.23), "dvl10": (-20.90, -10.23), "t5000": (-22.98, -10.23),
+    "axmc": (-25., -10.23), "ak50": (-27.22, -11.58),
+    "svd": (-24.82, -10.23), "svds": (-22.11, -10.23),
+}
+
+
+# Uncentred marksman artwork uses the stock wrist or the flared handle section.
+MARKS_GRIPS = {
+    "sks": (-18.9, -4.3), "op_sks": (-21.2, -5.4), "vepr_hunter": (-21.7, -6.25),
+    "m21_sws": (-19.9, -4.8), "m1a": (-20., -4.2), "sr25": (-15.55, -11.2),
+    "rsass": (-15.02, -11.2), "sa58": (-16.46, -11.2), "vz58": (-15.84, -11.2),
+}
+
+SHADOW_GRIPS = {
+    "velociraptor": (-12.01, -10.9), "val": (-12.58, -10.9), "vss": (-14.69, -10.9),
+    "vsk94": (-9.64, -10.9), "tkpd": (-9.09, -10.9),
+}
+
 # Compact grips use the middle section of the sculpted palm curve (X, Z).
 COMPACT_GRIPS = {
     "mdr": (1.16, -10.9), "aug_a3": (-3.77, -11.6),

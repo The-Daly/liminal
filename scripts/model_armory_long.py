@@ -6,6 +6,7 @@ labels only. All contour coordinates are illustration units, not plans.
 from math import cos, sin, tau
 from random import Random
 
+from armory_catalog import LONG_GRIPS
 from armory_parts import Assembly
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
@@ -244,6 +245,8 @@ def _classic(m, key):
         _nose(m,end,15,"plain")
     _spine(m)
     _guard(m,False)
+    wrist = {"mosin": -2, "m700": -3, "vpo215": -3}[key]
+    m.grip_center = silhouette[wrist][:2]
     _heel(m,back,silhouette[0][1]+silhouette[0][3],silhouette[0][1]-silhouette[0][3],49)
     rings = [(back+14,*silhouette[0][1:]),*silhouette,(-146,-36,25,34),
              (-124,-30,26,27),(-71,-29,25,24),(18,-30,24,26),
@@ -299,6 +302,7 @@ def _classic(m, key):
 def _palm(m, color, sweep, depth=158):
     def section(t, a, b):
         return (-143-sweep*t,0,-37-(depth-37)*t,a,b)
+    m.grip_center = section(.54,0,0)[0:3:2]
     _skin(m, [section(t,a,b) for t,a,b in ((1,22,16),(.97,26,19),(.89,24,20),
            (.65,23,21),(.43,25,20),(.32,24,19),(.19,24,17),(.08,29,19),(0,31,18))],
           color,True,.70)
@@ -653,6 +657,11 @@ def build(key):
     else:
         _modern(m,key)
     # Centre the profile horizontally and retain the common top-line datum.
+    xs = [v.co.x for v in m.bm.verts]
+    x, z = m.grip_center
+    grip = (round((x-(min(xs)+max(xs))*.5)/10, 2), round(z/10, 2))
+    if LONG_GRIPS.get(key) != grip:
+        raise ValueError(f"Update LONG_GRIPS for {key} to {grip}")
     return m.finish()
 
 

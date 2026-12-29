@@ -600,6 +600,9 @@ def exercise(s, command, check):
                     check(hands["Support"].static_mesh.get_name() == "SM_LD_SupportGlove"
                           and hands["Glove"].static_mesh.get_name() == "SM_LD_FieldGlove",
                           "distinct glove pair "+item)
+                    palm = hands["Glove"].get_editor_property("relative_location") + u.Vector(36.7,14.3,-18.6)*.83
+                    check((palm-u.Vector(*PROFILES[item].grip)).length()<.01,
+                          "long model grip aligned "+item)
                 if item in FIXED_FEED:
                     check("ReloadRound" in s.combat.long_view.active
                           and hands["ReloadRound"].is_visible(), "round in hand "+item)
