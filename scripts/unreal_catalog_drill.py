@@ -376,6 +376,7 @@ def exercise(s, command, check):
         catalog = [(name,item) for part in PARTS for name,item in
                    ((part,part),("fitted_"+part,host))]
         firing_only = False
+    floor_angles = "-LDFloorAngles" in u.SystemLibrary.get_command_line()
     for name, item in ([] if firing_only else catalog):
         pack = s.run._inventory.carried
         fitted = ()
@@ -417,6 +418,15 @@ def exercise(s, command, check):
         s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
         yield from photo(name,show_ui=False)
+        if floor_angles and not part_review:
+            # Inspect the same resting assembly from carpet height. Allow extra
+            # room for the near end and the depth of a hanging magazine.
+            distance = max(1.53*half.x, 2.65*half.y+.5*half.x, 27.)
+            direction = u.Rotator(yaw=78, pitch=-43)
+            eye = center - u.MathLibrary.get_forward_vector(direction)*distance
+            s.place_depth(eye.x/100, eye.y/100, (1.58-eye.z/100)/threshold.DEPTH)
+            s.pc.set_control_rotation(direction)
+            yield from photo("REST_"+name, show_ui=False)
         s.place_depth(x,y-.40,0.)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
         yield from settle(.12)

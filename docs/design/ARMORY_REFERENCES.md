@@ -13,6 +13,11 @@ drop and pickup checks, not combat. Expect `CATALOG FLOOR PASSED 64`, then
 run `py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --check-floor`
 with Pillow to reject duplicate or low-contrast floor captures.
 
+For paired views, append `-LDFloorAngles` to the Unreal run and
+`--require-angles` to the gallery command. This captures the same actor
+twice before pickup. Expect 128 distinct floor images and 64 pickups.
+Select **Floor angle** in the view list to compare the resting silhouettes.
+
 Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarters
 -LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
 `CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Include `-LDAllOptics`

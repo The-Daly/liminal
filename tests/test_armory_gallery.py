@@ -67,6 +67,21 @@ class GalleryTests(unittest.TestCase):
         frame.paste(70, (45,20,65,70))
         frame.save(self.folder / "second.png")
         verify_floor_views(self.folder, shots)
+        shots[0]["views"] = {"Floor angle": "second.png"}
+        with self.assertRaisesRegex(ValueError, "duplicate floor capture of first angle"):
+            verify_floor_views(self.folder, shots)
+
+    def test_floor_angle_is_optional_unless_required_and_uses_asset_id(self):
+        self.assertNotIn("views", captures(self.folder, selection="aug_a3")[0])
+        with self.assertRaisesRegex(FileNotFoundError, "REST_aug_a3"):
+            captures(self.folder, selection="aug_a3", require_angles=True)
+        frame = self.folder / "REST_aug_a3.png"
+        frame.write_bytes(self.header[:-1])
+        with self.assertRaisesRegex(ValueError, "Floor angle"):
+            captures(self.folder, selection="aug_a3")
+        frame.write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", require_angles=True)
+        self.assertEqual(shot["views"], {"Floor angle": frame.name})
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()

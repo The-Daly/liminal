@@ -12,10 +12,12 @@ from armory_models import MESHES, PARTS, RACK
 from field_attachments import OPTICS, compatible_parts, slot_for
 
 HIP_SEQUENCE = ("Ready", "Flash", "Rise", "Wisp", "Recovery", "Clear")
+FLOOR_ANGLE = "Floor angle"
 
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
-             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=()):
+             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
+             require_angles=False):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -61,6 +63,12 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         reload_path = folder / ("RELOAD_"+title+".png")
         if portable:
             views = {}
+            angle = folder / ("REST_" + path.name)
+            if require_angles or angle.is_file():
+                with angle.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Floor angle needs matching dimensions: {angle}")
+                views[FLOOR_ANGLE] = quote(angle.name)
             # A replacement session owns every angle for that weapon. Mixing
             # profiles from different mesh revisions makes visual review unreliable.
             source = next((root for root in reversed(bench_updates)
@@ -599,18 +607,23 @@ def verify_floor_views(folder, shots):
     from PIL import Image, ImageStat
 
     seen = {}
-    for shot in shots:
-        with Image.open(folder / shot["file"]) as image:
+    def verify(name, filename):
+        with Image.open(folder / filename) as image:
             image.verify()
-        with Image.open(folder / shot["file"]) as image:
+        with Image.open(folder / filename) as image:
             sample = image.convert("L").resize((160,90))
         # This threshold is specific to the lit carpet and dark prop silhouettes.
         if ImageStat.Stat(sample).stddev[0] < 10:
-            raise ValueError(f"{shot['name']}: low contrast floor capture; check for missing model")
+            raise ValueError(f"{name}: low contrast floor capture; check for missing model")
         pixels = sample.tobytes()
         if pixels in seen:
-            raise ValueError(f"{shot['name']}: duplicate floor capture of {seen[pixels]}")
-        seen[pixels] = shot["name"]
+            raise ValueError(f"{name}: duplicate floor capture of {seen[pixels]}")
+        seen[pixels] = name
+
+    for shot in shots:
+        verify(shot["name"], shot["file"])
+        if angle := shot.get("views", {}).get(FLOOR_ANGLE):
+            verify(shot["name"] + " angle", unquote(angle))
 
 
 def verify_optic_views(folder, shots):
@@ -684,6 +697,7 @@ def main():
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
     parser.add_argument("--originals", action="store_true", help="Also include the original rack (-LDOriginals)")
     parser.add_argument("--check-floor", action="store_true", help="Check contrast and distinct floor images without requiring combat views (Pillow)")
+    parser.add_argument("--require-angles", action="store_true", help="Require and check paired overhead and angled floor shots (-LDFloorAngles)")
     parser.add_argument("--require-optics", action="store_true", help="Require every compatible sight (-LDAllOptics)")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
@@ -693,6 +707,8 @@ def main():
     parser.add_argument("--check-firing", action="store_true", help="Check fixed-camera firing backgrounds (Pillow)")
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     args = parser.parse_args()
+    if args.parts and args.require_angles:
+        parser.error("Floor angles require a weapon review, not --parts")
     for update in args.bench_update:
         if not any(update.glob("BENCH_*.png")):
             parser.error(f"No inspection captures in {update}")
@@ -702,8 +718,9 @@ def main():
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
                      require_views=args.require_views or args.check_firing,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
-                     require_smoke=args.require_smoke, bench_updates=args.bench_update)
-    if args.check_floor or args.check_firing:
+                     require_smoke=args.require_smoke, bench_updates=args.bench_update,
+                     require_angles=args.require_angles)
+    if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
     if args.check_firing:
         verify_firing_views(folder, shots)
