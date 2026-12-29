@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
 from expedition_run import AMMO, BATTERY, SCRAP, VEST, WATER, ExpeditionRun
 from field_attachments import LIGHT, REFLEX, SCOPE, HUSH
-from expedition_drops import load_drops
+from expedition_drops import load_drops, outpost_weapon
+from armory_catalog import PORTABLE
+from field_attachments import compatible_parts
 from dataclasses import asdict
 
 
@@ -157,6 +159,34 @@ class RunDropsTests(unittest.TestCase):
         self.run.claim_loose("water")
         self.assertEqual(self.pack.quantity(WATER), 1)
 
+    def test_outpost_rotation_is_sparse_and_compatible(self):
+        for lap in range(2):
+            finds = []
+            for i in range(len(PORTABLE)*4):
+                cycle = lap*len(PORTABLE)*4+i
+                item, parts = outpost_weapon(cycle)
+                self.assertEqual(parts is None, cycle%4 != 2)
+                if parts is not None:
+                    finds.append(item)
+                    self.assertTrue(set(parts).issubset(compatible_parts(item)))
+            self.assertCountEqual(finds, list(PORTABLE))
+
+    def test_every_outpost_find_survives_save_without_respawning(self):
+        for visit in range(len(PORTABLE)):
+            cycle = 4*visit + 2
+            item, parts = outpost_weapon(cycle)
+            with self.subTest(item=item):
+                path = self.path.with_name(f"visit-{visit}.json")
+                run = ExpeditionRun(path)
+                run.cycle = cycle
+                self.assertTrue(run.claim_loose("outpost_rifle").startswith("Picked up"))
+                saved = ExpeditionRun(path)
+                self.assertEqual(saved.loose_items["outpost_rifle"], item)
+                self.assertEqual(saved.fittings.get(item, ()), parts)
+                self.assertEqual(saved.claim_loose("outpost_rifle"), "Already picked up.")
+                for key in (item, *parts):
+                    self.assertEqual(saved._inventory.carried.quantity(key), 1)
+
     def test_outpost_weapon_is_atomic_and_cycle_specific(self):
         key = "outpost_rifle"
         weapon = self.run.loose_items[key]
@@ -178,7 +208,8 @@ class RunDropsTests(unittest.TestCase):
         self.run.cycle = 6
         self.assertTrue(self.run.claim_loose(key).startswith("Picked up"))
         self.assertFalse(self.run.fittings)
-        self.assertEqual(self.pack.quantity(weapon),1)
+        self.assertEqual(self.pack.quantity("weapon_ld_ak74u"),1)
+        self.assertFalse(self.pack.quantity(weapon))
         self.assertFalse(self.pack.quantity(REFLEX) or self.pack.quantity(LIGHT))
 
     def test_issued_gear_and_equipment_protected_but_spares_can_move(self):

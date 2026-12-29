@@ -107,8 +107,9 @@ def exercise(s, command, check):
         from outpost_site import SITE, RIFLE_SPOT
         x,y = SITE.x+RIFLE_SPOT[0], SITE.y+RIFLE_SPOT[1]
         key_name = "outpost_rifle"
-        item = s.run.loose_items[key_name]
-        for cycle,parts in ((0,None),(6,()),(2,(REFLEX,LIGHT))):
+        from field_attachments import SCOPE
+        for cycle,model,parts in ((0,None,None),(6,"ak74u",()),(10,"svds",(SCOPE,LIGHT)),
+                                  (14,"mosin",()),(2,"m4a1",(REFLEX,LIGHT))):
             s.run.cycle = cycle
             s.level(SITE.layer)
             s.place_depth(x,y,SITE.layer)
@@ -117,7 +118,12 @@ def exercise(s, command, check):
             if parts is None:
                 check(key_name not in s.ground.actors,"first visit is sparse")
                 continue
+            item = s.run.loose_items[key_name]
+            check(item == "weapon_ld_"+model, "outpost rotation "+model)
             check_assembly(s.ground.actors[key_name],item,parts)
+            yield from photo("OUTPOST_"+model,show_ui=False)
+            if cycle in (10,14):
+                continue
             yield from photo("OUTPOST_FITTED" if parts else "OUTPOST_BARE",show_ui=False)
         s.place_depth(x,y-.85,SITE.layer)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))

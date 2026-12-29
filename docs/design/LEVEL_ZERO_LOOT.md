@@ -40,6 +40,14 @@ warm lamp and blood trail frame one abandoned outpost. Its two loose items
 (Almond Water and a battery) are **additional**, not extra case rolls. Both
 can be taken independently once per office cycle. No new gate, quest, or waypoint.
 
+The floor beside the outpost shelving has a separate abandoned weapon spot.
+It is empty on three of every four office cycles. Starting at cycle 2, the
+[rotation](../../scripts/expedition_drops.py) visits each portable catalog
+model once before repeating. Range mounts never spawn here. A find may be
+bare or carry a compatible sight and/or light. Press **F** to take the entire
+assembly. If it will not fit, the find stays put. Leaving the layer or loading
+the same save neither swaps the model nor renews a successful claim.
+
 ## Playable baseline
 
 The HUD counts the surface as Layer 1. The third descent is Layer 4.

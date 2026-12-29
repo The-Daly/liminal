@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from convergence import Dispatch, ORDERS, utc_day
 from economy_model import CURRENCY_ITEM_ID, buy_item, sell_preview
-from expedition_drops import DropMixin, load_drops
+from expedition_drops import DropMixin, load_drops, outpost_weapon
 from expedition_injury import VEST, Injuries
 from extraction_model import can_extract, extract_destination
 from faction_model import resolve_starting_loadout
@@ -88,7 +88,9 @@ OFFICE_LAYERS = {
 
 
 class ExpeditionRun(FittingMixin, DropMixin):
-    loose_items = {"water": WATER, "battery": BATTERY, "outpost_rifle": "weapon_ld_m4a1"}
+    @property
+    def loose_items(self):
+        return {"water": WATER, "battery": BATTERY, "outpost_rifle": outpost_weapon(self.cycle)[0]}
 
     def __init__(self, save_path: Path):
         self._path = Path(save_path)

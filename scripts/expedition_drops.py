@@ -2,11 +2,13 @@
 
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from hashlib import sha256
 from re import fullmatch
 from uuid import uuid4
 
+from armory_catalog import PORTABLE
 from expedition_injury import VEST
-from field_attachments import LIGHT, REFLEX, compatible_parts, fit_key, slot_for
+from field_attachments import LIGHT, REFLEX, SCOPE, compatible_parts, fit_key, slot_for
 from inventory_model import InventoryError
 
 
@@ -59,6 +61,25 @@ def load_drops(registry, rows) -> tuple[WorldDrop, ...]:
     return tuple(clean.values())
 
 
+_FIRST_FINDS = ("weapon_ld_m4a1", "weapon_ld_ak74u", "weapon_ld_svds", "weapon_ld_mosin")
+_ROTATION = _FIRST_FINDS + tuple(sorted(
+    PORTABLE.keys() - set(_FIRST_FINDS), key=lambda key: sha256(key.encode()).digest()))
+
+
+def outpost_weapon(cycle):
+    """One sparse slot. Flip bare/fitted on the next lap through the catalogue."""
+    visit = cycle // 4
+    lap, index = divmod(visit, len(_ROTATION))
+    item = _ROTATION[index]
+    if cycle % 4 != 2:
+        return item, None
+    if (index + lap) % 2:
+        return item, ()
+    available = compatible_parts(item)
+    optic = next((p for p in (REFLEX, SCOPE) if p in available), None)
+    return item, tuple(p for p in (optic, LIGHT) if p in available)
+
+
 class DropMixin:
     drops: tuple[WorldDrop, ...]
     loose_items: dict[str, str]
@@ -67,9 +88,7 @@ class DropMixin:
         """None means absent; () means a plain find. Never reroll on layer entry."""
         if key != "outpost_rifle":
             return ()
-        if self.cycle % 4 != 2:
-            return None
-        return (REFLEX, LIGHT) if self.cycle % 8 == 2 else ()
+        return outpost_weapon(self.cycle)[1]
 
     def _drop_error(self, item_id, quantity, gun, copy_index=None):
         if not _stack(self._registry, item_id, quantity):
