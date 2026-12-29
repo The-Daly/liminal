@@ -69,8 +69,9 @@ class FieldUIResources(unittest.TestCase):
             self.assertEqual(len(hud._sprites), needed)
             surfaces = [call.args[0] for call in self.ue.load_asset.call_args_list
                         if call.args[0].startswith("/Game/Expedition/PackIcons/Kit")]
-            self.assertEqual(len(surfaces), 5)
-            self.assertEqual(len(set(surfaces)), 5)
+            expected = ("Record", "Stub", "Tray", "Sleeve", "Pocket", "Lining")
+            self.assertCountEqual(surfaces, ["/Game/Expedition/PackIcons/Kit" + name
+                                             for name in expected])
 
     def test_full_pack_can_preview_a_mount_and_then_retire_it(self):
         hud = self.hud

@@ -47,6 +47,14 @@ class Mount:
 MOUNTS = (Mount("optic", 316), Mount("muzzle", -704), Mount("light", -201))
 
 
+def selector_positions(mounts, yaw):
+    """Mirror the control columns, not the socket identities or keyboard order."""
+    reverse = 0 < yaw % 360 < 180
+    columns = sorted(m.x for m in mounts)
+    ordered = sorted(mounts, key=lambda m: m.x, reverse=reverse)
+    return {m: Mount(m.key, x, m.y) for m, x in zip(ordered, columns)}
+
+
 def sockets(weapon):
     available = {slot_for(key) for key in compatible_parts(weapon)}
     return tuple(m for m in MOUNTS if m.key in available)

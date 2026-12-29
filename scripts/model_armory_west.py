@@ -10,6 +10,7 @@ from random import Random
 
 from expedition_mesh import Model, ROOT, bpy
 from armory_catalog import MAG_CONTACTS, check_grip
+from model_archive import _type
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -917,15 +918,26 @@ def _cap(m,s):
               rot=(i*45,0,0))
 
 
+def _field_issue(m):
+    """Faded unit print above a torn, separately applied inventory strip."""
+    _relief(m, [(10,-47),(48,-47),(46,-50),(49,-52),(46,-57),(14,-57),
+                (10,-55),(12,-52)], 23, 1.2, "canvas", .23)
+    for side in SIDES:
+        # The FBX conversion reverses screen right on the near face.
+        for legend, x, y, z, size, ink in (
+                ("M.E.G.", 28, 22.91, -39, 13, "khaki"),
+                ("C-07", 29+side*7, 23.72, -52, 8, "black")):
+            verts, faces = _type(legend)
+            points = [(x+side*u*size, side*(y+d*size), z+v*size) for u,v,d in verts]
+            m._surface(ink, points, faces, smooth=False)
+        for i, width in enumerate((1.4,.6,1.1,.5,1.6,.7)):
+            m.box((29+side*(i*1.9-14), side*23.72,-52), (width,.42,6), "black")
+
+
 def _mark(m,s,index):
     """Worn paper and abstract station tally marks, never manufacturer's marks."""
     if s.key=="m4a1":
-        _relief(m,[(8,-37),(36,-37),(39,-40),(36,-42),(39,-44),
-                   (35,-49),(8,-49)],23,1.2,"canvas",.25)
-        for side in SIDES:
-            m.box((15,side*23.7,-43),(7,.5,7),"black")
-            for i in range(7):
-                m.box((21+i*2,side*23.7,-43),(1.25,.5,5+i%3),"black")
+        _field_issue(m)
     elif s.key=="416a5":
         for side in SIDES:
             m.tube([(x,side*23,z) for x,z in ((8,-37),(16,-32),(42,-32),(42,-53),

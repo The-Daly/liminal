@@ -340,6 +340,16 @@ def exercise(s, command, check):
             yield from press("F")
             check(gun.light and gun.optic=="Reflex", "fitted study optic and light")
             yield from photo("LOADOUT")
+            if "-LDReverseReview" in u.SystemLibrary.get_command_line():
+                table = s.bench.table
+                initial = table.yaw
+                for direction in ("Right", "Left"):
+                    for _ in range(12):
+                        yield from press(direction)
+                    if direction == "Right":
+                        check((table.yaw-initial) % 360 == 180, "opposite receiver face")
+                        yield from photo("REVERSE_"+title)
+                check((table.yaw-initial) % 360 == 0, "restored bench angle")
             if "-LDMountReview" in u.SystemLibrary.get_command_line():
                 pack = s.run._inventory.carried
                 for part in (HUSH, DRIFT):

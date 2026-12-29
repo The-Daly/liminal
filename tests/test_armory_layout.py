@@ -8,12 +8,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import mount_effect, pin_at
+from armory_layout import mount_effect, pin_at, selector_positions
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_reverse_columns_follow_weapon_and_keep_click_targets(self):
+        optic, muzzle, light = MOUNTS
+        for mounts in (MOUNTS, (optic, muzzle), (muzzle, light), (optic,), ()):
+            for yaw in (-90, 270, 90, 450):
+                positions = selector_positions(mounts, yaw)
+                for mount, place in positions.items():
+                    self.assertEqual(place.key, mount.key)
+                    self.assertTrue(contains(place.selector(80), (place.x, place.y)))
+                    self.assertTrue(contains(place.row(80, 0), (place.x, place.y+60)))
+                order = sorted(mounts, key=lambda m: positions[m].x)
+                self.assertEqual(order, sorted(mounts, key=lambda m: m.x, reverse=yaw%360==90))
+
     def test_click_nearest_drawn_pin_inside_stage(self):
         optic, muzzle, light = MOUNTS
         pins = {optic: (0,0), muzzle: (15,5), light: (0,269)}

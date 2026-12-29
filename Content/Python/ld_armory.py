@@ -7,7 +7,7 @@ from armory_catalog import PORTABLE, STUDIES
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
-from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
+from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions,
                            assembly_label, contains, framing, mount_effect, pin_at, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
@@ -377,7 +377,7 @@ class Workbench:
 
     def _draw_mount(self, s, mount, fitted, preview=False):
         hud, edge = s.hud, self.edge
-        x,y = mount.x,mount.y
+        x,y = self.positions[mount].x,mount.y
         active = self.selected == mount
         color = BRASS if active else MINT if fitted else (.51,.57,.56)
         px, py = self.table.anchor(mount)
@@ -405,11 +405,12 @@ class Workbench:
 
     def _draw_menu(self, s, fitted):
         run, hud = s.run, s.hud
-        x,y,w,_ = self.selected.row(self.edge,0)
-        bottom = self.selected.row(self.edge,max(1,len(self.options)))[1]
+        anchor = self.positions[self.selected]
+        x,y,w,_ = anchor.row(self.edge,0)
+        bottom = anchor.row(self.edge,max(1,len(self.options)))[1]
         self._place(hud,"menu_back",x+w/2,(y+bottom)/2,w,bottom-y,COAL)
         for i, part in enumerate(self.options or (None,)):
-            x, y, w, h = self.selected.row(self.edge, i)
+            x, y, w, h = anchor.row(self.edge, i)
             y += h/2
             base = (.135,.077,.022) if self.cursor == i else DARK
             self._place(hud,("row",i),x+w/2,y,w,h,base)
@@ -442,6 +443,7 @@ class Workbench:
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
         self.table.load(s.world, models, PROFILES.get(self.item))
         self.table.select(self.selected)
+        self.positions = selector_positions(self.mounts, self.table.yaw)
         info = run._registry.item(self.item)
         for key,index in self.cells.items():
             if isinstance(key, tuple):
@@ -532,11 +534,11 @@ class Workbench:
             return False
         if self.menu:
             for i in range(len(self.options)):
-                if contains(self.selected.row(self.edge,i),point):
+                if contains(self.positions[self.selected].row(self.edge,i),point):
                     self._choose(s,i)
                     return True
         for m in self.mounts:
-            if contains(m.selector(self.edge),point):
+            if contains(self.positions[m].selector(self.edge),point):
                 self._toggle(s,m)
                 return True
         if mount := pin_at(self.pins, point):
@@ -567,7 +569,7 @@ class Workbench:
         if self.menu and (point := hud._mouse()) and point != self.last_mouse:
             self.last_mouse = point
             hovered = next((i for i in range(len(self.options))
-                            if contains(self.selected.row(self.edge,i),point)), None)
+                            if contains(self.positions[self.selected].row(self.edge,i),point)), None)
             if self.preview != (hovered is not None) or (hovered is not None and hovered != self.cursor):
                 self.preview = hovered is not None
                 if self.preview:
