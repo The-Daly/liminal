@@ -8,9 +8,10 @@ from random import Random
 from math import atan, cos, sin, tau
 
 from armory_parts import Assembly
+from armory_cloth import cloth_wrap
 from expedition_mesh import bpy
 from model_display_carbine import _profile, _round, _skin, _stud
-from model_armory_east import _chip, _grain, _heel, export_study
+from model_armory_east import _chip, _heel, export_study
 
 
 STUDIES = ("velociraptor", "val", "vss", "vsk94", "tkpd")
@@ -47,8 +48,13 @@ def _rear(m, style, rng):
                   (-359, 0, 14, 25, 16), (-288, 0, 9, 23, 13),
                   (-255, 0, 3, 16, 8)], "leather", power=.76)
         for s in SIDES:
-            _grain(m, rng, -429, -223, 20*s, -15, 21, "leather", "clippers")
-            _grain(m, rng, -433, -373, 20*s, -56, 36, "leather", "clippers")
+            # Dark inlay around the thumb opening rather than raised wood fibres.
+            m.tube([(-375,20*s,-49),(-353,20*s,-31),(-309,20*s,-26),
+                    (-273,20*s,-27),(-240,20*s,-33),(-208,20*s,-38),
+                    (-179,20*s,-44)],1.1,"leather",n=6)
+            for i in range(11):
+                x = -389+10*i
+                m.rod((x,s*20,-6),(x+6,s*20,-6),.8,"khaki",n=6)
             for j in range(6):
                 m.box((-136-3*j, s*20, -88-8*j), (19, 1.3, 2), "leather",
                       .54, (0, -22, 0))
@@ -64,6 +70,8 @@ def _rear(m, style, rng):
         _skin(m, [(-399, 0, -11, 12, 11), (-388, 0, -9, 18, 15),
                   (-363, 0, -7, 20, 17), (-221, 0, -6, 19, 16),
                   (-205, 0, -6, 13, 11)], "meg", power=.7)
+        cloth_wrap(m,(-337,-82.42),(-251,-58.9),10.5,
+                   ("trim","canvas","canvas","trim","canvas","canvas","trim"))
         for i in range(5):
             x = -281+9*i
             _skin(m, [(x, 0, -6, 20, 17), (x+8, 0, -6, 20.5, 17.5)],

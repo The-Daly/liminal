@@ -8,6 +8,7 @@ from random import Random
 
 from armory_catalog import CLASSIC_ACTION, LONG_GRIPS, MODERN_ACTION
 from armory_parts import Assembly
+from armory_cloth import cloth_wrap
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 
@@ -210,7 +211,7 @@ def _heel(m, x, top, low, width, angle=9):
 
 
 def _saddle(m, x, z, span, color):
-    _shell(m,[(x,z-3,17,6),(x+7,z,26,13),(x+25,z+2,27,15),
+    surface = _shell(m,[(x,z-3,17,6),(x+7,z,26,13),(x+25,z+2,27,15),
               (x+span-23,z,27,14),(x+span-6,z-4,26,12),(x+span,z-7,19,6)],
            color,.65)
     for s in SIDES:
@@ -218,6 +219,7 @@ def _saddle(m, x, z, span, color):
                 (x+span-7,s*24,z-9)],1.15,"black")
         for i in range(5):
             m.rod((x+19+i*6,s*26.5,z-4),(x+22+i*6,s*26.5,z-4),.68,"canvas",n=6)
+    return surface
 
 
 def _survey_wrap(m):
@@ -674,15 +676,16 @@ def _pair(m, key):
     _palm(m,"leather" if warm else "rubber",45 if warm else 29)
     if warm:
         _heel(m,-523,6,-147,45)
-        side = _shell(m,[(-511,-61,23,61),(-486,-56,26,63),(-449,-38,24,46),
+        _shell(m,[(-511,-61,23,61),(-486,-56,26,63),(-449,-38,24,46),
                          (-414,-21,22,27),(-320,-16,20,21),(-266,-14,20,20),
                          (-214,-22,23,26),(-169,-27,22,20)],"leather")
-        _grain(m,side,-478,-217,77,43,("clippers","rust"),.48)
         _profile(m,[(-510,-75),(-463,-74),(-427,-107),(-229,-139),(-185,-68),
                     (-145,-62),(-183,-158),(-218,-169),(-471,-142),(-499,-144)],
                  0,35,"leather",4)
-        _saddle(m,-465,14,121,"glove")
+        pad = _saddle(m,-465,14,121,"glove")
         for s in SIDES:
+            # Rolled edge between the two leather straps.
+            m.tube([pad(x,.55,s,.25) for x in range(-431,-380,5)],1.25,"leather",n=7)
             m.tube([(-471,s*17.7,-123),(-344,s*17.7,-139),(-224,s*17.7,-153)],
                    1.4,"clippers")
             _pin(m,-470,23*s,-53,5,"brass")
@@ -690,7 +693,6 @@ def _pair(m, key):
         _profile(m,[(66,11),(94,31),(137,31),(153,15)],0,21,"black",2.4)
         fore = _shell(m,[(88,-11,23,23),(118,-8,27,30),(163,-7,26,30),
                          (311,-5,24,27),(344,-5,23,27),(366,-5,20,22)],"leather",.56)
-        _grain(m,fore,125,341,86,40,("clippers","rust"),.48)
         for s in SIDES:
             for i in range(7):
                 x = 150+i*28
@@ -702,6 +704,8 @@ def _pair(m, key):
                  0,32,"black",3)
         m.rod((-404,0,-11),(-190,0,-7),14,"gunmetal")
         m.rod((-396,0,-102),(-183,0,-21),12,"gunmetal")
+        cloth_wrap(m,(-350,-84.5),(-282,-58.65),12,
+                   ("canvas","trim","canvas","khaki","canvas","trim"))
         m.rod((-390,0,-100),(-387,0,-13),8,"steel")
         _saddle(m,-410,16,143,"neutral_trim")
         _profile(m,[(-224,7),(-177,8),(-159,-47),(-210,-54),(-231,-28)],
