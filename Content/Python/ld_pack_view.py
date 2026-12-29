@@ -26,8 +26,8 @@ RIFLE_AMMO = "ammo_rifle_crude"
 # Use uniform scaling for rotated weapons as well as horizontal ones.
 WEAPON_ART = {
     "weapon_survey_rifle": (240, 78, "Survey Rifle"),
-    "weapon_pipe_shotgun": (240, 30, "Pipe Shotgun"),
-    "weapon_sawed_off": (240, 47, "Sawed-Off"),
+    "weapon_pipe_shotgun": (240, 37, "Pipe Shotgun"),
+    "weapon_sawed_off": (240, 53, "Sawed-Off"),
     "weapon_service_pistol": (238, 158, "Pistol"),
 }
 WEAPON_ART.update({key: (240, round(120*(entry.depth+entry.crown)/entry.half_span), entry.label)

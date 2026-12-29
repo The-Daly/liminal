@@ -104,7 +104,7 @@ def verify(path):
         bpy.data.images.remove(image)
 
 
-def render(name, source, palette, *, layer=False):
+def render(name, source, palette, *, layer=False, inventory_key=None):
     if name == "nl545":
         palette = {**palette, "khaki": ((.30,.207,.121),.46,.28),
                    "rust": ((.42,.102,.024),.59,0.)}
@@ -128,10 +128,21 @@ def render(name, source, palette, *, layer=False):
     bounds = frame(meshes, studio(scene))
     if layer:
         print("Projected centimetres", name, bounds)
-    path = OUT / (("mounted_" if layer else "weapon_ld_")+name+".png")
+    stem = inventory_key or ("mounted_" if layer else "weapon_ld_")+name
+    path = OUT / (stem+".png")
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     print("PACK", path.name, verify(path), flush=True)
+
+
+def render_shotgun(key):
+    from armory_models import MESHES
+    name, = MESHES[key]
+    source = ROOT / "Saved" / "FieldGuns" / ("SM_LD_"+name+".fbx")
+    palette = finishes()
+    stain = (.175,.074,.032) if name == "PipeShotgun" else (.244,.081,.022)
+    palette["rust"] = (stain, .4, 0.)
+    render(name, source, palette, inventory_key=key)
 
 
 def measure_layers():

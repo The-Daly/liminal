@@ -510,61 +510,13 @@ def station_prop(pistol=False):
         prop.data.materials[slot] = palette[key]
 
 
-def pipe_shotgun(short=False):
-    """Two original display silhouettes, built for six and four cells."""
-    walnut = finish("Worn walnut", (.35,.121,.035), rough=.46, grain=64)
-    tape = finish("Faded binding", (.39,.34,.21), grain=126)
-    stock = [(-1.06,-.135),(-1.06,.023),(-.91,.036),(-.62,.069),
-             (-.46,.053),(-.43,-.046),(-.53,-.046),(-.72,-.061)]
-    if short:
-        stock = [(-.755,-.13),(-.716,-.046),(-.588,.047),(-.553,.069),
-                 (-.46,.053),(-.43,-.046),(-.535,-.046),(-.673,-.148)]
-    verts = [(x,y,z) for y in (-.048,.048) for x,z in stock]
-    sides = [(i,(i+1)%8,(i+1)%8+8,i+8) for i in range(8)]
-    shell = mesh(verts,[tuple(reversed(range(8))),tuple(range(8,16)),*sides],walnut,
-                 (0,0,0),"Walnut cheek piece")
-    bevel = shell.modifiers.new("Worn edges","BEVEL")
-    bevel.width, bevel.segments = .015, 4
-    if not short:
-        box((-1.064,0,-.056),(.04,.11,.167),rubber)
-        for i in range(4):
-            box((-.625+i*.031,0,.004),(.031,.102,.13),tape if i!=2 else leather,.004,(0,-.12,0))
-    for i in range(60):
-        x = random.uniform(-.68,-.565) if short else random.uniform(-1.028,-.71)
-        z = (x+.59)*.72-.017 if short else random.uniform(-.053,.024)
-        line([(x,-.0483,z),(x+.024,-.0483,z+.002),(x+.049,-.0483,z+.006)],
-             random.uniform(.0004,.0012),leather)
-    for x,z in ((-.646 if short else -.94,-.024),(-.49,.016),(-.143,.016)):
-        cyl((x,-.059,z),.011,.009,brass,(pi/2,0,0))
-    for z,length in ((.075,.87 if short else 1.32),(.009,.805 if short else .94)):
-        cyl((-.214+length/2,0,z),.034,length,iron,(0,pi/2,0))
-    box((-.316,0,.032),(.419,.112,.15),black,.024)
-    box((-.30,-.056,.052),(.271,.007,.052),iron,.002)
-    for x in (-.498,-.411,-.215,-.148):
-        cyl((x,-.057,-.008),.012,.008,iron,(pi/2,0,0))
-        box((x,-.062,-.008),(.016,.003,.003),rubber,.001,(0,x*4,0))
-    for i in range(90):
-        x = random.uniform(-.47,.48 if short else .97)
-        z = random.choice((.105,.103,.043)) + random.uniform(-.004,.003)
-        box((x,-.023,z),(random.uniform(.002,.022),.001,.001),silver,0)
-    line([(-.462,0,-.04),(-.431,0,-.125),(-.28,0,-.12),(-.265,0,-.031)],.012,black)
-    box((.182,0,-.005),(.456,.124,.107),black if short else walnut,.03)
-    for i in range(13):
-        box((.012+i*.029,-.06,-.005),(.012,.008,.076),rubber if short else leather,.003)
-    for x in (-.094,.44,.56 if short else .695):
-        box((x,0,.04),(.039,.091,.16),black,.009)
-    end = .63 if short else 1.07
-    for x in (.586 if short else .731,end):
-        cyl((x,0,.075),.04,.042,black if x==end else iron,(0,pi/2,0))
-    box((end-.022,0,.118),(.042,.015,.023),brass,.003)
-    for part in b.context.scene.objects:
-        part.location.x *= -1
-        part.scale.x *= -1
-        part.rotation_euler.y *= -1
-    text((.302,-.061,.052),"QUAY   /   02" if short else "STATION   /   07",.027,paper)
+SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
 
 
 def render(key):
+    if key in SHOTGUNS:
+        from model_armory_icons import render_shotgun
+        return render_shotgun(key)
     b.ops.wm.read_factory_settings(use_empty=True)
     random.seed(key)
     scene = b.context.scene
@@ -623,9 +575,8 @@ ITEMS = {"consumable_almond_water":water, "currency_old_movie_ticket":ticket,
          "ammo_9mm_crude":ammo, "ammo_box_9mm_small":ammo_carton, "ammo_box_9mm_large":ammo_case,
          "item_scrap_metal":scrap, "item_battery_pack":batteries,
          "item_chalk_bundle":chalk, "item_trail_string_spool":spool,
-         "weapon_pipe_shotgun":pipe_shotgun, "weapon_sawed_off":lambda:pipe_shotgun(True),
          "weapon_survey_rifle":station_prop, "weapon_service_pistol":lambda:station_prop(True)}
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
-    for name in sys.argv[1:] or ["Patrol","Worker","Scout",*ITEMS]:
+    for name in sys.argv[1:] or ["Patrol","Worker","Scout",*ITEMS,*SHOTGUNS]:
         render(name)

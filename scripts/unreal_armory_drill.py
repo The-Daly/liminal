@@ -177,6 +177,7 @@ def exercise(s, command, check):
             yield from photo("INSPECT_"+MESHES[item][0])
         yield from press("Q")
         check(not s.bench.active and s.bench.table is None and s.hud.pack_open, "return to pack")
+    yield from photo("PACK_FIELD_GUNS")
     yield from press("Tab")
     for item, _, _ in RACK:
         if item != rifle:
