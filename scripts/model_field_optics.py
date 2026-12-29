@@ -1,5 +1,6 @@
 """Blender: py -3.13 -B scripts/model_field_optics.py
 Then run unreal_armory_finishes.py with -LDImportOpticView.
+Use --scope-kit and then -LDRefreshScope to update all Survey Scope views.
 """
 from math import copysign, cos, sin, tau
 
@@ -75,14 +76,38 @@ def _etching(m):
         m.box((79,0,76-3-j*2.6),(.32,1.5+j*.8,.4),"black")
 
 
+def _dial(m):
+    """Layered side cap, grip flutes and chipped enamel index marks."""
+    m.loft([(-59,y,76,r,r) for y,r in (
+        (-34,9.8),(-33.6,11.7),(-32,12),(-31,12),(-30.6,11),
+        (-26,11),(-25.4,12.7),(-23,12.7),(-21,10))],"black",axis="y")
+    for i in range(28):
+        a = tau*i/28
+        x,z = cos(a),sin(a)
+        m.rod((-59+11*x,-30.5,76+11*z),(-59+11*x,-26.4,76+11*z),
+              .62,"gunmetal",n=8)
+        length = 2.3 if i%7 == 0 else 1.1
+        m.rod((-59+9*x,-34.1,76+9*z),(-59+(9-length)*x,-34.1,76+(9-length)*z),
+              .23,"patch" if i%7==0 else "steel",n=6)
+    m.rod((-59,-34,76),(-59,-34.35,76),6.2,"gunmetal",n=32)
+    m.rod((-59,-34.3,76),(-59,-34.5,76),5.3,"rubber",n=32)
+    m.box((-59,-34.55,76),(8,.4,1.1),"patch",rot=(0,-20,0))
+
+
 def scope(m):
     for x in (-97, -19):
         _plinth(m, x, 33)
         m.box((x,0,51), (20,31,12), "gunmetal", 2)
-        rim(m, [(x-10,21),(x-8,25),(x+8,25),(x+10,21)], "black")
+        rim(m, [(x-10,21),(x-10,24),(x-9,25),(x-7,25),(x-6,24.4),
+                (x+6,24.4),(x+7,25),(x+9,25),(x+10,24),(x+10,21)], "black")
         for side in (-1,1):
-            m.box((x,side*24,76), (20,7,9), "gunmetal", 1)
-            _stud(m, x, side*28, 76)
+            for z in (73.6,78.4):
+                m.box((x,side*24,z), (20,7,4.4), "gunmetal", .7)
+            for dx in (-6,6):
+                _stud(m,x+dx,side*27.5,76,2.2)
+            m.box((x,side*16,51),(15,2,8),"black",.7)
+            for dx in (-4,0,4):
+                m.box((x+dx,side*17,51),(1.6,.7,5),"gunmetal",.2,rot=(0,18,0))
     rim(m, [(-166,20),(-166,26),(-124,26),(-102,23),(8,23),(46,30),
             (82,30),(87,27),(87,20)], "gunmetal")
     rim(m, [(-173,20),(-173,25),(-169,29),(-134,29),(-130,25),(-130,20)], "rubber")
@@ -97,9 +122,7 @@ def scope(m):
     rim(m, [(83,19),(83,20.5),(86,20.5),(86,19)], "black")
     rim(m, [(86,19),(86,20.5),(87.2,20.5),(87.2,19)], "steel")
     m.rod((-59,0,96), (-59,0,113), 15, "black")
-    m.rod((-59,-19,76), (-59,-34,76), 12, "rubber")
-    m.rod((-59,-33,76), (-59,-34.4,76), 9.6, "gunmetal",n=32)
-    m.box((-59,-34.45,76), (11,.35,1.5), "patch", rot=(0,-20,0))
+    _dial(m)
     for j in range(24):
         a = tau*j/24
         m.rod((-59+14.9*cos(a),14.9*sin(a),98),
@@ -119,22 +142,33 @@ def scope(m):
     _etching(m)
 
 
-def export():
-    expedition_mesh.OUT = expedition_mesh.ROOT / "Saved/FieldGuns"
-    for name, draw in (("FieldReflex", reflex), ("FieldScope", scope)):
+def export(scope_kit=False):
+    from model_display_carbine import scope as display_scope
+    views = (("FieldScope",scope), ("Scope",display_scope)) if scope_kit else (
+        ("FieldReflex",reflex), ("FieldScope",scope))
+    for name, draw in views:
+        folder = "FieldGuns" if name.startswith("Field") else "Models"
+        expedition_mesh.OUT = expedition_mesh.ROOT / "Saved" / folder
         bpy.ops.wm.read_factory_settings(use_empty=True)
         mesh = Model()
         draw(mesh)
-        tree = BVHTree.FromBMesh(mesh.bm)
-        # Test the clear centre and four quadrants around the etched strokes.
-        for y,z in ((0,0),(2,0),(-2,0),(0,2),(0,-2),(12,12),(-12,12),(12,-12),(-12,-12)):
-            hit = tree.ray_cast(Vector((-250,y,76+z)), Vector((1,0,0)))[0]
-            if hit is not None:
-                raise ValueError(f"{name}: obscured sight picture at {hit}")
+        if name.startswith("Field"):
+            tree = BVHTree.FromBMesh(mesh.bm)
+            # The world prop has solid lens faces; only the aiming version is open.
+            for y,z in ((0,0),(2,0),(-2,0),(0,2),(0,-2),(12,12),(-12,12),(12,-12),(-12,-12)):
+                hit = tree.ray_cast(Vector((-250,y,76+z)), Vector((1,0,0)))[0]
+                if hit is not None:
+                    raise ValueError(f"{name}: obscured sight picture at {hit}")
         for vertex in mesh.bm.verts:
             vertex.co *= .001
         mesh.export("SM_LD_"+name)
+    if scope_kit:
+        from model_attachment_icons import render
+        render("attachment_scope")
 
 
 if __name__ == "__main__":
-    export()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scope-kit", action="store_true")
+    export(parser.parse_args().scope_kit)

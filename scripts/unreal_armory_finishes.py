@@ -344,7 +344,16 @@ def apply(mesh):
 
 
 if __name__ == "__main__":
-    if "-LDImportOpticView" in u.SystemLibrary.get_command_line():
+    if "-LDRefreshScope" in u.SystemLibrary.get_command_line():
+        from unreal_attachment_icons import prepare
+        from unreal_expedition_models import import_field_mesh
+        from unreal_field_models import import_optics
+        import_optics(("SM_LD_FieldScope",))
+        apply(ASSETS.load_asset(FOLDER + "/SM_LD_FieldScope"))
+        apply(import_field_mesh("SM_LD_Scope", "SCOPE"))
+        prepare(("attachment_scope",))
+        u.log("LD: SCOPE REFRESH COMPLETE")
+    elif "-LDImportOpticView" in u.SystemLibrary.get_command_line():
         from unreal_field_models import import_optics
         import_optics()
         for name in OPTIC_MESH.values():
