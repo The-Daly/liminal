@@ -488,12 +488,15 @@ def exercise(s, command, check):
         yield from inspect_catalog(s, shots, key, photo, check)
         return
 
-    def palm_position(part):
+    def glove_point(part, point):
         prop = part.get_editor_property
         local = u.Transform(location=prop("relative_location"),
                             rotation=prop("relative_rotation"),
                             scale=prop("relative_scale3d"))
-        return u.MathLibrary.transform_location(local, u.Vector(36.7,14.3,-18.6))
+        return u.MathLibrary.transform_location(local, point)
+
+    def palm_position(part):
+        return glove_point(part, u.Vector(36.7,14.3,-18.6))
 
     def check_cycle_grip(stage):
         handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
@@ -516,6 +519,10 @@ def exercise(s, command, check):
         receiver = u.Vector(handle.get_editor_property("relative_location").x, 0., 0.)
         check(screen_x(palm_position(cycling_hand)) > screen_x(receiver) + .08,
               "cycling palm clears receiver in camera view "+stage+" "+title)
+        # Inner edge of model_glove's widest cuff ring, metres converted to cm.
+        cuff = glove_point(cycling_hand, u.Vector(23.7, 18.8-6.2, -18.0))
+        check(screen_x(cuff) > screen_x(receiver),
+              "cycling cuff clears receiver "+stage+" "+title)
         check(cycling_hand.is_visible() and not view.parts["Glove"].is_visible(),
               "cycling glove visible "+stage+" "+title)
 
