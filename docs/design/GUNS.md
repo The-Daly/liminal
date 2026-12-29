@@ -7,6 +7,20 @@ documentation IDs, not inventory IDs, save keys or promises of playable weapons.
 The reference names identify the requested studies. Design original silhouettes,
 materials and markings rather than copying another game's assets.
 
+## Timber finish review
+
+Twelve portable weapons share walnut or cherry. The Vz58 uses laminate.
+The hardwood shaders sample the same timber mask at two scales in mesh-local
+space. Keep the separate resin magazines out of the stain mapping in
+`scripts/unreal_armory_finishes.py`.
+
+Rebuild with `unreal_armory_finishes.py -LDHardwoodOnly` in the rendered editor.
+In a fresh session run `unreal_expedition_smoke.py -LDCatalogReview -LDWoodReview`
+without a study filter. Expect `WOOD FLOOR PASSED 13`, no material compile
+failures in the play log, and one floor capture per model. Check the AK74
+stock and Sawed-Off grip at full size. This pass verifies material assignments,
+drop and pickup, not firing or reload.
+
 ## Rifle handle animation
 
 Each family shares one moving handle across its first-person bodies.

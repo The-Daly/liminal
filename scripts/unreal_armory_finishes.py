@@ -158,12 +158,17 @@ def _material(key, maps):
     if family == "timber":
         # A second, broader cut of the same tile breaks up the uniform stain.
         # Both samples use local space so the pattern stays put during inspection.
-        broad_uv = op(mul,coord,.43,-1390,-850)
+        # Stretch the second sample across the stock, not along it. This
+        # preserves a band of visible fibres after the fine pores mip away.
+        cut = .43 if key == "laminate" else node(
+            u.MaterialExpressionConstant2Vector,-1610,-900,r=.78,g=.235)
+        broad_uv = op(mul,coord,cut,-1390,-850)
         broad = texture("timber_mask",broad_uv,st.SAMPLERTYPE_MASKS,-1130,-960)
-        blend = node(u.MaterialExpressionLinearInterpolate,-855,-810,const_alpha=.36)
+        blend = node(u.MaterialExpressionLinearInterpolate,-855,-810,
+                     const_alpha=.36 if key == "laminate" else .55)
         link(mask,blend,"A","R")
         link(broad,blend,"B","R")
-        gain, bias = (1.46,.27) if key == "laminate" else (2.12,.59)
+        gain, bias = (1.46,.27) if key == "laminate" else (2.95,1.01)
         contrast = op(u.MaterialExpressionSubtract,op(mul,blend,gain,-650,-920),bias,-465,-920)
         if key == "laminate":
             # The shared stipple mask supplies resin chips without extra geometry.

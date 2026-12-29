@@ -369,6 +369,12 @@ def exercise(s, command, check):
         drop = s.run.drops[-1]
         actor = s.ground.actors[drop.id]
         check_assembly(actor, item, fitted)
+        if wood_review:
+            body = next(c for c in actor.get_components_by_class(u.StaticMeshComponent)
+                        if c.static_mesh and c.static_mesh.get_name() == "SM_LD_"+MESHES[item][0])
+            finishes = {m.get_name() for m in body.get_materials() if m}
+            for stain in _WOOD[name].values():
+                check("M_LD_Armory_"+stain in finishes, name+" finish "+stain)
         contacts = s.ground.contacts[drop.id]
         check(len(contacts) == 1+len(fitted) and all(u.SystemLibrary.is_valid(c) for c in contacts),
               "floor contacts "+name)
