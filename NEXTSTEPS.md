@@ -5,6 +5,14 @@
 
 ## Handoff
 
+**Armory goal / inventory skin (active):** Give the field kit its own identity
+as a recovered equipment ledger. Use worn paper labels, dark lining, stamped
+section marks and a calibrated load strip. Keep the gear silhouette, backpack,
+pockets and inspection readable at a glance. Loose parts show only the part;
+each fitted weapon shows its own configuration. Compare Unreal captures of
+empty, packed and overweight kits, action menus and bench transitions at
+multiple scales. Check drag, rotate, equip and quick use before sign-off.
+
 **N09 / F13:** [Weapon bench](docs/design/ATTACHMENTS.md#field-kits) uses pack-sized
 slots with projected leaders. Check alternate pack scales and ultrawide pointer
 alignment. Keep mounted studies display-only and recheck mirrored shotgun labels.

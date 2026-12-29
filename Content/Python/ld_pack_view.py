@@ -12,13 +12,13 @@ from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
 
-INK = (.003, .0035, .004)
-LINER = (.009, .011, .012)
-WEBBING = (.029, .031, .029)
-PAPER = (.87, .90, .81)
-ASH = (.52, .62, .58)
-AMBER = (1., .67, .21)
-FOCUS = (.245, .136, .026)
+INK = (.003, .003, .002)
+LINER = (.012, .013, .011)
+WEBBING = (.039, .037, .028)
+PAPER = (.88, .81, .64)
+ASH = (.57, .55, .46)
+AMBER = (.99, .55, .16)
+FOCUS = (.195, .085, .018)
 FIT = (.035, .195, .139)
 BLOCKED = (.32, .058, .028)
 RIFLE_AMMO = "ammo_rifle_crude"
@@ -222,12 +222,14 @@ class PackViewMixin:
 
         line = self._pack_line
         self.pack_bg = line(-858, -460, 1716, 902, 1, PAPER, INK)
-        self.kit_label = line(-840, -442, 206, 52, 20, INK, AMBER)
-        self.pack_title = line(-630, -442, 1470, 52, 18, PAPER, WEBBING)
-        self.pack_help = line(-840, 368, 1680, 56, 17, PAPER, WEBBING)
-        self.worn_title = line(-840, -384, 658, 40, 15, AMBER)
-        self.grid_title = line(-166, -384, 654, 40, 15, AMBER)
-        self.inspect_title = line(498, -384, 342, 40, 15, ASH)
+        self.kit_label = line(-840, -442, 206, 52, 18, INK, AMBER)
+        self.pack_title = line(-634, -442, 890, 52, 17, INK, PAPER)
+        self.load_label = line(266, -442, 574, 32, 14, PAPER, LINER)
+        self.load_ticks = [line(266+i*24, -406, 21, 14, 1) for i in range(24)]
+        self.pack_help = line(-840, 368, 1680, 56, 17, PAPER, LINER)
+        self.worn_title = line(-840, -384, 658, 40, 15, PAPER, WEBBING)
+        self.grid_title = line(-166, -384, 654, 40, 15, PAPER, WEBBING)
+        self.inspect_title = line(498, -384, 342, 40, 15, INK, ASH)
         self.pouch_title = line(-166, 0, 654, 32, 13, ASH)
         self.portrait_panel = line(*self.GEAR_TARGETS["Operator"], 1, PAPER, WEBBING)
         self.portrait_image = self._image(-654, -338, 286, 408)
@@ -526,6 +528,22 @@ class PackViewMixin:
                 action = "Inspect / Fit"
             self.set(index, (">    " if selected else "      ") + action)
 
+    def _load_strip(self, run):
+        inventory = run._inventory
+        bag = inventory.backpack
+        kg = inventory.carried.total_weight(run._registry)
+        speed = run.speed_factor
+        status = f"-{(1-speed)*100:.0f}% SPEED" if speed < 1 else "FREE STRIDE"
+        self.set(self.load_label, f"LOAD     {kg:.2f} / {bag.limit} KG      SLOW AT {bag.comfort} KG      {status}")
+        self._shade(self.load_label, BLOCKED if speed < 1 else LINER)
+        # Keep the overload zone visible even before the player reaches it.
+        for i, tick in enumerate(self.load_ticks):
+            start = i * bag.limit / len(self.load_ticks)
+            tint = AMBER if start >= bag.comfort else ASH
+            empty = (.085, .034, .012) if start >= bag.comfort else WEBBING
+            self._shade(tick, tint if kg > start else empty)
+            self.set(tick, " ")
+
     def draw_pack(self, terminal):
         from expedition_run import TICKET
         grid = terminal.layout
@@ -561,11 +579,11 @@ class PackViewMixin:
         self._duplicates = {row.key for row in grid.cells if row and row.key in WEAPON_ART
                             and inventory.carried.quantity(row.key) > 1}
         self.set(self.pack_bg, " ")
-        self.set(self.kit_label, "FIELD KIT")
-        speed = terminal.run.speed_factor
-        status = f"HEAVY   -{(1-speed)*100:.0f}% SPEED" if speed < 1 else "NORMAL"
-        self.set(self.pack_title, header + f"     /     COMFORT {inventory.backpack.comfort} KG     /     {status}")
-        self._shade(self.pack_title, BLOCKED if speed < 1 else WEBBING)
+        self.set(self.kit_label, "KIT RECORD")
+        issue = inventory.backpack
+        self.set(self.pack_title, f"{issue.faction.upper()}    /    {issue.label.upper()}      "
+                                  f"{len(inventory.carried.stacks)} STACKS")
+        self._load_strip(terminal.run)
         self.set(self.pack_help, prompt)
         self._operator(terminal, tickets, rounds)
         self._grid(grid, origins, focus)
