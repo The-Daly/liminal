@@ -8,7 +8,9 @@ from uuid import uuid4
 
 from armory_catalog import PORTABLE
 from expedition_injury import VEST
-from field_attachments import ATTACHMENTS, LIGHT, REFLEX, SCOPE, compatible_parts, fit_key, slot_for
+from field_attachments import (
+    ATTACHMENTS, DRIFT, HUSH, LIGHT, REFLEX, SCOPE, compatible_parts, fit_key, slot_for,
+)
 from inventory_model import InventoryError
 
 
@@ -83,7 +85,11 @@ def outpost_weapon(cycle):
         return item, ()
     available = compatible_parts(item)
     optic = next((p for p in (REFLEX, SCOPE) if p in available), None)
-    return item, tuple(p for p in (optic, LIGHT) if p in available)
+    # One of every three fitted finds can carry a muzzle. A model gets
+    # another fitted turn every two laps; swap variants on that next turn.
+    group, position = divmod(index, 6)
+    muzzle = (HUSH, DRIFT)[(group + lap // 2) % 2] if position >= 4 else None
+    return item, tuple(p for p in (optic, LIGHT, muzzle) if p in available)
 
 
 class DropMixin:

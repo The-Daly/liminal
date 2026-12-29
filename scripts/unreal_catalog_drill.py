@@ -232,12 +232,19 @@ def exercise(s, command, check):
         check("outpost_part" not in s.ground.actors and saved.loose_claimed("outpost_part")
               and saved._inventory.carried.quantity(part) == before+1, "loose part pickup saved")
         u.log("LD: OUTPOST PARTS PASSED")
+        pickups = [(42,"mdr",(REFLEX,LIGHT,DRIFT)), (2,"m4a1",(REFLEX,LIGHT))]
+        # The final find is the one we take home. Keep the standard gallery
+        # and full-kit captures separate so either path can be reviewed.
+        full_kit = "-LDOutpostFullKit" in u.SystemLibrary.get_command_line()
+        if full_kit:
+            pickups.reverse()
         for cycle,model,parts in ((0,None,None),(6,"ak74u",()),(10,"svds",(SCOPE,LIGHT)),
-                                  (14,"mosin",()),(2,"m4a1",(REFLEX,LIGHT))):
+                                  (14,"mosin",()),(18,"sv98",(SCOPE,HUSH)),*pickups):
             s.run.cycle = cycle
             s.level(SITE.layer)
-            s.place_depth(x,y,SITE.layer)
-            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
+            # Stand back so the player's hands don't cover long stocks.
+            s.place_depth(x,y-.85,SITE.layer)
+            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))
             yield from settle(.6)
             if parts is None:
                 check(key_name not in s.ground.actors,"first visit is sparse")
@@ -246,16 +253,18 @@ def exercise(s, command, check):
             check(item == "weapon_ld_"+model, "outpost rotation "+model)
             check_assembly(s.ground.actors[key_name],item,parts)
             yield from photo("OUTPOST_"+model,show_ui=False)
-            if cycle in (10,14):
-                continue
-            yield from photo("OUTPOST_FITTED" if parts else "OUTPOST_BARE",show_ui=False)
+            if cycle in (2,6):
+                yield from photo("OUTPOST_FITTED" if parts else "OUTPOST_BARE",show_ui=False)
         s.place_depth(x,y-.85,SITE.layer)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))
         yield from settle(.5)
         check(s.ground.focus(x,y-.85).id==key_name,"outpost rifle in reach")
-        check(s.hud.context.fitted == (("optic", "Reflex Sight"), ("light", "Field Light")),
+        check(s.hud.context.fitted == tuple((slot_for(p),s.run._registry.item(p)["display_name"])
+                                            for p in parts),
               "pickup identifies fitted parts by inventory name")
-        yield from photo("OUTPOST_TAKE")
+        prefix = "OUTPOST_FULL_" if full_kit else "OUTPOST_"
+        yield from photo(prefix+"TAKE")
+        counts = {p: s.run._inventory.carried.quantity(p) for p in (item,*parts)}
         yield from press("F")
         check(not s.hud.context.fitted, "pickup clears mount list")
         check(key_name not in s.ground.actors and s.run.fittings.get(item)==parts,
@@ -263,6 +272,8 @@ def exercise(s, command, check):
         saved = ExpeditionRun(s.run._path)
         check(saved.loose_claimed(key_name) and saved.fittings.get(item)==parts,
               "outpost fitted save")
+        for part, count in counts.items():
+            check(saved._inventory.carried.quantity(part) == count+1, "saved one "+part)
         # Follow the actual pickup into the pack, without granting a test loadout.
         yield from press("Tab")
         grid = s.terminal.layout
@@ -279,9 +290,9 @@ def exercise(s, command, check):
         gun = s.combat.field
         check(gun.item_id == item and gun.optic == "Reflex" and gun.light,
               "outpost pickup keeps its original fittings in hand")
-        expected = {PROFILES[item].mesh, "Reflex", "FieldLight", "Glove", "Support"}
+        expected = {PROFILES[item].mesh, "Glove", "Support"} | {PARTS[p] for p in parts}
         check(expected <= s.combat.long_view.active, "outpost field assembly visible")
-        yield from photo("OUTPOST_EQUIPPED", show_ui=False)
+        yield from photo(prefix+"EQUIPPED", show_ui=False)
         u.log("LD: OUTPOST WEAPON PASSED")
         return
     x, y = X-1.96, -.24

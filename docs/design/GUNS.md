@@ -81,6 +81,14 @@ weapon, then one loose part. The five part visits cycle through Reflex,
 Scope, Light, Hush and Drift. Returning in the same deployment never
 refreshes a claimed item.
 
+Weapon visits alternate between fitted and bare. The first four finds stay
+unchanged. Every third fitted find also checks for a compatible muzzle:
+Hush and Drift alternate, skipping fixed ends. The same model comes back
+bare on its next lap and tries the other muzzle on the lap after that.
+Fittings belong to the picked-up copy and can be removed at the bench.
+Run Unreal with `-LDCatalogReview -LDOutpostWeapon` for the M4A1 pickup
+or add `-LDOutpostFullKit` to take the MDR with all three slots occupied.
+
 | Location | Case | Added contents |
 |---|---|---|
 | Level 0, depths 1 / 2 / 3 | `annex-1-3-0`, `annex-2-2-1`, `annex-3-1-2` respectively | One Survey Rifle and six rifle rounds **each** |

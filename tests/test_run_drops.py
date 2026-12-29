@@ -11,10 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
 from expedition_run import AMMO, BATTERY, SCRAP, VEST, WATER, ExpeditionRun
-from field_attachments import LIGHT, REFLEX, SCOPE, HUSH
+from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE, compatible_parts, fit_key
 from expedition_drops import load_drops, outpost_weapon
 from armory_catalog import PORTABLE
-from field_attachments import compatible_parts
 from dataclasses import asdict
 
 
@@ -160,8 +159,9 @@ class RunDropsTests(unittest.TestCase):
         self.assertEqual(self.pack.quantity(WATER), 1)
 
     def test_outpost_rotation_is_sparse_and_compatible(self):
-        for lap in range(2):
+        for lap in range(4):
             finds = []
+            muzzles = set()
             for i in range(len(PORTABLE)*4):
                 cycle = lap*len(PORTABLE)*4+i
                 item, parts = outpost_weapon(cycle)
@@ -169,7 +169,41 @@ class RunDropsTests(unittest.TestCase):
                 if parts is not None:
                     finds.append(item)
                     self.assertTrue(set(parts).issubset(compatible_parts(item)))
+                    fitted = set(parts) & {HUSH, DRIFT}
+                    self.assertLessEqual(len(fitted), 1)
+                    muzzles.update(fitted)
+                    if fitted:
+                        _, next_parts = outpost_weapon(cycle + 4*len(PORTABLE))
+                        self.assertEqual(next_parts, ())
+                        _, later_parts = outpost_weapon(cycle + 8*len(PORTABLE))
+                        self.assertEqual(set(later_parts) & {HUSH, DRIFT}, {HUSH, DRIFT} - fitted)
+            self.assertEqual(muzzles, {HUSH, DRIFT})
             self.assertCountEqual(finds, list(PORTABLE))
+
+    def test_full_kit_on_second_copy_is_atomic_and_removable(self):
+        key = "outpost_rifle"
+        self.run.cycle = 42
+        model = "weapon_ld_mdr"
+        self.give(model)
+        self.give(DRIFT)
+        limit = self.pack.max_slots
+        self.pack.max_slots = 1
+        self.assertFalse(self.run.claim_loose(key).startswith("Picked up"))
+        self.assertFalse(self.run.loose_claimed(key))
+        self.assertEqual([self.pack.quantity(p) for p in (model, REFLEX, LIGHT, DRIFT)], [1,0,0,1])
+        self.pack.max_slots = limit
+        self.assertTrue(self.run.claim_loose(key).startswith("Picked up"))
+        second = fit_key(model, 1)
+        saved = ExpeditionRun(self.path)
+        self.assertNotIn(model, saved.fittings)
+        self.assertEqual(saved.fittings[second], (REFLEX, LIGHT, DRIFT))
+        self.assertEqual(saved.fitted_count(DRIFT), 1)
+        saved.fit_at_bench(second, DRIFT, False)
+        restored = ExpeditionRun(self.path)
+        self.assertEqual(restored.fittings[second], (REFLEX, LIGHT))
+        self.assertEqual(restored._inventory.carried.quantity(DRIFT), 2)
+        self.assertEqual(restored.fitted_count(DRIFT), 0)
+        self.assertEqual(restored.claim_loose(key), "Already picked up.")
 
     def test_loose_parts_rotate_separately_and_cannot_be_claimed_twice(self):
         from field_attachments import ATTACHMENTS
