@@ -84,7 +84,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 item = (next(item for item, *_ in RACK if MESHES[item][0] == key)
                         if family == "Original" else "weapon_ld_" + key)
                 required.update(OPTICS[p].upper() for p in compatible_parts(item) if p in OPTICS)
-            for prefix, label in (("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
+            for prefix, label in (("READY","Ready"), ("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
                                   ("ONSET","Flash"), ("FIRE","Fire"),
                                   ("CYCLE","Pump"), ("ACTION","Cycle"), ("SLIDE","Slide"), ("FOLLOW","Smoke")):
                 frame = folder / f"{prefix}_{title}.png"

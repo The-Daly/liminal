@@ -149,6 +149,11 @@ class Model:
 def main():
     import model_pistol, model_glove, model_uniform, model_respirator, model_webbing, model_stalker
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    closed = Model()
+    model_glove.build(closed, closed=True)
+    closed.export("SM_LD_CycleGlove")
+    if "--cycle-only" in sys.argv:
+        return
     for label, author in [("ServicePistol",model_pistol),("FieldGlove",model_glove),
                           ("Flicker",model_stalker)]:
         m = Model()

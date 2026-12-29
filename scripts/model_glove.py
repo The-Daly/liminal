@@ -3,7 +3,8 @@
 from math import cos, dist, pi, radians, sin
 
 
-def build(m, *, support=False):
+def build(m, *, support=False, closed=False):
+    curled = support or closed
     # On an X loft, zero degrees faces the camera side of the hand (-Y).
     def surface(ring, angle, lift=0):
         x, y, z, ry, rz = ring
@@ -114,14 +115,14 @@ def build(m, *, support=False):
         (.481, .176, -.142, .006, .007),
         (.483, .176, -.142, .002, .003),
     ]
-    if support:
+    if curled:
         # End at the knuckle. The curled index below wraps towards the thumb
         # rather than extending beyond the magazine like the firing hand.
         index = index[:5] + [(.412, .185, -.138, .012, .012),
                              (.419, .181, -.140, .006, .006)]
     m.loft(index, "glove", axis="x")
     seam(index[1:-1], [113, 115, 118, 120, 121, 120, 117, 114, 110, 105, 99], .00085, "leather")
-    for i in ((3, 4) if support else (4, 5, 7, 8)):
+    for i in ((3, 4) if curled else (4, 5, 7, 8)):
         fold(index[i], index[i + 1], 68, 188, .00105, "rubber")
 
     # Middle, ring and little finger. Each turns around the front on a
@@ -131,7 +132,7 @@ def build(m, *, support=False):
         (.368, .410, -.207, .0138, .004),
         (.366, .398, -.230, .0118, .003),
     ]
-    if support:
+    if curled:
         fingers.insert(0, (.390, .428, -.150, .014, .002))
     for root, front, z, r, drop in fingers:
         arc = [
@@ -154,7 +155,7 @@ def build(m, *, support=False):
               "rubber", rot=(0, 14, 7))
         m.tube([(x + rx * .76, y, h + rz * .64) for x, y, h, rx, rz in arc[1:-1]],
                .00085, "leather", n=8)
-        if support:
+        if curled:
             # Thin flex pleats break up the smooth silhouette at each bend.
             for i in (3, 6):
                 x, y, h, rx, rz = arc[i]

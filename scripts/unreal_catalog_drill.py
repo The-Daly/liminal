@@ -945,10 +945,16 @@ def exercise(s, command, check):
                 handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
                 check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
                       "independent handle travel "+title)
+                closed = view.parts["CycleGlove"]
+                check(closed.is_visible() and not view.parts["Glove"].is_visible()
+                      and abs(closed.get_editor_property("relative_rotation").roll) > 20,
+                      "closed hand follows handle "+title)
                 yield from photo("ACTION_"+title, show_ui=False, immediate=True)
             command("slomo 1")
             if handle_x is not None:
                 yield from settle(.32)
+                check(view.parts["Glove"].is_visible() and not closed.is_visible(),
+                      "firing grip restored "+title)
                 check(abs(handle.get_editor_property("relative_location").x-handle_x)<.01
                       and abs(handle.get_editor_property("relative_rotation").roll)<.01,
                       "handle returned "+title)

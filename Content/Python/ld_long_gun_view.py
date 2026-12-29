@@ -44,7 +44,7 @@ class LongGunView:
     def _part(self, name):
         if name in self.parts:
             return self.parts[name]
-        hand = name in ("Glove", "Support")
+        hand = name in ("Glove", "Support", "CycleGlove")
         asset = {"Glove":"FieldGlove", "Support":"SupportGlove"}.get(name, OPTIC_MESH.get(name, name))
         if name in ("ClassicHandle", "ModernHandle"):
             asset = "Study_"+name
@@ -142,6 +142,8 @@ class LongGunView:
         changed = profile.mesh not in self.active
         model = profile.mesh.removeprefix("Study_")
         origin_x = ANIMATED_ACTION.get(model)
+        if changed and origin_x is not None:
+            self._part("CycleGlove")  # Avoid loading a mesh mid-shot.
         modern = model in MODERN_ACTION
         cycle = handle_cycle(shot_age, origin_x, profile.grip, modern=modern) if origin_x is not None else None
         # Carry the rifle away from the eye as the glove passes the rear sight.
@@ -173,6 +175,7 @@ class LongGunView:
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
         grip = profile.grip
+        right = "Glove"
         if cycle:
             x, angle, approach, palm = cycle
             handle_name = "ModernHandle" if modern else "ClassicHandle"
@@ -183,6 +186,16 @@ class LongGunView:
             visible.add(handle_name)
             if not lower:
                 grip = palm
+                if approach > .5:
+                    right = "CycleGlove"
+                    visible.remove("Glove")
+                    visible.add(right)
+                    # Rotate around the contact point, not the FBX camera origin.
+                    turn = 2*approach-1
+                    wrist = u.Rotator(pitch=-9*turn, yaw=-12*turn, roll=-angle*.58)
+                    self._part(right).set_relative_rotation(wrist, False, True)
+                    self._hand_offsets[right] = u.MathLibrary.transform_location(
+                        u.Transform(rotation=wrist), self._hand_offsets["Glove"])
         if lower and gun.item_id in FIXED_FEED:
             support, prop = round_exchange(phase, profile.support)
             if prop:
@@ -227,7 +240,7 @@ class LongGunView:
             self._hand_offsets["Support"] = u.MathLibrary.transform_location(
                 u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
             self._wrist_turned = bool(reach)
-        for name, anchor in (("Glove", grip), ("Support", support)):
+        for name, anchor in ((right, grip), ("Support", support)):
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)
         if magazine:
