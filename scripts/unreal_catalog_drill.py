@@ -536,6 +536,25 @@ def exercise(s, command, check):
             yield from photo("RACK_STUDY",show_ui=False)
             if "-LDStationBench" in u.SystemLibrary.get_command_line():
                 from expedition_run import ExpeditionRun
+                bare_origin = rack.model.get_actor_location()
+                for part in (HUSH, LIGHT):
+                    if not pack.quantity(part):
+                        pack.add_item(s.run._registry, part)
+                    s.run.fit_at_bench(item, part, True)
+                rack.sync(s)
+                check_assembly(rack.model, item, (HUSH, LIGHT))
+                center, half = rack.model.get_actor_bounds(False)
+                check(abs(center.x-rack.center.x)+half.x <= 73.1 and
+                      abs(center.z-rack.center.z)+half.z <= 17.1, "fitted assembly clears frame")
+                check((rack.model.get_actor_location()-bare_origin).length()<.05,
+                      "light and muzzle leave receiver on hooks")
+                yield from photo("RACK_EXTENDED",show_ui=False)
+                for part in (LIGHT, HUSH):
+                    s.run.fit_at_bench(item, part, False)
+                rack.sync(s)
+                check_assembly(rack.model, item)
+                check((rack.model.get_actor_location()-bare_origin).length()<.05,
+                      "restored bare rack origin")
                 check(not s.run.active and not s.run.in_office and not gun.controls,
                       "station has stowed the field weapon")
                 yield from press("Tab")

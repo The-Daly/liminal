@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_catalog import MAG_CONTACTS, PORTABLE, STUDIES, mesh_name, selected_studies
-from armory_models import MESHES
+from armory_models import MESHES, cradle_pose
 from expedition_drops import load_drops
 from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS, SHELL_REPEAT
 from armory_catalog import FIXED_FEED, RACK_FAMILIES, RACK_MODELS, browse_rack
@@ -28,6 +28,16 @@ SIGHTS = {REFLEX: "Reflex", SCOPE: "Scope"}
 
 
 class ArmoryCatalogTests(unittest.TestCase):
+    def test_fittings_do_not_recenter_rifle_on_hooks(self):
+        bare = (0., 0., -6.)
+        pose = cradle_pose(bare, bare, (43., 3., 13.))
+        self.assertEqual(pose, cradle_pose(bare, (-9.,-2.,-4.), (52.,5.,15.)))
+        self.assertEqual(cradle_pose(bare, (-12.,0.,-3.), (64.,4.,16.)),
+                         (1., (3.,0.,4.)))
+        scale, shift = cradle_pose(bare, (-12.,0.,0.), (80.,4.,16.))
+        self.assertAlmostEqual(scale,73/80)
+        self.assertAlmostEqual(shift[0],12*scale)
+
     def test_each_portable_has_one_explicit_grip(self):
         from armory_catalog import COMPACT_GRIPS, GRIP_X, LONG_GRIPS, MARKS_GRIPS, SHADOW_GRIPS
         from long_gun_view import _SUPPORT_GRIPS

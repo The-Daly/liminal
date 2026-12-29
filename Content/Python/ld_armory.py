@@ -6,7 +6,7 @@ import unreal as u
 from armory_catalog import PORTABLE, RACK_MODELS, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
-from armory_models import MESHES, PARTS, RACK, fitting_offset
+from armory_models import MESHES, PARTS, RACK, cradle_pose, fitting_offset
 from armory_layout import (CENTER_Y, CLEAN_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
                            assembly_span,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
@@ -151,16 +151,27 @@ class RangeDisplay:
         if item:
             self.model = equipment_model(s.world, item, self.center, fittings)
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
-            center, half = self.model.get_actor_bounds(False)
-            # Keep exceptionally long silhouettes inside the two uprights.
-            scale = min(1., 73./half.x, 17./half.z)
-            self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
-            self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
             if lower_key:
                 # Preserve the authored support spacing and the off-centre pistol pivot.
                 self.model.set_actor_transform(self.lower[lower_key].get_actor_transform(), False, True)
             elif fixed_pose is not None:
                 self.model.set_actor_transform(fixed_pose, False, True)
+            else:
+                center, half = self.model.get_actor_bounds(False)
+                relative = center-self.center
+                assembled = (relative.x, relative.y, relative.z)
+                body = assembled
+                if fittings:
+                    # Body and magazine share the same pivot. Rack yaw reverses X and Y.
+                    boxes = []
+                    for name in MESHES[item]:
+                        bounds = u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
+                        c, h = bounds.origin, bounds.box_extent
+                        boxes.append(((-c.x,-c.y,c.z), (h.x,h.y,h.z)))
+                    body, _ = combined_bounds(boxes)
+                scale, shift = cradle_pose(body, assembled, (half.x,half.y,half.z))
+                self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
+                self.model.set_actor_location(self.center+u.Vector(*shift), False, True)
         if near:
             self.cradle_shadows = tuple(assembly_contacts(
                 s.world, self.model or self.original[0], item or RACK[0][0], fittings))

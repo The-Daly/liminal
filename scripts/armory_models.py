@@ -25,3 +25,18 @@ RACK = (
     ("weapon_service_pistol", -4.952, 1.01),
 )
 RACK_Y = -5.145
+
+
+def cradle_pose(body_center, assembly_center, half):
+    """Return uniform scale and translation from the upper rack pivot, in cm.
+
+    Keep the bare silhouette on the hooks. Slide only as far as necessary
+    to clear a frame edge; shrink only if the whole assembly cannot fit.
+    """
+    scale = min(1., 73./half[0], 17./half[2])
+    shift = [-v*scale for v in body_center]
+    for axis, limit in ((0,73.), (2,17.)):
+        spare = max(0., limit-half[axis]*scale)
+        center = assembly_center[axis]*scale
+        shift[axis] = max(-spare-center, min(spare-center, shift[axis]))
+    return scale, tuple(shift)
