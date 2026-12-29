@@ -331,7 +331,7 @@ def scanner():
     line([(.29,0,.439),(.532,0,.424),(.512,0,-.518),(.365,0,-.645),(.24,0,-.451)],.018,leather)
 
 
-def cartridge(p, copper, sideways=None):
+def cartridge(p, copper, sideways=None, *, segments=40):
     # Build in rim-local space so the same illustration can lie on its side.
     parts = []
     for mat, profile in (
@@ -339,7 +339,7 @@ def cartridge(p, copper, sideways=None):
                  (.057,.093),(.374,.09),(.38,.087),(.38,.081))),
         (copper, ((.377,.081),(.435,.08),(.467,.074),(.499,.063),
                   (.529,.047),(.548,.029),(.553,.015),(.553,.002)))):
-        parts.append(loft(p,[(z,r,r) for z,r in profile],mat,n=40))
+        parts.append(loft(p,[(z,r,r) for z,r in profile],mat,n=segments))
     if sideways is not None:
         parts.append(loft(p,[(-.001,.044,.044),(0,.044,.044)],black))
         parts.append(loft(p,[(-.002,.036,.036),(-.001,.038,.038)],silver))
@@ -355,7 +355,7 @@ def ammo():
     cartridge((.567,-.224,.095),copper,2.07)
 
 
-def ammo_carton():
+def ammo_carton(*, segments=40):
     copper = finish("Copper",(.55,.185,.066),.78,.28)
     # Four by three paper tray pulled two columns out of its printed sleeve.
     box((.218,0,.015),(.887,.664,.03),canvas)
@@ -365,7 +365,7 @@ def ammo_carton():
     for i in range(4):
         x = .218+(i-1.5)*.214
         for j in range(3):
-            cartridge((x,(j-1)*.21,.03),copper)
+            cartridge((x,(j-1)*.21,.03),copper,segments=segments)
         if i:
             box((x-.107,0,.166),(.008,.641,.29),canvas,.002)
     for y in (-.105,.105):
@@ -388,7 +388,7 @@ def ammo_carton():
         box((.291+i*.019,-.334,.156),(.006+.006*(i%3),.004,.15),rubber,.001)
 
 
-def ammo_case():
+def ammo_case(*, segments=40):
     olive = finish("Field enamel",(.13,.16,.081),.37,.49)
     copper = finish("Copper",(.55,.185,.066),.78,.28)
     box((0,0,.163),(1.49,1.049,.326),olive,.061)
@@ -398,8 +398,8 @@ def ammo_case():
     for i in range(6):
         for j in range(4):
             x,y = (i-2.5)*.222,(j-1.5)*.222
-            cyl((x,y,.379),.107,.012,black,n=32)
-            cartridge((x,y,.087),copper)
+            cyl((x,y,.379),.107,.012,black,n=min(32,segments))
+            cartridge((x,y,.087),copper,segments=segments)
     # Hinge the lined lid back, away from the tray, to expose all 24 crowns.
     hinge = b.data.objects.new("Case hinge",None)
     b.context.collection.objects.link(hinge)

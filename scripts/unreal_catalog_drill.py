@@ -146,15 +146,18 @@ def exercise(s, command, check):
     s.cross(x,y,90)
     yield from settle(.6)
     gun = s.combat.field
-    if "-LDLooseAmmoReview" in u.SystemLibrary.get_command_line():
-        from expedition_run import AMMO, RIFLE_AMMO, SHELLS
+    boxes = "-LDAmmoBoxReview" in u.SystemLibrary.get_command_line()
+    if boxes or "-LDLooseAmmoReview" in u.SystemLibrary.get_command_line():
+        from expedition_run import AMMO, AMMO_BOXES, RIFLE_AMMO, SHELLS
         types = ((AMMO,"LoosePistolRounds"), (RIFLE_AMMO,"LooseRifleRounds"), (SHELLS,"LooseShells"))
+        if boxes:
+            types = (("ammo_box_9mm_small","LooseAmmoCarton"), ("ammo_box_9mm_large","LooseAmmoCase"))
         for i, (item, name) in enumerate(types):
             pack = s.run._inventory.carried
             if not pack.quantity(item):
-                pack.add_item(s.run._registry, item, 4)
+                pack.add_item(s.run._registry, item, 1 if boxes else 4)
             count = pack.quantity(item)
-            result = s.run.drop(item, count, x+.21*(i-1), y, 0., gun=gun)
+            result = s.run.drop(item, count, x+.21*(i-(len(types)-1)/2), y, 0., gun=gun)
             check(result.startswith("Dropped"), result)
             s.ground.sync()
             actor = s.ground.actors[s.run.drops[-1].id]
@@ -162,9 +165,15 @@ def exercise(s, command, check):
             check(mesh.get_name() == "SM_LD_"+name, "distinct floor mesh "+item)
             center, half = actor.get_actor_bounds(False)
             check(abs(center.z-half.z)<1., "grounded "+name)
+            if boxes:
+                check(6 < half.x < 8 and 3 < half.y < 11, "box scale "+name)
         s.place_depth(x,y,(1.58-.51)/threshold.DEPTH)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
         yield from photo("AMMO_FLOOR",show_ui=False)
+        if boxes:
+            s.place_depth(x,y-.43,(1.58-.31)/threshold.DEPTH)
+            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-32))
+            yield from photo("AMMO_LABELS",show_ui=False)
         for drop in tuple(s.run.drops):
             if drop.item_id not in dict(types):
                 continue
@@ -180,6 +189,14 @@ def exercise(s, command, check):
         for item, _ in types:
             check(s.hud.icons[item].get_name()==item, "distinct pack brush "+item)
         yield from photo("AMMO_PACK")
+        if boxes:
+            yield from press("Tab")
+            for item, _ in types:
+                before = s.run._inventory.carried.quantity(AMMO)
+                result = s.run.unpack_ammo(item)
+                check(result.startswith("Unpacked") and not s.run._inventory.carried.quantity(item)
+                      and s.run._inventory.carried.quantity(AMMO) == before + AMMO_BOXES[item],
+                      "unpack "+item)
         u.log("LD: LOOSE AMMO PASSED")
         return
     for item in (PISTOL, REFLEX, LIGHT):

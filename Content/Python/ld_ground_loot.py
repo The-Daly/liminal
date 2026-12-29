@@ -21,7 +21,8 @@ FLOOR = -SITE.layer * threshold.DEPTH
 REFRESH_M = 12.
 LOAD_M = CULL_CM / 100 + REFRESH_M + 5.
 MODELS = {WATER: "Flask", EMPTY_BOTTLE: "Flask", BATTERY: "Battery", AMMO: "PistolRounds",
-          RIFLE_AMMO: "RifleRounds", SHELLS: "Shells"}
+          RIFLE_AMMO: "RifleRounds", SHELLS: "Shells",
+          "ammo_box_9mm_small": "AmmoCarton", "ammo_box_9mm_large": "AmmoCase"}
 
 
 def _wall(world, x, y, width, depth, base=0., height=2.78):
