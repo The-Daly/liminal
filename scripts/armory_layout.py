@@ -6,21 +6,23 @@ from field_attachments import (DRIFT, DRIFT_LIFT, HUSH, LIGHT, OPTICS, SIGHT_ZOO
                                compatible_parts, slot_for)
 
 
+def socket_effect(mount, parts):
+    """Share gameplay values between individual options and the comparison strip."""
+    if mount.key == "optic":
+        optic = next((OPTICS[p] for p in parts if p in OPTICS), "None")
+        return f"{SIGHT_ZOOM[optic]:.2f}x ADS"
+    if mount.key == "light":
+        return "Weapon light" if LIGHT in parts else "Hand light"
+    if HUSH in parts:
+        return "Low smoke / no flash"
+    if DRIFT in parts:
+        return f"{DRIFT_LIFT:.0%} visual lift"
+    return "Standard"
+
+
 def mount_effect(mount, fitted, shown):
     """Compare the selected socket only; previewing never edits inventory."""
-    def effect(parts):
-        if mount.key == "optic":
-            optic = next((OPTICS[p] for p in parts if p in OPTICS), "None")
-            return f"{SIGHT_ZOOM[optic]:.2f}x ADS"
-        if mount.key == "light":
-            return "Weapon light" if LIGHT in parts else "Hand light"
-        if HUSH in parts:
-            return "Low smoke / no flash"
-        if DRIFT in parts:
-            return f"{DRIFT_LIFT:.0%} visual lift"
-        return "Standard"
-
-    current, proposed = effect(fitted), effect(shown)
+    current, proposed = socket_effect(mount, fitted), socket_effect(mount, shown)
     return current if current == proposed else f"{current}   >   {proposed}"
 
 WIDTH, HEIGHT = 1680, 700

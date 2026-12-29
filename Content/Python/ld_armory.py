@@ -7,7 +7,7 @@ from armory_catalog import PORTABLE, RACK_MODELS, STUDIES, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
-from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions,
+from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
                            assembly_label, contains, framing, mount_effect, pin_at, preview_parts, project, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
@@ -336,8 +336,10 @@ class Workbench:
         for i in range(max(sum(slot_for(p)==m.key for p in PARTS) for m in MOUNTS)):
             mobile(("row",i),354,60)
             self.icons[i] = hud._image(-128,-90,256,180)
-            mobile(("name",i),196,60,16)
-            mobile(("tag",i),90,60,13,MINT)
+            mobile(("name",i),196,30,16)
+            mobile(("tag",i),90,30,13,MINT)
+            mobile(("effect",i),196,30,14,BRASS)
+            mobile(("mass",i),90,30,14,PAPER)
 
     def open(self, s, item, copy_index=0):
         from field_attachments import fit_key
@@ -430,17 +432,20 @@ class Workbench:
             base = (.135,.077,.022) if self.cursor == i else DARK
             self._place(hud,("row",i),x+w/2,y,w,h,base)
             if part is None:
-                self._place(hud,("name",i),x+w/2,y,218,h,base,"No parts in pack")
+                self._place(hud,("name",i),x+w/2,y,218,h/2,base,"No parts in pack")
                 continue
             self._icon(hud,i,part,x+33,y,56)
-            name = run._registry.item(part)["display_name"]
+            info = run._registry.item(part)
             free = run._inventory.carried.quantity(part)-run.fitted_count(part)
             if part in fitted:
                 tag = "REMOVE" if self.preview and self.cursor == i and not self.comparing else "FITTED"
             else:
                 tag = f"{free} FREE" if free else "IN USE"
-            self._place(hud,("name",i),x+162,y,196,h,base,name)
-            self._place(hud,("tag",i),x+308,y,90,h,base,tag)
+            top, bottom = y-h/4, y+h/4
+            self._place(hud,("name",i),x+162,top,196,h/2,base,info["display_name"])
+            self._place(hud,("tag",i),x+308,top,90,h/2,base,tag)
+            self._place(hud,("effect",i),x+162,bottom,196,h/2,base,socket_effect(self.selected,(part,)))
+            self._place(hud,("mass",i),x+308,bottom,90,h/2,base,f"{info['weight']*1000:.0f} g")
 
     def draw(self, s):
         run, hud = s.run, s.hud
