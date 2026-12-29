@@ -1,6 +1,7 @@
 """Play-world outpost, loose supplies and inventory drops. Locations in metres."""
 import math
 from functools import lru_cache
+from time import monotonic
 
 import unreal as u
 
@@ -158,12 +159,26 @@ class GroundLoot:
         self._cycle = None
         self.actors = {}
         self.contacts = {}
+        self._detail_key = None
+        self._detail_until = 0.
         self.rows = ()
         self._fixed = self._local = ()
         self._layer = self._drops = self._origin = None
         self.sync()
 
+    def _detail(self, key):
+        """Only the targeted assembly needs inspection-quality textures."""
+        if key == self._detail_key:
+            return
+        for target, enabled in ((self._detail_key, False), (key, True)):
+            if target is not None:
+                for mesh in self.actors[target].get_components_by_class(u.StaticMeshComponent):
+                    mesh.set_editor_property("force_mip_streaming", enabled)
+        self._detail_key = key
+
     def _remove(self,key):
+        if key == self._detail_key:
+            self._detail(None)
         for decal in self.contacts.pop(key,()):
             decal.destroy_component(decal)
         self.actors.pop(key).destroy_actor()
@@ -172,6 +187,9 @@ class GroundLoot:
         """Accept an optional pawn location in UE cm. Only actors are transient."""
         s = self.session
         run = s.run
+        # Modal screens skip focus(). Expire requests even when the pawn stands still.
+        if self._detail_key is not None and monotonic() >= self._detail_until:
+            self._detail(None)
         changed = self._layer != s.layer
         if changed:
             s.traces.set_layer(s.layer)
@@ -276,6 +294,7 @@ class GroundLoot:
     def focus(self, x, y):
         s = self.session
         if not self.rows or s.terminal or s.inspect.active or s.transit:
+            self._detail(None)
             return None
         sight = None
         best, score = None, math.inf
@@ -292,6 +311,11 @@ class GroundLoot:
                 continue
             if self.clear(row.x, row.y, row.z):
                 best, score = row, distance
+        if best and best.id in self.contacts:
+            self._detail(best.id)
+            self._detail_until = monotonic() + .5
+        else:
+            self._detail(None)
         return best
 
     def interact(self, row, pressed):

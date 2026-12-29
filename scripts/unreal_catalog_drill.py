@@ -217,7 +217,11 @@ def exercise(s, command, check):
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
         yield from settle(.12)
         check(s.ground.focus(x,y-.4)==drop, "focus "+name)
+        pieces = actor.get_components_by_class(u.StaticMeshComponent)
+        check(all(p.get_editor_property("force_mip_streaming") for p in pieces),
+              "focused surface detail "+name)
         s.ground.interact(drop, {"F"})
+        check(s.ground._detail_key is None, "released surface detail "+name)
         check(drop.id not in s.ground.contacts and not any(u.SystemLibrary.is_valid(c) for c in contacts),
               "cleared contact "+name)
         check(drop.id not in s.ground.actors and s.run._inventory.carried.quantity(item)==1,

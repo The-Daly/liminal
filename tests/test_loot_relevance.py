@@ -102,6 +102,30 @@ class LootRelevanceTests(unittest.TestCase):
         loot.sync()
         self.assertFalse(loot.actors)
 
+    def test_only_focused_assembly_requests_detail_and_modal_pause_releases_it(self):
+        self.s.run.drops = (drop("a", 0), drop("b", 1))
+        loot = self.ground.GroundLoot(self.s)
+        loot.clear = Mock(return_value=True)
+        pieces = {key: (Mock(), Mock()) for key in loot.actors}
+        for key, actor in loot.actors.items():
+            loot.contacts[key] = (Mock(),)
+            actor.get_components_by_class.return_value = pieces[key]
+        with patch.object(self.ground, "monotonic", return_value=1.) as clock:
+            loot.focus(0, 0)
+            loot.focus(0, 0)
+            for mesh in pieces["a"]:
+                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True)
+            loot.focus(1, 0)
+            for mesh in pieces["a"]:
+                mesh.set_editor_property.assert_called_with("force_mip_streaming", False)
+            for mesh in pieces["b"]:
+                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True)
+            clock.return_value = 2.
+            loot.sync()
+            for mesh in pieces["b"]:
+                mesh.set_editor_property.assert_called_with("force_mip_streaming", False)
+            self.assertIsNone(loot._detail_key)
+
     def test_empty_floor_skips_camera_and_occluded_best_does_not_mask_next_pickup(self):
         s = self.s
         loot = self.ground.GroundLoot(s)
