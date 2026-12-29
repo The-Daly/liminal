@@ -1,5 +1,6 @@
 """Bench hit geometry, camera and carried-only choices without an editor."""
 import sys
+from itertools import product
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,12 +9,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, combined_bounds, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
+from armory_layout import assembly_span, far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_turntable_keeps_magazine_and_alternate_optics_inside_visible_area(self):
+        boxes = [((0,0,0),(52,4,6)), ((10,0,-15),(6,2,13)),
+                 ((-7,0,11),(14,3,6)), ((-2,0,8),(4,3,3))]
+        pivot, _ = combined_bounds(boxes)
+        for yaw, roll, clean in product(range(0,360,15), range(-90,91,15), (False,True)):
+            span = assembly_span(boxes,pivot,yaw,roll,clean)
+            for center, half in boxes:
+                for signs in product((-1,1),repeat=3):
+                    point = tuple(c+s*h for c,s,h in zip(center,signs,half))
+                    x,y = project(point,pivot,yaw,span,False,roll,clean=clean)
+                    self.assertLessEqual(abs(x),791)
+                    self.assertGreaterEqual(y,-335 if clean else -209)
+                    self.assertLessEqual(y,265)
+        self.assertLess(assembly_span(boxes,pivot,270,0,True),
+                        assembly_span(boxes,pivot,270,0,False))
+
     def test_closeup_contains_both_muzzle_options_in_either_order(self):
         boxes = [((42,0,0),(4,2,2)), ((51,0,0),(13,2,2))]
         center, half = combined_bounds(boxes)

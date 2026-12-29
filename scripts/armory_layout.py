@@ -1,5 +1,6 @@
 """Inspection in centre-relative Slate units, shared by rendering and hit tests."""
 from dataclasses import dataclass
+from itertools import product
 from math import cos, hypot, radians, sin
 
 from field_attachments import (DRIFT, DRIFT_LIFT, HUSH, LIGHT, OPTICS, SIGHT_ZOOM,
@@ -27,7 +28,8 @@ def mount_effect(mount, fitted, shown):
 
 WIDTH, HEIGHT = 1680, 700
 # The image starts below the title. Reserve headroom for the socket controls.
-CENTER_Y, REST_Y = -6, 62
+CENTER_Y, REST_Y = -6, 30
+CLEAN_Y = -29
 ROW_HEIGHT = 62
 SELECTOR_WIDTH = 354
 
@@ -158,11 +160,32 @@ def scale_bar(span, zoom):
     return f"{cm:g} cm", cm*WIDTH/width
 
 
-def project(point, pivot, yaw, span, zoom, roll=0):
+def assembly_span(boxes, pivot, yaw, roll, clean):
+    """Fit rotated corners, including the nearer end of a tilted magazine.
+
+    Keep the broadside width as a lower bound so turning end-on never
+    magnifies the model. Hidden alternatives share the same camera.
+    """
+    offset = CLEAN_Y if clean else REST_Y
+    top = -HEIGHT/2+22 if clean else -208
+    bottom = 286-22
+    span = 0.
+    for center, half in boxes:
+        for signs in product((-1, 1), repeat=3):
+            point = tuple(c+s*h-p for c,s,h,p in zip(center, signs, half, pivot))
+            x, y, z = rotate_local(point, yaw, roll)
+            depth = (180+x)/180
+            margin = (CENTER_Y-top)*depth+offset if z > 0 else (bottom-CENTER_Y)*depth-offset
+            span = max(span, abs(point[0])*2.14, abs(y)*WIDTH/(790*depth), abs(z)*WIDTH/margin)
+    return span
+
+
+def project(point, pivot, yaw, span, zoom, roll=0, *, clean=False):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
     x, y, z = rotate_local((v-c for v, c in zip(point, pivot)), yaw, roll)
     depth = 180 + x
     scale = WIDTH / view_width(span, zoom)
     px = y * scale * 180/depth
-    py = CENTER_Y + ((0 if zoom else REST_Y) - z*scale) * 180/depth
+    offset = CLEAN_Y if clean else REST_Y
+    py = CENTER_Y + ((0 if zoom else offset) - z*scale) * 180/depth
     return px, py

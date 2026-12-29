@@ -87,10 +87,18 @@ def inspect_catalog(s, shots, key, photo, check):
                 count += 1
         yield from photo("BENCH_"+title)
         if bench.mounts and "-LDCleanReview" in u.SystemLibrary.get_command_line():
+            full_span = bench.table.span
             yield from tap("H")
             check(bench.clean and not bench.pins, "unobstructed assembly "+title)
+            check(bench.table.clean and bench.table.span <= full_span, "clean framing "+title)
             yield from photo("CLEAN_"+title)
+            if "-LDTiltReview" in u.SystemLibrary.get_command_line():
+                bench._turn(s, 45, 30)
+                yield from photo("TILTED_"+title)
+                bench._turn(s, -45, -30)
             yield from tap("Escape")
+            check(not bench.table.clean and abs(bench.table.span-full_span)<.01,
+                  "restored fitting frame "+title)
             check(bench.active and not bench.clean and bench.pins, "mounts restored "+title)
         if "-LDSideReview" in u.SystemLibrary.get_command_line():
             fitted = tuple(bench.table.names)

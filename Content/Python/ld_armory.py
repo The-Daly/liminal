@@ -7,7 +7,8 @@ from armory_catalog import PORTABLE, RACK_MODELS, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
-from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
+from armory_layout import (CENTER_Y, CLEAN_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
+                           assembly_span,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
@@ -185,6 +186,7 @@ class Turntable:
         self.yaw = -90
         self.roll = 0
         self.zoom = False
+        self.clean = False
         self.mesh_bounds = {}
         self.alternates = ()
         self.focus = None
@@ -234,8 +236,12 @@ class Turntable:
             light.set_intensity(intensity)
             light.set_visibility(True)
 
-    def load(self, world, names, profile, alternates=()):
+    def load(self, world, names, profile, alternates=(), *, clean=False):
+        layout_changed = clean != self.clean
+        self.clean = clean
         if tuple(names) == self.names and alternates == self.alternates:
+            if layout_changed and not self.zoom:
+                self.render()
             return
         self.alternates = alternates
         for name in set(self.names) - set(names):
@@ -276,9 +282,9 @@ class Turntable:
                 self.part_extents[slot] = (half.x, half.y, half.z)
         # Include the hidden alternative in framing, never in the visible pins.
         self.frame_names = self.names + alternates
-        center, half = combined_bounds([self.mesh_bounds[n] for n in self.frame_names])
+        self.frame_boxes = [self.mesh_bounds[n] for n in self.frame_names]
+        center, _ = combined_bounds(self.frame_boxes)
         self.pivot = u.Vector(*center)
-        self.width = max(2*half[0]*1.15, 2*half[2]*WIDTH/438)
         self.render()
         # Refresh after proxy registration, then after texture streaming has
         # had time to catch up. Leave a stationary bench idle thereafter.
@@ -295,7 +301,8 @@ class Turntable:
             self.capture.capture_scene()
 
     def anchor(self, mount):
-        return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom, self.roll)
+        return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom, self.roll,
+                       clean=self.clean)
 
     def select(self, mount):
         if self.focus != mount:
@@ -312,10 +319,12 @@ class Turntable:
             parts = [self.mesh_bounds[n] for n in self.frame_names if PART_SLOTS.get(n) == self.focus.key]
             if parts:
                 target, half = combined_bounds(parts)
-        self.center, self.span = framing((p.x,p.y,p.z), self.width, target, half)
+        pivot = (p.x,p.y,p.z)
+        width = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, self.clean and not self.zoom)
+        self.center, self.span = framing(pivot, width, target, half)
         origin = STAGE - u.Vector(*rotate_local(self.center, self.yaw, self.roll))
         if not self.zoom:
-            origin.z -= REST_Y*self.span/WIDTH
+            origin.z -= (CLEAN_Y if self.clean else REST_Y)*self.span/WIDTH
         for actor, offset in zip(self.models,self.offsets):
             rotated = u.Vector(*rotate_local((offset.x,offset.y,offset.z), self.yaw, self.roll))
             actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
@@ -531,7 +540,8 @@ class Workbench:
         other = proposed if comparing else fitted
         alternates = tuple(PARTS[p] for p in other if p not in shown and PARTS[p] in self.table.mesh_bounds)
         models = list(MESHES[self.item]) + [PARTS[p] for p in shown]
-        self.table.load(s.world, models, PROFILES.get(self.item), alternates)
+        self.table.load(s.world, models, PROFILES.get(self.item), alternates,
+                        clean=self.clean or not self.mounts)
         self.table.select(self.selected)
         self.positions = selector_positions(self.mounts, self.table.yaw)
         info = run._registry.item(self.item)
