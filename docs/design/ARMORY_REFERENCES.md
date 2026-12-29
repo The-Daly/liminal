@@ -71,8 +71,8 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `727` | [Colt 727 family](https://www.namu.moe/w/CAR-15), [period photo discussion](https://www.ar15.com/forums/ar-15/-ARCHIVED-THREAD-Colt-Military-Carbines-Technical-and-Historical-Guide-Repost-Limited-Time-Only-/123-267251/%26page%3D5) | Fixed handle, short ribbed forearm and triangular stock study. Period photos have ambiguous variant IDs; not a verified replica. |
 | `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | [Flat-top profile](https://commons.wikimedia.org/wiki/File:M4A1-flattop.jpg). The olive cover and torn M.E.G. issue label are original station details. |
 | `416a5` | [416A5](https://commons.wikimedia.org/wiki/File%3AHK416A5_SB_in_Dutch_service.png) | Exterior reference |
-| `mcx` | [MCX](https://en.wikipedia.org/wiki/SIG_MCX) | Exterior reference |
-| `spear` | [SPEAR](https://en.wikipedia.org/wiki/SIG_MCX_Spear) | Exterior reference |
+| `mcx` | [MCX Virtus in service](https://commons.wikimedia.org/wiki/File:Sig_MCX_Virtus.jpg) | Compact silhouette study. Sloped openings and ribbed side detail are original. |
+| `spear` | [XM7 field photo](https://commons.wikimedia.org/wiki/File:XM7_rifle.jpg) | Family reference for the longer, warm-toned shell. Not a replica of the pictured variant. |
 | `scar_l` | [SCAR-L](https://weaponsystems.net/system/674-FN%20SCAR-L) | Exterior reference |
 | `scar_h` | [SCAR-H](https://commons.wikimedia.org/wiki/File%3ASCAR-H_EP.jpg) | Exterior reference |
 | `mdr` | [MDR](https://en.wikipedia.org/wiki/Desert_Tech_MDR) | Exterior reference |

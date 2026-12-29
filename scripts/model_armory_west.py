@@ -627,6 +627,34 @@ CONTOURS = {
 }
 
 
+def _folding_shell(m, sections, finish, power, section, shape):
+    """Recess the two rows into the tapered skin rather than floating dark tiles."""
+    short = shape == "slope"
+    shell, cuts = Model(), Model()
+    _skin(shell, sections, finish, power=power, n=36)
+    columns = 7 if short else 9
+    openings = 0
+    for upper in (True, False):
+        row = (10 if upper else -14) if short else (15 if upper else -8)
+        for j in range(columns):
+            if short and not upper and j == columns-1:
+                continue  # Leave the tapered end solid.
+            x = section(.13+.745*j/(columns-1))[0]
+            outline = []
+            for sign in (1,-1):
+                for i in range(9):
+                    angle = tau*(i-4)/16
+                    dx = sign*((5.7 if short else 8.2)+4.5*cos(angle))
+                    dz = sign*4.5*sin(angle)
+                    outline.append((x+dx,row+dz+(.17*dx if short else 0)))
+            _profile(cuts,outline,0,80,"black")
+            openings += 1
+        # Keep backing inside the silhouette at the narrow nose.
+        end = section(.8 if short and not upper else .92)[0]
+        m.box(((end+87)/2,0,row),(end-87,23,16),"black",1.8)
+    _cut_shell(m,shell,cuts,finish,openings,shape)
+
+
 def _vented_shell(m, sections, finish, power, section, shape):
     """Cut only the isolated outer skin, before adding ribs or weathering."""
     shell, vents = Model(), Model()
@@ -696,7 +724,9 @@ def _fore(m,s):
 
     body = s.inset if soft or s.fore in ("sail","step") else s.shell
     sections = [section(row[0]) for row in shape]
-    if s.fore in ("sail","scallop","ledge","lace","tier"):
+    if s.fore in ("slope","keel"):
+        _folding_shell(m,sections,body,power,section,s.fore)
+    elif s.fore in ("sail","scallop","ledge","lace","tier"):
         _vented_shell(m,sections,body,power,section,s.fore)
     else:
         _skin(m,sections,body,power=power,n=36)
@@ -808,22 +838,13 @@ def _fore(m,s):
         for x in range(103,end-4,10):
             m.box((x,0,floor-6),(6,25,6),"gunmetal",1.3)
     else:
-        patterns = {
-            "slope": (7,(10,-14),20,-10),
-            "keel": (9,(15,-8),23,0),
-        }
-        count,rows,span,angle = patterns[s.fore]
-        for j in range(count):
-            x,_,z,w,h = section(.13+.745*j/(count-1))
-            for row in rows:
-                if s.fore=="slope" and row < 0 and j==count-1:
-                    continue
-                for side in SIDES:
-                    m.box((x,side*(w-.65),row),(span,3.6,9),"gunmetal",1.65,rot=(0,angle,0))
-                    m.box((x,side*(w+1.1),row+.45),(span-3,1.6,6.8),
-                          "black",.76,rot=(0,angle,0))
         if s.fore=="slope":
             _relief(m,[(91,-28),(213,-25),(198,-36),(110,-43)],24,6,"rubber",2)
+            for x in (106,193):
+                _studs(m,x,27,-32,3.2)
+            for j in range(8):
+                m.box((121+j*8,0,-3),(4,58,11),"gunmetal",1,rot=(0,18,0))
+            _studs(m,245,26,-4,4.2)
         if s.fore=="keel":
             _relief(m,[(100,-25),(376,-24),(350,-31),(121,-35)],27,4,"glove",1.1)
             for i in range(14):
