@@ -470,6 +470,34 @@ def exercise(s, command, check):
                 check_assembly(rack.model,item,(REFLEX,))
                 check(not gun.controls, "station fitting leaves weapon stowed")
                 yield from photo("STATION_RACK", show_ui=False)
+                s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
+                    s.combat.camera.get_camera_location(),rack.center))
+                yield from settle(.3)
+                before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key
+                expected = (("optic", s.run._registry.item(REFLEX)["display_name"]),)
+                check(s.hud.context.fitted == expected, "owned rack lists fitted optic")
+                fitted_origin = rack.model.get_actor_location()
+                fitted_scale = rack.model.get_actor_scale3d()
+                yield from photo("RACK_OWNED")
+                yield from press("V")
+                check(rack.bare and not rack.fittings and not s.hud.context.fitted,
+                      "bare comparison hides fitted prompt")
+                check_assembly(rack.model,item)
+                check((rack.model.get_actor_location()-fitted_origin).length()<.01 and
+                      (rack.model.get_actor_scale3d()-fitted_scale).length()<.001,
+                      "bare comparison keeps receiver registered")
+                yield from photo("RACK_BARE")
+                yield from press("V")
+                check_assembly(rack.model,item,(REFLEX,))
+                check(not rack.bare and s.hud.context.fitted == expected,
+                      "restored fitted prompt")
+                yield from press("V")
+                yield from press("Period")
+                check(rack.preview and not rack.bare, "browsing cancels bare comparison")
+                yield from press("F")
+                check_assembly(rack.model,item,(REFLEX,))
+                check(before == (tuple(s.run.pack), dict(s.run.fittings), gun.fit_key),
+                      "rack comparison preserves owned loadout")
                 u.log("LD: STATION BENCH PASSED")
                 return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():

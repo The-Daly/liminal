@@ -40,6 +40,7 @@ class RangeDisplay:
         self.fittings = ()
         self.exhibit = None
         self.preview = None
+        self.bare = False
 
     def focus(self, s):
         if self.center is None or s.run.active or (s.pawn.get_actor_location()-self.center).length()>260:
@@ -52,9 +53,28 @@ class RangeDisplay:
                 entry_data = PORTABLE[self.preview]
                 models = RACK_MODELS[entry_data.family]
                 return f"{entry_data.label} / {entry_data.family}  {models.index(self.preview)+1}/{len(models)}"
-            return STUDIES[self.exhibit].label if self.exhibit else "Range collection"
+            if self.exhibit:
+                return STUDIES[self.exhibit].label
+            if self.item:
+                return PORTABLE[self.item].label + (" / Bare preview" if self.bare else " / Your kit")
+            return "Range collection"
+
+    def show_prompt(self, s, title):
+        action = "F) Restore" if self.preview else "F) Next"
+        if self.fittings or self.bare:
+            action += "    V) Fitted" if self.bare else "    V) Bare"
+        else:
+            action += "    , .) Model    [ ]) Group"
+        rows = tuple((slot_for(p), s.run._registry.item(p)["display_name"]) for p in self.fittings)
+        s.hud.context.show(action, title, raised=True, fitted=rows)
 
     def advance(self, s, key="F"):
+        if key == "V":
+            if self.bare or self.fittings:
+                self.bare = not self.bare
+                self.sync(s)
+            return
+        self.bare = False
         if key != "F":
             self.preview = browse_rack(self.preview, key)
             self.exhibit = None
@@ -80,6 +100,7 @@ class RangeDisplay:
         if distance > 300 or gun.controls:
             self.exhibit = None
             self.preview = None
+            self.bare = False
         near = distance <= 1600
         if item and not near:
             item = None
@@ -89,6 +110,10 @@ class RangeDisplay:
         fittings = s.run.fittings.get(self.last_fit_key, ()) if item and not self.exhibit else ()
         if self.preview:
             item, fittings = self.preview, ()
+        if not fittings:
+            self.bare = False
+        elif self.bare:
+            fittings = ()
         if self.item == item and self.fittings == fittings and self.near == near:
             return
         from ld_ground_loot import assembly_contacts, equipment_model
@@ -106,6 +131,8 @@ class RangeDisplay:
         if self.contact:
             self.contact.destroy_component(self.contact)
             self.contact = None
+        # Compare in the same cradle position even when a scope changes the bounds.
+        fixed_pose = self.model.get_actor_transform() if self.model and self.bare and item == self.item else None
         if self.model:
             self.model.destroy_actor()
             self.model = None
@@ -118,6 +145,8 @@ class RangeDisplay:
             scale = min(1., 73./half.x, 17./half.z)
             self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
             self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
+            if fixed_pose is not None:
+                self.model.set_actor_transform(fixed_pose, False, True)
             if self.exhibit:
                 from ld_ground_loot import exhibit_contact
                 self.contact = exhibit_contact(s.world,self.model,self.exhibit,rack=True)

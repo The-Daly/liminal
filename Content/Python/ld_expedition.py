@@ -79,7 +79,7 @@ save_path = DEFAULT_SAVE
 session = None
 failure = ""
 # Arrow keys also steer the native spectator pawn, taking focus off the rack.
-RACK_INPUT = {"F": "F", "Comma": "Left", "Period": "Right",
+RACK_INPUT = {"F": "F", "V": "V", "Comma": "Left", "Period": "Right",
               "LeftBracket": "Up", "RightBracket": "Down"}
 KEYS.update({name: key(name) for name in RACK_INPUT})
 _handle = None
@@ -970,8 +970,7 @@ class Session:
             if loose and loose.id in self.ground.actors:
                 self.ground.interact(loose, set())
             elif exhibit:
-                action = "F) Restore" if self.range_display.preview else "F) Next display"
-                self.hud.context.show(action + "    , . Model    [ ] Group", exhibit, raised=True)
+                self.range_display.show_prompt(self, exhibit)
             self.refresh = self.time + .1
 
 
