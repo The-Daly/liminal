@@ -7,8 +7,8 @@ from math import cos, pi, sin
 from random import Random
 
 from armory_parts import Assembly
-from expedition_mesh import OUT, ROOT, bmesh, bpy
-from model_display_carbine import _profile, _round, _skin, _stud
+from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
 
@@ -479,31 +479,50 @@ def _rsass(m):
 
 def _sa58(m):
     _heel(m,-538,3,-123,"gunmetal")
-    _panel(m,[(-520,-1),(-474,-6),(-438,-38),(-457,-112),
-              (-518,-119)],37,"trim",4)
-    _panel(m,[(-480,-111),(-252,-12),(-169,-24),(-169,-47),
-              (-259,-43),(-453,-126),(-479,-124)],31,"trim",3)
-    _round(m,[(-502,15),(-478,17),(-206,15),(-166,18),(-152,18)],"gunmetal",z=-10)
-    _carve(m,[(-506,4,-35,21),(-483,16,-39,25),(-351,15,-24,23),
-              (-309,2,-19,14)],"trim",power=.68)
+    _carve(m,[(-522,1,-119,20),(-512,4,-120,22),(-473,6,-109,24),
+              (-330,12,-76,23),(-267,11,-60,21),(-226,-2,-51,19),
+              (-184,-2,-53,20),(-158,-6,-48,17)],"rubber",power=.76)
+    _carve(m,[(-205,-1,-51,20),(-200,0,-53,21),(-176,2,-54,22),
+              (-164,-4,-52,20)],"gunmetal",power=.68)
     for s in SIDES:
-        _profile(m,[(-452,-111),(-268,-32),(-251,-33),(-437,-114)],16*s,3,"black",1.1)
-        _stud(m,-498,18*s,-54,6)
-        _stud(m,-224,15*s,-32,4)
+        m.tube([(-512,21*s,-56),(-474,24*s,-51),(-330,23*s,-32),
+                (-266,21*s,-25),(-222,19*s,-26)],.63,"black",n=6)
+        _stud(m,-191,21*s,-25,4)
+    m.tube([(-492,0,-109),(-492,0,-125),(-488,0,-128),(-465,0,-122),
+            (-461,0,-118),(-461,0,-103)],2.3,"gunmetal",n=10)
     _palm(m,45,"rubber")
     _apron(m,"gunmetal")
     _spine(m,[(-193,-9),(-176,15),(-130,23),(16,23),(97,15),
-              (91,-17),(-188,-17)],"trim","crest")
-    _skirt(m,143,23,"rubber",2)
-    _carve(m,[(70,14,-39,18),(85,21,-46,28),(177,17,-40,27),
-              (327,12,-26,21),(356,10,-17,17)],"trim",power=.62)
+              (91,-17),(-188,-17)],"gunmetal","crest")
+    _round(m,[(-161,10),(-134,14),(41,14),(76,11)],"gunmetal",z=9)
     for s in SIDES:
-        _profile(m,[(91,5),(184,2),(175,-13),(88,-18)],s*27,3,"rubber",1)
-        for k in range(6):
-            m.box((202+k*20,(25-k*.85)*s,-6),(9,4,21),"black",1.8,(0,31,0))
-        _stud(m,108,s*28,-6,4.6)
-        _stud(m,163,s*28,-6,4.6)
-    _panel(m,[(-182,6),(-176,36),(-158,32),(-125,14)],28,"black")
+        _profile(m,[(-155,-9),(-60,-9),(-69,-27),(-148,-30)],21*s,3,"black",1)
+        _profile(m,[(-150,-11),(-66,-11),(-72,-24),(-144,-27)],23*s,2,"gunmetal",.8)
+        _stud(m,-141,24*s,-18,5)
+    m.rod((25,-20,1),(25,-31,1),7,"gunmetal",n=20)
+    m.rod((25,-28,1),(25,-36,1),11,"rubber",n=24)
+    _stud(m,25,-36,1,4)
+    _skirt(m,143,23,"rubber",2)
+    shell, vents = Model(), Model()
+    _carve(shell,[(70,14,-39,18),(85,21,-46,28),(177,17,-40,27),
+                  (327,12,-26,21),(356,10,-17,17)],"rubber",power=.62)
+    for k in range(3):
+        vents.box((183+47*k,0,1),(32,85,10),"black",3.9,(0,3,0))
+    _cut_shell(m,shell,vents,"rubber",3,"SA58")
+    for s in SIDES:
+        m.tube([(88,s*27,-21),(174,s*27,-19),(316,s*21,-14),
+                (334,s*19,-13)],1.5,"black",n=8)
+        _stud(m,104,s*28,-9,4.6)
+        _stud(m,322,s*21,-5,4.6)
+    _panel(m,[(-192,6),(-191,24),(-180,31),(-155,22),(-139,14)],26,"gunmetal")
+    _panel(m,[(-190,22),(-190,42),(-184,46),(-179,42),(-177,22)],12,"black")
+    for x, radius, finish in ((-188,2,"gunmetal"),(-185,2.3,"black")):
+        m.tube([(x,10*cos(j*pi/20),51.5+10*sin(j*pi/20)) for j in range(41)],
+               radius,finish,n=12)
+    for side in SIDES:
+        _stud(m,-182,side*13,21,5)
+        m.rod((479,side*8,34),(479,side*11,54),1.9,"gunmetal",n=10)
+    m.rod((479,0,41),(479,0,49),2,"black",r2=1.3,n=12)
     _round(m,[(344,15),(351,23),(369,20),(388,12)],"gunmetal")
     _tip(m,376,538,42)
 

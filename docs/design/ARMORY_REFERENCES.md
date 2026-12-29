@@ -64,7 +64,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `ak104` | [AK104](https://commons.wikimedia.org/wiki/File%3AAK-104_assault_rifle_at_Engineering_Technologies_2012.jpg) | Exterior reference |
 | `ak105` | [AK105](https://en.wikipedia.org/wiki/AK-105) | Exterior reference |
 | `ak12` | [AK12](https://commons.wikimedia.org/wiki/File%3AAK-12-exhibition.jpg) | Exterior reference |
-| `sa58` | [SA58](https://www.flickr.com/photos/beaty/4181387052) | Related variant |
+| `sa58` | [DSA FAL SA58 side photograph](https://www.gun-tests.com/wp-content/uploads/2020/01/0509-DSA-FAL-SA58-SA58B21CM.pdf), [related variant](https://www.flickr.com/photos/beaty/4181387052) | Dark furniture and continuous stock silhouette; original vented shell, separate from Vz58. |
 | `vz58` | [Vz58](https://weaponsystems.net/system/335-AA04%20-%20Vz%2058) | Exterior reference |
 | `velociraptor` | [Velociraptor](https://gunsamerica.com/digest/aklys-defense-integrally-suppressed-ak/) | Exterior reference |
 | `nl545` | [NL545](https://eft.su/i/custom-guns-nl545-di-545x39-assault-rifle) | Game label only |

@@ -77,11 +77,17 @@ class PoseTests(unittest.TestCase):
                 self.assertTrue(-18 < x-5 < -4)
         for item, profile in PROFILES.items():
             for part in set(compatible_parts(item)) & OPTICS.keys():
-                _, _, rise = optic_offset(profile)
+                _, _, rise = (scope_projection(profile, 1., 0.)[0] if OPTICS[part] == "Scope"
+                              else optic_offset(profile))
                 offset, angles = pose(profile, OPTICS[part], 1., 0., 0.)
                 self.assertAlmostEqual(offset[2]+rise+OPTIC_CENTER, 0., msg=item)
                 self.assertGreater(rise+OPTIC_CENTER, profile.crest, item)
                 self.assertEqual(angles, (0., 0., 0.))
+
+    def test_sa58_rear_ring_below_projected_lens(self):
+        profile = PROFILES["weapon_ld_sa58"]
+        (x, _, z), _ = pose(profile, "Scope", 1., 0., 0.)
+        self.assertLess((z + 6.38) / (x - 18.2), -1.83 / 17.5)
 
     def test_support_iron_view_sits_inside_the_guard(self):
         for key in ("m249","m60","pkm","uk59l","rpk74","rpk16","rpd","rpdn"):

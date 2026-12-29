@@ -85,14 +85,24 @@ def optic_offset(profile) -> tuple[float, float, float]:
     return profile.optic_x, 0., profile.rise
 
 
+def _scope_blend(aim, lower):
+    t = max(0., min(1., (aim * (1 - lower) - .82) / .18))
+    return t * t * (3 - 2 * t)
+
+
+def _scope_clearance(profile, blend):
+    # Keep the SA58's tall rear ring below the projected glass at full zoom.
+    return 3.2 * blend if profile.mesh == "Study_sa58" else 0.
+
+
 def scope_projection(profile, aim, lower):
     """Collapse optical depth only once the camera lines up with the eyepiece."""
-    t = max(0., min(1., (aim * (1 - lower) - .82) / .18))
-    blend = t * t * (3 - 2 * t)
+    blend = _scope_blend(aim, lower)
     depth = 1 - .91 * blend
     # Project the rear ring (mesh X = -17.4) at a consistent camera distance.
     aligned_x = 17.5 - (38 + profile.forward) + 17.4 * depth
-    return (profile.optic_x * (1 - blend) + aligned_x * blend, 0., profile.rise), depth
+    clearance = _scope_clearance(profile, blend)
+    return (profile.optic_x * (1 - blend) + aligned_x * blend, 0., profile.rise + clearance), depth
 
 
 def muzzle_offset(profile) -> tuple[float, float, float]:
@@ -138,9 +148,10 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     shotgun = lower if profile.mesh in ("PipeShotgun","SawedOff") else 0.
     present = lower if magazine_mesh(profile) else shotgun
     rear = present if profile.mesh in REAR_FEED else 0.
+    clearance = _scope_clearance(profile, _scope_blend(aim, lower)) if optic == "Scope" else 0.
     offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear,
               14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun)
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun - clearance)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
               -9.5 * hip + .72 * twist - 15 * lower - 29 * shotgun,
               -3 * hip - 1.35 * twist + 57 * lower + 21 * present - 34 * shotgun)
