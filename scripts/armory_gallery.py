@@ -13,7 +13,7 @@ from field_attachments import OPTICS, compatible_parts, slot_for
 
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None,
-             originals=False, require_optics=False):
+             originals=False, require_optics=False, bench=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -68,6 +68,12 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             shots[-1]["views"] = views
         if portable:
             views = {}
+            if bench is not None:
+                frame = bench / f"BENCH_{title}.png"
+                with frame.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Bench capture needs matching dimensions: {frame}")
+                views["Bench"] = quote(Path(os.path.relpath(frame, folder)).as_posix())
             required = {"ADS", "FIRE"} if require_views else set()
             if require_optics:
                 item = (next(item for item, *_ in RACK if MESHES[item][0] == key)
@@ -114,7 +120,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     frames["Next shell"] = shots[-1]["second"]
                 previous = {}
                 for label, filename in frames.items():
-                    prior = baseline / unquote(filename)
+                    prior = baseline / Path(unquote(filename)).name
                     if prior.is_file():
                         with prior.open("rb") as stream:
                             if stream.read(24) != header:
@@ -550,11 +556,12 @@ def main():
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
+    parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
     args = parser.parse_args()
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
                      require_views=args.require_views, training=args.training,
-                     originals=args.originals, require_optics=args.require_optics)
+                     originals=args.originals, require_optics=args.require_optics, bench=args.bench)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

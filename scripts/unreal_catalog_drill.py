@@ -8,11 +8,66 @@ from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, se
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from long_gun_view import PROFILES
 from expedition_firearm import PISTOL
-from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts
+from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts, slot_for
 from armory_layout import CENTER_Y
 from ld_office_traces import _scenery
 from meg_plan import X
 from unreal_play_review import controls, warmup
+
+
+def inspect_catalog(s, shots, key, photo, check):
+    """Exercise every portable assembly in the actual pack and bench on a disposable save."""
+    def tap(button):
+        yield from key(button, True)
+        yield from key(button, False)
+
+    pack = s.run._inventory.carried
+    gun = s.combat.field
+    for part in PARTS:
+        if not pack.quantity(part):
+            pack.add_item(s.run._registry, part)
+    count = 0
+    for item, title in shots:
+        # Discard commits a replacement pack after each inspection.
+        pack = s.run._inventory.carried
+        if not pack.quantity(item):
+            pack.add_item(s.run._registry, item)
+        gun.equip(item)
+        yield from tap("Tab")
+        grid = s.terminal.layout
+        grid.select(next(i for i, row in enumerate(grid.cells) if row and row.key == item))
+        yield from tap("Enter")
+        yield from tap("Enter")
+        bench = s.bench
+        check(bench.active and bench.item == item and bench.table.names == tuple(MESHES[item]),
+              "bare inspection " + title)
+        parts = compatible_parts(item)
+        check({m.key for m in bench.pins} == {slot_for(p) for p in parts}, "pins " + title)
+        for mount in bench.mounts:
+            options = tuple(p for p in parts if slot_for(p) == mount.key)
+            for i, part in enumerate(options):
+                bench.click(s, bench.pins[mount])
+                check(bench.menu and bench.selected == mount and bench.options == options,
+                      f"{title} dropdown {mount.key}")
+                before = tuple(s.run.fittings.get(item, ()))
+                bench.cursor, bench.preview = i, True
+                bench.draw(s)
+                check(PARTS[part] in bench.table.names and mount.key in bench.table.part_extents
+                      and before == tuple(s.run.fittings.get(item, ())), f"{title} preview {part}")
+                x, y, w, h = mount.row(bench.edge, i)
+                bench.click(s, (x+w/2, y+h/2))
+                check(not bench.menu and part in s.run.fittings.get(item, ())
+                      and PARTS[part] in bench.table.names, f"{title} installed {part}")
+                count += 1
+        yield from photo("BENCH_"+title)
+        yield from tap("Q")
+        yield from tap("Tab")
+        for part in tuple(s.run.fittings.get(item, ())):
+            s.run.set_attachment(item, part, False)
+        gun.equip(PISTOL)
+        if item != PISTOL:
+            s.run.discard(item)
+    u.log(f"LD: INSPECTION PASSED {len(shots)} weapons, {count} fittings")
 
 
 def exercise(s, command, check):
@@ -205,6 +260,9 @@ def exercise(s, command, check):
              if item.removeprefix("weapon_ld_") in chosen]
     if include_originals:
         shots.extend((item,MESHES[item][0]) for item,_,_ in RACK)
+    if "-LDInspectCatalog" in u.SystemLibrary.get_command_line():
+        yield from inspect_catalog(s, shots, key, photo, check)
+        return
     for item, title in shots:
         pack = s.run._inventory.carried
         if not pack.quantity(item):

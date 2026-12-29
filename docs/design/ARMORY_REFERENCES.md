@@ -11,15 +11,21 @@ Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarter
 -LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
 `CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Use a separate run with
 `-LDHQReview -LDTrainingMounts` instead of the two catalog flags to record
-the mounted range equipment. Keep the same viewport resolution in both.
+the mounted range equipment. For a third run, keep the catalog flags but
+replace `-LDAllWeaponViews` with `-LDFiringOnly -LDInspectCatalog` to skip
+floor drops and exercise the pack's inspection screen instead of combat.
+Check for `LD: INSPECTION PASSED`. The drill clicks each projected marker,
+checks the carried options, previews and installs each compatible part,
+then records the last selection per mount. Fixed weapons get a bare view.
+Keep the same viewport resolution across runs.
 
 From the project root, substitute the output folders printed by Unreal:
 
 ```powershell
-py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --require-views --training Saved/MegReview-ID
+py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --require-views --training Saved/MegReview-ID --bench Saved/CatalogReview-BENCHID
 ```
 
-Open the generated `index.html` in the catalog folder. Pick Aim, Fire or
+Open the generated `index.html` in the catalog folder. Pick Bench, Aim, Fire or
 Reload and use Previous/Next to compare that view across weapons. Switch
 back to Floor to see the loose models. Range-only items have a separate
 Mounted / Reload / Insert sequence. These are earlier or separate sessions,

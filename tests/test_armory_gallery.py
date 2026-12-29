@@ -37,6 +37,19 @@ class GalleryTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             captures(self.folder, parts=True)
 
+    def test_inspection_requires_a_matching_frame_per_portable_weapon(self):
+        bench = self.folder / "Inspection run"
+        bench.mkdir()
+        frame = bench / "BENCH_AUG A3.png"
+        with self.assertRaises(FileNotFoundError):
+            captures(self.folder, selection="aug_a3", bench=bench)
+        frame.write_bytes(self.header[:-1] + b"0")
+        with self.assertRaises(ValueError):
+            captures(self.folder, selection="aug_a3", bench=bench)
+        frame.write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", bench=bench)
+        self.assertEqual(shot["views"]["Bench"], "Inspection%20run/BENCH_AUG%20A3.png")
+
     def test_reload_uses_label_and_floor_uses_asset_key(self):
         (self.folder / "RELOAD_AUG A3.png").write_bytes(self.header)
         (self.folder / "SECOND_AUG A3.png").write_bytes(self.header)
