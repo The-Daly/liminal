@@ -239,6 +239,37 @@ class PackGunTests(unittest.TestCase):
         self.panel.handle({"Q"})
         self.assertNotIn("Mount", self.open_menu(LIGHT))
 
+    def test_stowed_mounts_clear_for_action_menu(self):
+        self.give(RIFLE)
+        self.give(REFLEX)
+        self.session.set_attachment(RIFLE, REFLEX, True)
+        index = next(i for i, row in enumerate(self.grid.cells) if row and row.key == RIFLE)
+        spec = importlib.util.spec_from_file_location("ld_pack_view", ROOT / "Content/Python/ld_pack_view.py")
+        module = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, unreal=MagicMock()):
+            spec.loader.exec_module(module)
+        view = module.PackViewMixin()
+        view.line = MagicMock(side_effect=range(2000))
+        view.widgets = MagicMock()
+        view.pc = MagicMock()
+        view._image = MagicMock(side_effect=lambda *args: MagicMock())
+        view.picture = MagicMock()
+        view.set = MagicMock()
+        view.make_pack(self.grid)
+        view._inspection(self.panel, index)
+        _, icon, label, title = view.mount_tiles[0]
+        view.picture.assert_any_call(icon, REFLEX)
+        view.set.assert_any_call(label, "OPTIC    /    0 FREE")
+        view.set.assert_any_call(title, "Reflex Sight")
+        self.open_menu(RIFLE)
+        view.picture.reset_mock()
+        view.set.reset_mock()
+        view._inspection(self.panel, index)
+        for tile, icon, label, title in view.mount_tiles:
+            view.picture.assert_any_call(icon, None)
+            for target in (tile, label, title):
+                view.set.assert_any_call(target, "")
+
     def test_full_menu_hit_targets_and_ammo_art_fallback_without_editor(self):
         self.give(RIFLE)
         self.give(ROUNDS, 15)

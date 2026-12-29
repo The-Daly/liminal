@@ -215,7 +215,18 @@ def exercise(s, command, check):
     s.run._inventory.carried.add_item(s.run._registry,study)
     yield from press("Tab")
     grid = s.terminal.layout
-    grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == study and r.copy_index == 1))
+    def select_copy(number):
+        grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == study and r.copy_index == number))
+        # Direct selection bypasses the pointer's dirty event.
+        s.hud.show_terminal(s.terminal)
+
+    def pack_parts():
+        return tuple(str(s.hud.widgets[title][1].get_text()) for _, _, _, title in s.hud.mount_tiles)
+
+    select_copy(1)
+    yield from settle(.35)
+    yield from photo("PACK_BARE")
+    check(pack_parts() == ("Empty",)*3, "bare second copy shows no fitted parts: "+str(pack_parts()))
     yield from press("Enter")
     yield from press("Enter")
     check(bench.active and bench.copy_index == 1 and not {"Scope","Hush"}.intersection(bench.table.names),
@@ -226,6 +237,13 @@ def exercise(s, command, check):
     check(s.run.fittings.get(study+"#1") == (REFLEX,), "second rifle has its own reflex")
     yield from photo("SECOND_REFLEX")
     yield from press("Q")
+    yield from settle(.35)
+    check(pack_parts() == ("Reflex Sight","Empty","Empty"), "second pack copy has reflex only")
+    yield from photo("PACK_REFLEX")
+    select_copy(0)
+    yield from settle(.35)
+    check(pack_parts() == ("Survey Scope","Hush Suppressor","Empty"), "first pack copy has both parts")
+    yield from photo("PACK_FITTED")
     yield from press("Tab")
     s.combat.field.equip(study,1)
     yield from settle(.4)

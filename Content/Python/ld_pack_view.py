@@ -3,9 +3,10 @@ from textwrap import fill
 
 import unreal as u
 from armory_catalog import PORTABLE
+from armory_layout import MOUNTS, choices, sockets
 from armory_models import MESHES
 from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, WATER
-from field_attachments import ATTACHMENTS, MUZZLES, OPTICS
+from field_attachments import ATTACHMENTS, MUZZLES, OPTICS, fit_key, slot_for
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
@@ -231,6 +232,15 @@ class PackViewMixin:
         self.item_type = line(498, -54, 342, 46, 13, ASH)
         self.item_value = line(498, -4, 342, 48, 14, PAPER)
         self.item_desc = line(498, 48, 342, 262, 15, PAPER)
+        self.mount_tiles = []
+        for i in range(len(MOUNTS)):
+            y = 48 + i*88
+            self.mount_tiles.append((
+                line(498, y, 84, 84, 1, ASH, WEBBING),
+                self._image(500, y+14, 80, 56),
+                line(586, y, 254, 36, 12, ASH),
+                line(586, y+36, 254, 48, 15, PAPER),
+            ))
         self.balance = line(498, 314, 342, 44, 14, AMBER, WEBBING)
         # A partially loaded rifle has eight actions. Keep even the last one clickable.
         self._actions = [line(self.MENU_X, self.MENU_Y+i*self.MENU_STEP,
@@ -268,6 +278,8 @@ class PackViewMixin:
             name = key.upper()
             if key in QUICK_KEYS:
                 name = f"0{QUICK_KEYS.index(key)+1}" + (f"    x{row.quantity}" if row else "")
+            if row and row.key in self._duplicates:
+                name += f" #{row.copy_index+1}"
             if row and anchor == self._armed_anchor:
                 loaded, capacity, _, _ = self.last_magazine
                 name += f"   {loaded}/{capacity}"
@@ -318,6 +330,8 @@ class PackViewMixin:
         caption = ""
         if row.key in WEAPON_ART:
             art_width, art_height, caption = WEAPON_ART[row.key]
+            if row.key in self._duplicates:
+                caption += f" #{row.copy_index+1}"
         elif row.key == RIFLE_AMMO:
             caption = "RIFLE"
         iw, ih = (art_height, art_width) if turn else (art_width, art_height)
@@ -406,6 +420,29 @@ class PackViewMixin:
                 self.set(label, "")
         self._drawn_sprites = len(draws)
 
+    def _inspect_mounts(self, run, row):
+        mounts = sockets(row.key) if row else ()
+        fitted = {}
+        if mounts:
+            parts = run.fittings.get(fit_key(row.key, row.copy_index), ())
+            fitted = {slot_for(part): part for part in parts}
+        for i, (tile, image, label, title) in enumerate(self.mount_tiles):
+            if i >= len(mounts):
+                self.picture(image, None)
+                for index in (tile, label, title):
+                    self.set(index, "")
+                continue
+            mount = mounts[i]
+            part = fitted.get(mount.key)
+            free = sum(run._inventory.carried.quantity(key) - run.fitted_count(key)
+                       for key in choices(run, row.key, mount))
+            self.set(tile, " ")
+            self.picture(image, part)
+            self.set(label, f"{mount.key.upper()}    /    {free} FREE")
+            self.set(title, run._registry.item(part)["display_name"] if part else "Empty")
+            self._shade(tile, FIT if part else LINER)
+        return bool(mounts)
+
     def _inspection(self, terminal, focus):
         grid = terminal.layout
         row = grid.cells[focus] if focus is not None else None
@@ -416,18 +453,17 @@ class PackViewMixin:
         if row:
             item = terminal.run._registry.item(row.key)
             w, h = grid.size(focus)
-            self.set(self.item_name, f"{row.name}    x{row.quantity}")
+            suffix = (f"#{row.copy_index+1}" if row.key in WEAPON_ART and
+                      terminal.run._inventory.carried.quantity(row.key)>1 else f"x{row.quantity}")
+            self.set(self.item_name, f"{row.name}    {suffix}")
             self.set(self.item_type, f"{item['category']}    /    {item['rarity']}    /    {w} x {h}".upper())
             value = f"{item['weight']:g} kg  /  Base value {item['value_tickets']} T"
             self.set(self.item_value, value)
             description = fill(item["description"], 26)
-            ammo, fit = terminal.weapon_status(row.key, row.copy_index)
+            ammo, _ = terminal.weapon_status(row.key, row.copy_index)
             if ammo:
                 self.set(self.inspect_title, "03     /     EQUIPPED")
                 self.set(self.item_value, ammo)
-                if fit:
-                    self.set(self.item_type, fit)
-                    description += "\n\n" + terminal.weapon_stock()
             elif row.key in ATTACHMENTS:
                 status, stock, owners = terminal.attachment_status(row.key)
                 self.set(self.item_type, status)
@@ -438,7 +474,8 @@ class PackViewMixin:
             self.set(self.item_type, " ")
             self.set(self.item_value, " ")
             description = " "
-        self.set(self.item_desc, "" if actions else description)
+        show_mounts = self._inspect_mounts(terminal.run, None if actions else row)
+        self.set(self.item_desc, "" if actions or show_mounts else description)
         self._action_count = min(len(actions), len(self._actions))
         self._first_action = max(0, terminal.context_index+1-len(self._actions))
         for i, index in enumerate(self._actions):
@@ -484,6 +521,8 @@ class PackViewMixin:
         if self._pack_state == state:
             return
         self._used_icons.clear()
+        self._duplicates = {row.key for row in grid.cells if row and row.key in WEAPON_ART
+                            and inventory.carried.quantity(row.key) > 1}
         self.set(self.pack_bg, " ")
         self.set(self.kit_label, "FIELD KIT")
         speed = terminal.run.speed_factor
