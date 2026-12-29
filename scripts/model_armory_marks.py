@@ -39,25 +39,34 @@ def _curve(points):
     yield points[-1]
 
 
-def _carve(m, points, color, grain=None, power=.71):
-    """Rounded carved volume and short wandering fibres that follow its skin."""
+def _carve(m, points, color, *, power=.71):
+    """Rounded volume. Wood grain comes from the shared stain material."""
     sections = list(_curve(points))
     _skin(m, [(x, 0, (a+b)/2, r, (a-b)/2) for x,a,b,r in sections],
           color, power=power, n=32)
-    if not grain:
-        return
-    rng = Random(round(points[0][0]))
+
+
+def _depot_stamp(m, x, z, code, size, ink, border=False):
+    """Project worn station ink onto the curved wood or cloth on both sides."""
+    from model_archive import _type
+    surface = BVHTree.FromBMesh(m.bm)
+    verts, faces = _type(code)
+    width = max(u for u, _, _ in verts)*size + 4
     for side in SIDES:
-        for _ in range(len(sections)//2):
-            i = rng.randrange(len(sections)-4)
-            run = sections[i:i+rng.randint(5, 15)]
-            h, skew = rng.uniform(-.7, .7), rng.uniform(-.1, .1)
-            path = []
-            for k, (x, a, b, r) in enumerate(run):
-                v = h + skew*k/len(run) + .046*sin(x*.048+h*4) + .016*sin(x*.13)
-                y = r * (1-abs(v)**(2/power))**(power/2)
-                path.append((x, side*(y-.09), (a+b+v*(a-b))/2))
-            m.tube(path, rng.uniform(.28, .55), rng.choice(grain), n=5)
+        def project(u, v, depth=0):
+            hit = surface.ray_cast((x+side*u, side*50, z+v-.055*u),(0,-side,0))[0]
+            if hit is None or hit.y*side < 10:
+                raise ValueError(f"Stamp {code} outside stock")
+            return (hit.x, hit.y+side*depth, hit.z)
+
+        points = [project(u*size,v*size,.32+d*size) for u,v,d in verts]
+        m._surface(ink, points, faces, smooth=False)
+        if border:
+            for sign in (-1,1):
+                for start,end in ((-1,-.45),(-.39,.78),(.83,1)):
+                    m.tube([project(width*(start+(end-start)*i/6),sign*size*.55)
+                            for i in range(7)],.62,ink,n=5)
+                m.tube([project(sign*width,i*size*.11) for i in range(-5,6)],.62,ink,n=5)
 
 
 def _heel(m, back, high, low, accent):
@@ -219,10 +228,11 @@ def _sks(m):
               (-256,-9,-55,21),(-228,-20,-51,20),(-189,-19,-67,21),
               (-143,-9,-60,24),(-86,-7,-50,24),(14,-6,-47,24),
               (96,-5,-43,25),(220,-4,-39,24),(309,-6,-29,19)],
-           "rust", ("leather","leather","clippers","patch"))
+           "rust")
+    _depot_stamp(m,-403,-51,"L-07",20,"rubber",border=True)
     _spine(m,[(-159,-19),(-154,5),(-116,18),(48,18),(83,12),(92,-17)],"leather","reed")
     _carve(m,[(70,9,-12,18),(90,17,-14,21),(191,14,-13,20),(260,9,-12,17)],
-           "rust", ("leather","clippers"))
+           "rust")
     _flute(m,137,23,-20,141,"leather",3)
     _panel(m,[(-28,-38),(59,-35),(52,-56),(18,-75),(-21,-74)], 32, "gunmetal", 3)
     for s in SIDES:
@@ -267,10 +277,11 @@ def _op_sks(m):
     _carve(m,[(-471,-10,-112,20),(-380,-11,-93,24),(-291,-16,-62,22),
               (-252,-26,-63,18),(-212,-23,-85,19),(-168,-10,-78,22),
               (-126,-6,-55,24),(-69,-5,-54,25),(52,-5,-54,25),
-              (171,-4,-48,24),(241,-5,-39,22)],"leather",("clippers","rubber","rust"))
+              (171,-4,-48,24),(241,-5,-39,22)],"leather")
     _carve(m,[(-456,-6,-36,23),(-424,10,-35,27),(-325,13,-24,26),
               (-301,-6,-20,21)],"fabric",power=.53)
     _strap(m,-394,13,-101,28,"trim")
+    _depot_stamp(m,-429,-16,"19",18,"white")
     _checked_wood(m,[(-234,-39),(-180,-27),(-192,-63),(-224,-53)])
     for side in SIDES:
         for z in (-9,-15):
@@ -300,9 +311,10 @@ def _vepr_hunter(m):
               (-192,-13,-109,21),(-171,-10,-84,23),(-123,-7,-53,24),
               (-47,-6,-48,25),(57,-5,-49,26),(147,-3,-56,27),
               (229,-1,-46,24),(262,-5,-24,16)],
-           "clippers",("rust","leather","leather","khaki"),.85)
+           "clippers",power=.85)
     _carve(m,[(-431,-13,-55,19),(-401,-2,-76,27),(-352,2,-62,30),
-              (-314,-2,-40,26),(-285,-19,-30,15)],"leather",("rust","clippers"))
+              (-314,-2,-40,26),(-285,-19,-30,15)],"leather")
+    _depot_stamp(m,-363,-29,"B-6",16,"white",border=True)
     _spine(m,[(-162,-15),(-136,9),(-99,21),(-41,24),(52,17),(78,10),
               (89,-16)], "clippers","disc")
     _round(m,[(62,13),(88,16),(191,15),(250,14),(270,13)], "gunmetal")

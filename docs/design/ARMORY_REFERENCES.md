@@ -108,11 +108,11 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `rd704` | [RD704 GT](https://theloadoutblog.com/2020/07/15/rifle-dynamics-releases-the-garand-thumb-rd-704-rifle/) | Pistol variant for exterior cues only; original rifle stock and shroud |
 | `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Exterior reference |
 | `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
-| `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |
-| `op_sks` | [OP-SKS, 2012 exhibition](https://commons.wikimedia.org/wiki/File:ARMS_%26_Hunting_2012_exhibition_(473-18).jpg) | Identified OP-SKS exterior; the wrapped cheek pad is original art |
+| `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference; cherry stain and worn L-07 depot stamp are original art. |
+| `op_sks` | [OP-SKS, 2012 exhibition](https://commons.wikimedia.org/wiki/File:ARMS_%26_Hunting_2012_exhibition_(473-18).jpg) | Identified OP-SKS exterior; the wrapped cheek pad and number 19 are original art. |
 | `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg), [wood silhouette](https://gatdaily.com/articles/foreign-ars-a-market-bigger-than-youd-expect/) | Open walnut stock with a continuous lower sweep and recessed-looking inlay. Station A-03. |
 | `tx15` | [TX15 DML, top rifle in Tyler Freel's test lineup](https://www.outdoorlife.com/guns/best-5-56-ammo/#:~:text=Primary%20test%20rifles), [TX family](https://www.lsarifles.com/products/) | Original open truss, ribbed cheek panel and staggered handguard, no preset optic. Station B-19. |
-| `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only |
+| `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only. B-6 depot stamp is original art. |
 | `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
 | `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only; no verified physical counterpart. Original open stock, stepped nose and olive side panels. |
 | `svd` | [SVD](https://commons.wikimedia.org/wiki/File%3ASVD_rifle.jpg) | Exterior reference |
