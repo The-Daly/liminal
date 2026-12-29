@@ -160,6 +160,23 @@ class ComponentTests(unittest.TestCase):
         gun = SimpleNamespace(item_id=item, fit_key=item, optic=optic, optics=choices, light=light)
         return self.view.show(gun, self.camera, 1., 0., 0.)
 
+    def test_angled_handle_returns_from_reload_and_releases_on_switch(self):
+        self.u.Rotator.side_effect = lambda **angles: SimpleNamespace(**angles)
+        item = "weapon_ld_aug_a3"
+        self.assertEqual(PROFILES[item].support, (12.2, -.35, -8.8))
+        self.show(item)
+        wrist = self.view.parts["Support"].set_relative_rotation
+        ready = SimpleNamespace(pitch=23., yaw=8., roll=-3.)
+        self.assertEqual(wrist.call_args.args[0], ready)
+        gun = SimpleNamespace(item_id=item, fit_key=item, optic="None",
+                              optics=("None",), light=False, hand_progress=.48)
+        self.view.show(gun, self.camera, 0., 0., 1.)
+        self.assertEqual(wrist.call_args.args[0], SimpleNamespace(pitch=4., yaw=-7., roll=6.))
+        self.show(item)
+        self.assertEqual(wrist.call_args.args[0], ready)
+        self.show(STUDY)
+        self.assertEqual(wrist.call_args.args[0], SimpleNamespace(pitch=22., yaw=12., roll=-22.))
+
     def test_support_wrist_tracks_insert_and_resets_on_interrupted_reload(self):
         self.u.Rotator.side_effect = lambda **angles: SimpleNamespace(**angles)
         self.u.MathLibrary.compose_rotators.side_effect = lambda base, turn: (base, turn)

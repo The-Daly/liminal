@@ -1039,8 +1039,13 @@ def exercise(s, command, check):
         check("ReloadRound" not in s.combat.long_view.active, "no loose round after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]
-            wrist = s.combat.long_view.parts["Support"].get_editor_property("relative_rotation")
-            check(abs(wrist.pitch-22.) < .01, "support grip recovered "+item)
+            support = s.combat.long_view.parts["Support"]
+            wrist = support.get_editor_property("relative_rotation")
+            ready = (23., 8., -3.) if item == "weapon_ld_aug_a3" else (22., 12., -22.)
+            check(all(abs(a-b) < .01 for a,b in zip((wrist.pitch, wrist.yaw, wrist.roll), ready)),
+                  "support wrist recovered "+item)
+            check((palm_position(support)-u.Vector(*PROFILES[item].support)).length() < .01,
+                  "support grip recovered "+item)
             check(mag.get_editor_property("relative_location").length() < .01
                   and abs(mag.get_editor_property("relative_rotation").pitch) < .01, "reseat "+item)
         flags = u.SystemLibrary.get_command_line()

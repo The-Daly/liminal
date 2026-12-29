@@ -77,8 +77,10 @@ for item, art in PORTABLE.items():
         # Leave room for the curled finger pads in front of the grip.
         x, z = _GRIP_CENTERS[key]
         palm = (x - .95, 0., z)
+    # The AUG's support glove wraps the angled handle, not the shell above it.
+    support = (12.2, -.35, -8.8) if key == "aug_a3" else (reach, -1., -4.5)
     PROFILES[item] = Profile(mesh_name(item), float(art.half_span), art.crown,
-                             palm, (reach,-1.,-4.5), 1.,
+                             palm, support, 1.,
                              rise=round(surface-_SEAT_Z, 2),
                              forward=min(10., max(0.,art.half_span-45.)), optic_x=optic_x)
 

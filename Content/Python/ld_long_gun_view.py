@@ -235,10 +235,13 @@ class LongGunView:
             part.set_relative_location(u.Vector(*location), False, True)
             part.set_relative_rotation(u.Rotator(pitch=tilt), False, True)
             visible.add("ReloadShell")
-        if reach or getattr(self, "_wrist_turned", False):
+        if changed or reach or getattr(self, "_wrist_turned", False):
             # Recompute the offset around the palm, not the distant camera pivot.
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
-            if gun.item_id in SHOTGUNS:
+            if profile.mesh == "Study_aug_a3":
+                # Unroll from the vertical grip into the shared magazine pose.
+                wrist = u.Rotator(pitch=23-19*reach, yaw=8-15*reach, roll=-3+9*reach)
+            elif gun.item_id in SHOTGUNS:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
             elif gun.item_id in FIXED_FEED:
                 wrist = u.Rotator(pitch=22+12*reach, yaw=12+37*reach, roll=-22-20*reach)
