@@ -5,6 +5,19 @@ verified reproductions, technical specifications or an inventory of playable ite
 The [field register](GUNS.md) owns item IDs. Keep art separate from balancing.
 No source photos, third-party game meshes, marks or UI graphics are imported.
 
+## Range supports
+
+After changing a silhouette, rebuild its contact tile with
+`scripts/bake_drop_contact.py`, then run `py scripts/bake_rack_seats.py`
+in the art environment with Pillow. Commit the resulting `scripts/rack_seats.py`
+if it changes. Use `--check` to compare without writing. Only the upper row
+changes models; the three lower rows keep their authored hardware.
+
+Run the station drill with `-LDCatalogReview -LDStudies=m4a1 -LDFiringOnly -LDRackCatalog`.
+The M4A1 starts the interaction; browsing then covers every portable catalog
+study. Check for `RACK CATALOG PASSED` and inspect the family images for hooks
+crossing the model or floating below it. Position checks alone cannot prove contact.
+
 ## Reviewing actual Unreal captures
 
 For only the 64 portable floor views, use `-LDCatalogReview -LDFloorOnly`

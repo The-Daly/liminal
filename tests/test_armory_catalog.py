@@ -38,6 +38,18 @@ class ArmoryCatalogTests(unittest.TestCase):
         self.assertAlmostEqual(scale,73/80)
         self.assertAlmostEqual(shift[0],12*scale)
 
+    def test_rack_contacts_cover_portable_models_and_home_cradle(self):
+        from armory_models import RACK
+        from rack_seats import SEATS
+        self.assertEqual(set(SEATS), set(PORTABLE) | {RACK[0][0]})
+        for item, (rear, front) in SEATS.items():
+            with self.subTest(item=item):
+                self.assertLess(rear[0], 0)
+                self.assertGreater(front[0], 0)
+                for x, z in (rear, front):
+                    self.assertTrue(.2 <= abs(x) <= .38)
+                    self.assertLessEqual(abs(z), .52)
+
     def test_each_portable_has_one_explicit_grip(self):
         from armory_catalog import COMPACT_GRIPS, GRIP_X, LONG_GRIPS, MARKS_GRIPS, SHADOW_GRIPS
         from long_gun_view import _SUPPORT_GRIPS

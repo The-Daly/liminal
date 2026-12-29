@@ -7,6 +7,7 @@ from armory_catalog import PORTABLE, RACK_MODELS, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, cradle_pose, fitting_offset
+from rack_seats import SEATS
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, WIDTH, choices, selector_positions, socket_effect,
                            assembly_span, stage_layout,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
@@ -22,6 +23,58 @@ PART_SLOTS = {mesh: slot_for(part) for part, mesh in PARTS.items()}
 MINT = (.53,.81,.68)
 
 
+def _rack_bounds(item):
+    """Bare body and magazine share a pivot; rack yaw reverses X and Y."""
+    boxes = []
+    for name in MESHES[item]:
+        bounds = u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
+        c, h = bounds.origin, bounds.box_extent
+        boxes.append(((-c.x,-c.y,c.z), (h.x,h.y,h.z)))
+    return combined_bounds(boxes)
+
+
+class RackSupports:
+    """Move only the two upper hangers in the shared HQ instance batches."""
+
+    def __init__(self, actors, center):
+        self.pieces = []
+        if center is None:
+            return
+        # Match the existing meg_west hardware before reshaping it. The rear
+        # block stops behind the body; the front lip rises just above the shelf.
+        # Finish, authored Y/Z, installed Y, height from contact, mesh scale.
+        hardware = (
+            ("metal", -522.1, 6.3, -525.7, 0., (.024,.096,.028)),
+            ("ink", -516., 3., -516., -.85, (.025,.117,.017)),
+            ("ochre", -510., 5., -510., -.4, (.023,.015,.026)),
+        )
+        for finish, old_y, old_z, y, dz, scale in hardware:
+            actor = actors.get("LD_HQ_"+finish)
+            if not actor:
+                continue
+            batch = actor.get_component_by_class(u.InstancedStaticMeshComponent)
+            for side in (-1, 1):
+                anchor = u.Vector(center.x-side*23, old_y, RACK[0][2]*100+old_z)
+                for index in batch.get_instances_overlapping_sphere(anchor, 4., True):
+                    pose = batch.get_instance_transform(index, True)
+                    if (pose.translation-anchor).length() < .5:
+                        pose = u.Transform(scale=list(scale))
+                        self.pieces.append((batch,index,pose,side,y,dz))
+                        break
+
+    def seat(self, item, actor):
+        if len(self.pieces) != 6:
+            return
+        center, half = _rack_bounds(item)
+        transform = actor.get_actor_transform()
+        for batch,index,pose,side,y,dz in self.pieces:
+            x,z = SEATS[item][int(side > 0)]
+            point = u.MathLibrary.transform_location(transform, u.Vector(
+                -center[0]+2*x*half[0], -center[1], center[2]+2*z*half[2]))
+            pose.translation = u.Vector(point.x,y,point.z+dz)
+            batch.update_instance_transform(index, pose, True, side > 0, True)
+
+
 class RangeDisplay:
     """Preview portable weapons without issuing new items."""
 
@@ -31,6 +84,7 @@ class RangeDisplay:
                       if "LD_Rack_"+MESHES[key][0] in actors}
         self.upper_focus = True
         self.center = self.original[0].get_actor_bounds(False)[0] if all(self.original) else None
+        self.supports = RackSupports(actors, self.center)
         self.model = None
         self.item = None
         self.last_fit_key = None
@@ -162,16 +216,14 @@ class RangeDisplay:
                 assembled = (relative.x, relative.y, relative.z)
                 body = assembled
                 if fittings:
-                    # Body and magazine share the same pivot. Rack yaw reverses X and Y.
-                    boxes = []
-                    for name in MESHES[item]:
-                        bounds = u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
-                        c, h = bounds.origin, bounds.box_extent
-                        boxes.append(((-c.x,-c.y,c.z), (h.x,h.y,h.z)))
-                    body, _ = combined_bounds(boxes)
+                    body, _ = _rack_bounds(item)
                 scale, shift = cradle_pose(body, assembled, (half.x,half.y,half.z))
                 self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
                 self.model.set_actor_location(self.center+u.Vector(*shift), False, True)
+        if item and not lower_key:
+            self.supports.seat(item, self.model)
+        else:
+            self.supports.seat(RACK[0][0], self.original[0])
         if near:
             self.cradle_shadows = tuple(assembly_contacts(
                 s.world, self.model or self.original[0], item or RACK[0][0], fittings))

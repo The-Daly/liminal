@@ -759,6 +759,7 @@ def exercise(s, command, check):
                 return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
                 from armory_catalog import RACK_MODELS
+                check(len(rack.supports.pieces)==6, "upper rack hardware located")
                 before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key
                 s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
                     s.combat.camera.get_camera_location(), rack.center))
@@ -773,6 +774,11 @@ def exercise(s, command, check):
                               f"bare rack model {model}: actual {rack.item}, focus {rack.focus(s)}, "
                               f"position {s.pawn.get_actor_location()}, rotation {s.pc.get_control_rotation()}")
                         check_assembly(rack.model, model)
+                        for batch,index,pose,side,y,dz in rack.supports.pieces:
+                            actual = batch.get_instance_transform(index, True).translation
+                            check((actual-pose.translation).length()<.1 and
+                                  (rack.center.x-actual.x)*side>0,
+                                  "support tracks silhouette "+model)
                         check(len(rack.cradle_shadows)==1 and not u.SystemLibrary.is_valid(last),
                               "replaced rack contact "+model)
                         center, half = rack.model.get_actor_bounds(False)
@@ -792,6 +798,18 @@ def exercise(s, command, check):
                 s.cross(*threshold.START,90)
                 yield from settle(.3)
                 check(not rack.preview and not rack.model, "walk away retires rack sample")
+                from rack_seats import SEATS
+                from armory_layout import combined_bounds
+                home_center, home_half = combined_bounds([
+                    ((c.x,c.y,c.z),(h.x,h.y,h.z))
+                    for c,h in (a.get_actor_bounds(False) for a in rack.original)])
+                for batch,index,pose,side,y,dz in rack.supports.pieces:
+                    x,z = SEATS[RACK[0][0]][int(side > 0)]
+                    expected = u.Vector(home_center[0]-2*x*home_half[0], y,
+                                        home_center[2]+2*z*home_half[2]+dz)
+                    actual = batch.get_instance_transform(index, True).translation
+                    check(abs(actual.x-expected.x)<.2 and abs(actual.z-expected.z)<.2,
+                          "walk away restores upper rack hardware")
                 u.log("LD: RACK CATALOG PASSED")
                 return
             if "-LDDisplayReview" in u.SystemLibrary.get_command_line():
