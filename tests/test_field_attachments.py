@@ -55,6 +55,22 @@ class FieldAttachmentTests(unittest.TestCase):
         run.set_attachment(RIFLE, LIGHT, True)
         self.assertEqual(run.fittings, {})
 
+    def test_station_bench_saves_owned_parts_without_enabling_field_controls(self):
+        run = self.run_state
+        run.in_office = False
+        self.give(STUDY, STUDY, REFLEX, SCOPE)
+        second = STUDY+"#1"
+        self.assertFalse(run.can_fit(second, REFLEX))
+        self.assertIn("mounted", run.fit_at_bench(second, REFLEX, True))
+        self.assertIn("another weapon", run.fit_at_bench(STUDY, REFLEX, True))
+        self.assertIn("not in pack", run.fit_at_bench(PIPE, LIGHT, True))
+        with patch.object(run, "_save", side_effect=OSError):
+            self.assertIn("Could not save", run.fit_at_bench(second, SCOPE, True))
+        self.assertEqual(run.fittings, {second: (REFLEX,)})
+        self.assertEqual(ExpeditionRun(self.path).fittings, run.fittings)
+        self.assertIn("removed", run.fit_at_bench(second, REFLEX, False))
+        self.assertEqual(ExpeditionRun(self.path).fittings, {})
+
     def test_bad_save_reconciles_slots_and_copies_without_mutating_pack(self):
         run = self.run_state
         self.give(RIFLE, PIPE, REFLEX, SCOPE, LIGHT)

@@ -63,6 +63,11 @@ not guarantees. The [Turnstile](../../data/seed/traders.seed.json) sells
 individual copies during a Service Halls expedition. Stock is per expedition,
 not the number of parts received per purchase.
 
+At headquarters open **Tab**, select a carried weapon and choose **Inspect**.
+Select a mount, then confirm a carried part to save the change. Confirm the
+fitted part again to remove it. This does not arm the player at the station
+or transfer practice equipment into the backpack.
+
 In the offices or Service Halls, open **I** and equip a carried weapon.
 When not reloading, right-click a compatible part and choose **Mount** or
 **Remove**. The [inspector](../../scripts/expedition_panel.py) distinguishes

@@ -104,8 +104,6 @@ class FittingMixin:
         return owners
 
     def _fit_error(self, weapon_id, attachment_id):
-        if not (self.active or self.in_office):
-            return "Fit equipment in the offices or on an expedition."
         if not isinstance(weapon_id, str):
             return "Attachment not compatible with this weapon."
         model, index = fit_identity(weapon_id)
@@ -124,9 +122,15 @@ class FittingMixin:
 
     def can_fit(self, weapon_id: str, attachment_id: str) -> bool:
         """An existing fit may use its own copy, but not another model's."""
-        return not self._fit_error(weapon_id, attachment_id)
+        return (self.active or self.in_office) and not self._fit_error(weapon_id, attachment_id)
 
     def set_attachment(self, weapon_id: str, attachment_id: str, enabled: bool) -> str:
+        if not (self.active or self.in_office):
+            return "Use the inventory workbench at the station."
+        return self.fit_at_bench(weapon_id, attachment_id, enabled)
+
+    def fit_at_bench(self, weapon_id: str, attachment_id: str, enabled: bool) -> str:
+        """Fit owned pack items even when the station has stowed the field weapon."""
         if not isinstance(enabled, bool):
             return "Invalid fitting request."
         if error := self._fit_error(weapon_id, attachment_id):

@@ -347,6 +347,30 @@ def exercise(s, command, check):
             check_assembly(rack.model, item)
             initial_shadows = rack.cradle_shadows + rack.lower_shadows
             yield from photo("RACK_STUDY",show_ui=False)
+            if "-LDStationBench" in u.SystemLibrary.get_command_line():
+                from expedition_run import ExpeditionRun
+                check(not s.run.active and not s.run.in_office and not gun.controls,
+                      "station has stowed the field weapon")
+                yield from press("Tab")
+                grid = s.terminal.layout
+                grid.select(next(i for i,r in enumerate(grid.cells) if r and r.key == item))
+                yield from press("Enter")
+                yield from press("Enter")
+                check(s.bench.active and s.bench.item == item, "station inspection")
+                yield from press("F")
+                check(s.bench.menu and s.bench.options[0] == REFLEX, "station optic options")
+                yield from press("F")
+                check(ExpeditionRun(s.run._path).fittings.get(item) == (REFLEX,),
+                      "station optic persisted")
+                yield from photo("STATION_OPTIC")
+                yield from press("Q")
+                yield from press("Tab")
+                yield from settle(.5)
+                check_assembly(rack.model,item,(REFLEX,))
+                check(not gun.controls, "station fitting leaves weapon stowed")
+                yield from photo("STATION_RACK", show_ui=False)
+                u.log("LD: STATION BENCH PASSED")
+                return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
                 from armory_catalog import RACK_MODELS
                 before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key

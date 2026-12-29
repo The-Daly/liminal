@@ -493,12 +493,12 @@ class Workbench:
         hint = ""
         if not self.mounts:
             hint = "Fixed equipment. No available mounts."
-        elif not (run.active or run.in_office):
-            hint = "Station preview only. Fit parts in the field."
         elif s.combat.field.reloading:
             hint = "Wait for reload."
         elif run._inventory.carried.quantity(self.item)>1:
             hint = f"Copy #{self.copy_index+1} / Changes apply only to this weapon."
+        elif not (run.active or run.in_office):
+            hint = "Station workbench   /   Confirm to save to your kit."
         if proposed != fitted:
             current = next((p for p in fitted if slot_for(p)==self.selected.key), None)
             before = run._registry.item(current)["display_name"] if current else "Empty"
@@ -509,7 +509,7 @@ class Workbench:
             else:
                 hint = f"PREVIEW   /   {before}  >  {after}   /   Not applied"
                 keys = f"Hold {s.jump_key}   Compare        Up / Down   Select        F   Confirm        ESC   Cancel"
-        elif self.menu and self.options and (run.active or run.in_office) and not s.combat.field.reloading:
+        elif self.menu and self.options and not s.combat.field.reloading:
             focused = self.options[self.cursor]
             if focused not in fitted and run.fitted_count(focused) >= run._inventory.carried.quantity(focused):
                 owners = list(run.attachment_owners(focused).values())
@@ -545,7 +545,7 @@ class Workbench:
             self.draw(s)
             return
         else:
-            self.message = s.run.set_attachment(self.fit_key,part,not fitted)
+            self.message = s.run.fit_at_bench(self.fit_key,part,not fitted)
         self.menu = False
         self.draw(s)
 
