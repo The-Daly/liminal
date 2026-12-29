@@ -160,6 +160,21 @@ class ComponentTests(unittest.TestCase):
         gun = SimpleNamespace(item_id=item, fit_key=item, optic=optic, optics=choices, light=light)
         return self.view.show(gun, self.camera, 1., 0., 0.)
 
+    def test_support_wrist_tracks_insert_and_resets_on_interrupted_reload(self):
+        self.u.Rotator.side_effect = lambda **angles: SimpleNamespace(**angles)
+        self.u.MathLibrary.compose_rotators.side_effect = lambda base, turn: (base, turn)
+        for key, pitch in (("ak74", 17.), ("rpd", -13.)):
+            item = "weapon_ld_" + key
+            gun = SimpleNamespace(item_id=item, fit_key=item, optic="None",
+                                  optics=("None",), light=False, hand_progress=.48)
+            self.view.show(gun, self.camera, 0., 0., 1.)
+            wrist = self.view.parts["Support"].set_relative_rotation
+            base, turn = wrist.call_args.args[0]
+            self.assertEqual(base.pitch, 34. if key == "rpd" else 4.)
+            self.assertAlmostEqual(turn.pitch, pitch)
+            self.show(STUDY)
+            self.assertEqual(wrist.call_args.args[0], SimpleNamespace(pitch=22., yaw=12., roll=-22.))
+
     def test_cosmetics_reseat_on_model_change_and_hide_on_removal(self):
         self.u.Vector = Vector
         self.u.MathLibrary.transform_location.side_effect = lambda _, point: point

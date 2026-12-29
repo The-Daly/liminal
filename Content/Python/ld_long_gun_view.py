@@ -1,6 +1,7 @@
 """Local field view only. No preview actors, game traces, inventory or zoom."""
 import unreal as u
 
+from armory_catalog import DRUM_CONTACTS
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
@@ -155,6 +156,9 @@ class LongGunView:
         phase = gun.hand_progress if lower else 0.
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        magazine = magazine_mesh(profile)
+        if magazine:
+            mag_location, mag_pitch = magazine_transform(profile, drop)
         if gun.item_id in SHOTGUNS:
             forearm = profile.mesh + "Forearm"
             visible.add(forearm)
@@ -174,6 +178,14 @@ class LongGunView:
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
             if gun.item_id in SHOTGUNS:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
+            elif profile.mesh.removeprefix("Study_") in DRUM_CONTACTS:
+                # Reach over the broad drum from its side rather than
+                # obscuring the exchange with the support sleeve.
+                wrist = u.Rotator(pitch=22+12*reach, yaw=12-32*reach, roll=-22+28*reach)
+            if magazine and mag_pitch:
+                # Rock the entire grip in the insert's frame. Adding Euler
+                # pitch directly would twist the fingers away from the shell.
+                wrist = u.MathLibrary.compose_rotators(wrist, u.Rotator(pitch=mag_pitch))
             self.parts["Support"].set_relative_rotation(wrist, False, True)
             self._hand_offsets["Support"] = u.MathLibrary.transform_location(
                 u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
@@ -181,13 +193,12 @@ class LongGunView:
         for name, anchor in (("Glove", profile.grip), ("Support", support)):
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)
-        if magazine := magazine_mesh(profile):
-            location, tilt = magazine_transform(profile, drop)
+        if magazine:
             part = self.parts[magazine]
-            part.set_relative_location(u.Vector(*location), False, True)
-            if changed or tilt or getattr(self, "_mag_tilt", 0.):
-                part.set_relative_rotation(u.Rotator(pitch=tilt), False, True)
-                self._mag_tilt = tilt
+            part.set_relative_location(u.Vector(*mag_location), False, True)
+            if changed or mag_pitch or getattr(self, "_mag_tilt", 0.):
+                part.set_relative_rotation(u.Rotator(pitch=mag_pitch), False, True)
+                self._mag_tilt = mag_pitch
         self._show_parts(visible)
         reach, _, height = muzzle_offset(profile)
         if tip:

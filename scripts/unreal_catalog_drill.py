@@ -455,6 +455,9 @@ def exercise(s, command, check):
                     study = item.removeprefix("weapon_ld_")
                     expected = 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
                     check(abs(angle-expected) < 2, "magazine pitch "+item)
+                    wrist = hands["Support"].get_editor_property("relative_rotation")
+                    base = 34 if study in DRUM_CONTACTS else 4
+                    check(abs(wrist.pitch - (base + angle)) < 1, "wrist follows insert "+item)
                 recorded = True
                 if item == PISTOL:
                     check(s.combat.long_view.active == {"Support","PistolMagazine"}, "pistol exchange")
@@ -472,6 +475,8 @@ def exercise(s, command, check):
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]
+            wrist = s.combat.long_view.parts["Support"].get_editor_property("relative_rotation")
+            check(abs(wrist.pitch-22.) < .01, "support grip recovered "+item)
             check(mag.get_editor_property("relative_location").length() < .01
                   and abs(mag.get_editor_property("relative_rotation").pitch) < .01, "reseat "+item)
         flags = u.SystemLibrary.get_command_line()
