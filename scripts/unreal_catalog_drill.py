@@ -364,7 +364,9 @@ def exercise(s, command, check):
     # All weapon captures must exercise the actual drop and pickup path.
     firing_only = any(flag in u.SystemLibrary.get_command_line()
                       for flag in ("-LDFiringOnly", "-LDOpticsOnly"))
-    capture_all = "-LDAllWeaponViews" in u.SystemLibrary.get_command_line()
+    # Grip review needs the firing sequence to check hand clearance during cycling.
+    capture_all = any(flag in u.SystemLibrary.get_command_line()
+                      for flag in ("-LDAllWeaponViews", "-LDGripReview"))
     part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
     if part_review:
         # Reuse the real world-stack path for both halves of each comparison.
