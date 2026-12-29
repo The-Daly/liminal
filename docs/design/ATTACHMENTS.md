@@ -37,6 +37,9 @@ the dropdown, **Q** returns to inventory. Drag across the preview to turn
 the weapon horizontally or tilt it to inspect its top and underside. Left/Right
 and the square brackets step through the same views. Right mouse zooms.
 Press **V** to level the weapon, clear zoom and inspect the opposite side.
+When the light is on the far side, its slot stays selectable but its line
+and diamond disappear. Select that slot and right-click to zoom in from
+the light's side. This changes only the camera view, not the fitting.
 Add `-LDSideReview` to `-LDInspectCatalog` to capture both fitted profiles.
 The station workbench saves fittings to the carried weapon. The Turnstile
 shows bare stock and loose parts, not the fittings on a player's copy.

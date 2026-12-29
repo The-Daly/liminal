@@ -9,7 +9,7 @@ from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
                            assembly_label, contains, framing, mount_effect, pin_at, preview_parts,
-                           project, rotate_local, sockets)
+                           far_side, project, rotate_local, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -398,7 +398,8 @@ class Workbench:
         color = BRASS if active else MINT if fitted else (.51,.57,.56)
         px, py = self.table.anchor(mount)
         # At high zoom a socket can leave the view. Don't pin a line to empty space.
-        if abs(px) < WIDTH/2-14 and CENTER_Y-HEIGHT/2+14 < py < 270:
+        behind = far_side(mount, self.table.yaw, self.table.roll)
+        if not behind and abs(px) < WIDTH/2-14 and CENTER_Y-HEIGHT/2+14 < py < 270:
             self.pins[mount] = (px, py)
             dy, dx = py-y, px-x
             self._place(hud,(mount,"lead"),(x+px)/2,(y+py)/2,math.hypot(dx,dy),
@@ -413,8 +414,10 @@ class Workbench:
         bg = STEEL if active else DARK
         left = x+edge/2+4
         title_h = edge*.44
-        self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,
-                    bg,mount.key.upper() + ("   /   PREVIEW" if preview else ""))
+        label = mount.key.upper() + (" / FAR SIDE" if behind else "")
+        if preview:
+            label += " / PREVIEW"
+        self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,bg,label)
         self._place(hud,(mount,"part"),left+120,y+title_h/2,240,edge-title_h,bg,name)
         self._place(hud,(mount,"arrow"),left+261,y,40,edge,bg,
                     "^" if self.menu and active else "v")
@@ -627,6 +630,10 @@ class Workbench:
             self.drag_point = None
             self.table.zoom = False
             self._turn(s, opposite-self.table.yaw, -self.table.roll)
+        elif (not self.comparing and "RightMouseButton" in pressed and not self.table.zoom
+              and far_side(self.selected, self.table.yaw, self.table.roll)):
+            self.table.zoom = True
+            self._turn(s, 270-self.table.yaw, -self.table.roll)
         elif not self.comparing and (turn or tilt or "RightMouseButton" in pressed):
             self.table.zoom ^= "RightMouseButton" in pressed
             self._turn(s, turn*15, tilt*15)

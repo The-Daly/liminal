@@ -69,6 +69,17 @@ def inspect_catalog(s, shots, key, photo, check):
             check(bench.table.yaw == 90 and not bench.table.roll and not bench.table.zoom,
                   "opposite broadside " + title)
             yield from photo("REVERSE_"+title)
+            if LIGHT in parts:
+                light = next(m for m in bench.mounts if m.key == "light")
+                check(light not in bench.pins, "no light marker through body " + title)
+                bench.click(s, (bench.positions[light].x, light.y))
+                check(bench.selected == light and bench.menu, "far side selector " + title)
+                yield from tap("Escape")
+                yield from tap("RightMouseButton")
+                check(bench.table.zoom and light in bench.pins and bench.table.yaw == 270,
+                      "zoom reveals far side light " + title)
+                yield from photo("LIGHT_DETAIL_"+title)
+                yield from tap("V")
             yield from tap("V")
             check(bench.table.yaw == 270 and tuple(bench.table.names) == fitted,
                   "return to fitted broadside " + title)

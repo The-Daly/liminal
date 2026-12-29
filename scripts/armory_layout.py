@@ -130,6 +130,14 @@ def rotate_local(point, yaw, roll):
     return x*cos(a)-y*sin(a), x*sin(a)+y*cos(a), z
 
 
+def far_side(mount, yaw, roll):
+    """The light sits on the negative Y rail. The camera looks along +X."""
+    if not mount or mount.key != "light":
+        return False
+    # Keep edge-on views selectable despite rounding at 90 degrees.
+    return rotate_local((0, -1, 0), yaw, roll)[0] > 1e-6
+
+
 def project(point, pivot, yaw, span, zoom, roll=0):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
     x, y, z = rotate_local((v-c for v, c in zip(point, pivot)), yaw, roll)
