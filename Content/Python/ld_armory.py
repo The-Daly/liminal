@@ -11,12 +11,12 @@ from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices,
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
+from ld_pack_view import AMBER as BRASS, INK as COAL, LINER as DARK, PAPER, WEBBING as STEEL
 from ld_office_traces import _blocker, _scenery
 
 STAGE = u.Vector(0, 0, -25000)
 PART_SLOTS = {mesh: slot_for(part) for part, mesh in PARTS.items()}
-PAPER, BRASS, MINT = (.87,.86,.79), (1.,.67,.25), (.47,.84,.74)
-COAL, DARK, STEEL = (.009,.012,.014), (.022,.029,.034), (.043,.059,.064)
+MINT = (.53,.81,.68)
 
 
 class RangeDisplay:
@@ -140,14 +140,17 @@ class Turntable:
         surface.set_material(0, u.load_asset("/Game/Expedition/Models/M_Field_black"))
         surface.set_visibility(True)
         backdrop.set_actor_hidden_in_game(False)
-        for x,y,z,rgb,intensity in (
-            (-.48,-.53,.65,(1.,.88,.73), 16),
-            (-.40,.64,-.23,(.55,.78,1.), 6),
-            (.29,.08,.58,(.7,.93,1.), 21),
+        # Broad neutral fill keeps short stocks out of the blue hotspot.
+        for x,y,z,rgb,intensity,radius in (
+            (-.62,-.49,.68,(1.,.91,.80), 13, 220.),
+            (-.76,.73,-.12,(.84,.91,1.), 5, 220.),
+            (.36,.08,.74,(.88,.94,1.), 11, 220.),
+            # Grazing fill on the board keeps dark trigger guards readable.
+            (.60,.24,-.31,(.84,.88,1.), 2.4, 151.),
         ):
-            light = _point(world, x,y,z+STAGE.z/100, rgb, 220., 23.)
+            light = _point(world, x,y,z+STAGE.z/100, rgb, radius, 23.)
             self.actors.append(light.get_owner())
-            light.set_editor_property("specular_scale", .72)
+            light.set_editor_property("specular_scale", .04 if x > 0 and z < 0 else .58)
             light.set_intensity(intensity)
             light.set_visibility(True)
 
@@ -265,7 +268,9 @@ class Workbench:
 
         cell("mat", -858,-444,1716,888,base=COAL)
         cell("id", -840,-428,260,66,20,COAL,BRASS)
-        cell("title", -574,-428,900,66,25)
+        cell("title", -580,-428,906,66,25,COAL,PAPER)
+        hud._surface(self.cells["id"], "Stub")
+        hud._surface(self.cells["title"], "Record")
         cell("weight", 332,-428,508,66,17,MINT)
         self.image = hud._image(-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT)
         cell("turn", -840,352,1369,76,16,PAPER,STEEL)
@@ -279,6 +284,7 @@ class Workbench:
         for m in MOUNTS:
             mobile((m,"frame"))
             mobile((m,"socket"),80,80,28)
+            hud._surface(self.cells[m,"socket"], "Tray")
             self.icons[m] = hud._image(-128,-90,256,180)
             mobile((m,"label"),240,29,15,BRASS)
             mobile((m,"part"),240,44,19)
@@ -357,7 +363,7 @@ class Workbench:
             self._place(hud,(mount,"point"),px,py,19,19,COAL,angle=45.)
             self._place(hud,(mount,"pin"),px,py,12,12,color,angle=45.)
         self._place(hud,(mount,"frame"),x,y,edge,edge,color)
-        self._place(hud,(mount,"socket"),x,y,edge-5,edge-5,COAL," " if fitted else "+")
+        self._place(hud,(mount,"socket"),x,y,edge-5,edge-5,STEEL," " if fitted else "+")
         if fitted:
             self._icon(hud, mount, fitted, x,y,edge)
         name = s.run._registry.item(fitted)["display_name"] if fitted else "Empty"
@@ -378,7 +384,7 @@ class Workbench:
         for i, part in enumerate(self.options or (None,)):
             x, y, w, h = self.selected.row(self.edge, i)
             y += h/2
-            base = (.10,.14,.14) if self.cursor == i else DARK
+            base = (.135,.077,.022) if self.cursor == i else DARK
             self._place(hud,("row",i),x+w/2,y,w,h,base)
             if part is None:
                 self._place(hud,("name",i),x+w/2,y,218,h,base,"No parts in pack")
