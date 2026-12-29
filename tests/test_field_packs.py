@@ -87,7 +87,8 @@ class FieldPackTests(unittest.TestCase):
             grid = Terminal(run, "pack").layout
             self.assertEqual(bag.quantity("ammo_rifle_crude"), 18)
             self.assertEqual(len(bag.stacks), 20)
-            self.assertTrue(all(grid.cells[i].key == RIFLE for i in grid.mounts.values()))
+            self.assertTrue(all(grid.cells[grid.mounts[k]].key == RIFLE for k in ("Sling", "Back")))
+            self.assertEqual(grid.cells[grid.mounts["Sidearm"]].key, "weapon_service_pistol")
             self.assertEqual(sum(bool(r and r.key == RIFLE) for r in grid.cells[:grid.SLOTS]), 1)
             run.save_pack_positions(grid.snapshot())
             self.assertIn("Extracted", run.extract(False))

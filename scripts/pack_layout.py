@@ -41,7 +41,10 @@ FOOTPRINTS = {
 FOOTPRINTS.update({key: (6 if entry.family == "Compact" else 8, 2)
                    for key, entry in PORTABLE.items()})
 LONG_GUNS = frozenset(("weapon_survey_rifle", "weapon_pipe_shotgun", "weapon_sawed_off", *PORTABLE))
-MOUNTS = ("Sling", "Back")
+LONG_MOUNTS = ("Sling", "Back")
+SIDEARM = "weapon_service_pistol"
+# Append slots so existing sling and back anchors keep their saved indices.
+MOUNTS = (*LONG_MOUNTS, "Sidearm")
 QUICK_KEYS = ("One", "Two", "Three", "Four")
 
 
@@ -148,12 +151,17 @@ class PackLayout:
         stack = self._at(index)
         return bool(stack and stack.rotated != (stack.anchor == self.held and self._turn))
 
+    def accepts_mount(self, index, key):
+        if index not in self.mounts.values():
+            return False
+        return key == SIDEARM if index == self.mounts["Sidearm"] else key in LONG_GUNS
+
     def can_place(self, index: int) -> bool:
         source = self._at(self.held)
         if not source:
             return False
         if type(index) is int and index in self.mounts.values():
-            if source.key not in LONG_GUNS:
+            if not self.accepts_mount(index, source.key):
                 return False
             other = self._at(index)
             if not other or source.anchor >= self.SLOTS:
@@ -228,7 +236,10 @@ class PackLayout:
         # longest guns out of the grid is never worse than any other choice.
         guns = sorted((p for p, _ in pairs if p.key in LONG_GUNS),
                       key=lambda p: (FOOTPRINTS[p.key], p.anchor >= self.SLOTS), reverse=True)
-        chosen = {p.uid: slot for p, slot in zip(guns, self.mounts.values())}
+        chosen = {p.uid: self.mounts[name] for p, name in zip(guns, LONG_MOUNTS)}
+        pistol = next((p for p, _ in worn + packed if p.key == SIDEARM), None)
+        if pistol:
+            chosen[pistol.uid] = self.mounts["Sidearm"]
         worn = [(replace(p, anchor=chosen[p.uid], rotated=False), row)
                 for p, row in pairs if p.uid in chosen]
         return worn + self._pack_only([(p, row) for p, row in pairs if p.uid not in chosen])
@@ -280,8 +291,9 @@ class PackLayout:
         old = self._saved if self._saved is not None else list(self._placed.values())
         # Compaction puts slung weapons first. Match duplicate guns in acquisition
         # order instead, so moving one to a sling cannot exchange their fittings.
-        guns = iter(sorted((p for p in old if p.key in LONG_GUNS), key=lambda p: p.uid))
-        old = [next(guns) if p.key in LONG_GUNS else p for p in old]
+        weapons = LONG_GUNS | {SIDEARM}
+        guns = iter(sorted((p for p in old if p.key in weapons), key=lambda p: p.uid))
+        old = [next(guns) if p.key in weapons else p for p in old]
         pairs = []
         matched = set()
         # Row has no stack ID. Reserve unchanged stacks before matching partial
@@ -299,8 +311,10 @@ class PackLayout:
         used = {i for p, _ in pairs for i in self._area(p.anchor, p.size())}
         vacant = [i for i in self.mounts.values() if not any(p.anchor == i for p, _ in pairs)]
         for uid, row in enumerate(pending, self._next_id):
-            if row.key in LONG_GUNS and vacant:
-                pairs.append((_Placement(uid, row.key, row.quantity, vacant.pop(0)), row))
+            slot = next((i for i in vacant if self.accepts_mount(i, row.key)), None)
+            if slot is not None:
+                vacant.remove(slot)
+                pairs.append((_Placement(uid, row.key, row.quantity, slot), row))
                 continue
             place = _Placement(uid, row.key, row.quantity, -1)
             for i in range(self.SLOTS):
@@ -344,7 +358,7 @@ class PackLayout:
                     or type(p.rotated) is not bool):
                 return False
             if type(p.anchor) is int and p.anchor in self.mounts.values():
-                if p.key not in LONG_GUNS or p.rotated:
+                if not self.accepts_mount(p.anchor, p.key) or p.rotated:
                     return False
                 area = (p.anchor,)
             else:

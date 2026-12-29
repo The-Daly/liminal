@@ -27,6 +27,43 @@ LOOSE = Row("ammo_9mm_crude", "Loose rounds", 60)
 
 
 class PackLayoutTests(unittest.TestCase):
+    def test_holster_is_not_a_third_rifle_slot(self):
+        grid = PackLayout(mounts=True)
+        grid.sync([LONG, LONG, PISTOL])
+        holster = grid.mounts["Sidearm"]
+        self.assertEqual(grid.cells[holster], PISTOL)
+        self.assertFalse(any(grid.cells[:grid.SLOTS]))
+        grid.select(holster)
+        grid.handle({"E"})
+        self.assertFalse(grid.can_place(grid.mounts["Sling"]))
+        grid.select(0)
+        grid.handle({"E"})
+        self.assertEqual(sum(grid.origin(i) == 0 for i in range(grid.SLOTS)), 6)
+        saved = grid.snapshot()
+        restored = PackLayout(mounts=True)
+        self.assertTrue(restored.restore(saved))
+        restored.sync([LONG, LONG, PISTOL])
+        self.assertIsNone(restored.cells[holster])
+        self.assertEqual(restored.cells[0], PISTOL)
+        restored.select(restored.mounts["Back"])
+        restored.handle({"E"})
+        self.assertFalse(restored.can_place(holster))
+
+    def test_full_pack_has_one_holster_and_no_extra_grid_cells(self):
+        full = [BATTERY.key]*56 + [LONG.key]*2
+        self.assertTrue(can_pack(full+[PISTOL.key], mounts=True))
+        self.assertFalse(can_pack(full+[PISTOL.key]*2, mounts=True))
+        self.assertFalse(can_pack(full+[LONG.key], mounts=True))
+        spare = Row(PISTOL.key, PISTOL.name, 1, copy_index=1)
+        grid = PackLayout(mounts=True)
+        grid.sync([PISTOL, spare])
+        self.assertEqual(grid.cells[grid.mounts["Sidearm"]], PISTOL)
+        self.assertEqual(grid.cells[0], spare)
+        bigger = grid.resized(8)
+        bigger.sync([PISTOL, spare])
+        self.assertEqual(bigger.cells[bigger.mounts["Sidearm"]], PISTOL)
+        self.assertEqual(bigger.cells[0], spare)
+
     def test_reordered_saved_placements_keep_the_same_weapon_copies(self):
         other = Row(LONG.key, LONG.name, 1, copy_index=1)
         grid = PackLayout(mounts=True)

@@ -52,6 +52,15 @@ class PackGunTests(unittest.TestCase):
         self.assertFalse(self.panel.context_actions)
         return result
 
+    def test_stowing_pistol_returns_it_to_grid_without_an_equipment_alias(self):
+        self.give(PISTOL)
+        self.choose(PISTOL, "Stow in pack")
+        self.assertEqual(self.panel.equipment["Sidearm"], "Empty")
+        self.assertIsNone(self.grid.cells[self.grid.mounts["Sidearm"]])
+        self.choose(PISTOL, "Move to Sidearm")
+        self.assertNotEqual(self.panel.equipment["Sidearm"], "Empty")
+        self.assertFalse(any(row and row.key == PISTOL for row in self.grid.cells[:self.grid.SLOTS]))
+
     def test_pistol_indexes_switch_back_and_model_specific_inspection(self):
         self.give(PISTOL)
         self.give(AMMO, 10)
@@ -78,7 +87,7 @@ class PackGunTests(unittest.TestCase):
             self.assertIn(text, notice)
             self.assertIn(text, self.panel.display()[3][3])
         self.panel.handle({"Gear:Sidearm", "RightMouseButton"})
-        self.assertEqual(self.panel.context_actions, ("Inspect", "Equip", "Discard one"))
+        self.assertEqual(self.panel.context_actions, ("Inspect", "Equip", "Stow in pack", "Discard one"))
         self.panel.handle({"Down"})
         self.panel.handle({"E"})
         self.assertEqual(self.panel.equipped_id, PISTOL)

@@ -177,6 +177,10 @@ def exercise(s, command, check):
             yield from photo("INSPECT_"+MESHES[item][0])
         yield from press("Q")
         check(not s.bench.active and s.bench.table is None and s.hud.pack_open, "return to pack")
+    grid = s.terminal.layout
+    check(grid.cells[grid.mounts["Sidearm"]].key == "weapon_service_pistol" and not any(
+        row and row.key == "weapon_service_pistol" for row in grid.cells[:grid.SLOTS]),
+        "holstered pistol occupies no pack cells")
     yield from photo("PACK_FIELD_GUNS")
     yield from press("Tab")
     for item, _, _ in RACK:

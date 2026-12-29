@@ -60,11 +60,20 @@ class Terminal:
         def carried_name(key):
             return item(key)["display_name"] if inventory.carried.quantity(key) else "Empty"
 
+        # A just-looted pistol may not have reached the layout yet. Only hide
+        # it from the summary when every owned copy was explicitly packed.
+        sidearm = carried_name(PISTOL)
+        if self.layout and self.layout.mounts:
+            packed = sum(row.quantity for row in self.layout.cells[:self.layout.SLOTS]
+                         if row and row.key == PISTOL)
+            if packed >= inventory.carried.quantity(PISTOL):
+                sidearm = "Empty"
+
         return {
             "Pack": inventory.backpack.label,
             "Vest": item(VEST)["display_name"] if self.run.vest_equipped else "Empty",
             "Light": carried_name("item_flashlight"),
-            "Sidearm": carried_name(PISTOL),
+            "Sidearm": sidearm,
         }
 
     def gear_slots(self):
@@ -77,7 +86,6 @@ class Terminal:
             **grid.mounts,
             "Vest": first(VEST) if self.run.vest_equipped else None,
             "Light": first("item_flashlight"),
-            "Sidearm": first(PISTOL),
             **{name: grid.pinned(name) for name in QUICK_KEYS},
         }
 
@@ -106,10 +114,8 @@ class Terminal:
             if slot == "Vest" and row.key == VEST:
                 grid.handle({"Q"})
                 return self.run.set_vest_equipped(True)
-            if slot in ("Light", "Sidearm") and self.gear_slots()[slot] == grid.held:
+            if slot == "Light" and self.gear_slots()[slot] == grid.held:
                 grid.handle({"Q"})
-                if slot == "Sidearm" and self.equipped_id != row.key:
-                    return f"{row.name} already holstered."
                 return f"{row.name} already equipped."
             return "Incompatible slot. Q cancels."
         if slot in QUICK_KEYS and right:
@@ -244,9 +250,9 @@ class Terminal:
                         actions.append("Cycle optic")
                     if self.run.can_fit(row.fit_key, LIGHT):
                         actions.append("Remove light" if self.field_gun.light else "Mount light")
-        if row.key in LONG_GUNS:
+        if row.key in FIELD_WEAPONS:
             for slot, index in self.layout.mounts.items():
-                if self.layout.cursor != index:
+                if self.layout.cursor != index and self.layout.accepts_mount(index, row.key):
                     actions.append("Move to " + slot)
             if self.layout.cursor in self.layout.mounts.values():
                 actions.append("Stow in pack")
@@ -396,7 +402,7 @@ class Terminal:
             for stack in self.run._inventory.carried.stacks:
                 key = stack.item_id
                 number = counts.get(key, 0)
-                if key in LONG_GUNS:
+                if key in FIELD_WEAPONS:
                     counts[key] = number + 1
                 rows.append(Row(key, self.run._registry.item(key)["display_name"], stack.quantity,
                                 copy_index=number))

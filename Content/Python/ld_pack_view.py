@@ -346,7 +346,7 @@ class PackViewMixin:
             gx, gy, width, height = self.GEAR[key]
             cx, cy = gx+width/2, gy+(height+27)/2
             image.set_render_translation(u.Vector2D(cx*(self._fit-1), cy*(self._fit-1)))
-            vertical = key in grid.mounts
+            vertical = key in ("Sling", "Back")
             if vertical:
                 art_w, art_h, _ = WEAPON_ART[icon]
                 length = (height-48)*grid.size(anchor)[0]/8 if not grid.rotated(anchor) else height-48
