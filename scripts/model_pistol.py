@@ -184,6 +184,31 @@ def _frame(m):
             (.521, .130, -.135)], .0012, "steel", n=8)
 
 
+def _checkering(m, y, side):
+    """Seat shallow facets in the curved leather rather than on a flat decal."""
+    from math import cos, radians, sin, sqrt
+    c, s = cos(radians(12)), sin(radians(12))
+
+    def point(x, z, lift):
+        depth = .007 * sqrt(1 - (x/.027)**2 - (z/.044)**2)
+        return (.366+c*x+s*z, y+side*(depth+lift), -.188+c*z-s*x)
+
+    # Staggered lozenges, leaving a clean border and two brass cartouches.
+    for row in range(-9, 10):
+        for column in range(-5, 6):
+            x = (column + .5*(row%2))*.0045
+            z = row*.003
+            if (x/.021)**2 + (z/.031)**2 > 1 or (abs(z) > .025 and abs(x) < .006):
+                continue
+            outline = ((-.002,0), (0,.0027), (.002,0), (0,-.0027))
+            verts = [point(x+dx, z+dz, -.00024) for dx,dz in outline]
+            verts.append(point(x, z, .00086))
+            faces = [(i,(i+1)%4,4) for i in range(4)] + [(3,2,1,0)]
+            if side < 0:
+                faces = [face[::-1] for face in faces]
+            m._surface("rubber", verts, faces, smooth=False)
+
+
 def _grip(m):
     # A narrow waist, flared heel and inset leather swells under the glove.
     m.loft([
@@ -207,10 +232,7 @@ def _grip(m):
         y = .143 + sign * .023
         m.ell((.366, y, -.188), (.027, .007, .044), "leather",
               rot=(0, 12, 0), n=24)
-        for i in range(-3, 4):
-            m.box((.366 + i * .0014, y + sign * (.0067 - i * i * .00010),
-                   -.188 + i * .0065), (.026, .0018, .0025), "rubber",
-                  bevel=.0008, rot=(0, -12, 0))
+        _checkering(m, y, sign)
         for x, z in ((.373, -.155), (.359, -.221)):
             m.rod((x, y, z), (x, y + sign * .0055, z), .0034, "gunmetal", n=16)
             m.rod((x, y + sign * .005, z), (x, y + sign * .006, z),
@@ -252,7 +274,7 @@ def build(m):
 if __name__ == "__main__":
     from expedition_mesh import Model, bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name, author in (("PistolFrame", frame), ("PistolSlide", slide)):
+    for name, author in (("PistolFrame", frame), ("PistolSlide", slide), ("ServicePistol", build)):
         part = Model()
         author(part)
         part.export("SM_LD_" + name)

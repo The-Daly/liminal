@@ -48,7 +48,9 @@ def import_studies(pattern="*.png", skin=False):
 if __name__ == "__main__":
     selection = next((arg.split("=", 1)[1] for arg in u.SystemLibrary.get_command_line().split()
                       if arg.startswith("-LDStudies=")), None)
-    if "-LDShotgunIcons" in u.SystemLibrary.get_command_line():
+    if "-LDPistolIcon" in u.SystemLibrary.get_command_line():
+        import_studies("weapon_service_pistol.png")
+    elif "-LDShotgunIcons" in u.SystemLibrary.get_command_line():
         for name in ("weapon_pipe_shotgun", "weapon_sawed_off"):
             import_studies(name+".png")
     elif "-LDKitSkin" in u.SystemLibrary.get_command_line():

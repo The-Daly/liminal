@@ -361,6 +361,8 @@ if __name__ == "__main__":
         u.log("LD: SHOTGUN VIEW FINISHED")
     elif "-LDImportPistolView" in u.SystemLibrary.get_command_line():
         from unreal_expedition_models import import_field_mesh
+        if "-LDImportServicePistol" in u.SystemLibrary.get_command_line():
+            apply(import_field_mesh("SM_LD_ServicePistol", "SERVICE PISTOL"))
         for name in _PISTOL_VIEW:
             apply(import_field_mesh(name, "PISTOL VIEW"))
         u.log("LD: PISTOL VIEW FINISHED")
