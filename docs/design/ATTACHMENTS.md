@@ -5,6 +5,14 @@
 Compatibility here is a game rule, not physical interchangeability. The
 `plat_*` and `att_*` identifiers are documentation keys, not loot or save IDs.
 
+## Inspecting a fit
+
+Press **H** in the fitting screen to hide the mount boxes, lines and pins.
+Highlight a part first to keep its preview visible. Drag to turn the model,
+right-click to zoom and hold the jump key to compare with the installed part.
+Hidden choices cannot be confirmed. **H** or **Escape** restores the controls
+without changing the loadout. **Q** returns directly to the pack.
+
 ## Active armory goal
 
 Attachments are part of the weapon deliverable, not just an inspection UI.

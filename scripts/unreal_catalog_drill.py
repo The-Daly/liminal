@@ -57,6 +57,25 @@ def inspect_catalog(s, shots, key, photo, check):
                       and before == tuple(s.run.fittings.get(item, ())), f"{title} preview {part}")
                 if i == 1 and "-LDChoiceReview" in u.SystemLibrary.get_command_line():
                     yield from photo("CHOICE_"+mount.key.upper()+"_"+title)
+                    yield from tap("H")
+                    check(bench.clean and not bench.pins, "hidden leaders "+title)
+                    yield from tap("F")
+                    yield from tap("Down")
+                    yield from tap("RightMouseButton")
+                    check(bench.table.zoom and PARTS[part] in bench.table.names,
+                          "clean preview detail "+part)
+                    yield from photo("DETAIL_"+mount.key.upper()+"_"+title)
+                    frame = bench.table.center, bench.table.span
+                    yield from key("SpaceBar", True)
+                    check(bench.comparing and PARTS[part] not in bench.table.names
+                          and frame == (bench.table.center, bench.table.span),
+                          "same-frame installed view "+part)
+                    yield from key("SpaceBar", False)
+                    check(not bench.comparing and PARTS[part] in bench.table.names
+                          and frame == (bench.table.center, bench.table.span),
+                          "restored clean preview "+part)
+                    yield from tap("RightMouseButton")
+                    yield from tap("H")
                     check(bench.menu and bench.preview and bench.cursor == i
                           and before == tuple(s.run.fittings.get(item, ())),
                           f"{title} preserved preview {part}")
@@ -66,6 +85,12 @@ def inspect_catalog(s, shots, key, photo, check):
                       and PARTS[part] in bench.table.names, f"{title} installed {part}")
                 count += 1
         yield from photo("BENCH_"+title)
+        if bench.mounts and "-LDCleanReview" in u.SystemLibrary.get_command_line():
+            yield from tap("H")
+            check(bench.clean and not bench.pins, "unobstructed assembly "+title)
+            yield from photo("CLEAN_"+title)
+            yield from tap("Escape")
+            check(bench.active and not bench.clean and bench.pins, "mounts restored "+title)
         if "-LDSideReview" in u.SystemLibrary.get_command_line():
             fitted = tuple(bench.table.names)
             yield from tap("RightBracket")

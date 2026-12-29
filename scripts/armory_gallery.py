@@ -82,7 +82,10 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             source = next((root for root in reversed(bench_updates)
                            if (root / f"BENCH_{title}.png").is_file()), bench)
             if source is not None:
-                for prefix, label in (("BENCH","Bench"), ("REVERSE","Reverse"), ("LIGHT_DETAIL","Light detail")):
+                for prefix, label in (("BENCH","Bench"), ("CLEAN","Fitted"), ("REVERSE","Reverse"),
+                                      ("CHOICE_OPTIC","Optics"), ("DETAIL_OPTIC","Optic detail"),
+                                      ("CHOICE_MUZZLE","Muzzles"), ("DETAIL_MUZZLE","Muzzle detail"),
+                                      ("LIGHT_DETAIL","Light detail")):
                     frame = source / f"{prefix}_{title}.png"
                     if prefix != "BENCH" and not frame.is_file():
                         continue

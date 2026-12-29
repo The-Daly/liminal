@@ -69,11 +69,14 @@ class GalleryTests(unittest.TestCase):
         shot, = captures(self.folder, selection="aug_a3", bench=bench)
         self.assertEqual(shot["views"]["Bench"], "Inspection%20run/BENCH_AUG%20A3.png")
         self.assertNotIn("Reverse", shot["views"])
-        for prefix in ("REVERSE", "LIGHT_DETAIL"):
+        for prefix in ("REVERSE", "LIGHT_DETAIL", "CLEAN", "DETAIL_OPTIC", "CHOICE_MUZZLE"):
             (bench / f"{prefix}_AUG A3.png").write_bytes(self.header)
         shot, = captures(self.folder, selection="aug_a3", bench=bench)
         self.assertEqual(shot["views"]["Reverse"], "Inspection%20run/REVERSE_AUG%20A3.png")
         self.assertEqual(shot["views"]["Light detail"], "Inspection%20run/LIGHT_DETAIL_AUG%20A3.png")
+        self.assertEqual(shot["views"]["Fitted"], "Inspection%20run/CLEAN_AUG%20A3.png")
+        self.assertIn("Optic detail", shot["views"])
+        self.assertIn("Muzzles", shot["views"])
 
     def test_updated_inspection_never_borrows_old_angles(self):
         recent = self.folder / "revision"

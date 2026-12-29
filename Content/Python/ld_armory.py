@@ -390,6 +390,7 @@ class Workbench:
         self.mounts = sockets(item)
         self.selected = self.mounts[0] if self.mounts else None
         self.menu = False
+        self.clean = False
         self.comparing = False
         self.cursor = 0
         self.message = ""
@@ -531,10 +532,11 @@ class Workbench:
         hud.set(self.cells["title"], title)
         hud.set(self.cells["weight"], assembly_label(run._registry,self.item,fitted,shown,len(self.mounts)))
         self.pins = {}
-        for m in self.mounts:
-            part = next((p for p in shown if slot_for(p)==m.key), None)
-            self._draw_mount(s,m,part,shown != fitted and m == self.selected)
-        if self.menu:
+        if not self.clean:
+            for m in self.mounts:
+                part = next((p for p in shown if slot_for(p)==m.key), None)
+                self._draw_mount(s,m,part,shown != fitted and m == self.selected)
+        if self.menu and not self.clean:
             self._draw_menu(s,fitted)
         else:
             hud.set(self.cells["menu_back"],"")
@@ -577,6 +579,12 @@ class Workbench:
         hud.set(self.cells["message"],self.message or hint)
         effect = mount_effect(self.selected,fitted,shown) if self.selected else "Fixed assembly"
         hud.set(self.cells["effect"], effect)
+        if self.clean:
+            keys = "H   Show mounts      Drag to turn      [ ] Tilt      V Flip      RMB " + zoom
+            if proposed != fitted:
+                keys += f"      Hold {s.jump_key}   Compare"
+        elif self.mounts:
+            keys += "      H   Hide mounts"
         hud.set(self.cells["turn"],keys)
         hud.set(self.cells["back"],"Q     /     BACK TO PACK")
 
@@ -610,6 +618,10 @@ class Workbench:
     def click(self, s, point):
         if contains(self.BACK,point):
             return False
+        if self.clean:
+            if not self.comparing and contains((-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT),point):
+                self.drag_point = point
+            return True
         if self.menu:
             for i in range(len(self.options)):
                 if contains(self.positions[self.selected].row(self.edge,i),point):
@@ -636,6 +648,13 @@ class Workbench:
             self.draw(s)
         if "Q" in pressed:
             return False
+        if self.mounts and ("H" in pressed or (self.clean and pressed.intersection(("Escape","BackSpace")))):
+            # Freeze the proposed assembly; never apply an invisible menu action.
+            self.clean = not self.clean
+            self.drag_point = None
+            self.last_mouse = hud._mouse()
+            self.draw(s)
+            return True
         if pressed.intersection(("Escape","BackSpace")):
             if not self.menu:
                 return False
@@ -655,7 +674,7 @@ class Workbench:
                 self.drag_point = point
                 self._turn(s, (point[0]-x)*.32, (point[1]-y)*.32)
                 return True
-        if self.menu and (point := hud._mouse()) and point != self.last_mouse:
+        if self.menu and not self.clean and (point := hud._mouse()) and point != self.last_mouse:
             self.last_mouse = point
             hovered = next((i for i in range(len(self.options))
                             if contains(self.positions[self.selected].row(self.edge,i),point)), None)
@@ -665,7 +684,7 @@ class Workbench:
                     self.cursor = hovered
                 self.draw(s)
         delta = ("Down" in pressed) - ("Up" in pressed)
-        if self.mounts and delta:
+        if self.mounts and not self.clean and delta:
             if self.menu:
                 self.preview = True
                 self.cursor = (self.cursor+delta) % max(1,len(self.options))
@@ -673,7 +692,7 @@ class Workbench:
                 self.selected = self.mounts[(self.mounts.index(self.selected)+delta)%len(self.mounts)]
                 self.message = ""
             self.draw(s)
-        if self.mounts and pressed.intersection(("F","Enter")):
+        if self.mounts and not self.clean and pressed.intersection(("F","Enter")):
             if self.menu:
                 self._choose(s,self.cursor)
             else:
