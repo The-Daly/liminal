@@ -315,13 +315,13 @@ def _classic(m, key, split=False):
         for x in (-144, 73):
             _pin(m, x, side(x,-.30,s)[1], side(x,-.30,s)[2], 4.3)
     if not split:
-        _classic_handle(m)
+        _classic_handle(m, side=1)
 
 
-def _classic_handle(m):
+def _classic_handle(m, *, side):
     _round(m,[(-201,7),(-196,14),(-187,16),(-151,16)],"black",z=-3)
-    m.rod((-152,-18,-6),(-163,-42,-27),6,"gunmetal",r2=4)
-    m.ell((-166,-44,-29),(13,10,10),"gunmetal",rot=(0,-28,0))
+    m.rod((-152,side*18,-6),(-163,side*42,-27),6,"gunmetal",r2=4)
+    m.ell((-166,side*44,-29),(13,10,10),"gunmetal",rot=(0,-28,0))
 
 
 def _palm(m, color, sweep, depth=158):
@@ -343,17 +343,25 @@ def _frame(m, key, color):
     """Distinct rear outlines, with true open windows between the castings."""
     if key=="sv98":
         _heel(m,-486,12,-147,52)
-        _profile(m,[(-473,10),(-253,6),(-214,-14),(-141,-12),(-146,-69),
-                    (-272,-57),(-340,-108),(-419,-109),(-437,-145),(-462,-145)],
+        stock, cut = Model(), Model()
+        _profile(stock,[(-473,10),(-253,6),(-214,-14),(-141,-12),(-146,-69),
+                        (-272,-57),(-340,-108),(-419,-109),(-437,-145),(-462,-145)],
                  0,49,color,5)
+        _profile(cut,[(-331,-20),(-246,-20),(-232,-29),(-239,-42),(-281,-44),
+                      (-338,-81),(-351,-78),(-351,-46)],0,80,"black",5)
+        _cut_shell(m,stock,cut,color,1,key)
         for s in SIDES:
-            _profile(m,[(-455,-7),(-315,-9),(-303,-47),(-355,-91),(-432,-90)],
+            _profile(m,[(-455,-7),(-370,-9),(-364,-47),(-365,-91),(-432,-90)],
                      s*25,4,"trim",1.9)
-            for x in (-413,-396,-379,-362):
-                m.box((x,s*27,-46),(7,2.8,50),"glove",1.2,rot=(0,20,0))
-            for x,z in ((-437,-20),(-341,-25),(-251,-30)):
-                _pin(m,x,s*26,z,6)
-        _saddle(m,-444,19,167,"rubber")
+            for x in range(-424,-378,8):
+                m.box((x,s*27,-49),(3,2.8,45),"glove",1.2,rot=(0,12,0))
+            for x,z in ((-437,-20),(-384,-20),(-209,-36)):
+                _pin(m,x,s*26,z,5)
+            _wear(m,-432,24.6,-100,82,key)
+        for x in (-416,-307):
+            m.rod((x,0,5),(x,0,24),5,"steel")
+            m.rod((x,0,5),(x,0,12),8,"black")
+        _saddle(m,-444,29,167,"rubber")
     elif key=="dvl10":
         _heel(m,-448,13,-120,45)
         _profile(m,[(-439,8),(-414,12),(-397,-61),(-406,-114),(-428,-117)],
@@ -498,7 +506,7 @@ def _jacket(m, key, end, color):
     else:
         _shell(m,sections,"gunmetal",.38)
     if not pierced:
-        _pressed_panels(m,key,end,color,b,h)
+        _survey_panels(m,end,color,b)
         _wear(m,130,b+3.4,-28,end-205,key)
     if key!="sv98":
         m.box(((end+97)/2,0,h-6),(end-109,29,9),"black",1.8)
@@ -518,33 +526,26 @@ def _jacket(m, key, end, color):
             _pin(m,end+137,s*21,7,5)
 
 
-def _pressed_panels(m,key,end,color,b,h):
+def _survey_panels(m,end,color,b):
+    """Single row of recessed slots, with the inner casting visible through them."""
     for s in SIDES:
-        if key=="sv98":
-            _profile(m,[(77,6),(end-15,4),(end-49,-51),(192,-54),(166,-67),
+        shell, cuts = Model(), Model()
+        _profile(shell,[(77,6),(end-15,4),(end-49,-51),(192,-54),(166,-67),
                         (85,-61)],s*(b-5),17,color,3)
-            for i in range(7):
-                m.box((119+33*i,s*(b+3),-16),(24,3,12),"black",1.4,rot=(0,8,0))
-            for x in (105, 208, end-66):
-                _pin(m,x,(b+3)*s,-39,4)
-        else:
-            _profile(m,[(78,h-15),(110,h-7),(end-30,h-7),(end-8,h-18),
-                        (end-18,-h+1),(end-40,-h-11),(112,-h-13),(80,-h)],
-                     (b-1)*s,9,color,2.5)
-            cols = (end-130)//32
-            for j in range(cols):
-                x = 118+j*32
-                for z in (-18,6):
-                    span = 19
-                    m.box((x,s*(b+3),z),(span,3,12),"black",1.45)
-                    m.box((x+2,s*(b+4.3),z-3),(span-6,1.2,2),"gunmetal",.45)
-            for x in (93,end-32):
-                _pin(m,x,s*(b+3),-1,5.2)
+        for i in range(7):
+            x = 119+33*i
+            outline = [(x+d*(6+6*cos(j*tau/16)),-16+d*6*sin(j*tau/16))
+                       for d in SIDES for j in range(-4,5)]
+            _profile(cuts,outline,0,80,"black")
+        _cut_shell(m,shell,cuts,color,7,"sv98")
+        m.box((217,s*28,-16),(236,2,16),"black",.7)
+        for x in (105,208,end-66):
+            _pin(m,x,(b+3)*s,-39,4)
 
 
-def _modern_handle(m):
-    m.rod((-125,-20,-3),(-127,-41,-29),6,"black",r2=4)
-    m.ell((-128,-43,-31),(10,10,15),"gunmetal",rot=(23,0,0))
+def _modern_handle(m, *, side):
+    m.rod((-125,side*20,-3),(-127,side*41,-29),6,"black",r2=4)
+    m.ell((-128,side*43,-31),(10,10,15),"gunmetal",rot=(-23*side,0,0))
 
 
 def _modern(m, key, split=False):
@@ -595,7 +596,7 @@ def _modern(m, key, split=False):
             _pin(m,40,s*34,12,5)
         _wear(m,-106,34,9,119,900)
     elif key in MODERN_ACTION and not split:
-        _modern_handle(m)
+        _modern_handle(m, side=1)
 
 
 def _field_trim(m, warm, end):
@@ -716,7 +717,8 @@ def export_modern_views():
             raise ValueError("Stale action origin: "+key)
         _export(body.finish(), "SM_LD_Study_"+key+"_Body")
     handle = Model()
-    _modern_handle(handle)
+    # The moving view component mirrors its local Y at runtime.
+    _modern_handle(handle, side=-1)
     handle.rod((-125,0,-3),(-125,-21,-3),6,"black")
     _round(handle,[(-131,9),(-128,12),(-76,12),(-73,9)],"gunmetal",z=-3)
     for vertex in handle.bm.verts:
@@ -735,7 +737,7 @@ def export_classic_views():
             raise ValueError("Stale action origin: "+key)
         _export(body.finish(), "SM_LD_Study_"+key+"_Body")
     handle = Model()
-    _classic_handle(handle)
+    _classic_handle(handle, side=-1)
     # Continue the sealed prop inside the body throughout its animated pull.
     _round(handle,[(-156,12),(-149,13),(-105,13),(-102,11)],"gunmetal",z=-3)
     for vertex in handle.bm.verts:

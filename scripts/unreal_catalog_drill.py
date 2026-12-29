@@ -815,6 +815,9 @@ def exercise(s, command, check):
             check(mag.get_editor_property("relative_location").length() < .01
                   and abs(mag.get_editor_property("relative_rotation").pitch) < .01, "reseat "+item)
         flags = u.SystemLibrary.get_command_line()
+        if "-LDGripReview" in flags:
+            yield from settle(.4)
+            yield from photo("READY_"+title, show_ui=False)
         review_optics = "-LDAllOptics" in flags or (
             "-LDSupportOptics" in flags and item in PORTABLE and PORTABLE[item].family == "Support")
         initial = next((p for p in s.run.fittings.get(item, ()) if p in OPTICS), None)
@@ -830,6 +833,16 @@ def exercise(s, command, check):
         handle_x = ANIMATED_ACTION.get(model)
         if handle_x is not None:
             asset += "_Body"
+            # The knob is the furthest lateral point on these seven rifles.
+            # Compare its resting side on the intact and split meshes.
+            intact = u.load_asset("/Game/Expedition/Models/SM_LD_"+mesh).get_bounds()
+            knob = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
+            local = knob.static_mesh.get_bounds()
+            side = knob.get_editor_property("relative_scale3d").y
+            check(intact.origin.y > 0 and local.origin.y*side > 0 and
+                  abs(intact.origin.y + intact.box_extent.y -
+                      (local.origin.y*side + local.box_extent.y)) < .1,
+                  "matching right-side handle "+model)
         visible = s.combat.pistol_visible if item == PISTOL else (
             mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+asset)
         check(s.combat.aim == 1 and visible, "aim "+item)
