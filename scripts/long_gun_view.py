@@ -149,8 +149,10 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     present = lower if magazine_mesh(profile) else shotgun
     rear = present if profile.mesh in REAR_FEED else 0.
     clearance = _scope_clearance(profile, _scope_blend(aim, lower)) if optic == "Scope" else 0.
-    # The TKPD's raised cheek pad must pass behind the camera near plane.
+    # Keep raised cheek pads behind the camera near plane while aiming.
     tuck = 10. * blend if profile.mesh == "Study_tkpd" else 0.
+    if profile.mesh == "Study_type20" and optic != "Scope":
+        tuck = 7. * blend
     offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear - tuck,
               14 * hip + .45 * twist - 5 * lower,
               -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun - clearance)

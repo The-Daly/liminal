@@ -54,7 +54,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `aug_a3` | [AUG A3](https://commons.wikimedia.org/wiki/Category%3ASteyr_AUG_A3_in_Austrian_service) | Exterior reference |
 | `g36` | [G36](https://commons.wikimedia.org/wiki/Category%3AHeckler_%26_Koch_G36) | Exterior reference |
 | `qbz191` | [QBZ191](https://commons.wikimedia.org/wiki/Category%3AQBZ-191) | Exterior reference |
-| `type20` | [Type20](https://commons.wikimedia.org/wiki/Category%3AHowa_Type_20) | Exterior reference |
+| `type20` | [Type 20, Camp Otsu side profile](https://commons.wikimedia.org/wiki/File:JGSDF_Type_20_rifle_right_side_view_at_Camp_Otsu_April_27,_2024.jpg) | Exterior study; original tiered fore-end and cheek panel |
 | `ak74` | [AK74](https://commons.wikimedia.org/wiki/File%3AAK-74_112143.jpg) | Exterior reference |
 | `ak74u` | [AK74U](https://commons.wikimedia.org/wiki/Category%3AAKS-74U) | Exterior reference |
 | `akm` | [AKM](https://commons.wikimedia.org/wiki/File%3APolish_AKM_1971%2C_AM.016072%2C_02.jpg) | Exterior reference |

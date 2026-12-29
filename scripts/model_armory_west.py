@@ -221,6 +221,16 @@ def _outline(m, s):
             elif s.key=="type20":
                 _profile(m,[(a+25,16),(a+72,31),(a+143,31),(stop+7,14),
                             (a+92,6),(a+26,8)],0,38,"neutral_trim",4)
+                _relief(m,[(a+28,9),(a+62,18),(a+123,17),(a+134,7),
+                           (a+117,-10),(a+39,-12)],24,4,"rubber",1.5)
+                _relief(m,[(a+32,8),(a+64,15),(a+121,14),(a+129,7),
+                           (a+115,-7),(a+41,-9)],26,2,"gunmetal",.8)
+                for side in SIDES:
+                    for j in range(7):
+                        m.box((a+56+j*9,side*27,3),(4,2,13),"black",.9,rot=(0,24,0))
+                    m.rod((a+71,side*19,28),(a+132,side*19,28),1.1,"steel",n=10)
+                _studs(m,a+44,27,0,3)
+                _studs(m,a+116,27,4,3)
         _studs(m,a+49,19 if deep else 17,-57,4.6)
         for side in SIDES:
             if s.rear!="rake":
@@ -620,10 +630,19 @@ def _vented_shell(m, sections, finish, power, section, shape):
     """Cut only the isolated outer skin, before adding ribs or weathering."""
     shell, vents = Model(), Model()
     _skin(shell, sections, finish, power=power, n=36)
-    count = {"sail":6, "ledge":7, "scallop":5, "lace":17}[shape]
+    count = {"sail":6, "ledge":7, "scallop":5, "lace":17, "tier":7}[shape]
     for j in range(count):
         x = section(.18+.62*j/(count-1))[0]
-        if shape == "lace":
+        if shape == "tier":
+            x = section(.13+.745*j/(count-1))[0]
+            outline = []
+            for sign in (1,-1):
+                for i in range(9):
+                    angle = tau*(i-4)/16
+                    dx = sign*(7+4.5*cos(angle))
+                    outline.append((x+dx,7+sign*4.5*sin(angle)-.28*dx))
+            _profile(vents,outline,0,80,"black")
+        elif shape == "lace":
             # Stagger the highlights on the two rows of rounded reveals.
             upper = j >= 9
             x = section(.14+.09*(j-8.5 if upper else j))[0]
@@ -646,6 +665,10 @@ def _vented_shell(m, sections, finish, power, section, shape):
     # Shadowed inset, well behind both lips.
     if shape == "sail":
         m.box((206,0,-1),(205,17,24),"black",2)
+    elif shape == "tier":
+        m.box((198,0,7),(218,22,19),"black",2)
+        for side in SIDES:
+            m.rod((92,side*11,5),(305,side*11,5),1.1,"gunmetal",n=10)
     elif shape == "lace":
         m.box((section(.5)[0],0,4),(280,23,26),"black",3)
         for side in SIDES:
@@ -672,7 +695,7 @@ def _fore(m,s):
 
     body = s.inset if soft or s.fore in ("sail","step") else s.shell
     sections = [section(row[0]) for row in shape]
-    if s.fore in ("sail","scallop","ledge","lace"):
+    if s.fore in ("sail","scallop","ledge","lace","tier"):
         _vented_shell(m,sections,body,power,section,s.fore)
     else:
         _skin(m,sections,body,power=power,n=36)
@@ -686,6 +709,18 @@ def _fore(m,s):
         for j in range(18):
             x,_,z,w,h = section(.118+.043*j)
             m.box((x,0,z-h),(4,22,4),"gunmetal",1.4)
+    elif s.fore == "tier":
+        _relief(m,[(98,-6),(246,-6),(239,-20),(167,-21),(154,-29),(108,-29)],
+                25,5,"neutral_trim",2)
+        for x in (112,154,197,231):
+            _studs(m,x,27,-13,3)
+        for side in SIDES:
+            for x in (133,176,214):
+                m.box((x,side*27.5,-13),(21,2,6),"black",.9)
+            for j in range(5):
+                m.box((278+j*6,side*21,-9),(3,2,9),"rubber",.7,rot=(0,18,0))
+        for j in range(9):
+            m.box((98+j*7,0,-34),(4,23,5),"gunmetal",1.1)
     elif s.fore in ("flute","drum","step"):
         count = {"flute":20,"drum":16,"step":8}[s.fore]
         limit = .57 if s.fore=="step" else .85
@@ -765,7 +800,6 @@ def _fore(m,s):
         patterns = {
             "slope": (7,(10,-14),20,-10),
             "keel": (9,(15,-8),23,0),
-            "tier": (7,(8,),18,22),
         }
         count,rows,span,angle = patterns[s.fore]
         for j in range(count):
@@ -779,11 +813,6 @@ def _fore(m,s):
                           "black",.76,rot=(0,angle,0))
         if s.fore=="slope":
             _relief(m,[(91,-28),(213,-25),(198,-36),(110,-43)],24,6,"rubber",2)
-        if s.fore=="tier":
-            _relief(m,[(119,-9),(255,-7),(239,-24),(166,-24),(154,-31),(125,-31)],
-                    24,5,"neutral_trim",2)
-            for i in range(4):
-                _studs(m,138+31*i,26,-16,3)
         if s.fore=="keel":
             _relief(m,[(100,-25),(376,-24),(350,-31),(121,-35)],27,4,"glove",1.1)
             for i in range(14):
