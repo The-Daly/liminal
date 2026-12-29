@@ -86,6 +86,28 @@ def _slab_stock(m, s, low):
         m.rod((-157,side*22,-3),(-157,side*22,3),5,"steel",n=12)
 
 
+def _retro_stock(m, a):
+    """Short molded cheek shell, inset triangular web and worn edge beads."""
+    _round(m,[(a+96,14),(-173,14),(-165,16),(-148,16)],"gunmetal")
+    _skin(m,[(a+11,0,1,15,16),(a+19,0,1,21,20),(a+101,0,1,21,20),
+             (a+127,0,1,20,19),(a+132,0,1,17,16)],"rubber",power=.73)
+    _profile(m,[(a+14,1),(a+119,-5),(a+114,-30),(a+47,-97),
+                (a+32,-100)],0,22,"black",3)
+    _relief(m,[(a+33,-24),(a+99,-24),(a+46,-78)],11,2,"glove",.8)
+    _profile(m,[(a+35,-87),(a+107,-19),(a+121,-20),(a+117,-31),
+                (a+43,-103)],0,32,"rubber",2)
+    _profile(m,[(a+56,-29),(a+75,-26),(a+112,-32),(a+110,-39),
+                (a+75,-37),(a+58,-41)],0,39,"gunmetal",2)
+    for side in SIDES:
+        m.box((a+37,side*21,2),(9,3,29),"black",1.3,rot=(0,-9,0))
+        m.box((a+37,side*22.5,2),(4,1,22),"glove",.45,rot=(0,-9,0))
+        for j in range(6):
+            m.box((a+84+4*j,side*19.6,-34),(1.6,1.3,5),"black",.48)
+    _studs(m,a+70,20,-33,3.4)
+    for x in (-169,-158):
+        _round(m,[(x-4,15),(x-3,19),(x+2,19),(x+3,15)],"black")
+
+
 def _outline(m, s):
     """Three families of heel: continuous, open truss, and cut-back."""
     a = s.heel
@@ -99,7 +121,9 @@ def _outline(m, s):
             t = (i+.55)/9
             m.box((a+8+t*tilt,side*20.6,16+(low-14)*t),
                   (10,1.4,3.3),"black",.62,rot=(0,8,0))
-    if s.key in ("scar_l","scar_h"):
+    if s.key == "727":
+        _retro_stock(m, a)
+    elif s.key in ("scar_l","scar_h"):
         _slab_stock(m,s,low)
     elif s.rear in ("solid", "walnut"):
         wood = s.rear == "walnut"
@@ -663,17 +687,17 @@ def _fore(m,s):
             x,_,z,w,h = section(.118+.043*j)
             m.box((x,0,z-h),(4,22,4),"gunmetal",1.4)
     elif s.fore in ("flute","drum","step"):
-        count = {"flute":20,"drum":10,"step":8}[s.fore]
+        count = {"flute":20,"drum":16,"step":8}[s.fore]
         limit = .57 if s.fore=="step" else .85
         for j in range(count):
             rib(.077+limit*j/count,limit*.57/count,2.5,
                 "glove" if s.fore=="step" else "rubber")
         if s.fore == "drum":
-            rib(.63,.049,3.4,"patch")
-            rib(.695,.023,3.2,"patch")
+            rib(.04,.029,2.8,"black")
+            rib(.93,.032,2.8,"black")
             for side in SIDES:
-                for j in range(4):
-                    m.box((190+j,side*31,1+j*2),(6.5,2,1.6),"gunmetal",rot=(0,28,0))
+                m.tube([(x,side*(w+2.25),z) for x,_,z,w,_ in
+                        (section(t) for t in (.08,.1,.9,.92))],1.1,"black",n=8)
         elif s.fore=="step":
             _relief(m,[(99,-8),(109,8),(188,8),(203,-6),(198,-13),(109,-13)],
                     28,4,"meg",1.7)

@@ -43,7 +43,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | ID | Search lead | Scope |
 |---|---|---|
 | `m16a2` | [M16A2](https://commons.wikimedia.org/wiki/File%3AAssault_rifle_M16A2.jpg) | Exterior reference |
-| `727` | [Colt 727](https://www.namu.moe/w/CAR-15) | Family only |
+| `727` | [Colt 727 family](https://www.namu.moe/w/CAR-15), [period photo discussion](https://www.ar15.com/forums/ar-15/-ARCHIVED-THREAD-Colt-Military-Carbines-Technical-and-Historical-Guide-Repost-Limited-Time-Only-/123-267251/%26page%3D5) | Fixed handle, short ribbed forearm and triangular stock study. Period photos have ambiguous variant IDs; not a verified replica. |
 | `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | Exterior reference |
 | `416a5` | [416A5](https://commons.wikimedia.org/wiki/File%3AHK416A5_SB_in_Dutch_service.png) | Exterior reference |
 | `mcx` | [MCX](https://en.wikipedia.org/wiki/SIG_MCX) | Exterior reference |
