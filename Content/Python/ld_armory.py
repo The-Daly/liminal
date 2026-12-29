@@ -1,5 +1,6 @@
 """Inventory weapon turntable. No spawned preview is a world pickup."""
 import math
+from time import monotonic
 import unreal as u
 
 from armory_catalog import PORTABLE, STUDIES
@@ -173,6 +174,10 @@ class Turntable:
             actor = previous.get(name)
             if actor is None:
                 actor = _scenery(world, name, STAGE+offset)
+                # The inspection stage is far outside the player camera's streaming
+                # range. Request full detail only on these temporary components.
+                mesh = actor.get_component_by_class(u.StaticMeshComponent)
+                mesh.set_editor_property("force_mip_streaming", True)
             else:
                 # Measure bounds in the original pose, not the last inspection angle.
                 actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)
@@ -192,15 +197,19 @@ class Turntable:
         self.pivot = u.Vector(*[(a+b)/2 for a,b in zip(lo,hi)]) - STAGE
         self.width = max((hi[0]-lo[0])*1.15, (hi[2]-lo[2])*WIDTH/438)
         self.render()
-        # The first on-demand capture can precede a newly streamed mesh's
-        # scene proxy. Recapture once after registration, not every frame.
+        # Refresh after proxy registration, then after texture streaming has
+        # had time to catch up. Leave a stationary bench idle thereafter.
         self.pending_capture = 3
+        self.detail_refresh = monotonic() + .5
 
     def settle(self):
         if self.pending_capture:
             self.pending_capture -= 1
             if not self.pending_capture:
                 self.capture.capture_scene()
+        elif self.detail_refresh and monotonic() >= self.detail_refresh:
+            self.detail_refresh = None
+            self.capture.capture_scene()
 
     def anchor(self, mount):
         return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom)
