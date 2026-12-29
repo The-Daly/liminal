@@ -9,6 +9,7 @@ from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATE
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
 from field_attachments import slot_for
+from armory_catalog import ANIMATED_ACTION
 from armory_models import MESHES, PARTS, PROFILES, fitting_offset
 from drop_contact import PAD, tile
 from ld_anchor_signal import _point
@@ -96,7 +97,10 @@ def equipment_model(world, item, at, fittings=()):
 def _equipment(world, item, at, fittings=()):
     """Rest the field model on its side, correcting for off-centre mounting pivots."""
     actor = equipment_model(world, item, at, fittings)
-    actor.set_actor_rotation(u.Rotator(roll=90),False)
+    # Rest the flat side on the carpet, not the protruding bolt handle.
+    bolt_up = item.removeprefix("weapon_ld_") in ANIMATED_ACTION
+    rotation = u.Rotator(roll=-90, yaw=180) if bolt_up else u.Rotator(roll=90)
+    actor.set_actor_rotation(rotation, False)
     center, half = actor.get_actor_bounds(False)
     actor.set_actor_location(at + (at-center) + u.Vector(0,0,half.z),False,True)
     return actor
@@ -111,7 +115,7 @@ def exhibit_contact(world, actor, key, *, rack=False):
                             None if rack else center.z-half.z)
 
 
-def _project_contact(world, material, key, x, across, w, h, floor_z):
+def _project_contact(world, material, key, x, across, w, h, floor_z, *, reverse=False):
     if floor_z is None:
         # The upper and lower rack slats share a plane in meg_west.
         point = u.Vector(x, -530.5, across)
@@ -119,7 +123,9 @@ def _project_contact(world, material, key, x, across, w, h, floor_z):
         size = u.Vector(2., h, w)
     else:
         point = u.Vector(x, across, floor_z)
-        rotation = u.Rotator(pitch=-90)
+        # Reverse the projection through the thin carpet plane so the atlas
+        # silhouette reflects along the barrel without flipping the sights.
+        rotation = u.Rotator(pitch=90 if reverse else -90)
         size = u.Vector(.65, h, w)
     decal = u.GameplayStatics.spawn_decal_at_location(world,material,size,point,rotation,0.)
     decal.set_fade_screen_size(.006)
@@ -132,6 +138,7 @@ def assembly_contacts(world, actor, weapon, fittings=(), *, floor_z=None):
     """Project the body and fitted parts onto either the carpet or the range slats."""
     material = u.load_asset("/Game/Expedition/M_LD_DropContact")
     pivot = actor.get_actor_location()
+    reverse = floor_z is not None and abs(actor.get_actor_rotation().yaw) > 90
     scale = actor.get_actor_scale3d().x
     for item in (weapon, *fittings):
         names = MESHES.get(item) or (PARTS[item],)
@@ -151,7 +158,9 @@ def assembly_contacts(world, actor, weapon, fittings=(), *, floor_z=None):
             # Wall cradle yaw reverses local X, including off-centre mounts.
             yield _project_contact(world, material, item, pivot.x-x, pivot.z+z, w, h, None)
         else:
-            yield _project_contact(world, material, item, pivot.x+x, pivot.y+z, w, h, floor_z)
+            along = pivot.x-x if reverse else pivot.x+x
+            yield _project_contact(world, material, item, along, pivot.y+z, w, h,
+                                   floor_z, reverse=reverse)
 
 
 class GroundLoot:

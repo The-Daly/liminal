@@ -37,6 +37,13 @@ class GalleryTests(unittest.TestCase):
         self.header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"+struct.pack(">II", 1280, 720)
         (self.folder / "aug_a3.png").write_bytes(self.header)
 
+    def test_bolt_cycle_and_return_are_separate_views(self):
+        for name in ("m700", "ACTION_M700", "RETURN_M700"):
+            (self.folder / (name+".png")).write_bytes(self.header)
+        shot, = captures(self.folder, selection="m700")
+        self.assertEqual(list(shot["views"].items()), [
+            ("Cycle", "ACTION_M700.png"), ("Back on grip", "RETURN_M700.png")])
+
     def test_each_loose_attachment_requires_its_own_fitted_capture(self):
         for key in PARTS:
             (self.folder / (key+".png")).write_bytes(self.header)

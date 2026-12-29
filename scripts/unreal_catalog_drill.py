@@ -380,6 +380,11 @@ def exercise(s, command, check):
               "floor contacts "+name)
         center, half = actor.get_actor_bounds(False)
         check(abs(center.z-half.z)<1, "grounded "+name)
+        if name in ANIMATED_ACTION:
+            check(u.MathLibrary.get_right_vector(actor.get_actor_rotation()).z > .99,
+                  "bolt faces up "+name)
+            check(all(c.get_editor_property("relative_rotation").pitch > 89 for c in contacts),
+                  "contact follows flipped rifle "+name)
         height = max(half.x*1.29, half.y*2.35, 19.)/100+center.z/100
         s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))

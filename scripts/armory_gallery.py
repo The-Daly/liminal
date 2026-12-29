@@ -88,7 +88,8 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 required.update(OPTICS[p].upper() for p in compatible_parts(item) if p in OPTICS)
             for prefix, label in (("READY","Ready"), ("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
                                   ("ONSET","Flash"), ("FIRE","Fire"),
-                                  ("CYCLE","Pump"), ("ACTION","Cycle"), ("SLIDE","Slide"), ("FOLLOW","Smoke")):
+                                  ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke"),
+                                  ("ACTION","Cycle"), ("RETURN","Back on grip")):
                 frame = folder / f"{prefix}_{title}.png"
                 if not frame.is_file():
                     if prefix in required:
