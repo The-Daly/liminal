@@ -199,8 +199,10 @@ class LongGunView:
                     visible.remove("Glove")
                     visible.add(right)
                     # Rotate around the contact point, not the FBX camera origin.
+                    # Match the open wrist at the mesh swap in both directions.
                     turn = 2*approach-1
-                    wrist = u.Rotator(pitch=-9*turn, yaw=-12*turn, roll=-angle*.58)
+                    turn = turn*turn*(3-2*turn)
+                    wrist = u.Rotator(pitch=-9*turn, yaw=-12*turn, roll=-angle*.58*turn)
                     self._part(right).set_relative_rotation(wrist, False, True)
                     self._hand_offsets[right] = u.MathLibrary.transform_location(
                         u.Transform(rotation=wrist), self._hand_offsets["Glove"])

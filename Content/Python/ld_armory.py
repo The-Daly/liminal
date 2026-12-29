@@ -11,7 +11,7 @@ from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, sel
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
-from field_attachments import slot_for
+from field_attachments import fit_identity, fit_key, slot_for
 from ld_anchor_signal import _point
 from ld_pack_view import AMBER as BRASS, INK as COAL, LINER as DARK, PAPER, WEBBING as STEEL
 from ld_office_traces import _blocker, _scenery
@@ -26,10 +26,12 @@ class RangeDisplay:
 
     def __init__(self, actors):
         self.original = [actors.get("LD_Rack_"+name) for name in MESHES[RACK[0][0]]]
+        self.lower = {key: actors["LD_Rack_"+MESHES[key][0]] for key, *_ in RACK[1:]
+                      if "LD_Rack_"+MESHES[key][0] in actors}
+        self.upper_focus = True
         self.center = self.original[0].get_actor_bounds(False)[0] if all(self.original) else None
         self.model = None
         self.item = None
-        self.last_field_item = None
         self.last_fit_key = None
         self.cradle_shadows = ()
         self.lower_shadows = ()
@@ -42,18 +44,32 @@ class RangeDisplay:
         if self.center is None or s.run.active or (s.pawn.get_actor_location()-self.center).length()>260:
             return None
         sight = Sight(s)
+        self.upper_focus = True
+        if self.item in self.lower:
+            center, half = self.model.get_actor_bounds(False)
+            hit = entry(sight.eye, sight.forward, (center.x/100,center.y/100,center.z/100),
+                        (half.x/100+.02,.1,half.z/100+.02))
+            self.upper_focus = not (hit <= 2.25 and sight.clear(hit))
         c = self.center
         distance = entry(sight.eye, sight.forward, (c.x/100,c.y/100,c.z/100), (.76,.16,.19))
-        if distance <= 2.25 and sight.clear(distance):
+        if not self.upper_focus or (distance <= 2.25 and sight.clear(distance)):
             if self.preview:
                 entry_data = PORTABLE[self.preview]
                 models = RACK_MODELS[entry_data.family]
                 return f"{entry_data.label} / {entry_data.family}  {models.index(self.preview)+1}/{len(models)}"
+            if self.item in self.lower and self.upper_focus:
+                return "Range collection"
             if self.item:
-                return PORTABLE[self.item].label + (" / Bare preview" if self.bare else " / Your kit")
+                label = s.run._registry.item(self.item)["display_name"]
+                if s.run._inventory.carried.quantity(self.item) > 1:
+                    label += f" #{fit_identity(self.last_fit_key)[1]+1}"
+                return label + (" / Bare preview" if self.bare else " / Your kit")
             return "Range collection"
 
     def show_prompt(self, s, title):
+        if self.item in self.lower and self.upper_focus:
+            s.hud.context.show("F) Browse", title, raised=True, fitted=())
+            return
         action = "F) Back" if self.preview else "F) Browse"
         if self.fittings or self.bare:
             action += "    V) Fitted" if self.bare else "    V) Bare"
@@ -75,17 +91,24 @@ class RangeDisplay:
             self.preview = browse_rack(self.preview, key)
         self.sync(s)
 
+    def inspect_owned(self, s, key):
+        """Follow the bench copy at HQ without equipping or issuing a weapon."""
+        if not s.combat.field.controls and not s.run.active:
+            self.last_fit_key = key
+            self.preview = None
+            self.bare = False
+            self.sync(s)
+
     def sync(self, s):
         if self.center is None:
             return
         gun = s.combat.field
         # HQ stows the field weapon. Remember it without keeping combat enabled.
         if gun.controls:
-            self.last_field_item = gun.item_id if gun.item_id in PORTABLE else None
-            self.last_fit_key = gun.fit_key
-        item = self.last_field_item
-        if item and not s.run._inventory.carried.quantity(item):
-            self.last_field_item = item = None
+            self.last_fit_key = gun.fit_key if gun.item_id in MESHES else None
+        item, index = fit_identity(self.last_fit_key) if self.last_fit_key else (None, 0)
+        if item and not 0 <= index < s.run._inventory.carried.quantity(item):
+            self.last_fit_key = item = None
         distance = (s.pawn.get_actor_location()-self.center).length()
         if distance > 300 or gun.controls:
             self.preview = None
@@ -104,14 +127,18 @@ class RangeDisplay:
         if self.item == item and self.fittings == fittings and self.near == near:
             return
         from ld_ground_loot import assembly_contacts, equipment_model
-        if near != self.near:
+        lower_key = item if item in self.lower else None
+        previous = self.item if self.item in self.lower else None
+        if near != self.near or lower_key != previous:
             self.near = near
             for shadow in self.lower_shadows:
                 shadow.destroy_component(shadow)
             self.lower_shadows = tuple(
-                shadow for key, *_ in RACK[1:]
-                for shadow in assembly_contacts(s.world, s.actors["LD_Rack_"+MESHES[key][0]], key)
+                shadow for key, actor in self.lower.items() if key != lower_key
+                for shadow in assembly_contacts(s.world, actor, key)
             ) if near else ()
+            for key, actor in self.lower.items():
+                actor.set_actor_hidden_in_game(key == lower_key)
         for shadow in self.cradle_shadows:
             shadow.destroy_component(shadow)
         self.cradle_shadows = ()
@@ -128,13 +155,18 @@ class RangeDisplay:
             scale = min(1., 73./half.x, 17./half.z)
             self.model.set_actor_scale3d(u.Vector(scale,scale,scale))
             self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
-            if fixed_pose is not None:
+            if lower_key:
+                # Preserve the authored support spacing and the off-centre pistol pivot.
+                self.model.set_actor_transform(self.lower[lower_key].get_actor_transform(), False, True)
+            elif fixed_pose is not None:
                 self.model.set_actor_transform(fixed_pose, False, True)
         if near:
             self.cradle_shadows = tuple(assembly_contacts(
                 s.world, self.model or self.original[0], item or RACK[0][0], fittings))
+            if lower_key:
+                self.cradle_shadows += tuple(assembly_contacts(s.world, self.original[0], RACK[0][0]))
         for actor in self.original:
-            actor.set_actor_hidden_in_game(item is not None)
+            actor.set_actor_hidden_in_game(item is not None and not lower_key)
         self.item = item
         self.fittings = fittings
 
@@ -371,7 +403,6 @@ class Workbench:
             mobile(("mass",i),90,30,14,PAPER)
 
     def open(self, s, item, copy_index=0):
-        from field_attachments import fit_key
         self.copy_index = copy_index
         self.fit_key = fit_key(item, copy_index)
         self.item = item
@@ -397,6 +428,7 @@ class Workbench:
             self.image.set_brush(brush)
             self.image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
             self.draw(s)
+            s.range_display.inspect_owned(s, self.fit_key)
         except Exception as exc:
             self.close(s)
             s.portrait.show(s)

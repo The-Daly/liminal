@@ -556,6 +556,45 @@ def exercise(s, command, check):
                 check_assembly(rack.model,item,(REFLEX,))
                 check(before == (tuple(s.run.pack), dict(s.run.fittings), gun.fit_key),
                       "rack comparison preserves owned loadout")
+                from field_attachments import fit_key
+                pack = s.run._inventory.carried
+                pack.add_item(s.run._registry, item)
+                second_key = fit_key(item, 1)
+                s.run.fit_at_bench(second_key, LIGHT, True)
+                yield from press("Tab")
+                grid = s.terminal.layout
+                grid.select(next(i for i,r in enumerate(grid.cells)
+                                 if r and r.key == item and r.copy_index == 1))
+                yield from press("Enter")
+                yield from press("Enter")
+                check(s.bench.active and s.bench.fit_key == second_key, "inspect copy two")
+                yield from press("Tab")
+                yield from settle(.4)
+                check(rack.last_fit_key == second_key and rack.fittings == (LIGHT,)
+                      and "#2" in rack.focus(s), "rack follows inspected copy")
+                check_assembly(rack.model,item,(LIGHT,))
+                yield from photo("RACK_SECOND")
+                s.run.fit_at_bench(second_key, LIGHT, False)
+                pack = s.run._inventory.carried
+                pack.remove_item(item)
+                rack.sync(s)
+                check(not rack.model and not rack.last_fit_key, "removed copy clears cradle")
+                for original, *_ in RACK:
+                    if not pack.quantity(original):
+                        pack.add_item(s.run._registry, original)
+                    rack.inspect_owned(s, original)
+                    check_assembly(rack.model, original)
+                    center, half = rack.model.get_actor_bounds(False)
+                    expected = rack.lower[original].get_actor_bounds(False)[0] if original in rack.lower else rack.center
+                    check((center-expected).length() < 1 and not gun.controls
+                          and gun.fit_key == before[2], "stowed rack "+original)
+                    s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
+                        s.combat.camera.get_camera_location(), center))
+                    yield from settle(.3)
+                    check("Your kit" in (rack.focus(s) or ""), "owned row focus "+original)
+                    yield from photo("RACK_"+MESHES[original][0],show_ui=False)
+                    if original != PISTOL:
+                        pack.remove_item(original)
                 u.log("LD: STATION BENCH PASSED")
                 return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
@@ -973,6 +1012,18 @@ def exercise(s, command, check):
                 check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
                       "independent handle travel "+title)
                 closed = view.parts["CycleGlove"]
+                def palm_position(part):
+                    prop = part.get_editor_property
+                    local = u.Transform(location=prop("relative_location"),
+                                        rotation=prop("relative_rotation"),
+                                        scale=prop("relative_scale3d"))
+                    return u.MathLibrary.transform_location(local, u.Vector(36.7,14.3,-18.6))
+
+                support = view.parts["Support"]
+                check(support.is_visible() and
+                      (palm_position(support)-u.Vector(*PROFILES[item].support)).length()<.01,
+                      "support stays on fore-end "+title)
+                check(palm_position(closed).y > 4., "cycling hand stays right "+title)
                 check(closed.is_visible() and not view.parts["Glove"].is_visible()
                       and abs(closed.get_editor_property("relative_rotation").roll) > 20,
                       "closed hand follows handle "+title)
@@ -982,6 +1033,9 @@ def exercise(s, command, check):
                 yield from settle(.32)
                 check(view.parts["Glove"].is_visible() and not closed.is_visible(),
                       "firing grip restored "+title)
+                check((palm_position(view.parts["Glove"])-u.Vector(*PROFILES[item].grip)).length()<.01,
+                      "palm returned to grip "+title)
+                yield from photo("RETURN_"+title, show_ui=False)
                 check(abs(handle.get_editor_property("relative_location").x-handle_x)<.01
                       and abs(handle.get_editor_property("relative_rotation").roll)<.01,
                       "handle returned "+title)
