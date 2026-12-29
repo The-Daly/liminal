@@ -455,6 +455,11 @@ class Workbench:
         mobile(("scale","label"),310,58,15,PAPER)
         for i in range(10):
             mobile(("scale",i),20,8)
+        for state in ("installed", "preview"):
+            mobile((state,"bar"),6,58)
+            mobile((state,"status"),166,58,15,COAL)
+            mobile((state,"name"),256,58,17)
+            mobile((state,"effect"),266,58,15)
         for m in MOUNTS:
             mobile((m,"lead"),100,4)
             mobile((m,"stem"),4,100)
@@ -595,12 +600,27 @@ class Workbench:
             self._place(hud,("effect",i),x+162,bottom,196,h/2,base,socket_effect(self.selected,(part,)))
             self._place(hud,("mass",i),x+308,bottom,90,h/2,base,f"{info['weight']*1000:.0f} g")
 
-    def _draw_scale(self, hud):
+    def _draw_scale(self, hud, comparing_parts=False):
         label, width = scale_bar(self.table.span, self.table.zoom)
-        self._place(hud,("scale","label"),150,315,312,58,DARK,label)
+        center = 0 if comparing_parts else 150
+        self._place(hud,("scale","label"),center,315,300 if comparing_parts else 312,58,DARK,label)
         for i in range(10):
-            x = 150 + (i-4.5)*width/10
+            x = center + (i-4.5)*width/10
             self._place(hud,("scale",i),x,334,width/10,6,BRASS if i%2 else STEEL)
+
+    def _comparison_strip(self, s, fitted, proposed):
+        for state, left, parts, accent, visible in (
+                ("installed", -840, fitted, MINT, self.comparing),
+                ("preview", 154, proposed, BRASS, not self.comparing)):
+            part = next((p for p in parts if slot_for(p)==self.selected.key), None)
+            name = s.run._registry.item(part)["display_name"] if part else "Empty mount"
+            base = STEEL if visible else DARK
+            self._place(s.hud,(state,"bar"),left+3,315,6,58,accent)
+            self._place(s.hud,(state,"status"),left+89,315,166,58,
+                        accent if visible else (.24,.26,.25),state.upper())
+            self._place(s.hud,(state,"name"),left+300,315,256,58,base,name)
+            self._place(s.hud,(state,"effect"),left+553,315,266,58,base,
+                        socket_effect(self.selected,parts))
 
     def draw(self, s):
         run, hud = s.run, s.hud
@@ -626,7 +646,7 @@ class Workbench:
             hud.picture(icon,None)
         hud.set(self.cells["mat"], " ")
         hud.set(self.cells["id"], "FIELD   /   FITTING")
-        self._draw_scale(hud)
+        self._draw_scale(hud, proposed != fitted)
         title = info["display_name"].upper()
         if run._inventory.carried.quantity(self.item) > 1:
             title += f"   /   #{self.copy_index+1}"
@@ -656,15 +676,11 @@ class Workbench:
         elif not (run.active or run.in_office):
             hint = "Station workbench   /   Confirm to save to your kit."
         if proposed != fitted:
-            current = next((p for p in fitted if slot_for(p)==self.selected.key), None)
-            before = run._registry.item(current)["display_name"] if current else "Empty"
-            after = "Empty" if candidate == current else run._registry.item(candidate)["display_name"]
             if comparing:
-                hint = f"INSTALLED   /   {before}   /   Release {s.jump_key} for preview"
                 keys = f"Release {s.jump_key} to resume fitting        ESC   Cancel"
             else:
-                hint = f"PREVIEW   /   {before}  >  {after}   /   Not applied"
-                keys = f"Hold {s.jump_key}   Compare        Up / Down   Select        F   Confirm        ESC   Cancel"
+                action = "Remove" if candidate in fitted else "Fit"
+                keys = f"Hold {s.jump_key}   Compare        Up / Down   Select        F   {action}        ESC   Cancel"
         elif self.menu and self.options and not s.combat.field.reloading:
             focused = self.options[self.cursor]
             if focused not in fitted and run.fitted_count(focused) >= run._inventory.carried.quantity(focused):
@@ -677,9 +693,14 @@ class Workbench:
             part = next((p for p in shown if slot_for(p)==self.selected.key), None)
             name = run._registry.item(part)["display_name"] if part else "Empty mount"
             hint = f"{self.selected.key.upper()}   /   {name}"
-        hud.set(self.cells["message"],self.message or hint)
-        effect = mount_effect(self.selected,fitted,shown) if self.selected else "Fixed assembly"
-        hud.set(self.cells["effect"], effect)
+        if proposed != fitted:
+            hud.set(self.cells["message"], "")
+            hud.set(self.cells["effect"], "")
+            self._comparison_strip(s, fitted, proposed)
+        else:
+            hud.set(self.cells["message"],self.message or hint)
+            effect = mount_effect(self.selected,fitted,shown) if self.selected else "Fixed assembly"
+            hud.set(self.cells["effect"], effect)
         if self.clean:
             keys = "H   Show mounts      Drag to turn      [ ] Tilt      V Flip      RMB " + zoom
             if comparing:
@@ -721,6 +742,8 @@ class Workbench:
     def click(self, s, point):
         if contains(self.BACK,point):
             return False
+        if self.comparing:
+            return True
         if self.clean:
             if not self.comparing and contains((-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT),point):
                 self.drag_point = point
@@ -765,7 +788,12 @@ class Workbench:
             self.draw(s)
         # Only redraw on the key edges. Never commit a hidden preview.
         if self.menu and ("SpaceBar" in pressed or (self.comparing and "SpaceBar" not in s.held)):
+            # Ignore pointer travel during comparison, including the release frame.
+            self.last_mouse = hud._mouse()
+            self.drag_point = None
             self.draw(s)
+        if self.comparing:
+            return True
         if "LeftMouseButton" in pressed and (point := hud._mouse()):
             return self.click(s,point)
         if self.drag_point is not None:

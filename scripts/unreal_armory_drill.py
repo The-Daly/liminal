@@ -132,6 +132,10 @@ def exercise(s, command, check):
             check(bench.comparing and bench.table.names[-1] == "Reflex" and s.takeoff is None,
                   "compare shows current sight without jumping")
             yield from photo("COMPARE")
+            yield from press("Up")
+            bench.click(s, bench.pins[muzzle])
+            check(bench.comparing and bench.selected == optic and bench.cursor == 1,
+                  "comparison locks the preview row and mount")
             yield from press("F")
             pick(optic,1)
             check(bench.menu and s.combat.field.optic == "Reflex" and not s.run.fitted_count(SCOPE),
