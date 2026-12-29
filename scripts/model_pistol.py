@@ -186,23 +186,31 @@ def _frame(m):
 
 def _checkering(m, y, side):
     """Seat shallow facets in the curved leather rather than on a flat decal."""
-    from math import cos, radians, sin, sqrt
+    from math import cos, radians, sin, sqrt, tau
     c, s = cos(radians(12)), sin(radians(12))
 
     def point(x, z, lift):
         depth = .007 * sqrt(1 - (x/.027)**2 - (z/.044)**2)
         return (.366+c*x+s*z, y+side*(depth+lift), -.188+c*z-s*x)
 
-    # Staggered lozenges, leaving a clean border and two brass cartouches.
-    for row in range(-9, 10):
-        for column in range(-5, 6):
-            x = (column + .5*(row%2))*.0045
-            z = row*.003
-            if (x/.021)**2 + (z/.031)**2 > 1 or (abs(z) > .025 and abs(x) < .006):
+    # Follow the leather dome so the pressed border catches grazing light.
+    for scale, material, radius in ((.91, "black", .00065), (.855, "leather", .00048)):
+        border = []
+        for i in range(65):
+            t = tau*i/64
+            border.append(point(.027*scale*cos(t), .044*scale*sin(t), .00012))
+        m.tube(border, radius, material, n=6)
+
+    # Leave a round uncut island at each fastener.
+    for row in range(-14, 15):
+        for column in range(-7, 8):
+            x = (column + .5*(row%2))*.0034
+            z = row*.00225
+            if (x/.0205)**2 + (z/.033)**2 > 1 or x*x+(abs(z)-.0337)**2 < .007**2:
                 continue
-            outline = ((-.002,0), (0,.0027), (.002,0), (0,-.0027))
+            outline = ((-.0016,0), (0,.00205), (.0016,0), (0,-.00205))
             verts = [point(x+dx, z+dz, -.00024) for dx,dz in outline]
-            verts.append(point(x, z, .00086))
+            verts.append(point(x, z, .00064))
             faces = [(i,(i+1)%4,4) for i in range(4)] + [(3,2,1,0)]
             if side < 0:
                 faces = [face[::-1] for face in faces]
@@ -229,14 +237,17 @@ def _grip(m):
         (.359, .143, -.232, .041, .028),
     ], "gunmetal", n=32)
     for sign in (-1, 1):
-        y = .143 + sign * .023
+        y = .143 + sign * .0248
         m.ell((.366, y, -.188), (.027, .007, .044), "leather",
               rot=(0, 12, 0), n=24)
         _checkering(m, y, sign)
         for x, z in ((.373, -.155), (.359, -.221)):
-            m.rod((x, y, z), (x, y + sign * .0055, z), .0034, "gunmetal", n=16)
-            m.rod((x, y + sign * .005, z), (x, y + sign * .006, z),
-                  .0019, "brass", n=12)
+            for offset, radius, finish in ((.0056,.0048,"black"), (.0059,.0041,"steel"),
+                                           (.0061,.0036,"black"), (.0064,.003,"brass")):
+                m.rod((x, y+sign*(offset-.0018), z), (x, y+sign*offset, z),
+                      radius, finish, n=20)
+            m.box((x,y+sign*.0064,z),(.0053,.0004,.00085),"black",
+                  bevel=.00015, rot=(0, 32 if z < -.19 else -19, 0))
 
 
 def magazine(m):
@@ -274,7 +285,10 @@ def build(m):
 if __name__ == "__main__":
     from expedition_mesh import Model, bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    import sys
     for name, author in (("PistolFrame", frame), ("PistolSlide", slide), ("ServicePistol", build)):
+        if name == "PistolSlide" and "--keep-slide" in sys.argv:
+            continue
         part = Model()
         author(part)
         part.export("SM_LD_" + name)

@@ -167,6 +167,10 @@ def measure_layers():
 
 
 def main(args):
+    if args == ["--service-pistol"]:
+        OUT.mkdir(exist_ok=True, parents=True)
+        return render("ServicePistol", MODELS / "SM_LD_ServicePistol.fbx", finishes(),
+                      inventory_key="weapon_service_pistol")
     if args == ["--measure"]:
         return measure_layers()
     if args == ["--mounted"]:
