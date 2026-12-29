@@ -61,6 +61,17 @@ def inspect_catalog(s, shots, key, photo, check):
                       and PARTS[part] in bench.table.names, f"{title} installed {part}")
                 count += 1
         yield from photo("BENCH_"+title)
+        if "-LDSideReview" in u.SystemLibrary.get_command_line():
+            fitted = tuple(bench.table.names)
+            yield from tap("RightBracket")
+            yield from tap("RightMouseButton")
+            yield from tap("V")
+            check(bench.table.yaw == 90 and not bench.table.roll and not bench.table.zoom,
+                  "opposite broadside " + title)
+            yield from photo("REVERSE_"+title)
+            yield from tap("V")
+            check(bench.table.yaw == 270 and tuple(bench.table.names) == fitted,
+                  "return to fitted broadside " + title)
         yield from tap("Q")
         yield from tap("Tab")
         for part in tuple(s.run.fittings.get(item, ())):

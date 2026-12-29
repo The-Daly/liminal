@@ -36,6 +36,8 @@ mounts. Pack weight does not change: the parts are already carried.
 the dropdown, **Q** returns to inventory. Drag across the preview to turn
 the weapon horizontally or tilt it to inspect its top and underside. Left/Right
 and the square brackets step through the same views. Right mouse zooms.
+Press **V** to level the weapon, clear zoom and inspect the opposite side.
+Add `-LDSideReview` to `-LDInspectCatalog` to capture both fitted profiles.
 The station workbench saves fittings to the carried weapon. The Turnstile
 shows bare stock and loose parts, not the fittings on a player's copy.
 Test with `-LDArmoryReview`, `-LDStationBench` and `-LDTradeSamples`.

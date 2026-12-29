@@ -485,7 +485,7 @@ class Workbench:
         else:
             hud.set(self.cells["menu_back"],"")
         zoom = "Full view" if self.table.zoom else "Zoom to mount" if self.mounts else "Zoom"
-        keys = f"Drag to turn    [ ] Tilt    RMB   {zoom}"
+        keys = f"Drag to turn    [ ] Tilt    V Flip    RMB {zoom}"
         if self.mounts:
             keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
                      else "        UP / DOWN   Mount        F or click diamond   Parts")
@@ -621,7 +621,13 @@ class Workbench:
                 self._toggle(s,self.selected)
         turn = ("Right" in pressed) - ("Left" in pressed)
         tilt = ("RightBracket" in pressed) - ("LeftBracket" in pressed)
-        if not self.comparing and (turn or tilt or "RightMouseButton" in pressed):
+        if not self.comparing and "V" in pressed:
+            # Snap to the opposite broadside, even after a tilted free rotation.
+            opposite = 90 if self.table.yaw % 360 >= 180 else 270
+            self.drag_point = None
+            self.table.zoom = False
+            self._turn(s, opposite-self.table.yaw, -self.table.roll)
+        elif not self.comparing and (turn or tilt or "RightMouseButton" in pressed):
             self.table.zoom ^= "RightMouseButton" in pressed
             self._turn(s, turn*15, tilt*15)
         return True
