@@ -136,6 +136,8 @@ class Turntable:
     def __init__(self):
         self.actors = []
         self.models = []
+        # One inspection owns one weapon and only the alternatives actually viewed.
+        self.preview_meshes = {}
         self.names = ()
         self.target = None
         self.capture = None
@@ -193,9 +195,8 @@ class Turntable:
     def load(self, world, names, profile):
         if tuple(names) == self.names:
             return
-        previous = dict(zip(self.names,self.models))
-        for name in previous.keys() - set(names):
-            previous[name].destroy_actor()
+        for name in set(self.names) - set(names):
+            self.preview_meshes[name].set_actor_hidden_in_game(True)
         self.names = tuple(names)
         self.models = []
         self.offsets = []
@@ -206,9 +207,10 @@ class Turntable:
         for name in names:
             offset = u.Vector(*fitting_offset(profile, name))
             self.offsets.append(offset)
-            actor = previous.get(name)
+            actor = self.preview_meshes.get(name)
             if actor is None:
                 actor = _scenery(world, name, STAGE+offset)
+                self.preview_meshes[name] = actor
                 # The inspection stage is far outside the player camera's streaming
                 # range. Request full detail only on these temporary components.
                 mesh = actor.get_component_by_class(u.StaticMeshComponent)
@@ -216,6 +218,7 @@ class Turntable:
             else:
                 # Measure bounds in the original pose, not the last inspection angle.
                 actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)
+                actor.set_actor_hidden_in_game(False)
             self.models.append(actor)
         bounds = [model.get_actor_bounds(False) for model in self.models]
         # Fitted and hovered parts have different pivots and lengths. Measure
@@ -276,7 +279,11 @@ class Turntable:
             self.capture.set_editor_property("texture_target", None)
         if self.target:
             u.RenderingLibrary.release_render_target2d(self.target)
-        for actor in self.models + self.actors:
+        for actor in self.preview_meshes.values():
+            actor.destroy_actor()
+        self.preview_meshes.clear()
+        self.models.clear()
+        for actor in self.actors:
             actor.destroy_actor()
 
 

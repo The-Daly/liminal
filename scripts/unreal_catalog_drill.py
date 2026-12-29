@@ -580,6 +580,16 @@ def exercise(s, command, check):
                 yield from photo("MUZZLE_OPTIONS")
                 empty_span = bench.table.span
                 yield from press("Down")
+                drift_preview = bench.table.preview_meshes[PARTS[DRIFT]]
+                yield from press("Up")
+                hush_preview = bench.table.preview_meshes[PARTS[HUSH]]
+                check(drift_preview.get_editor_property("hidden") and not hush_preview.get_editor_property("hidden"),
+                      "previous preview hidden")
+                yield from photo("MUZZLE_HUSH_PREVIEW")
+                yield from press("Down")
+                check(bench.table.models[-1] == drift_preview and not drift_preview.get_editor_property("hidden")
+                      and hush_preview.get_editor_property("hidden"), "reuse previous preview actor")
+                yield from photo("MUZZLE_DRIFT_PREVIEW")
                 yield from press("F")
                 yield from press("Right")
                 check(DRIFT in s.run.fittings[item] and bench.table.zoom
@@ -597,6 +607,9 @@ def exercise(s, command, check):
                 check("muzzle" not in bench.table.part_extents
                       and bench.table.span == empty_span, "empty socket restores original framing")
             yield from press("Q")
+            if "-LDMountReview" in u.SystemLibrary.get_command_line():
+                check(not any(u.SystemLibrary.is_valid(a) for a in (drift_preview, hush_preview)),
+                      "bench released hidden alternatives")
             yield from photo("PACK")
             yield from press("Tab")
             if "-LDMountReview" in u.SystemLibrary.get_command_line():
