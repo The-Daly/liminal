@@ -200,9 +200,11 @@ def exercise(s, command, check):
     pick(optic,1)
     pick(light)
     if s.run._inventory.carried.quantity(LIGHT) == 1:
+        yield from press("Down")
+        pick(light,0)
+        check(bench.menu and rifle in s.run.attachment_owners(LIGHT), "reserved light stays with owner")
         yield from photo("RESERVED")
         check("FieldLight" not in bench.table.names, "no reserved preview")
-        pick(light,0)
         check(LIGHT not in s.run.fittings[study], "no borrowing reserved light")
     yield from press("Q")
     yield from press("Tab")

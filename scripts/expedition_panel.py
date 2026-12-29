@@ -5,7 +5,7 @@ from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
-from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts, fit_key, fit_identity
+from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts, fit_key
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 from room_model import LOFT_COST, LOFT_KIT, LOFT_PRICE
 from starter_packs import ISSUE
@@ -189,13 +189,8 @@ class Terminal:
         owned = self.run._inventory.carried.quantity(key)
         fitted = self.run.fitted_count(key)
         stock = f"{owned} owned / {fitted} fitted / {owned-fitted} free"
-        models = [model for model, parts in self.run.fittings.items() if key in parts]
-        names = []
-        for owner in models:
-            model, index = fit_identity(owner)
-            suffix = f" #{index+1}" if self.run._inventory.carried.quantity(model)>1 else ""
-            names.append(self.run._registry.item(model)["display_name"] + suffix)
-        owners = "Fitted to: " + ", ".join(names) if names else ""
+        models = self.run.attachment_owners(key)
+        owners = "Fitted to: " + ", ".join(models.values()) if models else ""
         gun = self.field_gun
         if not self._field_controls:
             status = "Office or expedition only"

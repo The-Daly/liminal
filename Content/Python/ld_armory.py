@@ -386,7 +386,10 @@ class Workbench:
             self._icon(hud,i,part,x+33,y,56)
             name = run._registry.item(part)["display_name"]
             free = run._inventory.carried.quantity(part)-run.fitted_count(part)
-            tag = "REMOVE" if part in fitted else (f"{free} FREE" if free else "IN USE")
+            if part in fitted:
+                tag = "REMOVE" if self.preview and self.cursor == i and not self.comparing else "FITTED"
+            else:
+                tag = f"{free} FREE" if free else "IN USE"
             self._place(hud,("name",i),x+162,y,196,h,base,name)
             self._place(hud,("tag",i),x+308,y,90,h,base,tag)
 
@@ -451,8 +454,14 @@ class Workbench:
             else:
                 hint = f"PREVIEW   /   {before}  >  {after}   /   Not applied"
                 keys = f"Hold {s.jump_key}   Compare        Up / Down   Select        F   Confirm        ESC   Cancel"
-        elif candidate and candidate not in fitted:
-            hint = "In use on another weapon. Remove it there first."
+        elif self.menu and self.options and (run.active or run.in_office) and not s.combat.field.reloading:
+            focused = self.options[self.cursor]
+            if focused not in fitted and run.fitted_count(focused) >= run._inventory.carried.quantity(focused):
+                owners = list(run.attachment_owners(focused).values())
+                if owners:
+                    extra = f" +{len(owners)-1}" if len(owners)>1 else ""
+                    hint = f"IN USE   /   {owners[0]}{extra}   /   Remove there first"
+                    keys = "UP / DOWN   Select        ESC   Cancel"
         hud.set(self.cells["message"],self.message or hint)
         hud.set(self.cells["effect"], mount_effect(self.selected,fitted,shown) if self.selected else "")
         hud.set(self.cells["turn"],keys)
@@ -475,6 +484,11 @@ class Workbench:
         fitted = part in s.run.fittings.get(self.fit_key, ())
         if s.combat.field.reloading:
             self.message = "Wait for reload."
+        elif not fitted and s.run.fitted_count(part) >= s.run._inventory.carried.quantity(part):
+            self.cursor = row
+            self.preview = True
+            self.draw(s)
+            return
         else:
             self.message = s.run.set_attachment(self.fit_key,part,not fitted)
         self.menu = False

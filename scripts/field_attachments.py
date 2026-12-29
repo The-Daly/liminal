@@ -93,6 +93,16 @@ class FittingMixin:
     def fitted_count(self, attachment_id: str) -> int:
         return sum(attachment_id in parts for parts in self.fittings.values())
 
+    def attachment_owners(self, part):
+        """Display names keyed by weapon copy, shared by pack and workbench."""
+        owners = {}
+        for key, parts in self.fittings.items():
+            if part in parts:
+                model, index = fit_identity(key)
+                suffix = f" #{index+1}" if self._inventory.carried.quantity(model) > 1 else ""
+                owners[key] = self._registry.item(model)["display_name"] + suffix
+        return owners
+
     def _fit_error(self, weapon_id, attachment_id):
         if not (self.active or self.in_office):
             return "Fit equipment in the offices or on an expedition."

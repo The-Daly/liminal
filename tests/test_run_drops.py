@@ -277,6 +277,8 @@ class RunDropsTests(unittest.TestCase):
         gun.equip(RIFLE,1)
         self.assertFalse(gun.light)
         self.assertFalse(self.run.can_fit(gun.fit_key,LIGHT))
+        name = self.run._registry.item(RIFLE)["display_name"]
+        self.assertEqual(self.run.attachment_owners(LIGHT), {RIFLE: name + " #1"})
         self.assertEqual(self.run.valid_fittings({RIFLE+"#2":[LIGHT], RIFLE+"#01":[LIGHT]}), {})
 
     def test_loaded_ammo_requires_real_field_controller_and_unload(self):
