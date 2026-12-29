@@ -60,11 +60,11 @@ class RangeDisplay:
             return "Range collection"
 
     def show_prompt(self, s, title):
-        action = "F) Restore" if self.preview else "F) Next"
+        action = "F) Back" if self.preview else "F) Next"
         if self.fittings or self.bare:
             action += "    V) Fitted" if self.bare else "    V) Bare"
         else:
-            action += "    , .) Model    [ ]) Group"
+            action += "    ,.) Gun    []) Set"
         rows = tuple((slot_for(p), s.run._registry.item(p)["display_name"]) for p in self.fittings)
         s.hud.context.show(action, title, raised=True, fitted=rows)
 

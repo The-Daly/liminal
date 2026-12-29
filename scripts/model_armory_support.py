@@ -692,15 +692,40 @@ def _m2hb(m):
         _round(m,[(x-8,21),(x-5,27),(x+6,27),(x+9,21)],"black")
 
 
+def _slotted_shroud(m):
+    """Closed prop: pierced outer skin over a dark core, with a shallow lower cradle."""
+    shell, cuts = Model(), Model()
+    _round(shell,[(124,38),(148,41),(715,38),(739,35)],"gunmetal",n=40)
+    windows = (189,259,329,423,493,563,633,703)
+    for x in windows:
+        for z in (-6,19):
+            outline = [(x+side*(17+8*cos(i*tau/16)), z+side*8*sin(i*tau/16))
+                       for side in SIDES for i in range(-4,5)]
+            _profile(cuts,outline,0,104,"black")
+    _cut_shell(m,shell,cuts,"gunmetal",2*len(windows),"mounted slotted skin")
+    _round(m,[(130,27),(733,24)],"black")
+    for x in (149,376,598):
+        _round(m,[(x-9,38),(x-6,46),(x+6,46),(x+9,39)],"black")
+    for s in SIDES:
+        _profile(m,[(121,-17),(605,-17),(606,-40),(574,-53),
+                    (199,-64),(146,-57)],s*36,12,"meg",3)
+        m.rod((146,s*42,-19),(599,s*42,-19),3,"gunmetal",n=10)
+        for x in (162,211,563,593):
+            _stud(m,x,s*42,-32,6)
+
+
 def _kpvt(m):
     _cast(m,-342,142,50,-72,45,"bntg",11)
-    _nose(m,115,1025,25,"tier")
-    _sleeve(m,124,699,45,"gunmetal",3)
-    _sleeve(m,704,823,37,"black")
+    _slotted_shroud(m)
+    _round(m,[(728,37),(766,37),(772,40),(809,40),(817,45),
+              (858,45),(862,42),(864,28)],"gunmetal")
+    _round(m,[(859,26),(885,26),(1009,39),(1023,39),(1027,36)],"black")
+    for x,r in ((745,38),(776,42),(852,47),(1019,40)):
+        _round(m,[(x-4,r-2),(x-2,r),(x+2,r),(x+4,r-2)],"gunmetal")
     _round(m,[(-496,36),(-482,48),(-461,48),(-452,42),
               (-407,43),(-387,53),(-321,54)],"gunmetal")
     _step(m,-341,125,-108,84,"black")
-    for x in (-433,-389,194,500,643):
+    for x in (-433,-389):
         _round(m,[(x-8,42),(x-5,52),(x+5,52),(x+9,42)],"black")
     for s in SIDES:
         _round(m,[(-302,14),(-293,19),(-119,19),(-102,12)],"rubber",y=s*50,z=-32)

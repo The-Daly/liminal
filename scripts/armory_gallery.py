@@ -15,7 +15,8 @@ HIP_SEQUENCE = ("Ready", "Flash", "Rise", "Wisp", "Recovery", "Clear")
 
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None,
-             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=()):
+             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
+             rack=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -59,10 +60,13 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             continue
         title = key if family == "Original" else name
         reload_path = folder / ("RELOAD_"+title+".png")
-        if not portable and training is not None:
+        if not portable and (training is not None or rack is not None):
             views = {}
-            for prefix, label in (("MOUNT","Mounted"), ("RELOAD","Reload"), ("INSERT","Insert")):
-                frame = training / f"{prefix}_{key}.png"
+            for source, prefix, label in ((rack,"DISPLAY","Rack"), (training,"MOUNT","Mounted"),
+                                          (training,"RELOAD","Reload"), (training,"INSERT","Insert")):
+                if source is None:
+                    continue
+                frame = source / f"{prefix}_{key}.png"
                 with frame.open("rb") as stream:
                     if stream.read(24) != header:
                         raise ValueError(f"Range capture needs matching dimensions: {frame}")
@@ -645,6 +649,7 @@ def main():
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
+    parser.add_argument("--rack", type=Path, help="Require mounted display photos from -LDDisplayReview")
     parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
     parser.add_argument("--bench-update", action="append", type=Path, default=[],
                         help="Use newer inspection sets for selected weapons; last matching folder wins")
@@ -660,7 +665,7 @@ def main():
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
                      require_views=args.require_views or args.check_firing, training=args.training,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
-                     require_smoke=args.require_smoke, bench_updates=args.bench_update)
+                     require_smoke=args.require_smoke, bench_updates=args.bench_update, rack=args.rack)
     if args.check_firing:
         verify_floor_views(folder, shots)
         verify_firing_views(folder, shots)

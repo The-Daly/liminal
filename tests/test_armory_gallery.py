@@ -118,7 +118,11 @@ class GalleryTests(unittest.TestCase):
         (self.folder / "nsv.png").write_bytes(self.header)
         for prefix in ("MOUNT", "RELOAD", "INSERT"):
             (training / f"{prefix}_nsv.png").write_bytes(self.header)
-        shot, = captures(self.folder, selection="nsv", training=training)
+        with self.assertRaises(FileNotFoundError):
+            captures(self.folder, selection="nsv", rack=self.folder)
+        (self.folder / "DISPLAY_nsv.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="nsv", training=training, rack=self.folder)
+        self.assertEqual(shot["views"]["Rack"], "DISPLAY_nsv.png")
         self.assertFalse(shot["portable"])
         self.assertEqual(shot["views"]["Insert"], "Range%20proof/INSERT_nsv.png")
         self.assertNotIn("reload", shot)

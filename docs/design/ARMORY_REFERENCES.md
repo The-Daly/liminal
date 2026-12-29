@@ -39,8 +39,10 @@ py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --require-views --trai
 Open the generated `index.html` in the catalog folder. Pick Bench, Aim, Fire or
 Reload and use Previous/Next to compare that view across weapons. Switch
 back to Floor to see the loose models. Range-only items have a separate
-Mounted / Reload / Insert sequence. These are earlier or separate sessions,
-not proof of a field pickup. Keep both folders together; pictures are linked,
+Mounted / Reload / Insert sequence. Add `--rack Saved/CatalogReview-RACKID`
+from a separate `-LDStudies=m4a1 -LDDisplayReview` run for wall views of
+the seven training exhibits. These are not proof of a field pickup.
+Keep the folders together; pictures are linked,
 not embedded. A complete gallery does not replace checking the Unreal logs.
 
 For revised models, use `-LDSideReview` with `-LDInspectCatalog` to capture
@@ -127,7 +129,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `rpdn` | [RPDN](https://commons.wikimedia.org/wiki/Category%3ARPD_in_Vietnamese_service) | Family only |
 | `nsv` | [NSV](https://weaponsystems.net/system/954-BB03%20-%20NSV) | Exterior reference |
 | `m2hb` | [M2HB](https://commons.wikimedia.org/wiki/File%3ABrowning_M2HB_USMC.jpg) | Exterior reference |
-| `kpvt` | [KPVT](https://weaponsystems.net/system/356-Vladimirov%2BKPV-15) | Family only |
+| `kpvt` | [BTR-80 KPVT photograph](https://commons.wikimedia.org/wiki/File:BTR-80_14.5mm_KPVT_machine_gun.jpg) | Long slot rhythm, faded olive cradle and flared front profile. Original sealed range prop. |
 | `m240` | [M240](https://commons.wikimedia.org/wiki/Category%3AM240_machine_gun) | Exterior reference |
 | `m242` | [M242](https://weaponsystems.net/system/524-25mm%2BBushmaster) | Exterior reference |
 | `pkmt` | [PKMT](https://weaponsystems.net/system/609-PKT-16) | Family only |
