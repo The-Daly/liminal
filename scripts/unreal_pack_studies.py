@@ -8,7 +8,7 @@ from starter_packs import ISSUE
 from unreal_expedition_media import ASSETS, ROOT, SAVED, TOOLS
 
 
-def import_studies(pattern="*.png"):
+def import_studies(pattern="*.png", skin=False):
     # Reimport emits Content Browser events requiring a live Slate application.
     if "-run=pythonscript" in u.SystemLibrary.get_command_line().lower():
         raise RuntimeError("Use rendered -ExecutePythonScript, not a commandlet")
@@ -16,16 +16,19 @@ def import_studies(pattern="*.png"):
     names = set(load_registry().items) | {bag.role for bag in ISSUE.values()}
     from armory_models import PARTS
     names.update("mounted_"+part for part in PARTS)
-    paths = sorted((SAVED / "PackStudies").glob(pattern))
+    paths = sorted((SAVED / ("KitSkin" if skin else "PackStudies")).glob(pattern))
     if not paths:
         raise FileNotFoundError("Render the Blender studies before importing")
     for source in paths:
         # Interchange may report zero texture size until the next render frame.
         with source.open("rb") as file:
             header = file.read(24)
-        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != (512, 360):
+        if not skin and (header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != (512, 360)):
             raise RuntimeError(f"Expected 512x360 PNG: {source.name}")
-        if source.stem not in names:
+        if skin:
+            if source.stem not in {"KitSleeve", "KitPocket", "KitTray", "KitStub", "KitRecord"}:
+                raise ValueError(source.name)
+        elif source.stem not in names:
             raise ValueError(f"Unmapped item: {source.name}")
         task = u.AssetImportTask()
         task.set_editor_properties(dict(filename=str(source), destination_path=folder,
@@ -38,13 +41,16 @@ def import_studies(pattern="*.png"):
         if not ASSETS.save_loaded_asset(texture, False):
             raise RuntimeError(f"Could not save texture: {source.name}")
         u.log("LD: IMPORTED STUDY " + source.stem)
-    u.log(f"LD: IMPORTED {len(paths)} BLENDER STUDIES")
+    category = "KIT SURFACES" if skin else "BLENDER STUDIES"
+    u.log(f"LD: IMPORTED {len(paths)} {category}")
 
 
 if __name__ == "__main__":
     selection = next((arg.split("=", 1)[1] for arg in u.SystemLibrary.get_command_line().split()
                       if arg.startswith("-LDStudies=")), None)
-    if "-LDMountedIcons" in u.SystemLibrary.get_command_line():
+    if "-LDKitSkin" in u.SystemLibrary.get_command_line():
+        import_studies("Kit*.png", skin=True)
+    elif "-LDMountedIcons" in u.SystemLibrary.get_command_line():
         import_studies("mounted_attachment_*.png")
     elif selection is None:
         import_studies()

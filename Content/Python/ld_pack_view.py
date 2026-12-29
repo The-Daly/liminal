@@ -192,8 +192,26 @@ class PackViewMixin:
         self._shade(index, base)
         return index
 
+    def _surface(self, index, name):
+        # One brush per existing border; tint changes still convey drop validity.
+        if name not in self._surfaces:
+            self._surfaces[name] = u.load_asset("/Game/Expedition/PackIcons/Kit" + name)
+        if self._surfaces[name]:
+            self.widgets[index][0].set_brush_from_texture(self._surfaces[name])
+
+    def _dress_pack(self):
+        # The HUD may exist for an entire raid without the pack ever opening.
+        self._surface(self.kit_label, "Stub")
+        self._surface(self.pack_title, "Record")
+        self._surface(self.pack_side, "Tray")
+        for key, (panel, _, _) in self.gear_tiles.items():
+            self._surface(panel, "Sleeve" if key in ("Sling", "Back") else "Pocket")
+        for tile, _, _, _ in self.mount_tiles:
+            self._surface(tile, "Tray")
+
     def _new_sprite(self):
         tile = self._pack_line(-40, -40, 80, 80, 1)
+        self._surface(tile, "Tray")
         image = self._image(-128, -90, 256, 180)
         badge = self._pack_line(-26, -11, 52, 22, 12, PAPER, INK)
         name = self._pack_line(-68, -10, 136, 20, 12, PAPER)
@@ -210,6 +228,7 @@ class PackViewMixin:
     def make_pack(self, grid):
         self._size_grid(grid)
         self.pack_text, self.icons = [], {}
+        self._surfaces = {}
         self._bound_icons, self._used_icons = {}, set()
         self._pack_centres = []
         self._layers = []
@@ -251,7 +270,7 @@ class PackViewMixin:
         self._sprites = []
         self._drawn_sprites = 0
 
-        self.pack_side = line(498, -338, 342, 210, 1, ASH, LINER)
+        self.pack_side = line(498, -338, 342, 210, 1, ASH, (.064, .066, .056))
         self.inspected = self._image(541, -323, 256, 180)
         self.item_name = line(498, -124, 342, 66, 16, AMBER, WEBBING)
         self.item_type = line(498, -54, 342, 46, 13, ASH)
@@ -311,7 +330,7 @@ class PackViewMixin:
             if key == "Pack":
                 name = f"PACK   8 x {bag.rows}"
             selected = anchor is not None and anchor == grid.origin(grid.cursor)
-            color = FOCUS if selected else LINER
+            color = (.34, .16, .029) if selected else (.041, .044, .033)
             if grid.held is not None and key in grid.mounts:
                 if anchor == grid.cursor:
                     color = FIT if grid.can_place(anchor) else BLOCKED
@@ -372,7 +391,7 @@ class PackViewMixin:
             backing = self.widgets[tile][0]
             backing.set_render_scale(u.Vector2D((width-2)*self._fit/80, (height-2)*self._fit/80))
             backing.set_render_translation(center)
-            self._shade(tile, (.128,.084,.033) if grid.origin(grid.cursor) == source else (.006,.007,.008))
+            self._shade(tile, (.19,.104,.034) if grid.origin(grid.cursor) == source else (.035,.036,.032))
         image.set_render_scale(u.Vector2D(scale*self._fit, scale*self._fit))
         image.set_render_transform_angle(90. if turn else 0.)
         image.set_render_translation(center)
@@ -549,6 +568,8 @@ class PackViewMixin:
         grid = terminal.layout
         if not hasattr(self, "pack_text"):
             self.make_pack(grid)
+        if not self._surfaces:
+            self._dress_pack()
         self._size_grid(grid)
         fit = self.pack_fit()
         if fit != self._fit:

@@ -67,6 +67,10 @@ class FieldUIResources(unittest.TestCase):
             self.assertIs(first, hud._sprites[0][0])
             self.assertEqual(first.set_brush_from_texture.call_count, 2)
             self.assertEqual(len(hud._sprites), needed)
+            surfaces = [call.args[0] for call in self.ue.load_asset.call_args_list
+                        if call.args[0].startswith("/Game/Expedition/PackIcons/Kit")]
+            self.assertEqual(len(surfaces), 5)
+            self.assertEqual(len(set(surfaces)), 5)
 
     def test_full_pack_can_preview_a_mount_and_then_retire_it(self):
         hud = self.hud
