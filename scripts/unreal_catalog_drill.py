@@ -163,7 +163,24 @@ def exercise(s, command, check):
         from outpost_site import SITE, RIFLE_SPOT
         x,y = SITE.x+RIFLE_SPOT[0], SITE.y+RIFLE_SPOT[1]
         key_name = "outpost_rifle"
-        from field_attachments import SCOPE
+        from field_attachments import ATTACHMENTS, SCOPE
+        from expedition_run import ExpeditionRun
+        for index, part in enumerate(ATTACHMENTS):
+            s.run.cycle = index*4+3
+            s.level(SITE.layer)
+            s.place_depth(x,y-.85,SITE.layer)
+            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))
+            yield from settle(.6)
+            check(key_name not in s.ground.actors, "no rifle on part visit")
+            check_assembly(s.ground.actors["outpost_part"], part)
+            check(s.ground.focus(x,y-.85).id == "outpost_part", "loose part in reach")
+            yield from photo("OUTPOST_"+part)
+        before = s.run._inventory.carried.quantity(part)
+        yield from press("F")
+        saved = ExpeditionRun(s.run._path)
+        check("outpost_part" not in s.ground.actors and saved.loose_claimed("outpost_part")
+              and saved._inventory.carried.quantity(part) == before+1, "loose part pickup saved")
+        u.log("LD: OUTPOST PARTS PASSED")
         for cycle,model,parts in ((0,None,None),(6,"ak74u",()),(10,"svds",(SCOPE,LIGHT)),
                                   (14,"mosin",()),(2,"m4a1",(REFLEX,LIGHT))):
             s.run.cycle = cycle
@@ -192,7 +209,6 @@ def exercise(s, command, check):
         check(not s.hud.context.fitted, "pickup clears mount list")
         check(key_name not in s.ground.actors and s.run.fittings.get(item)==parts,
               "outpost fitted pickup")
-        from expedition_run import ExpeditionRun
         saved = ExpeditionRun(s.run._path)
         check(saved.loose_claimed(key_name) and saved.fittings.get(item)==parts,
               "outpost fitted save")

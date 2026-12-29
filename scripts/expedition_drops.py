@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from armory_catalog import PORTABLE
 from expedition_injury import VEST
-from field_attachments import LIGHT, REFLEX, SCOPE, compatible_parts, fit_key, slot_for
+from field_attachments import ATTACHMENTS, LIGHT, REFLEX, SCOPE, compatible_parts, fit_key, slot_for
 from inventory_model import InventoryError
 
 
@@ -66,6 +66,12 @@ _ROTATION = _FIRST_FINDS + tuple(sorted(
     PORTABLE.keys() - set(_FIRST_FINDS), key=lambda key: sha256(key.encode()).digest()))
 
 
+def outpost_part(cycle):
+    """The cabinet floor holds a loose part on the visit after a weapon."""
+    visit, phase = divmod(cycle, 4)
+    return ATTACHMENTS[visit % len(ATTACHMENTS)] if phase == 3 else None
+
+
 def outpost_weapon(cycle):
     """One sparse slot. Flip bare/fitted on the next lap through the catalogue."""
     visit = cycle // 4
@@ -86,6 +92,8 @@ class DropMixin:
 
     def loose_fittings(self, key):
         """None means absent; () means a plain find. Never reroll on layer entry."""
+        if key == "outpost_part" and not outpost_part(self.cycle):
+            return None
         if key != "outpost_rifle":
             return ()
         return outpost_weapon(self.cycle)[1]

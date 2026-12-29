@@ -219,12 +219,15 @@ class GroundLoot:
         if self._outpost and not run.active:
             if self._cycle != run.cycle:
                 # A new visit can keep the same claim key but change the mesh.
-                if "outpost_rifle" in self.actors:
-                    self._remove("outpost_rifle")
-                self.fixed = tuple(WorldDrop(key, run.loose_items[key], 1,
+                rotating = {"outpost_rifle": RIFLE_SPOT, "outpost_part": RIFLE_SPOT}
+                for key in rotating:
+                    if key in self.actors:
+                        self._remove(key)
+                items = run.loose_items
+                self.fixed = tuple(WorldDrop(key, items[key], 1,
                                              SITE.x+dx, SITE.y+dy, FLOOR, SITE.layer, parts)
-                                   for key, (dx,dy) in {**LOOSE,"outpost_rifle":RIFLE_SPOT}.items()
-                                   if (parts := run.loose_fittings(key)) is not None)
+                                   for key, (dx,dy) in {**LOOSE, **rotating}.items()
+                                   if key in items and (parts := run.loose_fittings(key)) is not None)
                 self._cycle = run.cycle
             fixed = tuple(row for row in self.fixed if not run.loose_claimed(row.id))
         if not changed and self._fixed == fixed and not self._local:

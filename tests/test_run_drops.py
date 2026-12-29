@@ -171,6 +171,25 @@ class RunDropsTests(unittest.TestCase):
                     self.assertTrue(set(parts).issubset(compatible_parts(item)))
             self.assertCountEqual(finds, list(PORTABLE))
 
+    def test_loose_parts_rotate_separately_and_cannot_be_claimed_twice(self):
+        from field_attachments import ATTACHMENTS
+        key = "outpost_part"
+        for cycle in range(4*len(ATTACHMENTS)):
+            run = ExpeditionRun(self.path.with_name(f"part-{cycle}.json"))
+            run.cycle = cycle
+            if cycle%4 != 3:
+                self.assertNotIn(key, run.loose_items)
+                self.assertFalse(run.claim_loose(key).startswith("Picked up"))
+                continue
+            part = ATTACHMENTS[cycle//4]
+            self.assertIsNone(run.loose_fittings("outpost_rifle"))
+            self.assertEqual(run.loose_items[key], part)
+            self.assertTrue(run.claim_loose(key).startswith("Picked up"))
+            saved = ExpeditionRun(run._path)
+            self.assertEqual(saved.claim_loose(key), "Already picked up.")
+            self.assertEqual(saved._inventory.carried.quantity(part), 1)
+            self.assertEqual(saved.fitted_count(part), 0)
+
     def test_every_outpost_find_survives_save_without_respawning(self):
         for visit in range(len(PORTABLE)):
             cycle = 4*visit + 2

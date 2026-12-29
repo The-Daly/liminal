@@ -41,6 +41,12 @@ come with loose ammunition, not a loaded magazine. The three
 [attachments](ATTACHMENTS.md#field-kits) have their own cases, not extra
 rolls in a gun case.
 
+The depth 3 outpost has a separate find beside the cabinet. In each
+four-deployment rotation the spot is empty twice, then holds a catalog
+weapon, then one loose part. The five part visits cycle through Reflex,
+Scope, Light, Hush and Drift. Returning in the same deployment never
+refreshes a claimed item.
+
 | Location | Case | Added contents |
 |---|---|---|
 | Level 0, depths 1 / 2 / 3 | `annex-1-3-0`, `annex-2-2-1`, `annex-3-1-2` respectively | One Survey Rifle and six rifle rounds **each** |
