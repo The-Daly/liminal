@@ -316,6 +316,39 @@ def _vepr_hunter(m):
     _tip(m,261,457,24)
 
 
+def _station_mark(m, side, x, y, z, code, size, ink):
+    from model_archive import _type
+    verts, faces = _type(code)
+    points = [(x+side*u*size, side*(y+d*size), z+v*size) for u,v,d in verts]
+    m._surface(ink, points, faces, smooth=False)
+
+
+def _canvas_saddle(m):
+    """Pinched seams between the two bands, with a faded field inventory tag."""
+    surface = BVHTree.FromBMesh(m.bm)
+    for side in SIDES:
+        for z in (8, -34):
+            seam = []
+            for i in range(23):
+                x = -465+4*i
+                height = z+1.4*sin(i*.3)+(.06*i if z > 0 else .32*i)
+                hit = surface.ray_cast((x,50*side,height),(0,-side,0))[0]
+                seam.append(hit)
+            m.tube(seam,1.25,"canvas",n=7)
+            for i in range(1,21,2):
+                m.tube(seam[i:i+2],1.39,"khaki",n=5)
+        m.box((-421,side*28,-11),(56,3,22),"canvas",1.1)
+        m.box((-421,side*29.5,-11),(52,1,18),"white",.4)
+        _station_mark(m,side,-421,30.1,-11,"C-21",13,"black")
+        for x in (-477,-366):
+            z = -31 if x == -477 else -20
+            loop = [(-11,8),(11,8),(13,6),(13,-6),(11,-8),
+                    (-11,-8),(-13,-6),(-13,6),(-11,8)]
+            m.tube([(x+u,side*31,z+v) for u,v in loop],1.6,"steel",n=8)
+            m.box((x,side*31,z+6),(18,3,15),"leather",1.2)
+            _stud(m,x,side*32,z+5,2.6)
+
+
 def _m21_sws(m):
     _heel(m,-551,-1,-120,"trim")
     _carve(m,[(-535,-3,-117,20),(-450,-1,-105,26),(-349,-3,-72,26),
@@ -327,6 +360,7 @@ def _m21_sws(m):
               (-335,15,-27,25),(-324,-6,-20,19)],"fabric",power=.58)
     for x, base in ((-477,-115),(-366,-84)):
         _strap(m,x,22,base,30,"leather")
+    _canvas_saddle(m)
     _spine(m,[(-169,-9),(-151,25),(51,25),(74,19),(85,-13)],"trim","badge")
     _crown(m,-161,71,"gunmetal",18)
     _carve(m,[(69,12,-16,21),(78,19,-18,25),(313,19,-16,24),(340,9,-13,17)],
@@ -350,11 +384,17 @@ def _m1a(m):
               (-320,-1,-72,25),(-297,-5,-60,23),(-262,-21,-54,20),
               (-200,-15,-69,21),(-147,-7,-61,23),(-100,-5,-51,24),
               (48,-4,-55,25),(96,-4,-46,25),(253,-4,-40,23),
-              (330,-2,-28,19)],"leather",("clippers","rust","rubber"))
+              (330,-2,-28,19)],"leather")
+    _checked_wood(m, [(-392,-27),(-300,-16),(-328,-54),(-409,-72)])
+    for side in SIDES:
+        # A recessed-looking enamel number inset with a rubbed metal rim.
+        for depth, radius, finish in ((24,17,"rubber"),(25,15,"steel"),(25.6,13,"black")):
+            m.rod((-456,side*(depth-3),-64),(-456,side*depth,-64),radius,finish,n=32)
+        _station_mark(m,side,-456,25.7,-64,"04",12,"khaki")
     _spine(m,[(-168,-17),(-140,10),(-108,23),(-14,20),(49,17),(76,11),
               (93,-15)],"leather","plate")
     _carve(m,[(59,7,-17,16),(81,18,-17,21),(124,19,-18,22),
-              (289,13,-13,19),(326,6,-10,15)],"leather",("rust","clippers"))
+              (289,13,-13,19),(326,6,-10,15)],"leather")
     _flute(m,140,22,-23,161,"clippers",5)
     for x in (86,263):
         _carve(m,[(x-4,21 if x<100 else 17,-14,23),(x+4,21 if x<100 else 17,-14,23)],

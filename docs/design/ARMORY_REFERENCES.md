@@ -117,8 +117,8 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only; no verified physical counterpart. Original open stock, stepped nose and olive side panels. |
 | `svd` | [SVD](https://commons.wikimedia.org/wiki/File%3ASVD_rifle.jpg) | Exterior reference |
 | `svds` | [SVDS](https://weaponsystems.net/system/487-Dragunov%2BSVDS) | Exterior reference |
-| `m21_sws` | [M21 SWS](https://commons.wikimedia.org/wiki/File%3ARifle_M21_3.jpg) | Exterior reference |
-| `m1a` | [M1A](https://commons.wikimedia.org/wiki/Springfield_M1A) | Exterior reference |
+| `m21_sws` | [M21 SWS](https://commons.wikimedia.org/wiki/File%3ARifle_M21_3.jpg) | Exterior reference; sewn olive saddle, strap loops and C-21 tag are original field-station dressing. |
+| `m1a` | [M1A](https://commons.wikimedia.org/wiki/Springfield_M1A) | Exterior reference; walnut checkering panel and enamel 04 inset are original station details. |
 | `sr25` | [SR25](https://commons.wikimedia.org/wiki/File%3ASR-25_pic01.jpg) | Exterior reference |
 | `rsass` | [RSASS](https://en.wikipedia.org/wiki/Remington_Semi_Automatic_Sniper_System) | Exterior reference |
 | `vss` | [VSS](https://commons.wikimedia.org/wiki/File%3AAS_Val_and_VSS_Vintorez_at_Tula_State_Museum_of_Weapons.jpg) | Exterior reference |
