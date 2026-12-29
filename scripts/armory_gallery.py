@@ -194,7 +194,8 @@ main { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,24vw,380px)
 #family { padding-left:12px; border-left:1px solid #626364 }
 h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.035em }
 .tools { gap:13px; flex-wrap:wrap }
-#action { background:#17191a; color:var(--amber); padding:0 8px; font:12px var(--mono) }
+#action, #sight { background:#17191a; color:var(--amber); padding:0 8px; font:12px var(--mono) }
+#sight { width:100%; height:32px; border:1px solid var(--line); margin-bottom:10px }
 #original { color:#c3c4c2; font:12px var(--mono); gap:6px; min-height:40px }
 #original svg { width:16px }
 #original:hover { color:var(--amber) }
@@ -380,6 +381,7 @@ body:not(.expanded) #shrink { display:none }
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input type="search" id="search" placeholder="Find a model or family" aria-label="Find a model or family" autocomplete="off">
       </label>
+      <select id="sight" aria-label="Filter by sight" hidden><option value="">All sights</option></select>
     </div>
     <nav id="list" aria-label="Select a capture"></nav>
     <div class="hint row"><kbd>&larr;</kbd><kbd>&rarr;</kbd> Browse <kbd>/</kbd> Search</div>
@@ -391,6 +393,12 @@ let before = false, reloadFrame = 0, aiming = false;
 const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
+const sight = $("#sight");
+for (const label of ["Reflex", "Scope"]) {
+  const count = catalog.filter(item => item.views?.[label]).length;
+  if (count) sight.add(new Option(label + " / " + count, label));
+}
+sight.hidden = sight.length === 1;
 let matches = [], current = 0;
 const rows = catalog.map((item, index) => {
   const button = document.createElement("button");
@@ -462,6 +470,7 @@ function show(pos) {
   if (photo.getAttribute("src") !== src) photo.src = src;
   const link = new URLSearchParams({item: item.file.slice(0,-4)});
   if (selected) link.set("view", selected);
+  if (sight.value) link.set("sight", sight.value);
   if (before) link.set("before","1");
   if (aimed) link.set("aim","1");
   if (inHand && !selected) link.set("frame", String(reloadFrame));
@@ -475,7 +484,8 @@ function refresh() {
   const query = search.value.trim().toLowerCase();
   matches = [];
   catalog.forEach((item, index) => {
-    const visible = [item.name, item.family, item.file].some(text => text.toLowerCase().includes(query));
+    const visible = (!sight.value || item.views?.[sight.value]) &&
+      [item.name, item.family, item.file].some(text => text.toLowerCase().includes(query));
     rows[index].hidden = !visible;
     if (visible) matches.push(index);
   });
@@ -521,11 +531,18 @@ $("#prev").onclick = () => step(-1);
 $("#next").onclick = () => step(1);
 $("#expand").onclick = $(".frame").onclick = expand;
 search.oninput = refresh;
-$(".empty button").onclick = () => { search.value = ""; refresh(); search.focus(); };
+sight.onchange = () => {
+  action.replaceChildren(new Option(sight.value, sight.value));
+  before = false;
+  reloadFrame = 0;
+  refresh();
+  sight.blur();
+};
+$(".empty button").onclick = () => { search.value = ""; sight.value = ""; refresh(); search.focus(); };
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
-  if (event.target === action && key.toLowerCase() !== "b") return;
+  if (event.target === sight || (event.target === action && key.toLowerCase() !== "b")) return;
   if (event.target === search) {
     if (key === "Enter" && matches.length) rows[current].focus();
     if (key === "Escape") { search.value = ""; refresh(); search.blur(); }
@@ -554,6 +571,8 @@ function openCapture() {
   rows[current].removeAttribute("aria-current");
   current = Math.max(0, index);
   search.value = "";
+  const filter = link.get("sight");
+  sight.value = index >= 0 && catalog[index].views?.[filter] ? filter : "";
   before = index >= 0 && link.get("before") === "1";
   aiming = index >= 0 && link.get("aim") === "1";
   reloadFrame = index >= 0 && ["1","2"].includes(link.get("frame")) ? Number(link.get("frame")) : 0;
@@ -586,6 +605,39 @@ def verify_floor_views(folder, shots):
         if pixels in seen:
             raise ValueError(f"{shot['name']}: duplicate floor capture of {seen[pixels]}")
         seen[pixels] = shot["name"]
+
+
+def verify_optic_views(folder, shots):
+    """Check the fixed Level 0 sight picture, not arbitrary gameplay lighting."""
+    from PIL import Image, ImageStat
+
+    for shot in shots:
+        for optic in ("Reflex", "Scope"):
+            filename = shot.get("views", {}).get(optic)
+            if not filename:
+                continue
+            with Image.open(folder / unquote(filename)) as image:
+                frame = image.convert("RGB")
+            x, y = frame.width // 2, frame.height // 2
+            scale = frame.height / 720
+            label = f"{shot['name']} / {optic}"
+            # The target is lit wallpaper. Sample either side of the HUD dot,
+            # inside the scope's central gap, clear of the dot's drop shadow.
+            for side in (-1, 1):
+                cx = x + round(side * 12 * scale)
+                radius = max(1, round(4 * scale))
+                patch = frame.crop((cx-radius, y-radius, cx+radius, y+radius))
+                if ImageStat.Stat(patch.convert("L")).median[0] < 75:
+                    raise ValueError(f"{label}: blocked sightline")
+                if optic == "Scope":
+                    cx = x + round(side * 35 * scale)
+                    tick = frame.crop((cx-1, y-radius, cx+2, y+radius+1))
+                    if tick.convert("L").getextrema()[0] > 55:
+                        raise ValueError(f"{label}: missing horizontal reticle")
+            center = frame.crop((x-2, y-2, x+3, y+3))
+            red = any(r > 190 and g < 90 and b < 90 for _, (r,g,b) in center.getcolors())
+            if red != (optic == "Reflex"):
+                raise ValueError(f"{label}: incorrect center dot")
 
 
 def verify_firing_views(folder, shots):
@@ -645,6 +697,8 @@ def main():
     if args.check_firing:
         verify_floor_views(folder, shots)
         verify_firing_views(folder, shots)
+        if args.require_optics:
+            verify_optic_views(folder, shots)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")

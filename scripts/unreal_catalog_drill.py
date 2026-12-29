@@ -335,7 +335,8 @@ def exercise(s, command, check):
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
         check(len(catalog) == len(_WOOD), "every stained model registered")
     # All weapon captures must exercise the actual drop and pickup path.
-    firing_only = "-LDFiringOnly" in u.SystemLibrary.get_command_line()
+    firing_only = any(flag in u.SystemLibrary.get_command_line()
+                      for flag in ("-LDFiringOnly", "-LDOpticsOnly"))
     capture_all = "-LDAllWeaponViews" in u.SystemLibrary.get_command_line()
     part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
     if part_review:
@@ -447,6 +448,61 @@ def exercise(s, command, check):
     if "-LDInspectCatalog" in u.SystemLibrary.get_command_line():
         yield from inspect_catalog(s, shots, key, photo, check)
         return
+    def review_sights(item, title, initial):
+        view = s.combat.long_view
+        for part, optic in OPTICS.items():
+            if part not in compatible_parts(item):
+                continue
+            yield from key("RightMouseButton", False)
+            carried = s.run._inventory.carried
+            if carried.quantity(part) <= s.run.fitted_count(part):
+                carried.add_item(s.run._registry,part)
+            s.run.set_attachment(item,part,True)
+            yield from key("RightMouseButton", True)
+            yield from settle(.55)
+            check(gun.optic==optic and optic in view.active and s.combat.aim == 1
+                  and view.parts[optic].static_mesh.get_name()=="SM_LD_Field"+optic,
+                  "mounted "+optic+" "+item)
+            check(s.hud.reflex_lit == (optic == "Reflex"), "sight reticle "+title)
+            yield from photo(optic.upper()+"_"+title, immediate=True)
+            yield from key("RightMouseButton", False)
+            s.run.set_attachment(item,part,False)
+            yield from key("RightMouseButton", True)
+            yield from settle(.55)
+            check(optic not in view.active and s.combat.aim == 1, "restore irons "+item)
+            check(not s.hud.reflex_lit, "iron reticle restored "+item)
+        if initial:
+            yield from key("RightMouseButton", False)
+            s.run.set_attachment(item, initial, True)
+            yield from key("RightMouseButton", True)
+            yield from settle(.55)
+            check(gun.optic == OPTICS[initial], "restore original optic "+item)
+
+    if "-LDOpticsOnly" in u.SystemLibrary.get_command_line():
+        count = 0
+        for item, title in shots:
+            sights = set(compatible_parts(item)).intersection(OPTICS)
+            if not sights:
+                continue
+            pack = s.run._inventory.carried
+            if not pack.quantity(item):
+                pack.add_item(s.run._registry, item)
+            gun.equip(item)
+            check(gun.item_id == item, "equipped for optics "+title)
+            initial = next((p for p in s.run.fittings.get(item, ()) if p in OPTICS), None)
+            if initial:
+                s.run.set_attachment(item, initial, False)
+            yield from key("RightMouseButton", True)
+            yield from settle(.55)
+            yield from review_sights(item, title, initial)
+            yield from key("RightMouseButton", False)
+            gun.equip(PISTOL)
+            s.run.discard(item)
+            count += len(sights)
+        check(count > 0, "compatible sights selected")
+        u.log(f"LD: OPTICS PASSED {count}")
+        return
+
     for item, title in shots:
         pack = s.run._inventory.carried
         if not pack.quantity(item):
@@ -920,32 +976,7 @@ def exercise(s, command, check):
         if capture_all or item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
         if review_optics:
-            for part, optic in OPTICS.items():
-                if part not in compatible_parts(item):
-                    continue
-                yield from key("RightMouseButton", False)
-                carried = s.run._inventory.carried
-                if carried.quantity(part) <= s.run.fitted_count(part):
-                    carried.add_item(s.run._registry,part)
-                s.run.set_attachment(item,part,True)
-                yield from key("RightMouseButton", True)
-                yield from settle(.55)
-                check(gun.optic==optic and optic in view.active and s.combat.aim == 1
-                      and view.parts[optic].static_mesh.get_name()=="SM_LD_Field"+optic,
-                      "mounted "+optic+" "+item)
-                yield from photo(optic.upper()+"_"+title)
-                yield from key("RightMouseButton", False)
-                s.run.set_attachment(item,part,False)
-                yield from key("RightMouseButton", True)
-                yield from settle(.55)
-                check(optic not in view.active and s.combat.aim == 1, "restore irons "+item)
-                check(not s.hud.reflex_lit, "iron reticle restored "+item)
-            if initial:
-                yield from key("RightMouseButton", False)
-                s.run.set_attachment(item, initial, True)
-                yield from key("RightMouseButton", True)
-                yield from settle(.55)
-                check(gun.optic == OPTICS[initial], "restore original optic "+item)
+            yield from review_sights(item, title, initial)
         capture_fire = capture_all or shotgun or item in ("weapon_ld_m4a1",PISTOL)
         if shotgun:
             # Snapshot by value; Unreal's property wrapper can follow the live component.

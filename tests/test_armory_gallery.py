@@ -6,11 +6,36 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from armory_gallery import captures, verify_floor_views
+from armory_gallery import captures, verify_floor_views, verify_optic_views
 from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_sight_picture_requires_clear_center_and_correct_reticle(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow checks require ModelTools")
+        shots = [dict(name="test", views={"Reflex":"red.png", "Scope":"glass.png"})]
+        frame = Image.new("RGB", (1280,720), "tan")
+        frame.save(self.folder / "red.png")
+        frame.save(self.folder / "glass.png")
+        with self.assertRaisesRegex(ValueError, "center dot"):
+            verify_optic_views(self.folder, shots)
+        frame.putpixel((640,359), (255,30,12))
+        frame.save(self.folder / "red.png")
+        with self.assertRaisesRegex(ValueError, "horizontal reticle"):
+            verify_optic_views(self.folder, shots)
+        frame.putpixel((640,359), (255,240,184))
+        for x in (605,675):
+            frame.putpixel((x,360), (0,0,0))
+        frame.save(self.folder / "glass.png")
+        verify_optic_views(self.folder, shots)
+        frame.paste("black", (624,350,636,370))
+        frame.save(self.folder / "glass.png")
+        with self.assertRaisesRegex(ValueError, "blocked sightline"):
+            verify_optic_views(self.folder, shots)
+
     def test_floor_check_rejects_empty_and_repeated_frames(self):
         try:
             from PIL import Image
