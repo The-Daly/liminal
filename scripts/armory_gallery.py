@@ -89,8 +89,9 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 required.update(OPTICS[p].upper() for p in compatible_parts(item) if p in OPTICS)
             for prefix, label in (("READY","Ready"), ("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
                                   ("PRESHOT","Before shot"), ("ONSET","Flash"), ("FIRE","Fire"),
-                                  ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke"),
-                                  ("ACTION","Cycle"), ("RETURN","Back on grip"),
+                                  ("CYCLE","Pump"), ("SLIDE","Slide"), ("REACH","Reach"),
+                                  ("FOLLOW","Smoke"), ("ACTION","Cycle"),
+                                  ("RELEASE","Release"), ("RETURN","Back on grip"),
                                   ("POUCH","Between rounds")):
                 frame = folder / f"{prefix}_{title}.png"
                 if not frame.is_file():
@@ -661,7 +662,8 @@ def verify_firing_views(folder, shots):
             continue
         views = shot["views"]
         start_view = "Before shot" if "Before shot" in views else "Aim"
-        sequences = {start_view: ("Fire", "Smoke", "Flash", "Slide", "Pump", "Cycle", "Back on grip")}
+        sequences = {start_view: ("Fire", "Reach", "Smoke", "Flash", "Slide", "Pump",
+                                  "Cycle", "Release", "Back on grip")}
         if "Hip ready" in views:
             sequences["Hip ready"] = ["Hip " + stage.lower() for stage in HIP_SEQUENCE[1:]]
         for start, labels in sequences.items():

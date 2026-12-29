@@ -76,11 +76,12 @@ class GalleryTests(unittest.TestCase):
         (self.folder / "aug_a3.png").write_bytes(self.header)
 
     def test_bolt_cycle_and_return_are_separate_views(self):
-        for name in ("m700", "ACTION_M700", "RETURN_M700", "POUCH_M700"):
+        for name in ("m700", "REACH_M700", "ACTION_M700", "RELEASE_M700", "RETURN_M700", "POUCH_M700"):
             (self.folder / (name+".png")).write_bytes(self.header)
         shot, = captures(self.folder, selection="m700")
         self.assertEqual(list(shot["views"].items()), [
-            ("Cycle", "ACTION_M700.png"), ("Back on grip", "RETURN_M700.png"),
+            ("Reach", "REACH_M700.png"), ("Cycle", "ACTION_M700.png"),
+            ("Release", "RELEASE_M700.png"), ("Back on grip", "RETURN_M700.png"),
             ("Between rounds", "POUCH_M700.png")])
 
     def test_each_loose_attachment_requires_its_own_fitted_capture(self):

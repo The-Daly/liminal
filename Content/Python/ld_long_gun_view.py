@@ -202,7 +202,9 @@ class LongGunView:
                     # Match the open wrist at the mesh swap in both directions.
                     turn = 2*approach-1
                     turn = turn*turn*(3-2*turn)
-                    wrist = u.Rotator(pitch=-9*turn, yaw=-12*turn, roll=-angle*.58*turn)
+                    # The sleeve extends along -X. Positive pitch keeps the
+                    # forearm below the bolt instead of lifting it into view.
+                    wrist = u.Rotator(pitch=10*turn, yaw=-18*turn, roll=-angle*.58*turn)
                     self._part(right).set_relative_rotation(wrist, False, True)
                     self._hand_offsets[right] = u.MathLibrary.transform_location(
                         u.Transform(rotation=wrist), self._hand_offsets["Glove"])

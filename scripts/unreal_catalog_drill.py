@@ -458,6 +458,38 @@ def exercise(s, command, check):
     if "-LDInspectCatalog" in u.SystemLibrary.get_command_line():
         yield from inspect_catalog(s, shots, key, photo, check)
         return
+
+    def palm_position(part):
+        prop = part.get_editor_property
+        local = u.Transform(location=prop("relative_location"),
+                            rotation=prop("relative_rotation"),
+                            scale=prop("relative_scale3d"))
+        return u.MathLibrary.transform_location(local, u.Vector(36.7,14.3,-18.6))
+
+    def check_cycle_grip(stage):
+        handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
+        cycling_hand = view.parts["CycleGlove"]
+
+        support = view.parts["Support"]
+        check(support.is_visible() and
+              (palm_position(support)-u.Vector(*PROFILES[item].support)).length()<.01,
+              "support stays on fore-end "+stage+" "+title)
+        check(palm_position(cycling_hand).y > 4., "cycling hand stays right "+stage+" "+title)
+        # A correct local grip can still obscure the action in perspective.
+        camera_frame = u.Transform(location=camera.get_camera_location(),
+                                   rotation=camera.get_camera_rotation())
+        def screen_x(local):
+            world = u.MathLibrary.transform_location(view.actor.get_actor_transform(), local)
+            point = u.MathLibrary.inverse_transform_location(camera_frame, world)
+            check(point.x > 0., "cycling grip in front of camera "+stage+" "+title)
+            return point.y / point.x
+
+        receiver = u.Vector(handle.get_editor_property("relative_location").x, 0., 0.)
+        check(screen_x(palm_position(cycling_hand)) > screen_x(receiver) + .08,
+              "cycling palm clears receiver in camera view "+stage+" "+title)
+        check(cycling_hand.is_visible() and not view.parts["Glove"].is_visible(),
+              "cycling glove visible "+stage+" "+title)
+
     def review_sights(item, title, initial):
         view = s.combat.long_view
         for part, optic in OPTICS.items():
@@ -1089,6 +1121,10 @@ def exercise(s, command, check):
                   "stable firing camera "+item)
             check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),
                   "reused smoke actors "+item)
+            if handle_x is not None and "-LDGripReview" in flags:
+                yield from settle(max(0., .12-s.combat.shot_age))
+                check_cycle_grip("reach")
+                yield from photo("REACH_"+title, show_ui=False, immediate=True)
             if item == "weapon_ld_m4a1" or "-LDShotSequence" in flags:
                 yield from settle(max(0., .19-s.combat.shot_age))
                 check(.18 <= s.combat.shot_age < .26 and s.combat.smoke.pool[cursor][2] is not None,
@@ -1100,34 +1136,14 @@ def exercise(s, command, check):
                 check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
                       "independent handle travel "+title)
                 closed = view.parts["CycleGlove"]
-                def palm_position(part):
-                    prop = part.get_editor_property
-                    local = u.Transform(location=prop("relative_location"),
-                                        rotation=prop("relative_rotation"),
-                                        scale=prop("relative_scale3d"))
-                    return u.MathLibrary.transform_location(local, u.Vector(36.7,14.3,-18.6))
-
-                support = view.parts["Support"]
-                check(support.is_visible() and
-                      (palm_position(support)-u.Vector(*PROFILES[item].support)).length()<.01,
-                      "support stays on fore-end "+title)
-                check(palm_position(closed).y > 4., "cycling hand stays right "+title)
-                # A correct local grip can still obscure the action in perspective.
-                camera_frame = u.Transform(location=camera.get_camera_location(),
-                                           rotation=camera.get_camera_rotation())
-                def screen_x(local):
-                    world = u.MathLibrary.transform_location(view.actor.get_actor_transform(), local)
-                    point = u.MathLibrary.inverse_transform_location(camera_frame, world)
-                    check(point.x > 0., "cycling grip in front of camera "+title)
-                    return point.y / point.x
-
-                receiver = u.Vector(handle.get_editor_property("relative_location").x, 0., 0.)
-                check(screen_x(palm_position(closed)) > screen_x(receiver) + .08,
-                      "cycling palm clears receiver in camera view "+title)
-                check(closed.is_visible() and not view.parts["Glove"].is_visible()
-                      and abs(closed.get_editor_property("relative_rotation").roll) > 20,
+                check_cycle_grip("pull")
+                check(abs(closed.get_editor_property("relative_rotation").roll) > 20,
                       "closed hand follows handle "+title)
                 yield from photo("ACTION_"+title, show_ui=False, immediate=True)
+                if "-LDGripReview" in flags:
+                    yield from settle(max(0., .418-s.combat.shot_age))
+                    check_cycle_grip("release")
+                    yield from photo("RELEASE_"+title, show_ui=False, immediate=True)
             command("slomo 1")
             if handle_x is not None:
                 yield from settle(.32)
