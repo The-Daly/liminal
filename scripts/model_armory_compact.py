@@ -7,8 +7,8 @@ from math import cos, sin, tau
 from random import Random
 
 from armory_parts import Assembly
-from expedition_mesh import OUT, ROOT, Vector, bmesh, bpy
-from model_display_carbine import _profile, _round, _skin, _stud
+from expedition_mesh import Model, OUT, ROOT, Vector, bmesh, bpy
+from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
 
@@ -140,19 +140,51 @@ def _seal(m,x,y,z,accent):
             m.box((x-2+w/2,side*(y+1),z+4-4*i),(w,1,1.9),"reflect")
 
 
+def _vented_casting(m, path, finish, power, centers, slope):
+    """Cut capsule reveals through the isolated casting before adding its liner."""
+    shell, cuts = Model(), Model()
+    _sculpt(shell,path,finish,power)
+    for x in centers:
+        outline = []
+        for sign in (1,-1):
+            for i in range(9):
+                angle = tau*(i-4)/16
+                dx = sign*(4.8+3.8*cos(angle))
+                outline.append((x+dx,7+sign*3.8*sin(angle)+slope*dx))
+        _profile(cuts,outline,0,80,"black")
+    _cut_shell(m,shell,cuts,finish,len(centers),"compact")
+    m.box(((centers[0]+centers[-1])/2,0,7),(centers[-1]-centers[0]+22,21,20),"black",2)
+    for side in SIDES:
+        m.rod((centers[0]-9,side*10.5,5),(centers[-1]+9,side*10.5,5),1,"gunmetal",n=8)
+
+
+def _open_sight(m, x, base, front):
+    # A visible channel between the ears replaces the old solid silhouette.
+    m.box((x,0,(base+45)/2),(26,23,45-base),"gunmetal",1.8)
+    for side in SIDES:
+        _profile(m,[(x-12,42),(x-7,56),(x+2,56),(x+11,42)],
+                 side*(7 if front else 10),3.5,"rubber",.8)
+        m.box((x-6,side*(7 if front else 10),51),(1.5,1.9,3),"steel",.45)
+    if front:
+        m.box((x,0,49),(4,2.8,10),"black",.6)
+        m.box((x-2,0,53),(1,2.3,2),"neutral",.35)
+    _studs(m,[(x,11.5,41,3.5)])
+
+
 def mdr(m):
     """Breakwater: overlapping slate shells and a swept, scalloped chin."""
     _pad(m,-330,24,131,24,19,"rubber")
-    _sculpt(m,[(-325,-34,21,51),(-299,-36,27,60),(-258,-33,28,56),
-               (-185,-14,27,43),(-79,-10,27,41),(28,-12,26,42),
-               (107,-10,25,38),(169,-7,24,33),(214,-3,19,23)],"neutral_trim",.4)
-    _sculpt(m,[(-324,12,20,11),(-301,20,26,18),(-197,23,28,17),
-               (-143,24,25,15),(-113,21,20,10)],"rubber",.56)
+    _vented_casting(m,[(-325,-34,21,51),(-299,-36,27,60),(-258,-33,28,56),
+               (-185,-22,27,35),(-143,-19,27,37),(-79,-10,27,41),(28,-12,26,42),
+               (107,-10,25,38),(169,-7,24,33),(214,-3,19,23)],
+               "neutral_trim",.4,range(101,202,23),.76)
+    _sculpt(m,[(-324,12,20,11),(-301,20,26,18),(-223,20,28,20),
+               (-200,14,25,14),(-178,9,20,6)],"rubber",.56)
     _profile(m,[(-257,-27),(-170,-11),(-39,-31),(-30,-63),
                 (-58,-88),(-155,-83),(-184,-61),(-240,-63)],0,45,"gunmetal",4)
-    _panels(m,[(-311,9),(-172,17),(-206,-21),(-247,-48),(-302,-77)],
+    _panels(m,[(-311,9),(-172,10),(-206,-21),(-247,-48),(-302,-77)],
             26,5,"gunmetal",2)
-    _panels(m,[(-215,-20),(-160,20),(-22,19),(38,-21),(-62,-43),(-180,-37)],
+    _panels(m,[(-215,-20),(-160,12),(-22,19),(38,-21),(-62,-43),(-180,-37)],
             26,5,"neutral_trim",2)
     _panels(m,[(-200,-21),(-159,10),(-73,10),(-83,-8),(-140,-10),(-160,-23)],
             28,3,"black")
@@ -170,10 +202,13 @@ def mdr(m):
     for side in SIDES:
         for i in range(8):
             m.box((-294+i*7,side*28.5,-41+i*3),(3,1.7,15),"rubber",.72,rot=(0,27,0))
-        for i in range(5):
-            x = 97+20*i
-            m.box((x,side*(25-.35*i),6),(11,4,23),"black",1.94,rot=(0,-32,0))
-            m.box((x+1,side*(27-.35*i),5),(5,1.4,16),"gunmetal",.66,rot=(0,-32,0))
+        m.box((-102,side*28.6,-22),(55,2,9),"black",.9)
+        for i in range(8):
+            m.box((-124+i*6,side*29.6,-22),(3,1.6,7),"gunmetal",.6,rot=(0,16,0))
+        m.box((27,side*28,0),(58,2,8),"black",.9)
+        m.box((22,side*29,0),(40,2,4),"steel",.85)
+    _panels(m,[(101,-9),(185,-8),(174,-23),(115,-26)],24,4,"rubber")
+    _studs(m,[(112,26,-16,3),(170,26,-15,3)])
     _sweep(m,[(99,-15,16,9),(120,-32,21,13),(152,-39,22,13),
               (190,-33,21,13),(211,-19,16,9)],"rubber",.54)
     for i in range(6):
@@ -184,11 +219,11 @@ def mdr(m):
     _sweep(m,[(21,-64,10,5),(37,-86,10,5),(75,-91,9,5),
               (93,-79,9,5),(102,-33,10,8)],"neutral_trim")
     _profile(m,[(45,-41),(58,-45),(52,-68),(62,-80),(50,-76),(42,-63)],0,10,"black",2)
+    _profile(m,[(-149,12),(-146,32),(-71,33),(-45,19)],0,24,"gunmetal",2)
     _ridge(m,-147,64,33,"gunmetal")
     _ridge(m,68,177,30,"gunmetal")
-    for x,z in ((-121,34),(157,31)):
-        _profile(m,[(x-14,z),(x-9,z+20),(x+2,z+23),(x+15,z)],0,23,"rubber",2)
-        _studs(m,[(x,11.5,z+13,3.5)])
+    _open_sight(m,-121,34,False)
+    _open_sight(m,157,31,True)
     _nose(m,204,314,12,46,"black")
 
 
@@ -280,9 +315,9 @@ def qbz191(m):
                (-278,15,19,9)],"gunmetal",.56)
     _round(m,[(-263,16),(-257,17),(-158,17),(-137,20)],"black")
     _round(m,[(-203,17),(-202,18.5),(-194,18.5),(-193,17)],"reflect")
-    _sculpt(m,[(-167,-6,16,20),(-146,-6,21,30),(-99,-7,23,33),
+    _vented_casting(m,[(-167,-6,16,20),(-146,-6,21,30),(-99,-7,23,33),
                (55,-7,23,33),(116,-2,22,28),(253,1,21,24),
-               (317,2,20,21)],"gunmetal",.31)
+               (317,2,20,21)],"gunmetal",.31,range(124,272,21),0)
     _profile(m,[(-141,-13),(98,-14),(83,-75),(23,-78),(-7,-50),
                 (-134,-54)],0,40,"rubber",4)
     _panels(m,[(-148,-19),(-127,21),(70,22),(96,4),(84,-24),
@@ -302,10 +337,11 @@ def qbz191(m):
             m.box((-90+5*i,side*27,0),(2,1.2,8),"black",.5,rot=(0,-18,0))
         for i in range(8):
             x = 124+i*21
-            y = side*(22-.14*i)
-            m.box((x,y,6),(16,3.4,8),"black",1.6)
-            m.box((x,y+side*1.5,3.4),(12,1.1,1.5),"steel",.5)
             m.box((x-1,side*(24-i*.24),-16),(7,3.6,17),"gunmetal",1.5,rot=(0,30,0))
+        m.box((-331,side*25,3),(92,4,19),"neutral_trim",1.8)
+        for i in range(9):
+            m.box((-363+i*8,side*27,3),(4,2,13),"black",.8,rot=(0,-21,0))
+    _studs(m,[(-370,27,3,3),(-293,27,3,3)])
     _lower(m,[(52,-62,17,33),(57,-114,17,35),(75,-175,17,34),
               (108,-224,16,33)],"rubber","gunmetal",4)
     _palm(m,-95,-50,-36,"rubber")
@@ -314,9 +350,8 @@ def qbz191(m):
     _profile(m,[(-49,-47),(-36,-53),(-42,-66),(-35,-74),(-47,-71)],0,10,"black",1)
     _ridge(m,-149,82,29,"rubber")
     _ridge(m,87,294,27,"gunmetal",14)
-    for x in (-130,281):
-        _profile(m,[(x-16,28),(x-11,56),(x+1,55),(x+19,27)],0,21,"rubber",2.5)
-        _studs(m,[(x,10.5,40,4)])
+    _open_sight(m,-130,28,False)
+    _open_sight(m,281,27,True)
     _nose(m,301,441,11,49,"black")
     _round(m,[(315,15),(319,18),(339,18),(342,13)],"rubber")
 
