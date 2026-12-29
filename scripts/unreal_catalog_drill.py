@@ -55,6 +55,11 @@ def inspect_catalog(s, shots, key, photo, check):
                 bench.draw(s)
                 check(PARTS[part] in bench.table.names and mount.key in bench.table.part_extents
                       and before == tuple(s.run.fittings.get(item, ())), f"{title} preview {part}")
+                if i == 1 and "-LDChoiceReview" in u.SystemLibrary.get_command_line():
+                    yield from photo("CHOICE_"+mount.key.upper()+"_"+title)
+                    check(bench.menu and bench.preview and bench.cursor == i
+                          and before == tuple(s.run.fittings.get(item, ())),
+                          f"{title} preserved preview {part}")
                 x, y, w, h = mount.row(bench.edge, i)
                 bench.click(s, (x+w/2, y+h/2))
                 check(not bench.menu and part in s.run.fittings.get(item, ())

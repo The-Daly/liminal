@@ -8,12 +8,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import far_side, mount_effect, pin_at, rotate_local, selector_positions, socket_effect
+from armory_layout import far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_scale_matches_centre_plane_at_both_zoom_settings(self):
+        for span in (26, 52.7, 81, 145, 213):
+            for zoom in (False, True):
+                label, pixels = scale_bar(span, zoom)
+                distance = float(label.split()[0])
+                self.assertLessEqual(pixels, 220)
+                self.assertGreater(pixels, 70)
+                for yaw in (-90, 90):
+                    x, _ = project((distance,0,0), (0,0,0), yaw, span, zoom)
+                    self.assertAlmostEqual(abs(x), pixels)
+
     def test_light_marker_only_hidden_behind_the_body(self):
         optic, muzzle, light = MOUNTS
         for angle in (15, 90, 165, 450):

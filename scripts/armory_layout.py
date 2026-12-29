@@ -138,11 +138,23 @@ def far_side(mount, yaw, roll):
     return rotate_local((0, -1, 0), yaw, roll)[0] > 1e-6
 
 
+def view_width(span, zoom):
+    """Centimetres across the plane of the turntable pivot, not the backdrop."""
+    return span / (1.55 if zoom else 1.)
+
+
+def scale_bar(span, zoom):
+    """Largest round reference distance fitting the centre of the footer."""
+    width = view_width(span, zoom)
+    cm = next(d for d in (20, 10, 5, 2, 1, .5, .2, .1) if d*WIDTH <= 220*width)
+    return f"{cm:g} cm", cm*WIDTH/width
+
+
 def project(point, pivot, yaw, span, zoom, roll=0):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
     x, y, z = rotate_local((v-c for v, c in zip(point, pivot)), yaw, roll)
     depth = 180 + x
-    scale = WIDTH / span * (1.55 if zoom else 1.)
+    scale = WIDTH / view_width(span, zoom)
     px = y * scale * 180/depth
     py = CENTER_Y + ((0 if zoom else REST_Y) - z*scale) * 180/depth
     return px, py

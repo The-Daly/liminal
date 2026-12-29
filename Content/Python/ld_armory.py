@@ -9,7 +9,7 @@ from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
                            assembly_label, contains, framing, mount_effect, pin_at, preview_parts,
-                           far_side, project, rotate_local, sockets)
+                           far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -270,7 +270,7 @@ class Turntable:
         for actor, offset in zip(self.models,self.offsets):
             rotated = u.Vector(*rotate_local((offset.x,offset.y,offset.z), self.yaw, self.roll))
             actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
-        angle = math.degrees(2*math.atan(self.span/(360*(1.55 if self.zoom else 1.))))
+        angle = math.degrees(2*math.atan(view_width(self.span, self.zoom)/360))
         self.capture.set_editor_property("fov_angle", angle)
         self.capture.capture_scene()
 
@@ -318,12 +318,17 @@ class Workbench:
         cell("title", -580,-428,906,66,25,COAL,PAPER)
         hud._surface(self.cells["id"], "Stub")
         hud._surface(self.cells["title"], "Record")
-        cell("weight", 332,-428,508,66,17,MINT)
+        cell("weight", 332,-428,508,66,17,MINT,STEEL)
         self.image = hud._image(-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT)
-        cell("turn", -840,352,1369,76,16,PAPER,STEEL)
-        cell("back", *self.BACK,17,PAPER,STEEL)
-        cell("message", -826,284,715,46,16,MINT)
-        cell("effect", 104,284,722,46,16,PAPER)
+        cell("turn", -840,352,1369,76,16,PAPER,DARK)
+        cell("back", *self.BACK,17,COAL,PAPER)
+        cell("message", -840,286,830,58,16,MINT,STEEL)
+        cell("effect", 310,286,530,58,16,PAPER,STEEL)
+        for key in ("turn", "back", "weight", "message", "effect"):
+            hud._surface(self.cells[key], "Record")
+        mobile(("scale","label"),310,58,15,PAPER)
+        for i in range(10):
+            mobile(("scale",i),20,8)
         for m in MOUNTS:
             mobile((m,"lead"),100,4)
             mobile((m,"point"))
@@ -336,6 +341,8 @@ class Workbench:
             mobile((m,"label"),240,29,15,BRASS)
             mobile((m,"part"),240,44,19)
             mobile((m,"arrow"),40,62,18,BRASS)
+            for key in ("label","part","arrow"):
+                hud._surface(self.cells[m,key], "Record")
         # Build the longest dropdown once. It floats above all leader lines.
         mobile("menu_back",354,124)
         for i in range(max(sum(slot_for(p)==m.key for p in PARTS) for m in MOUNTS)):
@@ -426,7 +433,7 @@ class Workbench:
             label += " / PREVIEW"
         self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,bg,label)
         self._place(hud,(mount,"part"),left+120,y+title_h/2,240,edge-title_h,bg,name)
-        self._place(hud,(mount,"arrow"),left+261,y,40,edge,bg,
+        self._place(hud,(mount,"arrow"),left+261,y,40,edge,(.15,.074,.018) if active else STEEL,
                     "^" if self.menu and active else "v")
 
     def _draw_menu(self, s, fitted):
@@ -456,6 +463,13 @@ class Workbench:
             self._place(hud,("effect",i),x+162,bottom,196,h/2,base,socket_effect(self.selected,(part,)))
             self._place(hud,("mass",i),x+308,bottom,90,h/2,base,f"{info['weight']*1000:.0f} g")
 
+    def _draw_scale(self, hud):
+        label, width = scale_bar(self.table.span, self.table.zoom)
+        self._place(hud,("scale","label"),150,315,312,58,DARK,label)
+        for i in range(10):
+            x = 150 + (i-4.5)*width/10
+            self._place(hud,("scale",i),x,334,width/10,6,BRASS if i%2 else STEEL)
+
     def draw(self, s):
         run, hud = s.run, s.hud
         fitted = run.fittings.get(self.fit_key, ())
@@ -480,7 +494,8 @@ class Workbench:
         for icon in self.icons.values():
             hud.picture(icon,None)
         hud.set(self.cells["mat"], " ")
-        hud.set(self.cells["id"], "LD   /   ARMORY")
+        hud.set(self.cells["id"], "FIELD   /   FITTING")
+        self._draw_scale(hud)
         title = info["display_name"].upper()
         if run._inventory.carried.quantity(self.item) > 1:
             title += f"   /   #{self.copy_index+1}"
@@ -526,8 +541,13 @@ class Workbench:
                     extra = f" +{len(owners)-1}" if len(owners)>1 else ""
                     hint = f"IN USE   /   {owners[0]}{extra}   /   Remove there first"
                     keys = "UP / DOWN   Select        ESC   Cancel"
+        if not hint and self.selected:
+            part = next((p for p in shown if slot_for(p)==self.selected.key), None)
+            name = run._registry.item(part)["display_name"] if part else "Empty mount"
+            hint = f"{self.selected.key.upper()}   /   {name}"
         hud.set(self.cells["message"],self.message or hint)
-        hud.set(self.cells["effect"], mount_effect(self.selected,fitted,shown) if self.selected else "")
+        effect = mount_effect(self.selected,fitted,shown) if self.selected else "Fixed assembly"
+        hud.set(self.cells["effect"], effect)
         hud.set(self.cells["turn"],keys)
         hud.set(self.cells["back"],"Q     /     BACK TO PACK")
 
