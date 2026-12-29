@@ -84,6 +84,10 @@ OPTIC_CENTER = 7.6
 REAR_FEED = {"Study_aug_a3", "Study_ash12", "Study_mdr"}
 
 
+FIXED_FEED = {"weapon_ld_sks", "weapon_ld_mosin", "weapon_ld_m700", "weapon_ld_vpo215"}
+FIXED_MESHES = {PROFILES[item].mesh for item in FIXED_FEED}
+
+
 def optic_offset(profile) -> tuple[float, float, float]:
     """Field and turntable placement in mesh-local UE centimetres."""
     return profile.optic_x, 0., profile.rise
@@ -151,6 +155,7 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     # Present the magazine beside the receiver, above the lower HUD edge.
     shotgun = lower if profile.mesh in ("PipeShotgun","SawedOff") else 0.
     present = lower if magazine_mesh(profile) else shotgun
+    fixed = lower if profile.mesh in FIXED_MESHES else 0.
     rear = present if profile.mesh in REAR_FEED else 0.
     clearance = _scope_clearance(profile, _scope_blend(aim, lower)) if optic == "Scope" else 0.
     # Keep raised cheek pads behind the camera near plane while aiming.
@@ -159,12 +164,12 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
         tuck = 7. * blend
     elif profile.mesh == "Study_mdr":
         tuck = 13. * blend
-    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear - tuck,
+    offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear + 9 * fixed - tuck,
               14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun - clearance)
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun + 5 * fixed - clearance)
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
               -9.5 * hip + .72 * twist - 15 * lower - 29 * shotgun,
-              -3 * hip - 1.35 * twist + 57 * lower + 21 * present - 34 * shotgun)
+              -3 * hip - 1.35 * twist + 57 * lower + 21 * present - 34 * shotgun - 64 * fixed)
     return offset, angles
 
 

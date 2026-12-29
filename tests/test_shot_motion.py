@@ -9,10 +9,28 @@ from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
 from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose, slide_travel, forearm_travel,
                          smoke_profile, wisp, SHOTGUNS, TIMING)
-from long_gun_view import PROFILES, loading, magazine_transform, pose
+from long_gun_view import FIXED_FEED
+from shot_motion import round_exchange
+from long_gun_view import PROFILES, loading, magazine_mesh, magazine_transform, pose
 
 
 class ShotMotionTests(unittest.TestCase):
+    def test_fixed_feed_round_follows_hand_and_releases(self):
+        self.assertEqual(FIXED_FEED, {item for item, p in PROFILES.items()
+                                     if not magazine_mesh(p) and item not in SHOTGUNS})
+        for item in FIXED_FEED:
+            rest = PROFILES[item].support
+            for frame in range(101):
+                palm, prop = round_exchange(frame/100, rest)
+                if frame in (0, 100):
+                    self.assertEqual(palm, rest)
+                if 18 <= frame < 66:
+                    location, _ = prop
+                    for a,b,offset in zip(location,palm,(-1.,4.6,2.5)):
+                        self.assertAlmostEqual(a-b,offset)
+                else:
+                    self.assertIsNone(prop)
+
     def test_grip_motion_follows_kick_and_returns_to_rest(self):
         for item in SHOTGUNS:
             for fps in (30,60,120,240):

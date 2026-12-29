@@ -22,6 +22,17 @@ def _ease(x):
 
 
 SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
+def round_exchange(t, rest):
+    """Carry one representative round over the receiver, then return empty."""
+    reach = _ease((t-.05)/.32)*(1-_ease((t-.68)/.28))
+    seat = _ease((t-.46)/.2)
+    arc = 4*reach*(1-reach)
+    target = (1., -10.+7*seat, 6.-4*seat)
+    x, y, z = (a+(b-a)*reach for a,b in zip(rest, target))
+    palm = (x, y-5*arc, z)
+    if not .18 <= t < .66:
+        return palm, None
+    return palm, ((x-1., palm[1]+4.6, z+2.5), -12*(1-seat))
 
 
 def forearm_travel(item, age):

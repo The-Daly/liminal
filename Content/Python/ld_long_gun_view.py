@@ -2,6 +2,8 @@
 import unreal as u
 
 from armory_catalog import DRUM_CONTACTS
+from long_gun_view import FIXED_FEED
+from shot_motion import round_exchange
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
@@ -156,6 +158,14 @@ class LongGunView:
         phase = gun.hand_progress if lower else 0.
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        if lower and gun.item_id in FIXED_FEED:
+            support, prop = round_exchange(phase, profile.support)
+            if prop:
+                location, tilt = prop
+                part = self._part("ReloadRound")
+                part.set_relative_location(u.Vector(*location), False, True)
+                part.set_relative_rotation(u.Rotator(pitch=tilt), False, True)
+                visible.add("ReloadRound")
         magazine = magazine_mesh(profile)
         if magazine:
             mag_location, mag_pitch = magazine_transform(profile, drop)
@@ -178,6 +188,8 @@ class LongGunView:
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
             if gun.item_id in SHOTGUNS:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
+            elif gun.item_id in FIXED_FEED:
+                wrist = u.Rotator(pitch=22+12*reach, yaw=12+37*reach, roll=-22-20*reach)
             elif profile.mesh.removeprefix("Study_") in DRUM_CONTACTS:
                 # Reach over the broad drum from its side rather than
                 # obscuring the exchange with the support sleeve.

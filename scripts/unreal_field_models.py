@@ -22,6 +22,9 @@ if __name__ == "__main__":
                 if f"-LD{optic}Only" in u.SystemLibrary.get_command_line()]
     light = "-LDLightOnly" in u.SystemLibrary.get_command_line()
     shell = "-LDReloadShellOnly" in u.SystemLibrary.get_command_line()
+    round_only = "-LDReloadRoundOnly" in u.SystemLibrary.get_command_line()
+    if round_only:
+        import_field_mesh("SM_LD_ReloadRound", "RELOAD ROUND")
     if shell:
         import_field_mesh("SM_LD_ReloadShell","RELOAD SHELL")
     if light:
@@ -30,7 +33,7 @@ if __name__ == "__main__":
         for optic in selected:
             import_optics(("SM_LD_Field"+optic,))
             import_field_mesh("SM_LD_"+optic,optic.upper())
-    elif not light and not shell:
+    elif not light and not shell and not round_only:
         import_optics()
         prepare()
     u.log("LD: FIELD MODELS READY")

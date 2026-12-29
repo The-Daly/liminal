@@ -1,6 +1,7 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
 from expedition_panel import Row
+from long_gun_view import FIXED_FEED
 from ld_ground_loot import _floor_extent
 import threshold
 
@@ -443,6 +444,9 @@ def exercise(s, command, check):
                     check(hands["Support"].static_mesh.get_name() == "SM_LD_SupportGlove"
                           and hands["Glove"].static_mesh.get_name() == "SM_LD_FieldGlove",
                           "distinct glove pair "+item)
+                if item in FIXED_FEED:
+                    check("ReloadRound" in s.combat.long_view.active
+                          and hands["ReloadRound"].is_visible(), "round in hand "+item)
                 if item in ("weapon_pipe_shotgun","weapon_sawed_off"):
                     check("ReloadShell" in s.combat.long_view.active
                           and s.combat.long_view.parts["ReloadShell"].is_visible(),
@@ -473,6 +477,7 @@ def exercise(s, command, check):
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
         check("PistolMagazine" not in s.combat.long_view.active, "pistol insert hidden "+item)
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
+        check("ReloadRound" not in s.combat.long_view.active, "no loose round after reload "+item)
         for name in MESHES[item][1:]:
             mag = s.combat.long_view.parts[name]
             wrist = s.combat.long_view.parts["Support"].get_editor_property("relative_rotation")
