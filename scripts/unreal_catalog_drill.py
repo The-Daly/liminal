@@ -295,7 +295,8 @@ def exercise(s, command, check):
         yield from photo(prefix+"EQUIPPED", show_ui=False)
         u.log("LD: OUTPOST WEAPON PASSED")
         return
-    x, y = X-1.96, -.24
+    # Keep long drops and the low camera clear of the arrival ring's floor trim.
+    x, y = X-3.25, -.24
     s.cross(x,y,90)
     yield from settle(.6)
     gun = s.combat.field

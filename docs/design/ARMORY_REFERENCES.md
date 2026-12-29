@@ -29,7 +29,8 @@ with Pillow to reject duplicate or low-contrast floor captures.
 For paired views, append `-LDFloorAngles` to the Unreal run and
 `--require-angles` to the gallery command. This captures the same actor
 twice before pickup. Expect 128 distinct floor images and 64 pickups.
-Select **Floor angle** in the view list to compare the resting silhouettes.
+Select **Floor angle** or press **A** to alternate between both floor views.
+Use the left and right arrows outside the selector to keep that view across models.
 
 Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarters
 -LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
@@ -150,7 +151,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `m60` | [M60](https://commons.wikimedia.org/wiki/File%3AM60_machine_gun_DA-ST-92-07295.jpg) | Exterior reference |
 | `uk59l` | [UK59L](https://commons.wikimedia.org/wiki/File%3AKulomet_UK-L_vzor_59.jpg) | Exterior reference |
 | `rpd` | [RPD](https://commons.wikimedia.org/wiki/File%3ARPD_Model_1943.png) | Exterior reference |
-| `rpdn` | [RPDN](https://commons.wikimedia.org/wiki/Category%3ARPD_in_Vietnamese_service) | Family only |
+| `rpdn` | [RPDN variant discussion](https://www.imfdb.org/wiki/Escape_from_Tarkov/Machine_Guns#RPDN), [RPD family](https://commons.wikimedia.org/wiki/Category%3ARPD_in_Vietnamese_service) | Raised optic silhouette for comparison only. The game's low crest, padded stock and pierced sleeve are original. No built-in optic or claim of a verified reproduction. |
 | `nsv` | [NSV](https://weaponsystems.net/system/954-BB03%20-%20NSV) | Exterior reference |
 | `m2hb` | [M2HB](https://commons.wikimedia.org/wiki/File%3ABrowning_M2HB_USMC.jpg) | Exterior reference |
 | `kpvt` | [BTR-80 KPVT photograph](https://commons.wikimedia.org/wiki/File:BTR-80_14.5mm_KPVT_machine_gun.jpg) | Long slot rhythm, faded olive cradle and flared front profile. Original sealed range prop. |

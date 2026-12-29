@@ -470,6 +470,7 @@ function show(pos) {
   action.hidden = !item.views;
   action.replaceChildren(new Option("Floor",""), ...Object.keys(frames).map(label => new Option(label,label)));
   action.value = selected;
+  action.title = frames["Floor angle"] ? "Toggle floor angle (A)" : "Weapon view";
   const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.file);
   $("#original").href = src;
   const detail = item.fitted ? " fitted to " + item.host : " during reload";
@@ -553,7 +554,8 @@ $(".empty button").onclick = () => { search.value = ""; sight.value = ""; refres
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
-  if (event.target === sight || (event.target === action && key.toLowerCase() !== "b")) return;
+  const toggleAngle = key.toLowerCase() === "a" && matches.length && catalog[current].views?.["Floor angle"];
+  if (event.target === sight || (event.target === action && !toggleAngle && key.toLowerCase() !== "b")) return;
   if (event.target === search) {
     if (key === "Enter" && matches.length) rows[current].focus();
     if (key === "Escape") { search.value = ""; refresh(); search.blur(); }
@@ -563,6 +565,10 @@ document.addEventListener("keydown", event => {
   else if (key === "ArrowLeft" || key === "ArrowUp") step(-1);
   else if (key === "Home") show(0);
   else if (key === "End") show(matches.length-1);
+  else if (toggleAngle) {
+    action.value = action.value === "Floor angle" ? "" : "Floor angle";
+    action.onchange();
+  }
   else if (key.toLowerCase() === "b" && !compare.hidden && matches.length) compare.click();
   else if (key.toLowerCase() === "r" && matches.length && !action.hidden && catalog[current].reload) {
     const item = catalog[current];
