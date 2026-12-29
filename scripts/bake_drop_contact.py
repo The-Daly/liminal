@@ -34,7 +34,14 @@ def silhouette(item):
     radius = min(size[1]*.044, max(2., .019*W/width))
     soft = plane.filter(ImageFilter.GaussianBlur(radius))
     core = plane.filter(ImageFilter.GaussianBlur(radius*.34))
-    return Image.blend(soft,core,.4).resize((W,H))
+    tile = Image.blend(soft,core,.4).resize((W,H))
+    # Ignore the faint blur tail, but keep the visible shadow off neighbouring cells.
+    if tile.getextrema()[1] <= 100:
+        raise ValueError(f"Missing or faint contact silhouette: {item}")
+    left,top,right,bottom = tile.point(lambda p: 255 if p > 40 else 0).getbbox()
+    if left == 0 or top == 0 or right == W or bottom == H:
+        raise ValueError(f"Clipped contact silhouette: {item}")
+    return tile
 
 
 if __name__ == "__main__":
