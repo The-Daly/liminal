@@ -72,6 +72,11 @@ change before it takes effect. A failed save cancels the shot. The
 hit resolution and range scoring in the offices. This does not introduce a
 new office enemy or a deployment requirement.
 
+Press **L** again during a reload to cancel without unloading. The SKS,
+Mosin, M700, VPO-215 and Sawed-Off seat one round per hand pass. Canceling
+keeps seated rounds ready to fire; the next reload fills only the gaps.
+Detachable magazines still change as a unit.
+
 Switching models cancels a pending reload and returns the previous load to
 reserve. Loaded plus reserve equals the carried total of that ammo type.
 Firing spends one round or shell, not one per pellet. Switching, unloading

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from math import cos, radians, sin
 from armory_catalog import (CASE_CONTACTS, COMPACT_GRIPS, CURVED_CONTACTS, DRUM_CONTACTS, GRIP_X,
-                            MAG_CONTACTS, PORTABLE, mesh_name)
+                            FIXED_FEED, MAG_CONTACTS, PORTABLE, mesh_name)
 from field_attachments import DRIFT, DRIFT_LIFT, MUZZLES
 
 
@@ -84,7 +84,6 @@ OPTIC_CENTER = 7.6
 REAR_FEED = {"Study_aug_a3", "Study_ash12", "Study_mdr"}
 
 
-FIXED_FEED = {"weapon_ld_sks", "weapon_ld_mosin", "weapon_ld_m700", "weapon_ld_vpo215"}
 FIXED_MESHES = {PROFILES[item].mesh for item in FIXED_FEED}
 
 

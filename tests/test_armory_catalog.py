@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from armory_catalog import MAG_CONTACTS, PORTABLE, STUDIES, mesh_name, selected_studies
 from armory_models import MESHES
 from expedition_drops import load_drops
-from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS
+from expedition_firearm import Firearm, PISTOL, RELOAD_SECONDS, SHELL_REPEAT
+from armory_catalog import FIXED_FEED
 from expedition_panel import FIELD_WEAPONS, Terminal
 from expedition_run import AMMO, ExpeditionRun, RIFLE_AMMO, TICKET, TURNSTILE
 from expedition_viewmodel import HANDLING, pattern
@@ -148,6 +149,27 @@ class ArmoryCatalogTests(unittest.TestCase):
                 self.assertEqual(panel.layout.cells[panel.layout.mounts["Back"]].key, key)
                 self.assertCountEqual(run.pack, before)
 
+    def test_interrupt_and_resume_fixed_feed(self):
+        for key in FIXED_FEED:
+            with self.subTest(item=key):
+                run, gun = self.deploy(key)
+                self.buy(run, key)
+                self.buy(run, RIFLE_AMMO, 4)
+                gun.equip(key)
+                gun.reload()
+                gun.tick(1.6)
+                self.assertEqual((gun.loaded, gun.reserve), (2, 2))
+                self.assertAlmostEqual(gun.pose_progress, .5)
+                gun.cancel_reload()
+                gun.tick(10)
+                self.assertEqual((gun.loaded, gun.reserve, gun.hand_progress), (2, 2, 0))
+                gun.reload()
+                gun.tick(.42+SHELL_REPEAT)
+                self.assertAlmostEqual(gun.hand_progress, .42)
+                self.assertEqual((gun.loaded, gun.reserve), (3, 1))
+                gun.tick(1)
+                self.assertEqual((gun.loaded, gun.reserve, gun.reloading), (4, 0, False))
+
     def test_timed_reload_fire_and_pistol_round_trip(self):
         for key in PORTABLE:
             with self.subTest(item=key):
@@ -167,9 +189,11 @@ class ArmoryCatalogTests(unittest.TestCase):
                 panel = Terminal(run, "pack", field_gun=gun)
                 self.assertTrue(gun.fire())
                 self.choose(panel, key, "Load magazine")
-                gun.tick(RELOAD_SECONDS*.99)
+                duration = RELOAD_SECONDS * (1 + (capacity-1)*SHELL_REPEAT if key in FIXED_FEED else 1)
+                gun.tick(duration-RELOAD_SECONDS*.01)
                 self.assertTrue(gun.fire())
-                self.assertEqual(panel.magazine(), (0, capacity, capacity+1, True))
+                seated = capacity if key in FIXED_FEED else 0
+                self.assertEqual(panel.magazine(), (seated, capacity, capacity+1-seated, True))
                 gun.tick(RELOAD_SECONDS*.01)
                 self.assertEqual(panel.magazine(), (capacity, capacity, 1, False))
                 bag = run._inventory.carried
@@ -188,7 +212,7 @@ class ArmoryCatalogTests(unittest.TestCase):
                 self.choose(panel, key, "Equip")
                 self.assertEqual(panel.magazine(), (0, capacity, capacity, False))
                 gun.reload()
-                gun.tick(RELOAD_SECONDS)
+                gun.tick(duration)
                 for remaining in reversed(range(capacity)):
                     self.assertEqual(gun.fire(), "")
                     self.assertEqual(gun.loaded+gun.reserve, remaining)

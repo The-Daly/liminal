@@ -1,7 +1,7 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
 from expedition_panel import Row
-from long_gun_view import FIXED_FEED
+from armory_catalog import FIXED_FEED
 from ld_ground_loot import _floor_extent
 import threshold
 
@@ -446,6 +446,7 @@ def exercise(s, command, check):
         recorded = False
         second = False
         double = item == "weapon_sawed_off" and not gun.loaded and gun.reserve >= 2
+        sequential = item in FIXED_FEED and not gun.loaded and gun.reserve >= 2
         while gun.reloading:
             if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
@@ -476,12 +477,32 @@ def exercise(s, command, check):
                 if item == PISTOL:
                     check(s.combat.long_view.active == {"Support","PistolMagazine"}, "pistol exchange")
                 yield from photo("RELOAD_"+title,immediate=True)
+            elif sequential and not second and gun.loaded == 1 and .42 <= gun.hand_progress < .65:
+                check("ReloadRound" in s.combat.long_view.active and s.combat.lower > .4,
+                      "second cartridge in hand with one seated "+item)
+                second = True
+                if "-LDInterruptReview" in u.SystemLibrary.get_command_line():
+                    # Screenshot readback can advance past the next seat before input.
+                    yield from key("L", True)
+                    yield from key("L", False)
+                    check(not gun.reloading and gun.loaded == 1 and gun.reserve == before-1,
+                          "cancel preserved seated round "+item)
+                    check("ReloadRound" not in s.combat.long_view.active, "cancel cleared hand "+item)
+                    yield from photo("CANCEL_"+title,immediate=True)
+                    yield from key("L", True)
+                    yield from key("L", False)
+                    check(gun.reloading and gun.loaded == 1, "resumed partial load "+item)
+                else:
+                    yield from photo("SECOND_"+title,immediate=True)
             elif double and not second and gun.reload_progress > .5 and gun.hand_progress >= .42:
                 check(gun.loaded == 1 and "ReloadShell" in s.combat.long_view.active,
                       "second shell in hand with one seated")
                 second = True
                 yield from photo("SECOND_"+title,immediate=True)
             yield
+        if sequential:
+            check(second and gun.loaded == min(gun.capacity, before) and pack.quantity(ammo) == before,
+                  "individual cartridge count "+item)
         if double:
             check(second and gun.loaded == 2 and pack.quantity(ammo) == before, "two shells seated")
         check(recorded and s.combat.lower == 0., "reload recovered "+item)

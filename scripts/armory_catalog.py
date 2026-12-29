@@ -1,6 +1,8 @@
 """Art IDs and gameplay families. Never infer an item from an arbitrary asset path."""
 from dataclasses import dataclass
 
+FIXED_FEED = frozenset({"weapon_ld_sks", "weapon_ld_mosin", "weapon_ld_m700", "weapon_ld_vpo215"})
+
 
 # Upper grip centres in the shared Blender pivot. Stock length shifts this
 # point independently of overall span, even on related receiver shapes.

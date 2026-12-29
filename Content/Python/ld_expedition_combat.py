@@ -271,7 +271,7 @@ class Combat:
             return
         self.visible = True
         name = "LOAN / RANGE ONLY" if self.loan else gun.name.upper()
-        action = "Loading..." if gun.reloading else "L Load   RMB Aim   LMB Fire"
+        action = "Loading...  L Cancel" if gun.reloading else "L Load   RMB Aim   LMB Fire"
         if not pistol and not gun.reloading:
             sight = f"K {gun.optic if gun.optic != 'None' else 'Iron'}   " if len(gun.optics)>1 else ""
             light = f"X {'Fitted' if gun.light else 'Light'}   " if LIGHT in compatible_parts(gun.item_id) else ""
@@ -376,7 +376,7 @@ class Combat:
                 self.s.notify(self.weapon.toggle_light())
             elif "L" in pressed:
                 was_loading = self.weapon.reloading
-                result = self.weapon.reload()
+                result = self.weapon.cancel_reload() if was_loading else self.weapon.reload()
                 if self.weapon.reloading and not was_loading:
                     self.sound.play("reload")
                     # The live ammo panel already shows the reload state.
@@ -385,7 +385,7 @@ class Combat:
                     self.s.notify(result)
             elif "LeftMouseButton" in pressed:
                 self.fire(x, y)
-        self.lower = reload_pose(self.weapon.item_id, self.weapon.reload_progress)[0] if usable else 0.
+        self.lower = reload_pose(self.weapon.item_id, self.weapon.pose_progress)[0] if usable else 0.
         aim = "RightMouseButton" in self.s.held and not self.weapon.reloading
         handling = 1 - self.s.run.injuries.health.handling_penalty
         handling *= model.HANDLING[self.weapon.item_id].aim_speed

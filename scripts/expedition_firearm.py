@@ -4,7 +4,7 @@ import math
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
-from armory_catalog import PORTABLE
+from armory_catalog import FIXED_FEED, PORTABLE
 from field_attachments import LIGHT, OPTICS, SIGHT_ZOOM, compatible_parts, fit_key
 from inventory_model import InventoryContainer
 from item_registry import RegistryError
@@ -27,6 +27,7 @@ _OPTICS.update({key: ("None", *(OPTICS[p] for p in compatible_parts(key) if p in
 RELOAD_SECONDS = 1.0  # Prototype timing; the weapon seed only defines capacity.
 SHELL_SEATED = .65
 SHELL_REPEAT = .88  # Repeat the wrist track from .06 to .94, not the gun lift.
+INDIVIDUAL_LOAD = FIXED_FEED | {"weapon_sawed_off"}
 
 
 class Firearm:
@@ -68,7 +69,8 @@ class Firearm:
         self._loaded = 0
         self._remaining = 0.0
         self._reload_duration = RELOAD_SECONDS
-        self._shells_pending = 0
+        self._rounds_pending = 0
+        self._repeats = 0
         self._noise = ""
 
     @property
@@ -151,12 +153,19 @@ class Firearm:
         return 1. - self._remaining / self._reload_duration if self.reloading else 0.
 
     @property
+    def pose_progress(self) -> float:
+        """Raise once, hold through additional hand passes, lower on the last."""
+        if not self.reloading:
+            return 0.
+        elapsed = (self._reload_duration - self._remaining) / RELOAD_SECONDS
+        return min(elapsed, max(.5, 1. - self._remaining / RELOAD_SECONDS))
+
+    @property
     def hand_progress(self) -> float:
-        """One hand pass per shell, while the overall gun pose stays raised."""
+        """Wrap only between passes so the final recovery reaches rest."""
         elapsed = self.reload_progress * self._reload_duration / RELOAD_SECONDS
-        if self._reload_duration > RELOAD_SECONDS and elapsed >= .94:
-            return elapsed - SHELL_REPEAT
-        return elapsed
+        passes = max(0, math.floor((elapsed-.06) / SHELL_REPEAT))
+        return elapsed - min(passes, self._repeats)*SHELL_REPEAT
 
     @property
     def noise(self) -> str:
@@ -221,9 +230,10 @@ class Firearm:
             return "Already full."
         if not self.reserve:
             return "No spare ammo."
-        self._shells_pending = (min(self.capacity-self.loaded, self.reserve)
-                                if self.item_id == "weapon_sawed_off" else 0)
-        self._reload_duration = RELOAD_SECONDS * (1 + SHELL_REPEAT * max(0, self._shells_pending-1))
+        self._rounds_pending = (min(self.capacity-self.loaded, self.reserve)
+                                if self.item_id in INDIVIDUAL_LOAD else 0)
+        self._repeats = max(0, self._rounds_pending-1)
+        self._reload_duration = RELOAD_SECONDS * (1 + SHELL_REPEAT * self._repeats)
         self._remaining = self._reload_duration
         return "Reloading."
 
@@ -263,23 +273,23 @@ class Firearm:
             return
         total = self._total
         self._loaded = min(self._loaded, total)
-        # After seating the last available shell, let the glove return to rest.
-        recovering = self.item_id == "weapon_sawed_off" and not self._shells_pending and self._loaded
+        # After seating the last available round, let the glove return to rest.
+        recovering = self.item_id in INDIVIDUAL_LOAD and not self._rounds_pending and self._loaded
         if self._loaded == total and not recovering:
             self._remaining = 0.0
         if self._remaining <= 0 or dt <= 0 or not math.isfinite(dt):
             return
         self._remaining -= dt
-        # A low frame rate can carry a single tick across both seat events.
-        while self._shells_pending:
-            threshold = 1-SHELL_SEATED + SHELL_REPEAT*(self._shells_pending-1)
+        # A low frame rate can carry a single tick across multiple seat events.
+        while self._rounds_pending:
+            threshold = 1-SHELL_SEATED + SHELL_REPEAT*(self._rounds_pending-1)
             if self._remaining > threshold*RELOAD_SECONDS + 1e-9:
                 break
             self._loaded = min(self._loaded+1, self.capacity, total)
-            self._shells_pending -= 1
+            self._rounds_pending -= 1
         if self._remaining <= 1e-9:
             self._remaining = 0.0
-            if self.item_id != "weapon_sawed_off":
+            if self.item_id not in INDIVIDUAL_LOAD:
                 self._loaded = min(self.capacity, total)
 
     def fire(self) -> str:
