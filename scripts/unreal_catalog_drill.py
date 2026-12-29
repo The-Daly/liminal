@@ -5,7 +5,7 @@ from armory_catalog import ANIMATED_ACTION, MODERN_ACTION, FIXED_FEED
 from ld_ground_loot import _floor_extent
 import threshold
 
-from armory_catalog import CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
+from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from long_gun_view import PROFILES
 from expedition_firearm import PISTOL
@@ -1009,7 +1009,17 @@ def exercise(s, command, check):
         sequential = item in FIXED_FEED and not gun.loaded and gun.reserve >= 2
         review_pouch = sequential and "-LDGripReview" in u.SystemLibrary.get_command_line()
         pouch_seen = False
+        case = CASE_CONTACTS.get(item.removeprefix("weapon_ld_"))
+        tracked_case = set()
         while gun.reloading:
+            if case and .28 <= gun.hand_progress <= .71:
+                pieces = s.combat.long_view.parts
+                box = pieces[MESHES[item][1]]
+                contact = glove_point(box, u.Vector(case[0], PROFILES[item].support[1]-4.6, case[1]))
+                if (palm_position(pieces["Support"])-contact).length() > .05:
+                    raise AssertionError(f"Case slipped from palm {item} at {gun.hand_progress}")
+                tracked_case.add("out" if gun.hand_progress < .43 else
+                                 "in" if gun.hand_progress > .55 else "held")
             if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
                 if item != PISTOL:
@@ -1033,10 +1043,10 @@ def exercise(s, command, check):
                           and mag.get_editor_property("relative_location").z < -8, "withdraw "+item)
                     angle = mag.get_editor_property("relative_rotation").pitch
                     study = item.removeprefix("weapon_ld_")
-                    expected = 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
+                    expected = -9 if case else 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
                     check(abs(angle-expected) < 2, "magazine pitch "+item)
                     wrist = hands["Support"].get_editor_property("relative_rotation")
-                    base = 34 if study in DRUM_CONTACTS else 4
+                    base = 40 if case else 34 if study in DRUM_CONTACTS else 4
                     check(abs(wrist.pitch - (base + angle)) < 1, "wrist follows insert "+item)
                 recorded = True
                 if item == PISTOL:
@@ -1073,6 +1083,8 @@ def exercise(s, command, check):
                 second = True
                 yield from photo("SECOND_"+title,immediate=True)
             yield
+        if case:
+            check(tracked_case == {"out","held","in"}, "case stays in hand throughout exchange "+item)
         if sequential:
             check(second and gun.loaded == min(gun.capacity, before) and pack.quantity(ammo) == before,
                   "individual cartridge count "+item)

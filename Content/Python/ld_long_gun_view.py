@@ -1,7 +1,7 @@
 """Local field view only. No preview actors, game traces, inventory or zoom."""
 import unreal as u
 
-from armory_catalog import ANIMATED_ACTION, MODERN_ACTION, DRUM_CONTACTS
+from armory_catalog import ANIMATED_ACTION, CASE_CONTACTS, MODERN_ACTION, DRUM_CONTACTS
 from long_gun_view import FIXED_FEED
 from shot_motion import handle_cycle, pistol_reach, round_exchange
 from field_attachments import MUZZLES, compatible_parts
@@ -245,6 +245,9 @@ class LongGunView:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
             elif gun.item_id in FIXED_FEED:
                 wrist = u.Rotator(pitch=22+12*reach, yaw=12+37*reach, roll=-22-20*reach)
+            elif profile.mesh.removeprefix("Study_") in CASE_CONTACTS:
+                # Keep the cuff below the case instead of across its visible face.
+                wrist = u.Rotator(pitch=22+18*reach, yaw=12-30*reach, roll=-22+28*reach)
             elif profile.mesh.removeprefix("Study_") in DRUM_CONTACTS:
                 # Reach over the broad drum from its side rather than
                 # obscuring the exchange with the support sleeve.

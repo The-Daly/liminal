@@ -102,7 +102,11 @@ class ShotMotionTests(unittest.TestCase):
                 drop, palm = loading(profile, 1., step/100)
                 (dx, dy, dz), tilt = magazine_transform(profile, drop)
                 self.assertEqual(tilt > 0., key in CURVED_CONTACTS and step > 0)
-                self.assertEqual(tilt < 0., key in DRUM_CONTACTS and step > 0)
+                if key in CASE_CONTACTS:
+                    self.assertEqual(tilt < 0., drop > 3.)
+                    self.assertGreaterEqual(tilt, -9.)
+                else:
+                    self.assertEqual(tilt < 0., key in DRUM_CONTACTS and step > 0)
                 if key in CASE_CONTACTS or key in DRUM_CONTACTS:
                     self.assertLessEqual(palm[1], -5.)
                 c, s = cos(radians(tilt)), sin(radians(tilt))

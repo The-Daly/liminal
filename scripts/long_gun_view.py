@@ -181,11 +181,16 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
 def magazine_transform(profile, drop):
     """Pitch the shell about its palm contact, not the shared rifle pivot."""
     key = profile.mesh.removeprefix("Study_")
-    contact = CURVED_CONTACTS.get(key) or DRUM_CONTACTS.get(key)
+    contact = CURVED_CONTACTS.get(key) or DRUM_CONTACTS.get(key) or CASE_CONTACTS.get(key)
     if not drop or not contact:
         return (0., 0., -drop), 0.
     x, z = contact
-    pitch = (-13. if key in DRUM_CONTACTS else 17.)*sin(radians(90.*drop/11.))
+    # Let the broad case clear the body before tipping it toward the viewer.
+    if key in CASE_CONTACTS:
+        travel = max(0., (drop-3.)/8.)
+        pitch = -9.*travel*travel*(3.-2.*travel)
+    else:
+        pitch = (-13. if key in DRUM_CONTACTS else 17.)*sin(radians(90.*drop/11.))
     c, s = cos(radians(pitch)), sin(radians(pitch))
     return (x*(1-c)+z*s, 0., z*(1-c)-x*s-drop), pitch
 
