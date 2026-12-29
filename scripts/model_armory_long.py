@@ -233,16 +233,47 @@ def _survey_wrap(m):
             m.box((x,s*(width+2.5),z-4),(16,2,11),"glove",1)
             m.box((x,s*(width+4),z-4),(20,2,3),"steel",.6)
     for s in SIDES:
-        for h in (-.66,.66):
-            for x in (-426,-395,-354,-326):
-                m.tube([cloth(x+i,h,s,.2) for i in (0,4,8)],1,"glove",n=8)
-            for i in range(6):
-                x = -394+i*7
-                m.rod(cloth(x,h,s,.5),cloth(x+3,h,s,.5),.65,"khaki",n=6)
+        for h in (-.71,.71):
+            for start,end in ((-427,-420),(-400,-351),(-331,-314)):
+                m.tube([cloth(x,h,s,.35) for x in range(start,end+1,2)],1.35,"glove",n=8)
+                for x in range(start,end-3,6):
+                    m.rod(cloth(x,h,s,1.45),cloth(x+3,h,s,1.45),.72,"khaki",n=6)
+        # Turned canvas hem and the short tail threaded back through each buckle.
+        m.tube([cloth(-315,i/20,s,.4) for i in range(-14,15)],1.4,"leather")
+        for x,width,z in ((-410,33,-48),(-341,32,-41)):
+            m.box((x,s*(width+2),z-24),(17,3,22),"canvas",1.2)
+            for dy in (-31,-27):
+                m.box((x,s*(width+3.6),z+dy),(14,1,1.2),"khaki",.35)
         m.box((-378,s*32,-44),(37,3,18),"glove",1.5,rot=(0,-5,0))
         m.box((-378,s*33.6,-44),(32,1,14),"khaki",.5,rot=(0,-5,0))
         for i,width in enumerate((2,1,3,1,2,1)):
             m.box((-389+i*4,s*34.2,-45+i*.35),(width,.5,8),"black")
+
+
+def _moulded_pad(m, surface, start, end, rake, ribs):
+    """Closed, bevelled overmould following the stock's curved cross sections."""
+    for side in SIDES:
+        def point(u, v, lift):
+            taper = 1 - .42 * abs(2*u-1)**4
+            return surface(start+(end-start)*u+rake*v, v*taper, side, lift)
+
+        # Each ring runs from the buried backing, across the lip and back.
+        steps = 24
+        rim = [(-.68,-2),(-.68,.25),(-.61,1.5),(-.34,1.75),
+               (0,1.8),(.34,1.75),(.61,1.5),(.68,.25),(.68,-2),(0,-2)]
+        n = len(rim)
+        vertices = [point(i/steps,v,lift) for i in range(steps+1) for v,lift in rim]
+        faces = [tuple(range(n)),tuple(range(steps*n,(steps+1)*n))]
+        for i in range(steps):
+            for j in range(n):
+                a,b = i*n+j,i*n+(j+1)%n
+                faces.append((a,b,b+n,a+n))
+        m._surface("neutral_trim",vertices,faces)
+        for i in range(1,ribs):
+            for sign in SIDES:
+                path = [point((i+.58*t)/ribs,sign*(.07+.46*t),1.65)
+                        for t in (0,.25,.5,.75,1)]
+                m.tube(path,1.18,"rubber",n=6)
 
 
 def _classic(m, key, split=False):
@@ -294,13 +325,8 @@ def _classic(m, key, split=False):
         _survey_wrap(m)
         _saddle(m,-436,12,142,"glove")
         _shell(m,[(front-18,-13,20,19),(front+3,-13,19,16),(front+12,-11,14,12)],"black")
-        for s in SIDES:
-            for j in range(11):
-                x = 112+j*10
-                m.tube([side(x+8*t,t,s) for t in (-.68,-.4,0,.35,.6)],1.15,"black")
-            for j in range(7):
-                x = -223+j*6
-                m.tube([side(x+3*t,t,s) for t in (-.7,-.35,0,.3,.66)],.96,"black")
+        _moulded_pad(m,side,103,272,9,25)
+        _moulded_pad(m,side,-230,-183,-6,9)
     else:
         _mottle(m,side,-426,-252,217)
         _mottle(m,side,85,231,749)
