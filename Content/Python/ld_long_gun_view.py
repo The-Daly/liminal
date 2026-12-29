@@ -3,7 +3,7 @@ import unreal as u
 
 from armory_catalog import ANIMATED_ACTION, MODERN_ACTION, DRUM_CONTACTS
 from long_gun_view import FIXED_FEED
-from shot_motion import handle_cycle, round_exchange
+from shot_motion import handle_cycle, pistol_reach, round_exchange
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
@@ -92,18 +92,26 @@ class LongGunView:
                 self.parts[name].set_visibility(False)
             self.active.clear()
 
-    def pistol_reload(self, origin, rotation, progress):
-        mag, palm = pistol_exchange(progress)
+    def pistol_support(self, origin, rotation, progress):
         self.actor.set_actor_location_and_rotation(origin, rotation, False, True)
-        self._part("PistolMagazine").set_relative_location(u.Vector(*mag), False, True)
+        # The hand rides the actor during aim and recoil. Only reload or
+        # switching from another weapon requires a new local wrist transform.
+        if not progress and self.active == {"Support"}:
+            return
+        mag, palm = pistol_exchange(progress)
+        reach = pistol_reach(progress)
+        visible = {"Support"}
+        if reach:
+            self._part("PistolMagazine").set_relative_location(u.Vector(*mag), False, True)
+            visible.add("PistolMagazine")
         hand = self._part("Support")
-        wrist = u.Rotator(pitch=18, yaw=12, roll=-53)
+        wrist = u.Rotator(pitch=22-4*reach, yaw=29-17*reach, roll=-12-41*reach)
         offset = u.MathLibrary.transform_location(
             u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
         hand.set_relative_rotation(wrist, False, True)
         hand.set_relative_location(u.Vector(*palm)-offset, False, True)
         self._wrist_turned = True
-        self._show_parts({"Support", "PistolMagazine"})
+        self._show_parts(visible)
 
     def mount_reload(self, origin, rotation, palm, reach, press, case):
         """Seat the case on the mount even when the support hand is offscreen."""

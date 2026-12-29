@@ -87,9 +87,16 @@ def slide_travel(age):
 
 def pistol_exchange(t):
     """Grip-local cm, with the support palm following the magazine heel."""
-    reach = _ease((t-.06)/.2)*(1-_ease((t-.68)/.22))
+    reach = pistol_reach(t)
     drop = 11*_ease((t-.26)/.16)*(1-_ease((t-.49)/.19))
-    return (35.9,14.3,-14.9-drop), (34.,14.6,-25.-drop-40*(1-reach))
+    arc = 4*reach*(1-reach)
+    palm = (40.-6*reach, 10.+4.6*reach-5*arc, -19.-6*reach-drop-3*arc)
+    return (35.9,14.3,-14.9-drop), palm
+
+
+def pistol_reach(t):
+    """Release the two-hand pose before the insert moves; recover after seating."""
+    return _ease(t/.26)*(1-_ease((t-.68)/.32))
 
 
 def reload_pose(item, t):

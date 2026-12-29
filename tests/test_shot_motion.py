@@ -11,7 +11,7 @@ from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell
                          smoke_curl, smoke_profile, wisp, SHOTGUNS, TIMING)
 from long_gun_view import FIXED_FEED
 from armory_catalog import ANIMATED_ACTION, MODERN_ACTION
-from shot_motion import handle_cycle, round_exchange
+from shot_motion import handle_cycle, pistol_reach, round_exchange
 from long_gun_view import PROFILES, loading, magazine_mesh, magazine_transform, pose
 
 
@@ -125,6 +125,21 @@ class ShotMotionTests(unittest.TestCase):
         for frame in range(26,69):
             top, palm = pistol_exchange(frame/100)
             self.assertAlmostEqual(top[2]-palm[2],10.1)
+
+    def test_pistol_hand_returns_without_leaving_the_grip_area(self):
+        from math import dist
+        rest = pistol_exchange(0)[1]
+        for fps in (30, 60, 144):
+            previous = rest
+            for frame in range(fps+1):
+                t = frame/fps
+                mag, palm = pistol_exchange(t)
+                self.assertLess(dist(previous, palm), 110/fps)
+                if pistol_reach(t) < 1:
+                    self.assertEqual(mag, pistol_exchange(0)[0])
+                    self.assertLess(dist(rest, palm), 13)
+                previous = palm
+            self.assertEqual(previous, rest)
 
     def test_reload_tracks_recover_and_insert_stays_in_hand(self):
         for item in HANDLING:

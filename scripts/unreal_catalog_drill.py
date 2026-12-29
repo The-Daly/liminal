@@ -327,6 +327,9 @@ def exercise(s, command, check):
     include_originals = selection is None or "-LDOriginals" in u.SystemLibrary.get_command_line()
     if include_originals:
         catalog.extend((MESHES[item][0],item) for item, _, _ in RACK)
+    pistol_only = "-LDServiceReview" in u.SystemLibrary.get_command_line()
+    if pistol_only:
+        catalog = [(MESHES[PISTOL][0], PISTOL)]
     if wood_review:
         from unreal_armory_finishes import _WOOD
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
@@ -418,7 +421,7 @@ def exercise(s, command, check):
     if wood_review:
         u.log(f"LD: WOOD FLOOR PASSED {len(catalog)}")
         return
-    label = "BATCH" if selection is not None else "CATALOG"
+    label = "BATCH" if selection is not None or pistol_only else "CATALOG"
     if not firing_only:
         u.log(f"LD: {label} FLOOR PASSED {len(catalog)}")
 
@@ -428,6 +431,8 @@ def exercise(s, command, check):
              if item.removeprefix("weapon_ld_") in chosen]
     if include_originals:
         shots.extend((item,MESHES[item][0]) for item,_,_ in RACK)
+    if pistol_only:
+        shots = [(PISTOL, MESHES[PISTOL][0])]
     if "-LDInspectCatalog" in u.SystemLibrary.get_command_line():
         yield from inspect_catalog(s, shots, key, photo, check)
         return
@@ -738,6 +743,19 @@ def exercise(s, command, check):
         yield from key("L", True)
         yield from key("L", False)
         check(gun.reloading, "reload "+item)
+        if item == PISTOL and "-LDInterruptReview" in u.SystemLibrary.get_command_line():
+            while gun.reloading and gun.hand_progress < .42:
+                yield
+            view = s.combat.long_view
+            check("PistolMagazine" in view.active, "pistol reload underway")
+            yield from key("L", True)
+            yield from key("L", False)
+            check(not gun.reloading and view.active == {"Support"}
+                  and not view.parts["PistolMagazine"].is_visible()
+                  and pack.quantity(ammo) == before, "cancel restores two-hand pose")
+            yield from key("L", True)
+            yield from key("L", False)
+            check(gun.reloading, "pistol reload restarted")
         check(s.message != "Reload required." or s.until <= s.time,
               "cleared empty weapon prompt "+item)
         recorded = False
@@ -807,6 +825,8 @@ def exercise(s, command, check):
             check(second and gun.loaded == 2 and pack.quantity(ammo) == before, "two shells seated")
         check(recorded and s.combat.lower == 0., "reload recovered "+item)
         check("PistolMagazine" not in s.combat.long_view.active, "pistol insert hidden "+item)
+        if item == PISTOL:
+            check(s.combat.long_view.active == {"Support"}, "pistol support returned")
         check("ReloadShell" not in s.combat.long_view.active, "no loose shell after reload "+item)
         check("ReloadRound" not in s.combat.long_view.active, "no loose round after reload "+item)
         for name in MESHES[item][1:]:

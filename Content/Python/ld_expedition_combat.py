@@ -255,9 +255,8 @@ class Combat:
             for obj in self.gun:
                 obj.set_actor_hidden_in_game(not pistol)
             self.pistol_visible = pistol
-        if not show or (pistol and not self.lower):
-            self.long_view.hide()
         if not show:
+            self.long_view.hide()
             if self.visible:
                 self.flash.set_intensity(0)
                 self.burst.set_actor_hidden_in_game(True)
@@ -330,7 +329,7 @@ class Combat:
             target = palm + u.Vector(6,-8,14)*reload_blend
             origin += u.MathLibrary.transform_location(u.Transform(rotation=rot), target)
             origin -= u.MathLibrary.transform_location(u.Transform(rotation=pose), palm)
-            self.long_view.pistol_reload(origin, pose, self.weapon.reload_progress)
+        self.long_view.pistol_support(origin, pose, self.weapon.reload_progress)
         for obj in self.gun:
             obj.set_actor_location_and_rotation(origin,pose,False,True)
         self.slide.set_relative_location(u.Vector(-slide_travel(self.shot_age),0,0),False,True)
