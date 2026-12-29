@@ -3,7 +3,7 @@ import math
 from time import monotonic
 import unreal as u
 
-from armory_catalog import PORTABLE, RACK_MODELS, STUDIES, browse_rack
+from armory_catalog import PORTABLE, RACK_MODELS, browse_rack
 from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
@@ -22,9 +22,7 @@ MINT = (.53,.81,.68)
 
 
 class RangeDisplay:
-    """The upper cradle can preview mounted art without issuing field items."""
-
-    exhibits = tuple(key for key, study in STUDIES.items() if study.family == "Mounted")
+    """Preview portable weapons without issuing new items."""
 
     def __init__(self, actors):
         self.original = [actors.get("LD_Rack_"+name) for name in MESHES[RACK[0][0]]]
@@ -33,12 +31,10 @@ class RangeDisplay:
         self.item = None
         self.last_field_item = None
         self.last_fit_key = None
-        self.contact = None
         self.cradle_shadows = ()
         self.lower_shadows = ()
         self.near = False
         self.fittings = ()
-        self.exhibit = None
         self.preview = None
         self.bare = False
 
@@ -53,14 +49,12 @@ class RangeDisplay:
                 entry_data = PORTABLE[self.preview]
                 models = RACK_MODELS[entry_data.family]
                 return f"{entry_data.label} / {entry_data.family}  {models.index(self.preview)+1}/{len(models)}"
-            if self.exhibit:
-                return STUDIES[self.exhibit].label
             if self.item:
                 return PORTABLE[self.item].label + (" / Bare preview" if self.bare else " / Your kit")
             return "Range collection"
 
     def show_prompt(self, s, title):
-        action = "F) Back" if self.preview else "F) Next"
+        action = "F) Back" if self.preview else "F) Browse"
         if self.fittings or self.bare:
             action += "    V) Fitted" if self.bare else "    V) Bare"
         else:
@@ -75,14 +69,10 @@ class RangeDisplay:
                 self.sync(s)
             return
         self.bare = False
-        if key != "F":
-            self.preview = browse_rack(self.preview, key)
-            self.exhibit = None
-        elif self.preview:
-            self.preview = None
+        if key == "F":
+            self.preview = None if self.preview else browse_rack(None, "Right")
         else:
-            index = self.exhibits.index(self.exhibit)+1 if self.exhibit else 0
-            self.exhibit = self.exhibits[index] if index < len(self.exhibits) else None
+            self.preview = browse_rack(self.preview, key)
         self.sync(s)
 
     def sync(self, s):
@@ -98,16 +88,13 @@ class RangeDisplay:
             self.last_field_item = item = None
         distance = (s.pawn.get_actor_location()-self.center).length()
         if distance > 300 or gun.controls:
-            self.exhibit = None
             self.preview = None
             self.bare = False
         near = distance <= 1600
         if item and not near:
             item = None
-        if self.exhibit:
-            item = self.exhibit
         # A bare catalog sample never borrows parts from the player's copy.
-        fittings = s.run.fittings.get(self.last_fit_key, ()) if item and not self.exhibit else ()
+        fittings = s.run.fittings.get(self.last_fit_key, ()) if item else ()
         if self.preview:
             item, fittings = self.preview, ()
         if not fittings:
@@ -128,17 +115,13 @@ class RangeDisplay:
         for shadow in self.cradle_shadows:
             shadow.destroy_component(shadow)
         self.cradle_shadows = ()
-        if self.contact:
-            self.contact.destroy_component(self.contact)
-            self.contact = None
         # Compare in the same cradle position even when a scope changes the bounds.
         fixed_pose = self.model.get_actor_transform() if self.model and self.bare and item == self.item else None
         if self.model:
             self.model.destroy_actor()
             self.model = None
         if item:
-            self.model = (_scenery(s.world, "Study_"+self.exhibit, self.center) if self.exhibit
-                          else equipment_model(s.world, item, self.center, fittings))
+            self.model = equipment_model(s.world, item, self.center, fittings)
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
             center, half = self.model.get_actor_bounds(False)
             # Keep exceptionally long silhouettes inside the two uprights.
@@ -147,10 +130,7 @@ class RangeDisplay:
             self.model.set_actor_location(self.center+(self.center-center)*scale, False, True)
             if fixed_pose is not None:
                 self.model.set_actor_transform(fixed_pose, False, True)
-            if self.exhibit:
-                from ld_ground_loot import exhibit_contact
-                self.contact = exhibit_contact(s.world,self.model,self.exhibit,rack=True)
-        if near and not self.exhibit:
+        if near:
             self.cradle_shadows = tuple(assembly_contacts(
                 s.world, self.model or self.original[0], item or RACK[0][0], fittings))
         for actor in self.original:

@@ -12,10 +12,10 @@ from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
 
-INK = (.003, .003, .002)
-LINER = (.012, .013, .011)
-WEBBING = (.039, .037, .028)
-RIPSTOP = (.033, .036, .032)
+INK = (.004, .005, .006)
+LINER = (.011, .014, .016)
+WEBBING = (.036, .044, .046)
+RIPSTOP = (.015, .019, .021)
 PAPER = (.88, .81, .64)
 ASH = (.57, .55, .46)
 AMBER = (.99, .55, .16)
@@ -37,7 +37,7 @@ WEAPON_ART.update({key: (240, round(120*(entry.depth+entry.crown)/entry.half_spa
 class PackViewMixin:
     # All dimensions are centre-relative Slate units, including the mouse tests.
     GRID_Y = -338
-    CELL_GAP = 2
+    CELL_GAP = 1
     MENU_X, MENU_Y, MENU_W, MENU_STEP = 498, 48, 342, 33
     GEAR = {
         "Sling": (-840, -338, 174, 408),
@@ -205,7 +205,8 @@ class PackViewMixin:
         # The HUD may exist for an entire raid without the pack ever opening.
         self._lined_rows = None
         self._surface(self.kit_label, "Stub")
-        self._surface(self.pack_title, "Record")
+        for index in (self.pack_title, self.grid_title, self.worn_title, self.quick_label, self.pouch_title):
+            self._surface(index, "Record")
         self._surface(self.inspect_title, "Record")
         self._surface(self.item_name, "Record")
         self._surface(self.pack_side, "Tray")
@@ -247,13 +248,13 @@ class PackViewMixin:
         line = self._pack_line
         self.pack_bg = line(-858, -460, 1716, 902, 1, PAPER, INK)
         self.kit_label = line(-840, -442, 206, 52, 18, INK, AMBER)
-        self.pack_title = line(-634, -442, 890, 52, 17, INK, PAPER)
+        self.pack_title = line(-634, -442, 890, 52, 17, PAPER, WEBBING)
         self.load_label = line(266, -442, 574, 32, 14, PAPER, LINER)
         self.load_ticks = [line(266+i*24, -406, 21, 14, 1) for i in range(24)]
         self.pack_help = line(-840, 368, 1680, 56, 17, PAPER, LINER)
-        self.worn_title = line(-840, -384, 658, 40, 15, PAPER, WEBBING)
-        self.grid_title = line(-166, -384, 654, 40, 15, PAPER, WEBBING)
-        self.inspect_title = line(498, -384, 342, 40, 15, INK, ASH)
+        self.worn_title = line(-840, -384, 658, 40, 15, AMBER, WEBBING)
+        self.grid_title = line(-166, -384, 654, 40, 15, AMBER, WEBBING)
+        self.inspect_title = line(498, -384, 342, 40, 15, AMBER, WEBBING)
         self.pouch_title = line(-166, 0, 654, 32, 13, ASH)
         self.portrait_panel = line(*self.GEAR_TARGETS["Operator"], 1, PAPER, WEBBING)
         self.portrait_image = self._image(-654, -338, 286, 408)
@@ -300,11 +301,11 @@ class PackViewMixin:
     def _operator(self, terminal, tickets, rounds):
         grid = terminal.layout
         bag = terminal.run._inventory.backpack
-        title = "01     /     WORN GEAR"
+        title = "01     /     EQUIPMENT"
         if self.last_magazine:
             loaded, capacity, reserve, busy = self.last_magazine
             state = "LOADING" if busy else f"{loaded}/{capacity}"
-            title = f"01   /   WORN GEAR    {terminal.field_gun.name}    {state}    {reserve} RESERVE"
+            title = f"01   /   EQUIPMENT    {terminal.field_gun.name}    {state}    {reserve} RESERVE"
         self.set(self.worn_title, title)
         self.set(self.portrait_panel, " ")
         target = self.operator_portrait
@@ -454,7 +455,7 @@ class PackViewMixin:
             a, b = divmod(i, self._columns)
             owner = origins[i]
             occupied = owner is not None and owner != held
-            base = WEBBING if occupied or i >= pack else RIPSTOP
+            base = (.028,.035,.033) if occupied else LINER if i >= pack else RIPSTOP
             marker = " "
             if moving:
                 if (r <= a < r+h and c <= b < c+w and (i < pack) == (grid.cursor < pack)):
@@ -615,7 +616,7 @@ class PackViewMixin:
         self._duplicates = {row.key for row in grid.cells if row and row.key in WEAPON_ART
                             and inventory.carried.quantity(row.key) > 1}
         self.set(self.pack_bg, " ")
-        self.set(self.kit_label, "KIT RECORD")
+        self.set(self.kit_label, "FIELD ISSUE")
         issue = inventory.backpack
         self.set(self.pack_title, f"{issue.faction.upper()}    /    {issue.label.upper()}      "
                                   f"{len(inventory.carried.stacks)} STACKS")

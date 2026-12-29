@@ -13,7 +13,6 @@ from expedition_dummy import Dummy
 from expedition_firearm import Firearm, PISTOL
 from field_attachments import LIGHT, compatible_parts
 from ld_long_gun_view import LongGunView
-from ld_range_mount import MountStation
 
 
 class FieldSound:
@@ -118,7 +117,6 @@ class Combat:
     def reset(self):
         self.aim = self.lower = self.cooldown = 0.
         self.field = Firearm(self.s.run)
-        self.station = MountStation()
         self.loan = None
         self.kick = self.hit = 0
         self.shot_age = 1.
@@ -367,9 +365,6 @@ class Combat:
                 self.loan = None
                 self.aim = self.kick = self.lower = 0.
             self.s.notify(self.field.equip(item))
-        if self.station.update(self,dt,x,y,pressed,panel):
-            self.smoke.tick(dt if self.shot_age else 0.,self.camera)
-            return
         usable = controls and self.weapon.owned
         if usable and not selection:
             if "V" in pressed and self.s.run.active and annex.inside(x,y):

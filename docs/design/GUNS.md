@@ -147,7 +147,7 @@ build. See the [visual verdict and limits](LIMINALITY_REVIEW.md#field-weapons).
 **M.E.G. range rack:** Aim at the top cradle. Use comma and period to browse
 models, or the square brackets to switch families. These are bare previews,
 not loot. F restores your fitted display; walking away also ends the preview.
-Outside preview mode, F cycles the mounted exhibits.
+Outside preview mode, F starts browsing portable weapons.
 
 **Range loan:** The Service Pistol loan and its practice rounds use a separate
 inventory. Borrowing is not a way to equip a field rifle or refill the pack.
@@ -172,16 +172,12 @@ The [catalog](../../scripts/armory_catalog.py) has 67 original Blender mesh stud
 including M4A1. Its 60 portable models use `weapon_ld_<key>` IDs at the Turnstile,
 not new surface-office caches. They share prototype ammo and family timings;
 these are not individually tuned simulations or production scans. The seven
-`Mounted` studies are training-only, not backpack weapons. Borrow the pistol
-at the range counter, face the targets at the center line and press **K**
-to select a mount. **L** loads practice ammo, **RMB** aims and **LMB** fires.
-Step away to return to the pistol. Aim at the upper M.E.G. range cradle
-and press **F** to cycle through all seven. The eighth press or walking away
-restores the field display without changing inventory. The four original guns above
+`Mounted` studies are archived art only. They are excluded from the range,
+rack, gallery, traders and loot. The four original guns above
 remain distinct. Use **Tab**, right-click a carried weapon and choose **Inspect**
 for the [attachment bench](ATTACHMENTS.md#field-kits), not the separate **U** demo.
 
-The [catalog drill](../../scripts/unreal_catalog_drill.py) stages all 71
+The [catalog drill](../../scripts/unreal_catalog_drill.py) stages all 64 portable
 silhouettes one at a time on a disposable profile. Run
 `py -3 scripts/armory_gallery.py Saved/CatalogReview-<run>` on its output.
 The [reference ledger](ARMORY_REFERENCES.md) records exterior study sources.

@@ -26,9 +26,8 @@ def exercise(s, command, check):
             site = s.nearby(plan.X+x,y)
             check(site and site.key==expected, f"aim {expected} (found {site})")
 
-    if "-LDTrainingMounts" in u.SystemLibrary.get_command_line():
+    if "-LDPortableRange" in u.SystemLibrary.get_command_line():
         from expedition_range import FIRING_LINE
-        from range_mount import EXHIBITS, CAPACITY, RELOAD, SIGHT_HEIGHT
         yield from view(-4.25,-5.97,-90,-22,"hq_range")
         yield from press("F")
         yield from press("F")
@@ -37,53 +36,12 @@ def exercise(s, command, check):
         before = tuple(s.run.pack)
         x,y = FIRING_LINE
         yield from view(x-plan.X,y,0)
-        for name in EXHIBITS:
-            yield from press("K")
-            check(c.station.gun and c.station.gun.key==name,"selected "+name)
-            case = c.long_view.parts["TrainingCase"]
-            def case_position():
-                return case.get_editor_property("relative_location")
-            seated = case_position()+u.Vector()
-            command("slomo 0.35")
-            yield from key("L",True)
-            yield from key("L",False)
-            check(c.station.gun.remaining>0, "reload began "+name)
-            while c.station.gun.remaining > RELOAD*.77:
-                yield
-            check(c.long_view.active=={"Support","TrainingCase"}, "glove reaches "+name)
-            yield from photo("RELOAD_"+name, immediate=True)
-            while c.station.gun.remaining > RELOAD*.57:
-                yield
-            check(case_position().z < seated.z-50,
-                  f"case clears {name}: {seated.z} to {case_position().z} at {c.station.gun.remaining}")
-            while c.station.gun.remaining > RELOAD*.31:
-                yield
-            yield from photo("INSERT_"+name, immediate=True)
-            command("slomo 1")
-            yield from settle(.8)
-            check(c.long_view.active=={"TrainingCase"} and (case_position()-seated).length()<.01,
-                  "case reseated and glove retracted "+name)
-            check(c.station.gun.loaded==CAPACITY,"loaded "+name)
-            yield from photo("MOUNT_"+name)
-            yield from key("RightMouseButton",True)
-            yield from settle(.6)
-            check(c.aim==1 and c.trace() in c.plates[1],"aimed "+name)
-            if name in SIGHT_HEIGHT:
-                ring = u.MathLibrary.transform_location(c.station.actor.get_actor_transform(),
-                                                         u.Vector(-28.88,0,SIGHT_HEIGHT[name]))
-                offset = ring-c.camera.get_camera_location()
-                axis = u.MathLibrary.get_forward_vector(c.camera.get_camera_rotation())
-                along = offset.x*axis.x + offset.y*axis.y + offset.z*axis.z
-                check(along > 0 and (offset-axis*along).length() < .1,
-                      "centered sight "+name)
-            yield from photo("MOUNT_AIM_"+name)
-            yield from press("LeftMouseButton")
-            check(c.down[1] and c.station.gun.loaded==CAPACITY-1,"hit "+name)
-            yield from key("RightMouseButton",False)
-        yield from view(x-plan.X-2,y,0)
-        check(not c.station.actor and c.loan.reserve==16 and tuple(s.run.pack)==before,
-              "return to unmodified pistol and field inventory")
-        u.log("LD: TRAINING MOUNTS PASSED")
+        loan = c.loan
+        yield from press("K")
+        check(c.weapon is loan and c.loan.reserve==16 and tuple(s.run.pack)==before,
+              "center line keeps the borrowed pistol")
+        yield from photo("PORTABLE_RANGE")
+        u.log("LD: PORTABLE RANGE PASSED")
         return
 
     def climb(direction, capture=False):

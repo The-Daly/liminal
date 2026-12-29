@@ -14,15 +14,14 @@ from field_attachments import OPTICS, compatible_parts, slot_for
 HIP_SEQUENCE = ("Ready", "Flash", "Rise", "Wisp", "Recovery", "Clear")
 
 
-def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None,
-             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
-             rack=None):
+def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
+             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=()):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
               for item in json.loads(seed.read_text(encoding="utf-8"))}
     rows = [(key, entry.label, entry.family, "weapon_ld_"+key in PORTABLE)
-            for key, entry in STUDIES.items()]
+            for key, entry in STUDIES.items() if "weapon_ld_"+key in PORTABLE]
     rows.extend((MESHES[item][0], labels[item], "Original", True) for item, *_ in RACK)
     if parts:
         if baseline:
@@ -60,21 +59,6 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             continue
         title = key if family == "Original" else name
         reload_path = folder / ("RELOAD_"+title+".png")
-        if not portable and (training is not None or rack is not None):
-            views = {}
-            for source, prefix, label in ((rack,"DISPLAY","Rack"), (training,"MOUNT","Mounted"),
-                                          (training,"MOUNT_AIM","Aim"),
-                                          (training,"RELOAD","Reload"), (training,"INSERT","Insert")):
-                if source is None:
-                    continue
-                frame = source / f"{prefix}_{key}.png"
-                if prefix == "MOUNT_AIM" and not frame.exists() and not require_views:
-                    continue  # Older training sessions only captured a single shared aim view.
-                with frame.open("rb") as stream:
-                    if stream.read(24) != header:
-                        raise ValueError(f"Range capture needs matching dimensions: {frame}")
-                views[label] = quote(Path(os.path.relpath(frame, folder)).as_posix())
-            shots[-1]["views"] = views
         if portable:
             views = {}
             # A replacement session owns every angle for that weapon. Mixing
@@ -247,10 +231,6 @@ h2 { margin:0; font:600 21px var(--title); letter-spacing:-.015em }
 .search:focus-within { border-color:var(--amber) }
 #search { background:none; border:0; outline:none; color:var(--ink); width:100%; height:40px; min-width:0 }
 #search::placeholder { color:#9fa1a3 }
-.tabs { gap:3px; background:#131517; padding:3px; border-radius:5px }
-.tabs button { flex:1 0 auto; font-size:13px; color:#c8c9c7; min-height:34px; border-radius:3px }
-.tabs button:hover { background:#2b2d2f }
-.tabs button[aria-pressed=true] { background:#403425; color:var(--amber); font-weight:bold }
 #list { min-height:0; overflow-y:auto; position:relative; scrollbar-width:thin; scrollbar-color:#555758 transparent }
 .entry { width:100%; min-height:46px; display:grid; grid-template-columns:25px 1fr auto;
   text-align:left; align-items:center; padding:0 20px; gap:10px; border-bottom:1px solid #ffffff0d }
@@ -287,7 +267,6 @@ kbd { padding:2px 5px; border:1px solid #535657; border-radius:3px; font:12px va
   .filters .row:first-child { display:none }
   .search { margin:0 0 9px }
   #search { font-size:16px }
-  .tabs button { min-height:37px }
   .entry { min-height:48px }
 }
 @media(max-height:650px),(max-width:850px) and (max-height:850px) and (min-width:520px) {
@@ -398,11 +377,6 @@ body:not(.expanded) #shrink { display:none }
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input type="search" id="search" placeholder="Find a model or family" aria-label="Find a model or family" autocomplete="off">
       </label>
-      <div class="tabs row" role="group" aria-label="Availability">
-        <button data-filter="all" aria-pressed="true">All</button>
-        <button data-filter="portable" aria-pressed="false">Portable</button>
-        <button data-filter="display" aria-pressed="false">Range only</button>
-      </div>
     </div>
     <nav id="list" aria-label="Select a capture"></nav>
     <div class="hint row"><kbd>&larr;</kbd><kbd>&rarr;</kbd> Browse <kbd>/</kbd> Search</div>
@@ -414,8 +388,7 @@ let before = false, reloadFrame = 0, aiming = false;
 const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
-const tabs = document.querySelectorAll(".tabs button");
-let filter = "all", matches = [], current = 0;
+let matches = [], current = 0;
 const rows = catalog.map((item, index) => {
   const button = document.createElement("button");
   button.className = "entry";
@@ -448,7 +421,7 @@ function show(pos) {
     list.scrollTop = row.offsetTop - (list.clientHeight-row.offsetHeight)/2;
   $("#kind").textContent = item.fitted
     ? (aiming || reloadFrame ? "Mounted" : "Loose part")
-    : (item.portable ? "Portable" : "Range only");
+    : ("Portable");
   $("#kind").classList.toggle("display", !item.portable);
   $("#family").textContent = item.family;
   $("#dimensions").textContent = item.width + " \u00d7 " + item.height;
@@ -499,12 +472,10 @@ function refresh() {
   const query = search.value.trim().toLowerCase();
   matches = [];
   catalog.forEach((item, index) => {
-    const visible = (filter === "all" || item.portable === (filter === "portable"))
-      && [item.name, item.family, item.file].some(text => text.toLowerCase().includes(query));
+    const visible = [item.name, item.family, item.file].some(text => text.toLowerCase().includes(query));
     rows[index].hidden = !visible;
     if (visible) matches.push(index);
   });
-  tabs.forEach(tab => tab.setAttribute("aria-pressed", tab.dataset.filter === filter));
   $("#total").textContent = matches.length + " / " + catalog.length;
   $(".sheet").hidden = !matches.length;
   $(".empty").hidden = !!matches.length;
@@ -546,9 +517,8 @@ compare.onclick = () => {
 $("#prev").onclick = () => step(-1);
 $("#next").onclick = () => step(1);
 $("#expand").onclick = $(".frame").onclick = expand;
-tabs.forEach(tab => tab.onclick = () => { filter = tab.dataset.filter; refresh(); });
 search.oninput = refresh;
-$(".empty button").onclick = () => { search.value = ""; filter = "all"; refresh(); search.focus(); };
+$(".empty button").onclick = () => { search.value = ""; refresh(); search.focus(); };
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
@@ -580,7 +550,6 @@ function openCapture() {
   const index = catalog.findIndex(item => item.file === link.get("item") + ".png");
   rows[current].removeAttribute("aria-current");
   current = Math.max(0, index);
-  filter = "all";
   search.value = "";
   before = index >= 0 && link.get("before") === "1";
   aiming = index >= 0 && link.get("aim") === "1";
@@ -654,8 +623,6 @@ def main():
     parser.add_argument("--require-optics", action="store_true", help="Require every compatible sight (-LDAllOptics)")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
-    parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
-    parser.add_argument("--rack", type=Path, help="Require mounted display photos from -LDDisplayReview")
     parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
     parser.add_argument("--bench-update", action="append", type=Path, default=[],
                         help="Use newer inspection sets for selected weapons; last matching folder wins")
@@ -669,9 +636,9 @@ def main():
         parser.error("Firing checks need weapon captures, not --parts")
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
-                     require_views=args.require_views or args.check_firing, training=args.training,
+                     require_views=args.require_views or args.check_firing,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
-                     require_smoke=args.require_smoke, bench_updates=args.bench_update, rack=args.rack)
+                     require_smoke=args.require_smoke, bench_updates=args.bench_update)
     if args.check_firing:
         verify_floor_views(folder, shots)
         verify_firing_views(folder, shots)
@@ -679,7 +646,7 @@ def main():
     output = folder / "index.html"
     output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")
     portable = sum(shot["portable"] for shot in shots)
-    print(f"{output}: {len(shots)} captures ({portable} portable, {len(shots)-portable} range only)")
+    print(f"{output}: {len(shots)} captures ({portable} portable)")
 
 
 if __name__ == "__main__":

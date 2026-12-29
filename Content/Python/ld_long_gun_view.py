@@ -143,7 +143,7 @@ class LongGunView:
         model = profile.mesh.removeprefix("Study_")
         origin_x = ANIMATED_ACTION.get(model)
         modern = model in MODERN_ACTION
-        cycle = handle_cycle(shot_age, origin_x, profile.support, modern=modern) if origin_x is not None else None
+        cycle = handle_cycle(shot_age, origin_x, profile.grip, modern=modern) if origin_x is not None else None
         # Carry the rifle away from the eye as the glove passes the rear sight.
         away = cycle[2]*aim*(1-lower) if cycle else 0.
         view_aim = aim*(1-.55*away)
@@ -172,15 +172,17 @@ class LongGunView:
         phase = gun.hand_progress if lower else 0.
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        grip = profile.grip
         if cycle:
             x, angle, approach, palm = cycle
             handle_name = "ModernHandle" if modern else "ClassicHandle"
             handle = self._part(handle_name)
             handle.set_relative_location(u.Vector(x,0,0),False,True)
-            handle.set_relative_rotation(u.Rotator(roll=angle),False,True)
+            handle.set_relative_scale3d(u.Vector(1,-1,1))
+            handle.set_relative_rotation(u.Rotator(roll=-angle),False,True)
             visible.add(handle_name)
             if not lower:
-                reach, support = approach, palm
+                grip = palm
         if lower and gun.item_id in FIXED_FEED:
             support, prop = round_exchange(phase, profile.support)
             if prop:
@@ -211,7 +213,7 @@ class LongGunView:
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
             if gun.item_id in SHOTGUNS:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
-            elif gun.item_id in FIXED_FEED or (cycle and not lower):
+            elif gun.item_id in FIXED_FEED:
                 wrist = u.Rotator(pitch=22+12*reach, yaw=12+37*reach, roll=-22-20*reach)
             elif profile.mesh.removeprefix("Study_") in DRUM_CONTACTS:
                 # Reach over the broad drum from its side rather than
@@ -225,7 +227,7 @@ class LongGunView:
             self._hand_offsets["Support"] = u.MathLibrary.transform_location(
                 u.Transform(rotation=wrist, scale=[1., -.82, .78]), u.Vector(36.7,14.3,-18.6))
             self._wrist_turned = bool(reach)
-        for name, anchor in (("Glove", profile.grip), ("Support", support)):
+        for name, anchor in (("Glove", grip), ("Support", support)):
             self.parts[name].set_relative_location(
                 u.Vector(*anchor) - self._hand_offsets[name], False, True)
         if magazine:

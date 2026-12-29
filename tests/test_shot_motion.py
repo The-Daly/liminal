@@ -20,7 +20,7 @@ class ShotMotionTests(unittest.TestCase):
         for key, origin in ANIMATED_ACTION.items():
             modern = key in MODERN_ACTION
             item = "weapon_ld_" + key
-            rest = PROFILES[item].support
+            rest = PROFILES[item].grip
             for fps in (30, 60, 144):
                 samples = [handle_cycle(i/fps, origin, rest, modern=modern)
                            for i in range(int(fps*HANDLING[item].cycle)+2)]
@@ -30,9 +30,10 @@ class ShotMotionTests(unittest.TestCase):
                 for x, angle, reach, palm in samples:
                     if x < origin:
                         self.assertEqual(reach, 1.)
+                        self.assertGreater(palm[1], 4.)
                         self.assertAlmostEqual(palm[0], x-(.3 if modern else 1.4))
                         width, depth = (4.3, 3.1) if modern else (4.4, 2.9)
-                        self.assertAlmostEqual(palm[2], width*sin(radians(angle))-depth*cos(radians(angle)))
+                        self.assertAlmostEqual(palm[2], width*sin(radians(angle))-depth*cos(radians(angle))-1.6)
 
     def test_fixed_feed_round_follows_hand_and_releases(self):
         self.assertEqual(FIXED_FEED, {item for item, p in PROFILES.items()

@@ -25,7 +25,7 @@ SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
 
 
 def handle_cycle(age, origin, rest, *, modern):
-    """Camera-only handle and support palm tracks. Settle before the next shot."""
+    """Camera-only handle and firing palm tracks. Settle before the next shot."""
     reach = _ease((age-.035)/.14)*(1-_ease((age-.36)/.15))
     lift = _ease((age-.145)/.055)*(1-_ease((age-.32)/.065))
     pull = _ease((age-.195)/.06)*(1-_ease((age-.27)/.06))
@@ -34,10 +34,10 @@ def handle_cycle(age, origin, rest, *, modern):
     x = origin-3.3*pull
     # Match each handle mesh's knob center, with clearance for the glove.
     dx, width, depth = (.3, 4.3, 3.1) if modern else (1.4, 4.4, 2.9)
-    grip = (x-dx, -width*cos(angle)-depth*sin(angle)-1, width*sin(angle)-depth*cos(angle))
+    grip = (x-dx, width*cos(angle)+depth*sin(angle)+1, width*sin(angle)-depth*cos(angle)-1.6)
     palm = tuple(a+(b-a)*reach for a,b in zip(rest,grip))
     arc = 4*reach*(1-reach)
-    return x, roll, reach, (palm[0],palm[1]-6*arc,palm[2]-1.5*arc)
+    return x, roll, reach, (palm[0],palm[1]+3*arc,palm[2]-1.5*arc)
 
 
 def round_exchange(t, rest):

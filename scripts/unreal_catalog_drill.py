@@ -159,7 +159,10 @@ def exercise(s, command, check):
     s.pc.set_ignore_look_input(True)
     if "-LDTradeSamples" in u.SystemLibrary.get_command_line():
         from expedition_panel import Terminal
-        s.run._inventory.carried.add_item(s.run._registry, "weapon_ld_m4a1")
+        from expedition_run import BATTERY, SCRAP, TICKET, WATER, RIFLE_AMMO
+        for key_id, count in (("weapon_ld_m4a1",1), (PISTOL,1), (REFLEX,1), (WATER,2),
+                              (LIGHT,1), (RIFLE_AMMO,12), (BATTERY,2), (SCRAP,2), (TICKET,45)):
+            s.run._inventory.carried.add_item(s.run._registry,key_id,count)
         panel = Terminal(s.run, "trade")
         samples = {row.key:i for i,row in enumerate(panel.rows()) if row.key in MESHES or row.key in PARTS}
         check(set(PORTABLE) | set(PARTS) <= samples.keys(), "catalog and parts on counter")
@@ -177,11 +180,25 @@ def exercise(s, command, check):
         panel.index = next(i for i,row in enumerate(panel.rows()) if row.key not in samples)
         s.hud.show_terminal(panel)
         check(not s.hud.trade_key and not image.is_visible(), "ordinary lot clears sample")
+        panel.handle({"F"})
+        s.hud.show_terminal(panel)
+        yield from photo("COUNTER_SELL")
+        panel.handle({"R"})
+        s.hud.show_terminal(panel)
+        yield from photo("COUNTER_PACKS")
+        panel.handle({"R"})
         panel.index = samples[HUSH]
         s.hud.show_terminal(panel)
         s.hud.show_terminal(None)
         check(not image.is_visible() and not s.hud.trade_key and before == (tuple(s.run.pack), s.run.fittings),
               "counter closes without changing equipment")
+        check(all(not tile.is_visible() for tile,_ in s.hud.trade_tiles.values()), "stock tiles released")
+        s.portrait.show(s)
+        s.hud.show_terminal(Terminal(s.run,"pack",field_gun=s.combat.field))
+        yield from settle(.5)
+        yield from photo("FIELD_ISSUE")
+        s.portrait.hide(s)
+        s.hud.show_terminal(None)
         u.log(f"LD: TRADE SAMPLES PASSED {len(samples)}")
         return
     if "-LDOutpostWeapon" in u.SystemLibrary.get_command_line():
@@ -299,7 +316,7 @@ def exercise(s, command, check):
     for item in (PISTOL, REFLEX, LIGHT):
         if not s.run._inventory.carried.quantity(item):
             s.run._inventory.carried.add_item(s.run._registry,item)
-    catalog = [(name, "weapon_ld_"+name) for name in STUDIES]
+    catalog = [(name, "weapon_ld_"+name) for name in STUDIES if "weapon_ld_"+name in PORTABLE]
     wood_review = "-LDWoodReview" in u.SystemLibrary.get_command_line()
     selection = next((part.split("=",1)[1] for part in u.SystemLibrary.get_command_line().split()
                       if part.startswith("-LDStudies=")), None)
@@ -313,7 +330,7 @@ def exercise(s, command, check):
         from unreal_armory_finishes import _WOOD
         catalog = [(name,item) for name,item in catalog if name in _WOOD]
         check(len(catalog) == len(_WOOD), "every stained model registered")
-    # Capture under the same ceiling lights. Mounted props are not takeable.
+    # All weapon captures must exercise the actual drop and pickup path.
     firing_only = "-LDFiringOnly" in u.SystemLibrary.get_command_line()
     capture_all = "-LDAllWeaponViews" in u.SystemLibrary.get_command_line()
     part_review = "-LDPartReview" in u.SystemLibrary.get_command_line()
@@ -330,46 +347,33 @@ def exercise(s, command, check):
     for name, item in ([] if firing_only else catalog):
         pack = s.run._inventory.carried
         fitted = ()
-        if item in MESHES or item in PARTS:
-            if not pack.quantity(item):
-                pack.add_item(s.run._registry,item)
-            if part_review and item in MESHES:
-                part = name.removeprefix("fitted_")
-                fitted = (part,)
-                s.cross(*threshold.START,90)
-                yield from settle(.4)
-                s.run.set_attachment(item,part,True)
-                check(s.run.fittings.get(item)==fitted, "installed recovered "+part)
-                s.cross(x,y,90)
-                yield from settle(.4)
-            msg = s.run.drop(item,1,x,y,0.,gun=gun)
-            check(msg.startswith("Dropped"), msg)
-            s.ground.sync()
-            drop = s.run.drops[-1]
-            actor = s.ground.actors[drop.id]
-            check_assembly(actor, item, fitted)
-            contacts = s.ground.contacts[drop.id]
-            check(len(contacts) == 1+len(fitted) and all(u.SystemLibrary.is_valid(c) for c in contacts),
-                  "floor contacts "+name)
-        else:
-            floor = u.Vector(x*100,y*100,.25)
-            actor = _scenery(s.world,"Study_"+name,floor)
-            actor.set_actor_rotation(u.Rotator(roll=90),False)
-            center, half = actor.get_actor_bounds(False)
-            actor.set_actor_location(floor+(floor-center)+u.Vector(0,0,half.z),False,True)
-            from ld_ground_loot import exhibit_contact
-            shadow = exhibit_contact(s.world,actor,name)
-            check(u.SystemLibrary.is_valid(shadow), "exhibit floor shadow "+name)
+        check(item in MESHES or item in PARTS, "portable item "+item)
+        if not pack.quantity(item):
+            pack.add_item(s.run._registry,item)
+        if part_review and item in MESHES:
+            part = name.removeprefix("fitted_")
+            fitted = (part,)
+            s.cross(*threshold.START,90)
+            yield from settle(.4)
+            s.run.set_attachment(item,part,True)
+            check(s.run.fittings.get(item)==fitted, "installed recovered "+part)
+            s.cross(x,y,90)
+            yield from settle(.4)
+        msg = s.run.drop(item,1,x,y,0.,gun=gun)
+        check(msg.startswith("Dropped"), msg)
+        s.ground.sync()
+        drop = s.run.drops[-1]
+        actor = s.ground.actors[drop.id]
+        check_assembly(actor, item, fitted)
+        contacts = s.ground.contacts[drop.id]
+        check(len(contacts) == 1+len(fitted) and all(u.SystemLibrary.is_valid(c) for c in contacts),
+              "floor contacts "+name)
         center, half = actor.get_actor_bounds(False)
         check(abs(center.z-half.z)<1, "grounded "+name)
         height = max(half.x*1.29, half.y*2.35, 19.)/100+center.z/100
         s.place_depth(x,y,(1.58-height)/threshold.DEPTH)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
         yield from photo(name,show_ui=False)
-        if item not in MESHES and item not in PARTS:
-            shadow.destroy_component(shadow)
-            actor.destroy_actor()
-            continue
         s.place_depth(x,y-.40,0.)
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
         yield from settle(.12)
@@ -585,27 +589,15 @@ def exercise(s, command, check):
                     s.combat.camera.get_camera_location(),rack.center))
                 yield from settle(.3)
                 check(bool(rack.focus(s)), "upper cradle in sight")
-                for key_name in rack.exhibits:
-                    old_shadow = rack.contact
-                    yield from press("F")
-                    yield from settle(.25)
-                    check(u.SystemLibrary.is_valid(rack.contact) and
-                          not u.SystemLibrary.is_valid(old_shadow), "rack shadow "+key_name)
-                    check(not rack.cradle_shadows, "no leftover rifle shadow "+key_name)
-                    display = rack.model.get_component_by_class(u.StaticMeshComponent)
-                    check(display.static_mesh.get_name()=="SM_LD_Study_"+key_name,
-                          "display mesh "+key_name)
-                    center,half = rack.model.get_actor_bounds(False)
-                    check((center-rack.center).length()<1 and half.x<=73.1 and half.z<=17.1,
-                          "display bounds "+key_name)
-                    yield from photo("DISPLAY_"+key_name)
+                yield from press("F")
+                check(rack.preview in PORTABLE and rack.item == rack.preview, "browse portable only")
+                yield from photo("PORTABLE_DISPLAY")
                 yield from press("F")
                 check(rack.item==item and tuple(s.run.pack)==before,"display cycle restored loadout")
-                check(rack.contact is None, "cleared display shadow")
                 yield from press("F")
             s.cross(*threshold.START,90)
             yield from settle(.3)
-            check(rack.exhibit is None,"left rack display")
+            check(rack.preview is None,"left rack display")
             check(not rack.near and not any(u.SystemLibrary.is_valid(c) for c in initial_shadows),
                   "rack shadows retired outside station")
             gun.equip(PISTOL)

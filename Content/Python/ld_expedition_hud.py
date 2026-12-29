@@ -37,6 +37,7 @@ class FieldHUD(PackViewMixin):
         self.set(self.prompt,"")
         self.set(self.reticle,"")
         self.context = ContextPrompt(self)
+        self.trade_tiles = {}
         self.trade_lines = []
         self.trade_image = None
         self.trade_key = None
@@ -101,9 +102,9 @@ class FieldHUD(PackViewMixin):
             texture = u.load_asset("/Game/Expedition/PackIcons/" + key)
             if texture:
                 if self.trade_image is None:
-                    self.trade_image = self._image(198,-59.5,256,180,scale_with_pack=False)
+                    self.trade_image = self._image(-128,-185,256,180,scale_with_pack=False)
                 _, height, _ = WEAPON_ART.get(key, (256,180,None))
-                scale = min(1.8, 104/height)
+                scale = min(1.33, 112/height)
                 self.trade_image.set_render_scale(u.Vector2D(scale,scale))
                 self.trade_image.set_brush_from_texture(texture, False)
                 self.trade_image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
@@ -113,15 +114,44 @@ class FieldHUD(PackViewMixin):
             self.trade_image.set_visibility(u.SlateVisibility.COLLAPSED)
             self.trade_image.set_brush(u.SlateBrush())
 
+    def _trade_tile(self, x, y, key, width, height):
+        # Reuse the visible page. Never retain textures for off-page stock.
+        slot = (x,y)
+        if slot not in self.trade_tiles:
+            self.trade_tiles[slot] = (self._image(x-128,y-90,256,180,scale_with_pack=False), None)
+        image, previous = self.trade_tiles[slot]
+        if previous == key:
+            return
+        self.trade_tiles[slot] = (image, key)
+        image.set_visibility(u.SlateVisibility.COLLAPSED)
+        image.set_brush(u.SlateBrush())
+        if not key:
+            return
+        path = "/Game/Expedition/PackIcons/" + key
+        if not u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path):
+            return
+        texture = u.load_asset(path)
+        if texture:
+            w,h,_ = WEAPON_ART.get(key,(256,180,None))
+            scale = min(width/w,height/h)
+            image.set_render_scale(u.Vector2D(scale,scale))
+            image.set_brush_from_texture(texture,False)
+            image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+
     def draw_trade(self, terminal):
         from expedition_run import TICKET
 
         # Fixed ledger cells: reuse the same viewport widgets for every quote.
         cursor = 0
-        def cell(x, y, w, h, size, paper, ink, text=" "):
+        def cell(x, y, w, h, size, paper, ink, text=" ", surface=None):
             nonlocal cursor
             if cursor == len(self.trade_lines):
-                self.trade_lines.append(self.line(self.pc,x,y,w,h,size,ink,(.5,.5)))
+                index = self.line(self.pc,x,y,w,h,size,ink,(.5,.5))
+                border = self.widgets[index][0]
+                border.set_padding(u.Margin(left=8,right=4))
+                if surface:
+                    border.set_brush_from_texture(u.load_asset("/Game/Expedition/PackIcons/Kit"+surface))
+                self.trade_lines.append(index)
             index = self.trade_lines[cursor]
             cursor += 1
             panel, label = self.widgets[index]
@@ -140,58 +170,59 @@ class FieldHUD(PackViewMixin):
         weight = bag.total_weight(terminal.run._registry)
         start = terminal.index // terminal.PAGE * terminal.PAGE
         first = terminal.index+1 if rows else 0
-        soot, iron, wash = (.009,.012,.011), (.033,.044,.038), (.052,.062,.049)
-        brass, bone, ash = (.91,.52,.14), (.91,.85,.65), (.56,.61,.51)
-        stock, carbon = (.58,.505,.337), (.038,.032,.021)
-        oxide, mint = (.34,.077,.033), (.37,.71,.55)
-        signal = brass if buy else mint
-
-        cell(-584,-286,1168,572,1,soot,soot)
-        cell(-572,-274,212,62,22,brass,soot,"B.N.T.G.")
-        cell(-356,-274,500,62,22,iron,bone,"TURNSTILE    /    SALVAGE")
-        cell(148,-274,424,62,19,iron,brass,f"{tickets} TICKETS     /     {weight:.2f} KG")
-        cell(-572,-206,150,44,16,brass if buy else iron,soot if buy else ash,"01    BUY")
-        cell(-418,-206,150,44,16,iron if buy else mint,ash if buy else soot,"02    SELL")
-        source = "PACKS" if terminal.browsing_packs else "COUNTER STOCK" if buy else "YOUR PACK"
-        cell(-264,-206,332,44,15,iron,bone,f"{source}     {first:02} / {len(rows):02}")
-        cell(-572,-158,408,34,13,wash,ash,"LOT      DESCRIPTION")
-        cell(-162,-158,104,34,13,wash,ash,"QTY")
-        cell(-56,-158,124,34,13,wash,ash,"UNIT")
+        from expedition_panel import Terminal
+        from ld_pack_view import INK, LINER, WEBBING, PAPER, ASH, AMBER, FOCUS
+        mint = (.45,.78,.62)
+        stock_rows = rows if buy else Terminal(terminal.run,"trade").rows()
+        carried = list(terminal.run.pack)
+        if not buy and focus:
+            carried.sort(key=lambda item: item[0] != focus.key)
+        cell(-600,-318,1200,636,1,INK,INK)
+        cell(-590,-308,195,49,18,AMBER,INK,"B.N.T.G.   /   04","Stub")
+        cell(-393,-308,567,49,18,WEBBING,PAPER,"THE TURNSTILE     /     SALVAGE EXCHANGE","Record")
+        cell(176,-308,414,49,17,WEBBING,PAPER,f"{tickets} TICKETS       /       {weight:.2f} KG","Record")
+        source = "PACKS" if terminal.browsing_packs else "STOCK"
+        cell(-590,-253,396,40,15,WEBBING,AMBER if buy else ASH,
+             f"{source}     /     {first if buy else 1} OF {len(stock_rows)}" if stock_rows else source)
+        cell(194,-253,396,40,15,WEBBING,mint if not buy else ASH,
+             f"YOUR PACK    /    {min(8,len(carried))} OF {len(carried)}" if buy else f"SELL    /    {len(rows)} ACCEPTED")
         for i in range(terminal.PAGE):
-            n = start+i
-            row = rows[n] if n < len(rows) else None
-            selected = row and n == terminal.index
-            base = signal if selected else (iron if i%2 else (.021,.029,.026))
-            ink = soot if selected else bone if row and row.quantity else ash
-            y = -120+i*48
-            name = f"{n+1:02}      {row.name}" if row else ""
-            cell(-572,y,408,45,16,base,ink,name)
-            cell(-162,y,104,45,16,base,ink,str(row.quantity) if row else "")
-            cell(-56,y,124,45,16,base,ink,f"{row.price} T" if row else "")
-
-        # A paper counterfoil carries the quote, not an implied successful sale.
-        cell(80,-206,492,44,15,carbon,bone,terminal.counter_fit(focus.key if focus else None))
-        cell(80,-162,492,60,20,stock,carbon,details[0])
-        cell(80,-102,492,34,14,stock,carbon,details[1].upper() if focus else "")
-        cell(80,-68,492,40,15,stock,carbon,details[2] if focus else "")
+            n = (start if buy else 0)+i
+            row = stock_rows[n] if n < len(stock_rows) else None
+            y = -210+i*65
+            selected = buy and n == terminal.index and row
+            base, tint = (FOCUS,AMBER) if selected else (LINER,PAPER)
+            cell(-590,y,116,62,1,base,tint," ","Tray")
+            cell(-472,y,278,31,14,base,tint,row.name if row else "")
+            cell(-472,y+31,278,31,13,base,ASH,
+                 f"{row.price} T      /      {row.quantity} LEFT" if row else "")
+            self._trade_tile(-532,y+31,row.key if row else None,102,51)
+        for i in range(8):
+            x,y = 194+(i%2)*199,-210+(i//2)*114
+            key,name,count = carried[i] if i<len(carried) else (None,"",0)
+            selected = not buy and focus and focus.key==key
+            cell(x,y,197,80,1,FOCUS if selected else LINER,ASH," ","Tray")
+            cell(x,y+80,197,31,12,WEBBING,mint if selected else PAPER,
+                 f"{name[:17]}   x{count}" if key else "")
+            self._trade_tile(x+98,y+40,key,175,71)
         sample = focus and (focus.key in WEAPON_ART or focus.key in ATTACHMENTS)
-        cell(80,-28,492,117,15,iron if sample else stock,carbon,
-             " " if sample else "\n".join(wrap(details[3],39)) if focus else "")
-        state = "NO ELIGIBLE ITEMS"
-        stamp = oxide
+        total = focus.price*terminal.quantity if focus else 0
+        state = "NO ACCEPTED GOODS"
         if focus:
-            total = focus.price*terminal.quantity
+            state = "TICKETS DUE" if buy else "TICKETS OFFERED"
             if not focus.quantity:
-                state = "ALREADY FITTED OR BETTER" if terminal.browsing_packs else "OUT OF STOCK"
+                state = "NOT AN UPGRADE" if terminal.browsing_packs else "OUT OF STOCK"
             elif buy and total > tickets:
-                state = f"SHORT   /   {total-tickets} TICKETS"
-            else:
-                stamp = iron
-                state = "TICKETS DUE" if buy else "TICKETS OFFERED"
-        cell(80,91,492,48,15,stamp,bone,state)
-        cell(80,139,492,74,22,iron,signal,details[4] if focus and focus.quantity else "")
-        cell(-572,220,1144,54,16,wash,bone,prompt)
-        cell(-572,278,1144,68,15,stock,carbon,"\n".join(wrap(details[3],96)) if sample else "")
+                state = f"SHORT BY {total-tickets} TICKETS"
+        cell(-187,-253,374,40,15,WEBBING,PAPER,"REQUISITION" if buy else "BUYBACK","Record")
+        cell(-187,-210,374,48,17,LINER,AMBER,details[0])
+        cell(-187,-162,374,134,14,LINER,ASH," " if sample or not focus else details[1],"Tray")
+        cell(-187,-26,374,38,13,WEBBING,PAPER,terminal.counter_fit(focus.key if focus else None))
+        cell(-187,14,374,35,13,LINER,ASH,details[2] if focus else "")
+        cell(-187,49,374,97,13,LINER,PAPER,"\n".join(wrap(details[3],34)[:4]) if focus else "")
+        cell(-187,148,374,36,14,WEBBING,AMBER if buy else mint,state)
+        cell(-187,184,374,58,19,PAPER,INK,details[4] if focus else " ","Record")
+        cell(-590,250,1180,58,15,WEBBING,PAPER,prompt)
         self._trade_sample(focus.key if sample else None)
         self.trade_visible = True
 
@@ -205,6 +236,8 @@ class FieldHUD(PackViewMixin):
         trade = bool(terminal and terminal.mode == "trade" and not opened)
         if self.trade_visible and not trade:
             self._trade_sample(None)
+            for x,y in self.trade_tiles:
+                self._trade_tile(x,y,None,0,0)
             for index in self.trade_lines:
                 self.set(index,"")
             self.trade_visible = False

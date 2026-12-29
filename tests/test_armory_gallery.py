@@ -115,25 +115,10 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(shot["second"], "SECOND_AUG%20A3.png")
         self.assertEqual(shot["file"], "aug_a3.png")
 
-    def test_mounted_views_do_not_grant_portable_status(self):
-        training = self.folder / "Range proof"
-        training.mkdir()
-        (self.folder / "nsv.png").write_bytes(self.header)
-        for prefix in ("MOUNT", "RELOAD", "INSERT"):
-            (training / f"{prefix}_nsv.png").write_bytes(self.header)
-        with self.assertRaises(FileNotFoundError):
-            captures(self.folder, selection="nsv", rack=self.folder)
-        (self.folder / "DISPLAY_nsv.png").write_bytes(self.header)
-        shot, = captures(self.folder, selection="nsv", training=training, rack=self.folder)
-        self.assertEqual(shot["views"]["Rack"], "DISPLAY_nsv.png")
-        self.assertFalse(shot["portable"])
-        self.assertEqual(shot["views"]["Insert"], "Range%20proof/INSERT_nsv.png")
-        self.assertNotIn("reload", shot)
-        with self.assertRaisesRegex(FileNotFoundError, "MOUNT_AIM_nsv"):
-            captures(self.folder, selection="nsv", training=training, require_views=True)
-        (training / "MOUNT_AIM_nsv.png").write_bytes(self.header)
-        shot, = captures(self.folder, selection="nsv", training=training, require_views=True)
-        self.assertEqual(shot["views"]["Aim"], "Range%20proof/MOUNT_AIM_nsv.png")
+    def test_retired_mounts_are_excluded_even_with_old_images(self):
+        for key in ("m60d", "m242", "nsv", "m240", "m2hb", "kpvt", "pkmt"):
+            (self.folder / f"{key}.png").write_bytes(self.header)
+            self.assertEqual(captures(self.folder, selection=key), [])
 
     def test_strict_action_coverage_and_dimensions(self):
         for prefix in ("ADS","FIRE","RELOAD"):
