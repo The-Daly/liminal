@@ -133,7 +133,7 @@ def mounted(profile, optic, light, muzzle=None):
 # These guards extend above the notch. Frame the gap, not the mesh bounds.
 _NOTCH = {"Study_rpk74": 7.09, "Study_pkm": 7.74, "Study_m249": 8.96,
           "Study_m60": 7.95, "Study_uk59l": 8.68, "Study_rpk16": 8.03,
-          "Study_rpd": 7.50, "Study_rpdn": 7.78}
+          "Study_rpd": 7.50, "Study_rpdn": 7.78, "Study_ash12": 10.08}
 
 
 def pose(profile, optic, aim, kick, lower, motion=None, tip=None):

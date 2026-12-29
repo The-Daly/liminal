@@ -85,7 +85,7 @@ STUDIES = {
     "mk47": Entry("Mk47", "Field", "RS", 44.8, 4.5, 23.5),
     "rd704": Entry("RD704", "Field", "RL", 42.7, 4.1, 22.6),
     "val": Entry("VAL", "Field", "S", 43.3, 4.9, 19),
-    "ash12": Entry("ASh12", "Field", "RL", 38.1, 8.4, 24.9),
+    "ash12": Entry("ASh12", "Field", "RL", 38.1, 10.4, 24.9),
     "sks": Entry("SKS", "Field", "", 49.7, 3.8, 11.3),
     "op_sks": Entry("OP-SKS", "Field", "S", 48.7, 4.5, 11.9),
     "adar": Entry("ADAR", "Field", "RS", 49.6, 4.7, 18.5),
