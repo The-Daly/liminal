@@ -6,7 +6,7 @@ labels only. All contour coordinates are illustration units, not plans.
 from math import cos, sin, tau
 from random import Random
 
-from armory_catalog import LONG_GRIPS
+from armory_catalog import CLASSIC_ACTION, LONG_GRIPS
 from armory_parts import Assembly
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
@@ -245,7 +245,7 @@ def _survey_wrap(m):
             m.box((-389+i*4,s*34.2,-45+i*.35),(width,.5,8),"black")
 
 
-def _classic(m, key):
+def _classic(m, key, split=False):
     if key=="mosin":
         color, back, front, end = "leather", -519, 443, 661
         silhouette = [(-492,-79,27,59),(-415,-72,26,53),(-332,-64,23,43),
@@ -314,6 +314,11 @@ def _classic(m, key):
     for s in SIDES:
         for x in (-144, 73):
             _pin(m, x, side(x,-.30,s)[1], side(x,-.30,s)[2], 4.3)
+    if not split:
+        _classic_handle(m)
+
+
+def _classic_handle(m):
     _round(m,[(-201,7),(-196,14),(-187,16),(-151,16)],"black",z=-3)
     m.rod((-152,-18,-6),(-163,-42,-27),6,"gunmetal",r2=4)
     m.ell((-166,-44,-29),(13,10,10),"gunmetal",rot=(0,-28,0))
@@ -676,6 +681,25 @@ def _pair(m, key):
         _pin(m,-143,s*22,-42,5)
         _pin(m,63,s*22,-40,4)
     _wear(m,-109,22,-33,137,102)
+
+
+def export_classic_views():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for key, origin in CLASSIC_ACTION.items():
+        body = Assembly()
+        _classic(body,key,split=True)
+        xs = [v.co.x for v in body.bm.verts]
+        if abs((-152-(min(xs)+max(xs))*.5)/10-origin) > .01:
+            raise ValueError("Stale action origin: "+key)
+        _export(body.finish(), "SM_LD_Study_"+key+"_Body")
+    handle = Model()
+    _classic_handle(handle)
+    # Continue the sealed prop inside the body throughout its animated pull.
+    _round(handle,[(-156,12),(-149,13),(-105,13),(-102,11)],"gunmetal",z=-3)
+    for vertex in handle.bm.verts:
+        vertex.co.x += 152
+        vertex.co *= .001
+    _export(handle, "SM_LD_Study_ClassicHandle")
 
 
 def build(key):

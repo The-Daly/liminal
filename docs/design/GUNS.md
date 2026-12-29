@@ -7,6 +7,17 @@ documentation IDs, not inventory IDs, save keys or promises of playable weapons.
 The reference names identify the requested studies. Design original silhouettes,
 materials and markings rather than copying another game's assets.
 
+## Classic rifle animation
+
+The Mosin, M700 and VPO-215 use separate first-person bodies and one
+shared animated handle. The inventory, rack and floor use intact models.
+Run `model_armory_long.export_classic_views()` in the project's Blender
+Python environment, then run `unreal_armory_finishes.py` with
+`-LDClassicViews`. Check the Cycle frames from the catalog drill with
+`-LDStudies=mosin,m700,vpo215 -LDAllWeaponViews -LDShotSequence`.
+The post-shot hand motion is cosmetic; individual round loading still uses
+the existing reload track.
+
 ## Current expedition
 
 **V0.1 contract | Level 0 offices and Level 1 Service Halls.** A carried

@@ -1,5 +1,5 @@
 """Time-based first-person animation. Never feeds back into camera aim or traces."""
-from math import sin
+from math import cos, radians, sin
 
 from armory_catalog import CASE_CONTACTS, DRUM_CONTACTS, PORTABLE
 from long_gun_view import PROFILES, magazine_mesh
@@ -22,6 +22,22 @@ def _ease(x):
 
 
 SHOTGUNS = ("weapon_pipe_shotgun", "weapon_sawed_off")
+
+
+def classic_cycle(age, origin, rest):
+    """Camera-only handle and support palm tracks. Settle before the next shot."""
+    reach = _ease((age-.035)/.14)*(1-_ease((age-.36)/.15))
+    lift = _ease((age-.145)/.055)*(1-_ease((age-.32)/.065))
+    pull = _ease((age-.195)/.06)*(1-_ease((age-.27)/.06))
+    roll = 56*lift
+    angle = radians(roll)
+    x = origin-3.3*pull
+    grip = (x-1.4, -4.4*cos(angle)-2.9*sin(angle)-1, 4.4*sin(angle)-2.9*cos(angle))
+    palm = tuple(a+(b-a)*reach for a,b in zip(rest,grip))
+    arc = 4*reach*(1-reach)
+    return x, roll, reach, (palm[0],palm[1]-6*arc,palm[2]-1.5*arc)
+
+
 def round_exchange(t, rest):
     """Carry one representative round over the receiver, then return empty."""
     reach = _ease((t-.05)/.32)*(1-_ease((t-.68)/.28))

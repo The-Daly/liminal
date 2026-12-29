@@ -1,7 +1,7 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
 from expedition_panel import Row
-from armory_catalog import FIXED_FEED
+from armory_catalog import CLASSIC_ACTION, FIXED_FEED
 from ld_ground_loot import _floor_extent
 import threshold
 
@@ -834,6 +834,9 @@ def exercise(s, command, check):
         mesh = MESHES[item][0]
         shotgun = mesh in ("PipeShotgun","SawedOff")
         asset = mesh+"Body" if shotgun else mesh
+        handle_x = CLASSIC_ACTION.get(mesh.removeprefix("Study_"))
+        if handle_x is not None:
+            asset += "_Body"
         visible = s.combat.pistol_visible if item == PISTOL else (
             mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+asset)
         check(s.combat.aim == 1 and visible, "aim "+item)
@@ -931,7 +934,18 @@ def exercise(s, command, check):
                 check(.18 <= s.combat.shot_age < .26 and s.combat.smoke.pool[cursor][2] is not None,
                       "live smoke in follow-through "+item)
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
+            if handle_x is not None:
+                yield from settle(max(0., .255-s.combat.shot_age))
+                handle = view.parts["ClassicHandle"]
+                check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
+                      "independent handle travel "+title)
+                yield from photo("ACTION_"+title, show_ui=False, immediate=True)
             command("slomo 1")
+            if handle_x is not None:
+                yield from settle(.32)
+                check(abs(handle.get_editor_property("relative_location").x-handle_x)<.01
+                      and abs(handle.get_editor_property("relative_rotation").roll)<.01,
+                      "handle returned "+title)
             if shotgun:
                 yield from settle(.4)
                 check(forearm.get_editor_property("relative_location").length() < .01,

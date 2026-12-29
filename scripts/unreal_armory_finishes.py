@@ -314,7 +314,7 @@ def apply(mesh):
         model = mesh.get_name().removeprefix("SM_LD_").removeprefix("Study_")
         if mesh.get_name() in _SHOTGUN_VIEW:
             model = model.removesuffix("Body").removesuffix("Forearm")
-        key = _WOOD.get(model, {}).get(key,key)
+        key = _WOOD.get(model.removesuffix("_Body"), {}).get(key,key)
         if model == "nl545" and key == "khaki":
             key = "sand"
         elif model == "nl545_Mag" and key == "rust":
@@ -345,7 +345,13 @@ def apply(mesh):
 
 if __name__ == "__main__":
     optic = next((key for key in OPTIC_MESH if "-LDRefresh"+key in u.SystemLibrary.get_command_line()), None)
-    if optic:
+    if "-LDClassicViews" in u.SystemLibrary.get_command_line():
+        from armory_catalog import CLASSIC_ACTION
+        from unreal_expedition_models import import_field_mesh
+        for suffix in ["ClassicHandle", *(key+"_Body" for key in CLASSIC_ACTION)]:
+            apply(import_field_mesh("SM_LD_Study_"+suffix, "CLASSIC VIEW"))
+        u.log("LD: CLASSIC VIEWS READY")
+    elif optic:
         from unreal_attachment_icons import prepare
         from unreal_expedition_models import import_field_mesh
         from unreal_field_models import import_optics

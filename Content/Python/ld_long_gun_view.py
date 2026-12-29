@@ -1,9 +1,9 @@
 """Local field view only. No preview actors, game traces, inventory or zoom."""
 import unreal as u
 
-from armory_catalog import DRUM_CONTACTS
+from armory_catalog import CLASSIC_ACTION, DRUM_CONTACTS
 from long_gun_view import FIXED_FEED
-from shot_motion import round_exchange
+from shot_motion import classic_cycle, round_exchange
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
@@ -46,7 +46,11 @@ class LongGunView:
             return self.parts[name]
         hand = name in ("Glove", "Support")
         asset = {"Glove":"FieldGlove", "Support":"SupportGlove"}.get(name, OPTIC_MESH.get(name, name))
-        if name in ("PipeShotgun", "SawedOff"):
+        if name == "ClassicHandle":
+            asset = "Study_ClassicHandle"
+        elif name.removeprefix("Study_") in CLASSIC_ACTION:
+            asset += "_Body"
+        elif name in ("PipeShotgun", "SawedOff"):
             asset += "Body"
         mesh = u.load_asset("/Game/Expedition/Models/SM_LD_" + asset)
         if not mesh:
@@ -136,11 +140,16 @@ class LongGunView:
                     if key in MUZZLES and key in compatible_parts(gun.item_id)), None)
         visible = mounted(profile, optic, gun.light, tip)
         changed = profile.mesh not in self.active
+        origin_x = CLASSIC_ACTION.get(profile.mesh.removeprefix("Study_"))
+        cycle = classic_cycle(shot_age, origin_x, profile.support) if origin_x is not None else None
+        # Carry the rifle away from the eye as the glove passes the rear sight.
+        away = cycle[2]*aim*(1-lower) if cycle else 0.
+        view_aim = aim*(1-.55*away)
         for name in visible - self.active:
             self._part(name)
         # The actor supplies all camera motion. Re-seat a reused part on model changes.
         if optic == "Scope":
-            seat, depth = scope_projection(profile, aim, lower)
+            seat, depth = scope_projection(profile, view_aim, lower)
             scope = self.parts[optic]
             scope.set_relative_scale3d(u.Vector(depth, 1., 1.))
             scope.set_relative_location(u.Vector(*seat), False, True)
@@ -148,7 +157,10 @@ class LongGunView:
             self.parts[optic].set_relative_location(u.Vector(*optic_offset(profile)), False, True)
         if tip and (changed or tip not in self.active):
             self.parts[tip].set_relative_location(u.Vector(*muzzle_offset(profile)), False, True)
-        offset, (pitch, yaw, roll) = pose(profile, optic, aim, kick, lower, motion, tip)
+        offset, (pitch, yaw, roll) = pose(profile, optic, view_aim, kick, lower, motion, tip)
+        if away:
+            offset = (offset[0]+12*away, offset[1]-4*away, offset[2]-4*away)
+            yaw -= 6*away
         view = camera.get_camera_rotation()
         origin = u.MathLibrary.transform_location(
             u.Transform(location=camera.get_camera_location(), rotation=view), u.Vector(*offset))
@@ -158,6 +170,14 @@ class LongGunView:
         phase = gun.hand_progress if lower else 0.
         _, reach, insert = reload_pose(gun.item_id, phase) if lower else (0.,0.,0.)
         drop, support = loading(profile, reach, insert)
+        if cycle:
+            x, angle, approach, palm = cycle
+            handle = self._part("ClassicHandle")
+            handle.set_relative_location(u.Vector(x,0,0),False,True)
+            handle.set_relative_rotation(u.Rotator(roll=angle),False,True)
+            visible.add("ClassicHandle")
+            if not lower:
+                reach, support = approach, palm
         if lower and gun.item_id in FIXED_FEED:
             support, prop = round_exchange(phase, profile.support)
             if prop:
