@@ -15,6 +15,7 @@ from starter_packs import CATALOG
 INK = (.003, .003, .002)
 LINER = (.012, .013, .011)
 WEBBING = (.039, .037, .028)
+RIPSTOP = (.033, .036, .032)
 PAPER = (.88, .81, .64)
 ASH = (.57, .55, .46)
 AMBER = (.99, .55, .16)
@@ -201,6 +202,7 @@ class PackViewMixin:
 
     def _dress_pack(self):
         # The HUD may exist for an entire raid without the pack ever opening.
+        self._lined_rows = None
         self._surface(self.kit_label, "Stub")
         self._surface(self.pack_title, "Record")
         self._surface(self.inspect_title, "Record")
@@ -451,7 +453,7 @@ class PackViewMixin:
             a, b = divmod(i, self._columns)
             owner = origins[i]
             occupied = owner is not None and owner != held
-            base = WEBBING if occupied else LINER
+            base = WEBBING if occupied or i >= pack else RIPSTOP
             marker = " "
             if moving:
                 if (r <= a < r+h and c <= b < c+w and (i < pack) == (grid.cursor < pack)):
@@ -579,6 +581,10 @@ class PackViewMixin:
         if not self._surfaces:
             self._dress_pack()
         self._size_grid(grid)
+        if self._lined_rows != self._pack_rows:
+            for i, tile in enumerate(self.cells[:grid.SLOTS]):
+                self._surface(tile, "Lining" if i < self._pack_rows*self._columns else "Pocket")
+            self._lined_rows = self._pack_rows
         fit = self.pack_fit()
         if fit != self._fit:
             self._fit_panel(fit)

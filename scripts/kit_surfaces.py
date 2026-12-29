@@ -18,6 +18,15 @@ def pocket(x, y, w, h, edge, noise):
     return value
 
 
+def lining(x, y, w, h, edge, noise):
+    # Ripstop squares and chalk corner ticks, kept below the contrast of item art.
+    weave = 9*sin((x+y)*1.5) + 7*sin((x-y)*1.5)
+    rib = 17 if x % 16 < 2 or y % 16 < 2 else 0
+    if edge in (1, 2) and min(x, w-1-x) + min(y, h-1-y) < 11:
+        return 240
+    return 163 + weave + rib + noise - 50*exp(-edge/6)
+
+
 def tray(x, y, w, h, edge, noise):
     radius = ((x-w*.5)/w)**2 + ((y-h*.48)/h)**2
     value = 148 + 104*exp(-8*radius) - 78*exp(-edge/7) + noise
@@ -57,5 +66,5 @@ if __name__ == "__main__":
     folder.mkdir(exist_ok=True, parents=True)
     for name, brush, w, h in (("Sleeve", pocket, 192, 416), ("Pocket", pocket, 192, 152),
                               ("Tray", tray, 384, 224), ("Stub", stock, 256, 64),
-                              ("Record", stock, 896, 64)):
+                              ("Lining", lining, 80, 80), ("Record", stock, 896, 64)):
         (folder / f"Kit{name}.png").write_bytes(bake(brush, w, h))

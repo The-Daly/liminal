@@ -26,7 +26,7 @@ def import_studies(pattern="*.png", skin=False):
         if not skin and (header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != (512, 360)):
             raise RuntimeError(f"Expected 512x360 PNG: {source.name}")
         if skin:
-            if source.stem not in {"KitSleeve", "KitPocket", "KitTray", "KitStub", "KitRecord"}:
+            if source.stem not in {"KitSleeve", "KitPocket", "KitTray", "KitStub", "KitRecord", "KitLining"}:
                 raise ValueError(source.name)
         elif source.stem not in names:
             raise ValueError(f"Unmapped item: {source.name}")
@@ -53,6 +53,8 @@ if __name__ == "__main__":
     elif "-LDShotgunIcons" in u.SystemLibrary.get_command_line():
         for name in ("weapon_pipe_shotgun", "weapon_sawed_off"):
             import_studies(name+".png")
+    elif "-LDKitLining" in u.SystemLibrary.get_command_line():
+        import_studies("KitLining.png", skin=True)
     elif "-LDKitSkin" in u.SystemLibrary.get_command_line():
         import_studies("Kit*.png", skin=True)
     elif "-LDMountedIcons" in u.SystemLibrary.get_command_line():
