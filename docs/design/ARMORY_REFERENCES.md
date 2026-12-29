@@ -133,4 +133,4 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `m240` | [M240](https://commons.wikimedia.org/wiki/Category%3AM240_machine_gun) | Exterior reference |
 | `m242` | [M242](https://weaponsystems.net/system/524-25mm%2BBushmaster) | Exterior reference |
 | `pkmt` | [PKTM exterior photo](https://www.defence21.com/en/node/3270), [PKT family](https://weaponsystems.net/system/609-PKT-16) | Related reference, not a verified PKMT identification. Plain sleeve, arched grip, negative space below the body and loose cable. Keep the requested catalog ID. |
-| `m60d` | [M60D](https://commons.wikimedia.org/wiki/File%3AM60d-on-m23.jpg) | Exterior reference |
+| `m60d` | [M60D](https://commons.wikimedia.org/wiki/File%3AM60d-on-m23.jpg) | Range only. Spoked ring silhouette, stowed handle and pierced sleeve. Review the aperture from the mounted Aim view, not just the side profile. |

@@ -821,13 +821,26 @@ def _m60d(m):
     _fork(m,-194,-17,129,74)
     _nose(m,126,630,18,"flat")
     _rail(m,135,411,-42,16)
-    _sleeve(m,152,331,39,"gunmetal",2)
+    _sleeve(m,152,331,39,"gunmetal",2,pierced=True)
     _wrap(m,151,321,"rubber",38,-51)
     _satchel(m,-42,-77,138,128,"fabric")
     _fin(m,467,63,18)
-    _arch(m,119,37,119,71,"rubber",16)
-    m.tube([(-157,0,31),(-161,0,89),(-152,0,107),(-137,0,111),
-            (-119,0,102),(-116,0,88),(-122,0,36)],5,"gunmetal")
+    _arch(m,119,37,119,71,"rubber",16,stowed=True)
+    # Transverse spider sight: circular from the station, thin edge from the floor.
+    m.box((-139,0,38),(52,49,14),"black",4)
+    m.box((-139,0,51),(21,24,22),"gunmetal",3)
+    for s in SIDES:
+        _stud(m,-139,s*13,52,5)
+        m.rod((-139,s*7,50),(-139,s*26,65),3,"black")
+    def rim(radius, gauge):
+        m.tube([(-139,radius*cos(i*tau/40),89+radius*sin(i*tau/40))
+                for i in range(41)],gauge,"gunmetal",n=10)
+    rim(37,3)
+    rim(20,1.4)
+    rim(5,1.2)
+    for i in range(8):
+        y,z = cos(i*tau/8),sin(i*tau/8)
+        m.rod((-139,5*y,89+5*z),(-139,37*y,89+37*z),1,"black",n=8)
 
 
 # Fictional display spans, not reference dimensions. Paired studies share a scale.

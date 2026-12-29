@@ -170,7 +170,7 @@ STUDIES = {
     "m240": Entry("M240", "Mounted", "RS", 58.5, 15, 20.4),
     "m242": Entry("M242", "Mounted", "", 91.5, 23.3, 23.5),
     "pkmt": Entry("PKMT", "Mounted", "", 50, 6.2, 16.2),
-    "m60d": Entry("M60D", "Mounted", "", 49.5, 12.6, 20.8),
+    "m60d": Entry("M60D", "Mounted", "", 49.5, 13.1, 20.8),
 }
 PORTABLE = {"weapon_ld_"+key: entry for key, entry in STUDIES.items()
             if entry.family != "Mounted"}

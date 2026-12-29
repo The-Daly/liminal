@@ -63,10 +63,13 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         if not portable and (training is not None or rack is not None):
             views = {}
             for source, prefix, label in ((rack,"DISPLAY","Rack"), (training,"MOUNT","Mounted"),
+                                          (training,"MOUNT_AIM","Aim"),
                                           (training,"RELOAD","Reload"), (training,"INSERT","Insert")):
                 if source is None:
                     continue
                 frame = source / f"{prefix}_{key}.png"
+                if prefix == "MOUNT_AIM" and not frame.exists() and not require_views:
+                    continue  # Older training sessions only captured a single shared aim view.
                 with frame.open("rb") as stream:
                     if stream.read(24) != header:
                         raise ValueError(f"Range capture needs matching dimensions: {frame}")

@@ -28,7 +28,7 @@ def exercise(s, command, check):
 
     if "-LDTrainingMounts" in u.SystemLibrary.get_command_line():
         from expedition_range import FIRING_LINE
-        from range_mount import EXHIBITS, CAPACITY, RELOAD
+        from range_mount import EXHIBITS, CAPACITY, RELOAD, SIGHT_HEIGHT
         yield from view(-4.25,-5.97,-90,-22,"hq_range")
         yield from press("F")
         yield from press("F")
@@ -68,8 +68,15 @@ def exercise(s, command, check):
             yield from key("RightMouseButton",True)
             yield from settle(.6)
             check(c.aim==1 and c.trace() in c.plates[1],"aimed "+name)
-            if name=="m240":
-                yield from photo("MOUNT_AIM")
+            if name in SIGHT_HEIGHT:
+                ring = u.MathLibrary.transform_location(c.station.actor.get_actor_transform(),
+                                                         u.Vector(-28.88,0,SIGHT_HEIGHT[name]))
+                offset = ring-c.camera.get_camera_location()
+                axis = u.MathLibrary.get_forward_vector(c.camera.get_camera_rotation())
+                along = offset.x*axis.x + offset.y*axis.y + offset.z*axis.z
+                check(along > 0 and (offset-axis*along).length() < .1,
+                      "centered sight "+name)
+            yield from photo("MOUNT_AIM_"+name)
             yield from press("LeftMouseButton")
             check(c.down[1] and c.station.gun.loaded==CAPACITY-1,"hit "+name)
             yield from key("RightMouseButton",False)

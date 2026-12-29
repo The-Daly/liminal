@@ -126,6 +126,11 @@ class GalleryTests(unittest.TestCase):
         self.assertFalse(shot["portable"])
         self.assertEqual(shot["views"]["Insert"], "Range%20proof/INSERT_nsv.png")
         self.assertNotIn("reload", shot)
+        with self.assertRaisesRegex(FileNotFoundError, "MOUNT_AIM_nsv"):
+            captures(self.folder, selection="nsv", training=training, require_views=True)
+        (training / "MOUNT_AIM_nsv.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="nsv", training=training, require_views=True)
+        self.assertEqual(shot["views"]["Aim"], "Range%20proof/MOUNT_AIM_nsv.png")
 
     def test_strict_action_coverage_and_dimensions(self):
         for prefix in ("ADS","FIRE","RELOAD"):

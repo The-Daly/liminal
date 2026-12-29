@@ -7,6 +7,10 @@ EXHIBITS = tuple(key for key, entry in STUDIES.items() if entry.family == "Mount
 RELOAD = 2.2
 CAPACITY = 12
 
+# Height of the visible aperture above the model origin, in Unreal cm.
+# Uncalibrated exhibits keep the unobstructed over-the-top view.
+SIGHT_HEIGHT = {"m60d": 9.04}
+
 # Palm contact on the left panel of each centered Blender study (UE cm).
 PALMS = {
     "nsv": (-27,-8,0), "m2hb": (-44,-9,2), "kpvt": (-50,-9,1),

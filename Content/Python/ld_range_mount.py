@@ -3,7 +3,7 @@ import unreal as u
 from armory_catalog import STUDIES
 from expedition_viewmodel import aim_fraction
 from ld_office_traces import _scenery
-from range_mount import CAPACITY, EXHIBITS, RELOAD, RangeMount, at_mount, reload_track
+from range_mount import CAPACITY, EXHIBITS, RELOAD, SIGHT_HEIGHT, RangeMount, at_mount, reload_track
 from shot_motion import motion
 
 
@@ -62,11 +62,14 @@ class MountStation:
         combat.aim = aim_fraction(combat.aim,aiming,dt)
         push,lift,twist = motion(gun.key,combat.shot_age,combat.aim,combat.shot,combat.shot_interval)
         dip,reach,press,palm,case = reload_track(gun.key,1-gun.remaining/RELOAD)
-        local = u.Vector(art.half_span+15-3*push, 12*(1-combat.aim),
-                         -art.crown-2-7*(1-combat.aim)-2*dip)
+        sight = SIGHT_HEIGHT.get(gun.key, art.crown+2)
+        height = (art.crown+9)*(1-combat.aim) + sight*combat.aim
+        local = u.Vector(art.half_span+15-3*push, 12*(1-combat.aim), -height-2*dip)
         base = u.MathLibrary.transform_location(u.Transform(rotation=view,
             location=combat.camera.get_camera_location()),local)
-        tilt = u.Rotator(pitch=lift*1.4-4*dip,yaw=twist*.3-9*dip,roll=10*dip-2*press)
+        # Keep the relaxed cant out of the calibrated aperture at full aim.
+        cant = 1-combat.aim if gun.key in SIGHT_HEIGHT else 1.
+        tilt = u.Rotator(pitch=lift*1.4-4*dip,yaw=twist*.3-9*dip,roll=10*dip-2*press*cant)
         pose = u.MathLibrary.compose_rotators(tilt,view)
         self.actor.set_actor_location_and_rotation(base,pose,False,True)
         combat.long_view.mount_reload(base,pose,palm,reach,press,case)
