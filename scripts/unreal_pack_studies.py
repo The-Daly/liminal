@@ -14,6 +14,8 @@ def import_studies(pattern="*.png"):
         raise RuntimeError("Use rendered -ExecutePythonScript, not a commandlet")
     folder = ROOT + "/PackIcons"
     names = set(load_registry().items) | {bag.role for bag in ISSUE.values()}
+    from armory_models import PARTS
+    names.update("mounted_"+part for part in PARTS)
     paths = sorted((SAVED / "PackStudies").glob(pattern))
     if not paths:
         raise FileNotFoundError("Render the Blender studies before importing")
@@ -42,7 +44,9 @@ def import_studies(pattern="*.png"):
 if __name__ == "__main__":
     selection = next((arg.split("=", 1)[1] for arg in u.SystemLibrary.get_command_line().split()
                       if arg.startswith("-LDStudies=")), None)
-    if selection is None:
+    if "-LDMountedIcons" in u.SystemLibrary.get_command_line():
+        import_studies("mounted_attachment_*.png")
+    elif selection is None:
         import_studies()
     else:
         from armory_catalog import selected_studies

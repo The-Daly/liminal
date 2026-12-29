@@ -7,6 +7,7 @@ from armory_layout import MOUNTS, choices, sockets
 from armory_models import MESHES
 from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, WATER
 from field_attachments import ATTACHMENTS, MUZZLES, OPTICS, fit_key, slot_for
+from pack_projection import compose
 from pack_layout import QUICK_KEYS
 from starter_packs import CATALOG
 
@@ -164,6 +165,26 @@ class PackViewMixin:
     def _shade(self, index, color):
         self.widgets[index][0].set_brush_color(u.LinearColor(*color, .99))
 
+    def _assembly(self, row, image, x, y, width, height, vertical=False, opacity=1., origin=(0,0)):
+        parts = self._kits.get(fit_key(row.key, row.copy_index), ())
+        if not parts:
+            return
+        for i, (key, dx, dy, scale) in enumerate(compose(row.key, parts, width, height, vertical)):
+            if i:
+                if self._layer_count == len(self._layers):
+                    self._layers.append(self._image(-128, -90, 256, 180))
+                brush = self._layers[self._layer_count]
+                self._layer_count += 1
+                self.picture(brush, key)
+                ox, oy = 0, 0
+            else:
+                brush = image
+                ox, oy = origin
+            brush.set_render_translation(u.Vector2D((x+dx)*self._fit-ox, (y+dy)*self._fit-oy))
+            brush.set_render_transform_angle(90. if vertical else 0.)
+            brush.set_render_scale(u.Vector2D(scale*self._fit, scale*self._fit))
+            brush.set_render_opacity(opacity)
+
     def _pack_line(self, x, y, w, h, size=15, tint=PAPER, base=LINER):
         index = self.line(self.pc, x, y, w, h, size, tint, (.5, .5))
         self.pack_text.append(index)
@@ -191,6 +212,8 @@ class PackViewMixin:
         self.pack_text, self.icons = [], {}
         self._bound_icons, self._used_icons = {}, set()
         self._pack_centres = []
+        self._layers = []
+        self._kits = {}
         self._fit = 1.
         self._first_action = self._action_count = 0
         self._pack_state = None
@@ -227,7 +250,7 @@ class PackViewMixin:
         self._drawn_sprites = 0
 
         self.pack_side = line(498, -338, 342, 210, 1, ASH, LINER)
-        self.inspected = self._image(522, -336, 294, 206)
+        self.inspected = self._image(541, -323, 256, 180)
         self.item_name = line(498, -124, 342, 66, 16, AMBER, WEBBING)
         self.item_type = line(498, -54, 342, 46, 13, ASH)
         self.item_value = line(498, -4, 342, 48, 14, PAPER)
@@ -299,7 +322,9 @@ class PackViewMixin:
             self.picture(image, icon)
             if not icon:
                 continue
-            _, _, width, height = self.GEAR[key]
+            gx, gy, width, height = self.GEAR[key]
+            cx, cy = gx+width/2, gy+(height+27)/2
+            image.set_render_translation(u.Vector2D(cx*(self._fit-1), cy*(self._fit-1)))
             vertical = key in grid.mounts
             if vertical:
                 art_w, art_h, _ = WEAPON_ART[icon]
@@ -309,7 +334,10 @@ class PackViewMixin:
                 scale = min((width-16)/232, (height-38)/160)
             image.set_render_transform_angle(90. if vertical else 0.)
             image.set_render_scale(u.Vector2D(scale*self._fit, scale*self._fit))
-            image.set_render_opacity(.4 if anchor is not None and anchor == grid.held else 1.)
+            opacity = .4 if anchor is not None and anchor == grid.held else 1.
+            image.set_render_opacity(opacity)
+            if vertical and row:
+                self._assembly(row, image, cx, cy, width-16, length, True, opacity, (cx, cy))
 
     def _sprite(self, pair, grid, source, dest, ghost):
         image, badge, tile, name = pair
@@ -348,6 +376,9 @@ class PackViewMixin:
         image.set_render_translation(center)
         image.set_render_opacity(.68 if ghost else 1.)
         self.picture(image, row.key)
+        if row.key in WEAPON_ART:
+            self._assembly(row, image, x+width/2, y+height/2, width-12, height-10,
+                           turn, .68 if ghost else 1.)
         self.widgets[badge][0].set_render_translation(u.Vector2D((x+width-26)*self._fit, (y+height-11)*self._fit))
         quantity = f"x{row.quantity}" if row.quantity > 1 else ""
         if row.key in AMMO_BOXES:
@@ -450,6 +481,10 @@ class PackViewMixin:
         self.set(self.inspect_title, "03     /     " + ("ACTIONS" if actions else "INSPECTION"))
         self.set(self.pack_side, " ")
         self.picture(self.inspected, row.key if row else None)
+        self.inspected.set_render_scale(u.Vector2D(1.145*self._fit, 1.145*self._fit))
+        self.inspected.set_render_translation(u.Vector2D(669*(self._fit-1), -233*(self._fit-1)))
+        if row and row.key in WEAPON_ART:
+            self._assembly(row, self.inspected, 669, -233, 274, 188, origin=(669,-233))
         if row:
             item = terminal.run._registry.item(row.key)
             w, h = grid.size(focus)
@@ -521,6 +556,8 @@ class PackViewMixin:
         if self._pack_state == state:
             return
         self._used_icons.clear()
+        self._kits = terminal.run.fittings
+        self._layer_count = 0
         self._duplicates = {row.key for row in grid.cells if row and row.key in WEAPON_ART
                             and inventory.carried.quantity(row.key) > 1}
         self.set(self.pack_bg, " ")
@@ -533,6 +570,8 @@ class PackViewMixin:
         self._operator(terminal, tickets, rounds)
         self._grid(grid, origins, focus)
         self._inspection(terminal, focus)
+        for image in self._layers[self._layer_count:]:
+            self.picture(image, None)
         for key in self.icons.keys() - self._used_icons:
             del self.icons[key]
         self._pack_state = state

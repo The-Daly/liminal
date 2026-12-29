@@ -86,6 +86,7 @@ def frame(meshes, basis):
     transform = Matrix.Scale(float(scale),4) @ Matrix.Translation(-center) @ turn
     for item in meshes:
         item.matrix_world = transform @ item.matrix_world
+    return tuple(round(float(v)*100, 3) for v in (low[0], high[0], low[1], high[1]))
 
 
 def verify(path):
@@ -103,7 +104,7 @@ def verify(path):
         bpy.data.images.remove(image)
 
 
-def render(name, source, palette):
+def render(name, source, palette, *, layer=False):
     if name == "nl545":
         palette = {**palette, "khaki": ((.30,.207,.121),.46,.28),
                    "rust": ((.42,.102,.024),.59,0.)}
@@ -124,14 +125,46 @@ def render(name, source, palette):
                 rgb, rough, metal = palette[key]
                 materials[key] = finish("Worn "+key, rgb, metal, rough, 215 if metal else 125)
             slot.material = materials[key]
-    frame(meshes, studio(scene))
-    path = OUT / ("weapon_ld_"+name+".png")
+    bounds = frame(meshes, studio(scene))
+    if layer:
+        print("Projected centimetres", name, bounds)
+    path = OUT / (("mounted_" if layer else "weapon_ld_")+name+".png")
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     print("PACK", path.name, verify(path), flush=True)
 
 
+def measure_layers():
+    """Record the studio crop, including asymmetrical stocks and magazines."""
+    from armory_models import MESHES, PARTS
+    import json
+    bounds = {}
+    for key, names in {**MESHES, **{k:(v,) for k,v in PARTS.items()}}.items():
+        if key == "weapon_service_pistol":
+            continue
+        if names[0] in ("PipeShotgun", "SawedOff"):
+            names = (names[0]+"Body", names[0]+"Forearm")
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        for name in names:
+            source = MODELS / ("SM_LD_"+name+".fbx")
+            bpy.ops.import_scene.fbx(filepath=str(source), use_anim=False, use_image_search=False)
+        scene = bpy.context.scene
+        meshes = [item for item in scene.objects if item.type == "MESH"]
+        bounds[key] = frame(meshes, studio(scene))
+    target = ROOT / "scripts" / "pack_projections.json"
+    target.write_text(json.dumps(bounds, sort_keys=True).replace(', "', ',\n "')+"\n", encoding="ascii")
+
+
 def main(args):
+    if args == ["--measure"]:
+        return measure_layers()
+    if args == ["--mounted"]:
+        from armory_models import PARTS
+        OUT.mkdir(exist_ok=True, parents=True)
+        palette = finishes()
+        for key, mesh in PARTS.items():
+            render(key, MODELS / ("SM_LD_"+mesh+".fbx"), palette, layer=True)
+        return
     names = infantry()
     pending = set(args) if args else names
     if pending - names:
