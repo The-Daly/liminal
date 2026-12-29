@@ -24,7 +24,11 @@ using Python with Pillow (the Blender ModelTools environment includes it).
 This requires the action frames and rejects a firing view whose outer wall
 samples disagree with the aiming view by more than 30%. It catches stray
 editor camera captures, not animation defects. Inspect recoil and smoke
-visually using `-LDShotSequence` for the follow-through frames.
+visually using `-LDShotSequence` for the follow-through frames. Pass
+`--require-smoke` to require those frames on every portable weapon.
+The background check covers Fire, Smoke, Flash, Slide and Pump when present.
+The M4A1 hip-fire series uses its own ready frame for comparison. The checker
+also rejects low-contrast or duplicate grayscale floor samples on the lit carpet.
 
 From the project root, substitute the output folders printed by Unreal:
 
@@ -38,6 +42,12 @@ back to Floor to see the loose models. Range-only items have a separate
 Mounted / Reload / Insert sequence. These are earlier or separate sessions,
 not proof of a field pickup. Keep both folders together; pictures are linked,
 not embedded. A complete gallery does not replace checking the Unreal logs.
+
+For revised models, use `-LDSideReview` with `-LDInspectCatalog` to capture
+the reverse face and supported light close-ups. Append `--bench-update PATH`
+to the gallery command for each smaller inspection run. The last folder with
+a matching bench frame replaces all bench angles for that weapon. The address
+bar tracks the current item and view, e.g. `index.html#item=qbz191&view=Smoke`.
 
 ## Interaction references
 

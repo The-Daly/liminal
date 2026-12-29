@@ -6,11 +6,30 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from armory_gallery import captures
+from armory_gallery import captures, verify_floor_views
 from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_floor_check_rejects_empty_and_repeated_frames(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow checks require ModelTools")
+        shots = [dict(name=name, file=name+".png") for name in ("first", "second")]
+        frame = Image.new("L", (160,90), 150)
+        frame.save(self.folder / "first.png")
+        with self.assertRaisesRegex(ValueError, "low contrast"):
+            verify_floor_views(self.folder, shots[:1])
+        frame.paste(30, (20,30,140,60))
+        for shot in shots:
+            frame.save(self.folder / shot["file"])
+        with self.assertRaisesRegex(ValueError, "duplicate floor"):
+            verify_floor_views(self.folder, shots)
+        frame.paste(70, (45,20,65,70))
+        frame.save(self.folder / "second.png")
+        verify_floor_views(self.folder, shots)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -49,6 +68,41 @@ class GalleryTests(unittest.TestCase):
         frame.write_bytes(self.header)
         shot, = captures(self.folder, selection="aug_a3", bench=bench)
         self.assertEqual(shot["views"]["Bench"], "Inspection%20run/BENCH_AUG%20A3.png")
+        self.assertNotIn("Reverse", shot["views"])
+        for prefix in ("REVERSE", "LIGHT_DETAIL"):
+            (bench / f"{prefix}_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", bench=bench)
+        self.assertEqual(shot["views"]["Reverse"], "Inspection%20run/REVERSE_AUG%20A3.png")
+        self.assertEqual(shot["views"]["Light detail"], "Inspection%20run/LIGHT_DETAIL_AUG%20A3.png")
+
+    def test_updated_inspection_never_borrows_old_angles(self):
+        recent = self.folder / "revision"
+        recent.mkdir()
+        for name in ("BENCH_AUG A3", "REVERSE_AUG A3", "LIGHT_DETAIL_AUG A3"):
+            (self.folder / f"{name}.png").write_bytes(self.header)
+        (recent / "BENCH_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", bench=self.folder, bench_updates=[recent])
+        self.assertEqual(shot["views"], {"Bench":"revision/BENCH_AUG%20A3.png"})
+
+    def test_m4_hip_frames_are_complete_and_not_shared_with_other_weapons(self):
+        for name in ("m4a1", "HIP_READY", "HIP_FLASH", "HIP_RISE", "HIP_WISP", "HIP_RECOVERY"):
+            (self.folder / f"{name}.png").write_bytes(self.header)
+        with self.assertRaisesRegex(FileNotFoundError, "HIP_CLEAR"):
+            captures(self.folder, selection="m4a1")
+        (self.folder / "HIP_CLEAR.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="m4a1")
+        self.assertEqual(shot["views"]["Hip wisp"], "HIP_WISP.png")
+        other, = captures(self.folder, selection="aug_a3")
+        self.assertNotIn("views", other)
+
+    def test_follow_through_required_only_for_shot_sequences(self):
+        for prefix in ("ADS", "FIRE"):
+            (self.folder / f"{prefix}_AUG A3.png").write_bytes(self.header)
+        with self.assertRaisesRegex(FileNotFoundError, "FOLLOW_AUG A3"):
+            captures(self.folder, selection="aug_a3", require_smoke=True)
+        (self.folder / "FOLLOW_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", require_smoke=True)
+        self.assertEqual(shot["views"]["Smoke"], "FOLLOW_AUG%20A3.png")
 
     def test_reload_uses_label_and_floor_uses_asset_key(self):
         (self.folder / "RELOAD_AUG A3.png").write_bytes(self.header)

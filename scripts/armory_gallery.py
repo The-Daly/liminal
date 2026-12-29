@@ -11,9 +11,11 @@ from armory_catalog import PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, PARTS, RACK
 from field_attachments import OPTICS, compatible_parts, slot_for
 
+HIP_SEQUENCE = ("Ready", "Flash", "Rise", "Wisp", "Recovery", "Clear")
+
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False, training=None,
-             originals=False, require_optics=False, bench=None):
+             originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=()):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -68,13 +70,22 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             shots[-1]["views"] = views
         if portable:
             views = {}
-            if bench is not None:
-                frame = bench / f"BENCH_{title}.png"
-                with frame.open("rb") as stream:
-                    if stream.read(24) != header:
-                        raise ValueError(f"Bench capture needs matching dimensions: {frame}")
-                views["Bench"] = quote(Path(os.path.relpath(frame, folder)).as_posix())
+            # A replacement session owns every angle for that weapon. Mixing
+            # profiles from different mesh revisions makes visual review unreliable.
+            source = next((root for root in reversed(bench_updates)
+                           if (root / f"BENCH_{title}.png").is_file()), bench)
+            if source is not None:
+                for prefix, label in (("BENCH","Bench"), ("REVERSE","Reverse"), ("LIGHT_DETAIL","Light detail")):
+                    frame = source / f"{prefix}_{title}.png"
+                    if prefix != "BENCH" and not frame.is_file():
+                        continue
+                    with frame.open("rb") as stream:
+                        if stream.read(24) != header:
+                            raise ValueError(f"Bench capture needs matching dimensions: {frame}")
+                    views[label] = quote(Path(os.path.relpath(frame, folder)).as_posix())
             required = {"ADS", "FIRE"} if require_views else set()
+            if require_smoke:
+                required.update(("ADS", "FIRE", "FOLLOW"))
             if require_optics:
                 item = (next(item for item, *_ in RACK if MESHES[item][0] == key)
                         if family == "Original" else "weapon_ld_" + key)
@@ -91,6 +102,14 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     if stream.read(24) != header:
                         raise ValueError(f"Action view needs matching dimensions: {frame}")
                 views[label] = quote(frame.name)
+            # The drill records the independent hip-fire sequence only for the M4A1.
+            if key == "m4a1" and (require_smoke or (folder / "HIP_READY.png").is_file()):
+                for stage in HIP_SEQUENCE:
+                    frame = folder / f"HIP_{stage.upper()}.png"
+                    with frame.open("rb") as stream:
+                        if stream.read(24) != header:
+                            raise ValueError(f"Hip capture needs matching dimensions: {frame}")
+                    views["Hip " + stage.lower()] = frame.name
             if views:
                 shots[-1]["views"] = views
             if require_views and not reload_path.is_file():
@@ -435,7 +454,7 @@ function show(pos) {
   const frames = {...item.views};
   if (item.reload) frames.Reload = item.reload;
   if (item.second) frames["Next shell"] = item.second;
-  const selected = frames[action.value] ? action.value : "";
+  const selected = Object.hasOwn(frames, action.value) ? action.value : "";
   const prior = selected ? item.beforeViews?.[selected] : item.before;
   if (!prior) before = false;
   $("#name").textContent = item.name + (before ? " (before)" : "");
@@ -455,6 +474,12 @@ function show(pos) {
   photo.width = item.width;
   photo.height = item.height;
   if (photo.getAttribute("src") !== src) photo.src = src;
+  const link = new URLSearchParams({item: item.file.slice(0,-4)});
+  if (selected) link.set("view", selected);
+  if (before) link.set("before","1");
+  if (aimed) link.set("aim","1");
+  if (inHand && !selected) link.set("frame", String(reloadFrame));
+  if (location.hash !== "#" + link) history.replaceState(null, "", "#" + link);
   $("#position").textContent = number(pos+1);
   $("#length").textContent = number(matches.length);
   $("#progress").style.width = (pos+1)/matches.length*100 + "%";
@@ -539,11 +564,46 @@ document.addEventListener("keydown", event => {
   else return;
   event.preventDefault();
 });
-refresh();
+function openCapture() {
+  // Resolve only known IDs and view names, never a path supplied by the URL.
+  const link = new URLSearchParams(location.hash.slice(1));
+  const index = catalog.findIndex(item => item.file === link.get("item") + ".png");
+  rows[current].removeAttribute("aria-current");
+  current = Math.max(0, index);
+  filter = "all";
+  search.value = "";
+  before = index >= 0 && link.get("before") === "1";
+  aiming = index >= 0 && link.get("aim") === "1";
+  reloadFrame = index >= 0 && ["1","2"].includes(link.get("frame")) ? Number(link.get("frame")) : 0;
+  const view = index >= 0 ? link.get("view") : "";
+  action.replaceChildren(new Option(view || "", view || ""));
+  refresh();
+}
+window.addEventListener("hashchange", openCapture);
+openCapture();
 </script>
 </body>
 </html>
 """
+
+
+def verify_floor_views(folder, shots):
+    """Catch blank frames and repeated images in the fixed carpet review setup."""
+    from PIL import Image, ImageStat
+
+    seen = {}
+    for shot in shots:
+        with Image.open(folder / shot["file"]) as image:
+            image.verify()
+        with Image.open(folder / shot["file"]) as image:
+            sample = image.convert("L").resize((160,90))
+        # This threshold is specific to the lit carpet and dark prop silhouettes.
+        if ImageStat.Stat(sample).stddev[0] < 10:
+            raise ValueError(f"{shot['name']}: low contrast floor capture; check for missing model")
+        pixels = sample.tobytes()
+        if pixels in seen:
+            raise ValueError(f"{shot['name']}: duplicate floor capture of {seen[pixels]}")
+        seen[pixels] = shot["name"]
 
 
 def verify_firing_views(folder, shots):
@@ -561,11 +621,18 @@ def verify_firing_views(folder, shots):
         if not shot["portable"]:
             continue
         views = shot["views"]
-        aim = background(folder / unquote(views["Aim"]))
-        fire = background(folder / unquote(views["Fire"]))
-        agreement = sum(abs(a-b) < 24 for a,b in zip(aim,fire)) / len(aim)
-        if agreement < .70:
-            raise ValueError(f"{shot['name']}: firing background matches only {agreement:.0%} of aim; recapture")
+        sequences = {"Aim": ("Fire", "Smoke", "Flash", "Slide", "Pump")}
+        if "Hip ready" in views:
+            sequences["Hip ready"] = ["Hip " + stage.lower() for stage in HIP_SEQUENCE[1:]]
+        for start, labels in sequences.items():
+            reference = background(folder / unquote(views[start]))
+            for label in labels:
+                if label not in views:
+                    continue
+                frame = background(folder / unquote(views[label]))
+                agreement = sum(abs(a-b) < 24 for a,b in zip(reference,frame)) / len(reference)
+                if agreement < .70:
+                    raise ValueError(f"{shot['name']} / {label}: background matches only {agreement:.0%} of {start}; recapture")
 
 
 def main():
@@ -579,15 +646,23 @@ def main():
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--training", type=Path, help="Folder with range-only captures from the MEG training drill")
     parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
+    parser.add_argument("--bench-update", action="append", type=Path, default=[],
+                        help="Use newer inspection sets for selected weapons; last matching folder wins")
     parser.add_argument("--check-firing", action="store_true", help="Check fixed-camera firing backgrounds (Pillow)")
+    parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     args = parser.parse_args()
-    if args.check_firing and args.parts:
-        parser.error("--check-firing needs weapon captures, not --parts")
+    for update in args.bench_update:
+        if not any(update.glob("BENCH_*.png")):
+            parser.error(f"No inspection captures in {update}")
+    if (args.check_firing or args.require_smoke) and args.parts:
+        parser.error("Firing checks need weapon captures, not --parts")
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
                      require_views=args.require_views or args.check_firing, training=args.training,
-                     originals=args.originals, require_optics=args.require_optics, bench=args.bench)
+                     originals=args.originals, require_optics=args.require_optics, bench=args.bench,
+                     require_smoke=args.require_smoke, bench_updates=args.bench_update)
     if args.check_firing:
+        verify_floor_views(folder, shots)
         verify_firing_views(folder, shots)
     payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
     output = folder / "index.html"
