@@ -36,7 +36,9 @@ mounts. Pack weight does not change: the parts are already carried.
 the dropdown, **Q** returns to inventory. Drag across the preview to turn
 the weapon horizontally or tilt it to inspect its top and underside. Left/Right
 and the square brackets step through the same views. Right mouse zooms.
-The hub preview cannot commit changes. Test with `-LDArmoryReview`.
+The station workbench saves fittings to the carried weapon. The Turnstile
+shows bare stock and loose parts, not the fittings on a player's copy.
+Test with `-LDArmoryReview`, `-LDStationBench` and `-LDTradeSamples`.
 
 **Owned equipment.** Find parts in loot or buy
 them with Movie Tickets. Neither owning a gun nor opening **U** supplies

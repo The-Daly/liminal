@@ -103,6 +103,33 @@ def exercise(s, command, check):
 
     settle, key, press, photo = controls(s, command, "CATALOG")
     yield from warmup(s, command, check)
+    if "-LDTradeSamples" in u.SystemLibrary.get_command_line():
+        from expedition_panel import Terminal
+        s.run._inventory.carried.add_item(s.run._registry, "weapon_ld_m4a1")
+        panel = Terminal(s.run, "trade")
+        samples = {row.key:i for i,row in enumerate(panel.rows()) if row.key in MESHES or row.key in PARTS}
+        check(set(PORTABLE) | set(PARTS) <= samples.keys(), "catalog and parts on counter")
+        before = tuple(s.run.pack), dict(s.run.fittings)
+        image = None
+        for item, index in samples.items():
+            panel.index = index
+            s.hud.show_terminal(panel)
+            image = image or s.hud.trade_image
+            check(image and image == s.hud.trade_image and s.hud.trade_key == item,
+                  "single counter sample "+item)
+            if item in ("weapon_ld_m4a1", "weapon_ld_ak50", HUSH, REFLEX):
+                yield from photo("COUNTER_"+item)
+            yield
+        panel.index = next(i for i,row in enumerate(panel.rows()) if row.key not in samples)
+        s.hud.show_terminal(panel)
+        check(not s.hud.trade_key and not image.is_visible(), "ordinary lot clears sample")
+        panel.index = samples[HUSH]
+        s.hud.show_terminal(panel)
+        s.hud.show_terminal(None)
+        check(not image.is_visible() and not s.hud.trade_key and before == (tuple(s.run.pack), s.run.fittings),
+              "counter closes without changing equipment")
+        u.log(f"LD: TRADE SAMPLES PASSED {len(samples)}")
+        return
     if "-LDOutpostWeapon" in u.SystemLibrary.get_command_line():
         from outpost_site import SITE, RIFLE_SPOT
         x,y = SITE.x+RIFLE_SPOT[0], SITE.y+RIFLE_SPOT[1]
@@ -357,9 +384,30 @@ def exercise(s, command, check):
                 yield from press("Enter")
                 yield from press("Enter")
                 check(s.bench.active and s.bench.item == item, "station inspection")
-                yield from press("F")
+                from unittest.mock import patch
+
+                def click_widget(key):
+                    # Mobile controls start at viewport centre. Offscreen Slate has no
+                    # cached geometry, so sample their actual UMG translations instead.
+                    widget = s.hud.widgets[s.bench.cells[key]][0]
+                    offset = widget.get_editor_property("render_transform").translation
+                    width, height = s.pc.get_viewport_size()
+                    dpi = u.WidgetLayoutLibrary.get_viewport_scale(s.pc)
+                    pixel = round(width/2 + offset.x*dpi), round(height/2 + offset.y*dpi)
+                    u.log(f"LD: BENCH CLICK {key} {pixel}")
+                    point = s.hud.pack_point(pixel)
+                    check(point is not None, "pack pointer enabled")
+                    with patch.object(s.hud, "_mouse", return_value=point):
+                        s.bench.update(s, {"LeftMouseButton"})
+
+                yield from settle(.3)
+                yield from photo("STATION_EMPTY")
+                u.log(f"LD: BENCH VIEWPORT {s.pc.get_viewport_size()} fit={s.hud._fit}")
+                click_widget((s.bench.selected, "arrow"))
                 check(s.bench.menu and s.bench.options[0] == REFLEX, "station optic options")
-                yield from press("F")
+                yield from settle(.3)
+                yield from photo("STATION_OPTIONS")
+                click_widget(("row", 0))
                 check(ExpeditionRun(s.run._path).fittings.get(item) == (REFLEX,),
                       "station optic persisted")
                 yield from photo("STATION_OPTIC")
@@ -377,7 +425,6 @@ def exercise(s, command, check):
                       "tilted optic pin matches Unreal bounds")
                 yield from photo("STATION_TILT")
                 # Inject logical pointer samples, not OS input into the user's desktop.
-                from unittest.mock import patch
                 with patch.object(s.hud, "_mouse", return_value=(0,200)) as mouse:
                     with patch.object(s, "held", {"LeftMouseButton"}):
                         s.bench.update(s, {"LeftMouseButton"})

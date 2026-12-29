@@ -2,7 +2,8 @@
 from textwrap import wrap
 import unreal as u
 from ld_context_prompt import ContextPrompt
-from ld_pack_view import PackViewMixin
+from ld_pack_view import PackViewMixin, WEAPON_ART
+from field_attachments import ATTACHMENTS
 
 
 class FieldHUD(PackViewMixin):
@@ -36,6 +37,8 @@ class FieldHUD(PackViewMixin):
         self.set(self.reticle,"")
         self.context = ContextPrompt(self)
         self.trade_lines = []
+        self.trade_image = None
+        self.trade_key = None
         self.trade_visible = False
         self.terminal = []
         for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
@@ -79,6 +82,27 @@ class FieldHUD(PackViewMixin):
         panel,label = self.widgets[index]
         panel.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE if value else u.SlateVisibility.COLLAPSED)
         label.set_text(value)
+
+    def _trade_sample(self, key):
+        """Counter stock is bare, even when a carried copy has fittings."""
+        if key == self.trade_key:
+            return
+        self.trade_key = None
+        if key:
+            texture = u.load_asset("/Game/Expedition/PackIcons/" + key)
+            if texture:
+                if self.trade_image is None:
+                    self.trade_image = self._image(198,-59.5,256,180,scale_with_pack=False)
+                _, height, _ = WEAPON_ART.get(key, (256,180,None))
+                scale = min(1.8, 104/height)
+                self.trade_image.set_render_scale(u.Vector2D(scale,scale))
+                self.trade_image.set_brush_from_texture(texture, False)
+                self.trade_image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
+                self.trade_key = key
+                return
+        if self.trade_image is not None:
+            self.trade_image.set_visibility(u.SlateVisibility.COLLAPSED)
+            self.trade_image.set_brush(u.SlateBrush())
 
     def draw_trade(self, terminal):
         from expedition_run import TICKET
@@ -137,11 +161,13 @@ class FieldHUD(PackViewMixin):
             cell(-56,y,124,45,16,base,ink,f"{row.price} T" if row else "")
 
         # A paper counterfoil carries the quote, not an implied successful sale.
-        cell(80,-206,492,44,15,carbon,bone,"////    EXCHANGE SLIP     /     MOVIE TICKETS")
+        cell(80,-206,492,44,15,carbon,bone,terminal.counter_fit(focus.key if focus else None))
         cell(80,-162,492,60,20,stock,carbon,details[0])
         cell(80,-102,492,34,14,stock,carbon,details[1].upper() if focus else "")
         cell(80,-68,492,40,15,stock,carbon,details[2] if focus else "")
-        cell(80,-28,492,117,15,stock,carbon,"\n".join(wrap(details[3],39)) if focus else "")
+        sample = focus and (focus.key in WEAPON_ART or focus.key in ATTACHMENTS)
+        cell(80,-28,492,117,15,iron if sample else stock,carbon,
+             " " if sample else "\n".join(wrap(details[3],39)) if focus else "")
         state = "NO ELIGIBLE ITEMS"
         stamp = oxide
         if focus:
@@ -156,6 +182,8 @@ class FieldHUD(PackViewMixin):
         cell(80,91,492,48,15,stamp,bone,state)
         cell(80,139,492,74,22,iron,signal,details[4] if focus and focus.quantity else "")
         cell(-572,220,1144,54,16,wash,bone,prompt)
+        cell(-572,278,1144,68,15,stock,carbon,"\n".join(wrap(details[3],96)) if sample else "")
+        self._trade_sample(focus.key if sample else None)
         self.trade_visible = True
 
     def show_terminal(self, terminal):
@@ -167,6 +195,7 @@ class FieldHUD(PackViewMixin):
         opened = bool(terminal and terminal.layout)
         trade = bool(terminal and terminal.mode == "trade" and not opened)
         if self.trade_visible and not trade:
+            self._trade_sample(None)
             for index in self.trade_lines:
                 self.set(index,"")
             self.trade_visible = False

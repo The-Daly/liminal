@@ -282,7 +282,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "Loose rounds for the Survey Rifle."
+    "description": "Loose rounds for weapons marked Crude Rifle Rounds."
   },
   {
     "item_id": "weapon_service_pistol",
@@ -357,7 +357,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "Open-window sight for the Survey Rifle or Pipe Shotgun. Stays in your pack while fitted."
+    "description": "Open-window sight with a wide field of view. Stays in your pack while fitted."
   },
   {
     "item_id": "attachment_scope",
@@ -372,7 +372,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "Magnified optic for the Survey Rifle only. Stays in your pack while fitted."
+    "description": "Magnified survey optic for a closer view. Stays in your pack while fitted."
   },
   {
     "item_id": "attachment_light",
@@ -387,7 +387,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "Fits the Survey Rifle, Pipe Shotgun or Sawed-Off. Stays in your pack while fitted."
+    "description": "Moves the light from your hand to a compatible weapon. Stays in your pack while fitted."
   },
   {
     "item_id": "attachment_hush",
@@ -402,7 +402,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "A faded Quiet Zone stamp marks this cosmetic fitting. Stays in your pack while fitted. No change to noise."
+    "description": "Reduces visible smoke and hides muzzle flash without reducing noise. Stays in your pack while fitted."
   },
   {
     "item_id": "attachment_drift",
@@ -417,7 +417,7 @@
     "can_display_in_room": false,
     "display_location": null,
     "faction_restriction": null,
-    "description": "A scuffed cosmetic fitting with a worn survey stripe. Stays in your pack while fitted. No change to handling."
+    "description": "Reduces visible weapon rise without changing shot placement. Stays in your pack while fitted."
   },
   {
     "item_id": "armor_scrap_padded_vest",

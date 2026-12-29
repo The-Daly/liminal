@@ -86,7 +86,10 @@ class PackViewMixin:
             widget.set_render_translation(u.Vector2D(x*(fit-1), y*(fit-1)))
 
     def _mouse(self):
-        mouse = self.pc.get_mouse_position()
+        return self.pack_point(self.pc.get_mouse_position())
+
+    def pack_point(self, mouse):
+        """Map viewport pixels to the shared kit and attachment canvas."""
         if not self.pack_open or not mouse:
             return None
         width, height = self.pc.get_viewport_size()
@@ -120,7 +123,7 @@ class PackViewMixin:
                 0 <= row < self._action_count and dy < self.MENU_STEP-3):
             return self._first_action + int(row)
 
-    def _image(self, x, y, w, h):
+    def _image(self, x, y, w, h, *, scale_with_pack=True):
         image = u.new_object(u.Image, outer=self.pc)
         point = u.Vector2D(.5, .5)
         slot = u.GameViewportWidgetSlot()
@@ -129,7 +132,8 @@ class PackViewMixin:
         image.set_visibility(u.SlateVisibility.COLLAPSED)
         if not self.viewport.add_widget(image, slot):
             raise RuntimeError("Could not mount field kit image")
-        self._pack_centres.append((image, x+w/2, y+h/2))
+        if scale_with_pack:
+            self._pack_centres.append((image, x+w/2, y+h/2))
         return image
 
     def picture(self, image, key):

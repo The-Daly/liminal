@@ -32,6 +32,16 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(panel.context_actions[0], "Inspect")
         return panel.context_actions
 
+    def test_trade_slip_reports_only_carried_compatible_models(self):
+        panel = Terminal(self.run, "trade")
+        part = "attachment_scope"
+        self.assertIn("NO COMPATIBLE", panel.counter_fit(part))
+        for key in ("weapon_ld_m4a1", "weapon_ld_ak74"):
+            self.run._inventory.carried.add_item(self.run._registry, key)
+            self.assertIn("OPTIC", panel.counter_fit(key))
+        self.assertIn("+1", panel.counter_fit(part))
+        self.assertIn("NONE", panel.counter_fit("weapon_service_pistol"))
+
     def test_pack_navigation_does_not_change_inventory(self):
         panel = Terminal(self.run,"pack")
         before = self.run.pack

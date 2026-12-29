@@ -5,7 +5,7 @@ from expedition_firearm import PISTOL
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
-from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts, fit_key
+from field_attachments import ATTACHMENTS, LIGHT, MUZZLES, OPTICS, compatible_parts, fit_key, slot_for
 from pack_layout import LONG_GUNS, QUICK_KEYS, PackLayout
 from room_model import LOFT_COST, LOFT_KIT, LOFT_PRICE
 from starter_packs import ISSUE
@@ -209,6 +209,19 @@ class Terminal:
         else:
             status = f"Fits {gun.name}" + (" / in use" if fitted == owned else "")
         return status, stock, owners
+
+    def counter_fit(self, key):
+        """Quote compatibility against the carried pack, never the personal stash."""
+        if key in ATTACHMENTS:
+            hosts = [name for model,name,_ in self.run.pack if key in compatible_parts(model)]
+            if not hosts:
+                return "NO COMPATIBLE WEAPON IN PACK"
+            extra = f"  +{len(hosts)-1}" if len(hosts)>1 else ""
+            return f"FITS    /    {hosts[0]}{extra}"
+        if key in FIELD_WEAPONS:
+            slots = dict.fromkeys(slot_for(part).upper() for part in compatible_parts(key))
+            return "MOUNTS    /    " + ("   ".join(slots) or "NONE")
+        return "////    EXCHANGE SLIP     /     MOVIE TICKETS"
 
     def _description(self, row, data):
         if self.mode == "pack" and row.key in ATTACHMENTS:
