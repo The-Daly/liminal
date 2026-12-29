@@ -735,13 +735,23 @@ def _fore(m,s):
                 m.tube([(x,side*(w+2.25),z) for x,_,z,w,_ in
                         (section(t) for t in (.08,.1,.9,.92))],1.1,"black",n=8)
         elif s.fore=="step":
+            # Recessed olive cover with a separate gasket and worn end tabs.
+            _relief(m,[(96,-8),(106,10),(190,10),(206,-6),(199,-15),(106,-15)],
+                    28,3,"black",1.1)
             _relief(m,[(99,-8),(109,8),(188,8),(203,-6),(198,-13),(109,-13)],
-                    28,4,"meg",1.7)
-            _studs(m,114,30,-2,3)
-            _studs(m,188,30,-2,3)
+                    29,4,"meg",1.7)
+            _studs(m,114,31,-2,3)
+            _studs(m,188,31,-2,3)
             for side in SIDES:
+                m.rod((112,side*30.6,6),(184,side*30.6,6),.65,"neutral_trim",n=8)
                 for j in range(7):
-                    m.box((126+8*j,side*30,-3),(3,2,12),"trim",.7,rot=(0,19,0))
+                    x = 126+8*j
+                    m.box((x,side*31,-3),(5,1.8,14),"black",.7,rot=(0,19,0))
+                    m.box((x,side*32,-3),(3,1.8,11),"neutral_trim",.7,rot=(0,19,0))
+                for j in range(4):
+                    x = 227+9*j
+                    m.box((x,side*21,-3),(6,2,16),"black",.8,rot=(0,12,0))
+                    m.box((x,side*22,-3),(3.7,1,12),"gunmetal",.4,rot=(0,12,0))
         else:
             for side in SIDES:
                 for j in range(10):
@@ -920,12 +930,14 @@ def _cap(m,s):
 
 def _field_issue(m):
     """Faded unit print above a torn, separately applied inventory strip."""
-    _relief(m, [(10,-47),(48,-47),(46,-50),(49,-52),(46,-57),(14,-57),
-                (10,-55),(12,-52)], 23, 1.2, "canvas", .23)
+    _relief(m, [(8,-46),(49,-46),(48,-50),(50,-52),(47,-59),(11,-59),
+                (8,-55),(10,-52)], 23, 1.1, "leather", .22)
+    _relief(m, [(9,-47),(48,-47),(45,-50),(48,-52),(46,-57),(16,-58),
+                (14,-56),(12,-57),(10,-55),(12,-52)], 23.43, .44, "white", .08)
     for side in SIDES:
         # The FBX conversion reverses screen right on the near face.
         for legend, x, y, z, size, ink in (
-                ("M.E.G.", 28, 22.91, -39, 13, "khaki"),
+                ("M.E.G.", 28, 22.91, -39, 13, "patch"),
                 ("C-07", 29+side*7, 23.72, -52, 8, "black")):
             verts, faces = _type(legend)
             points = [(x+side*u*size, side*(y+d*size), z+v*size) for u,v,d in verts]

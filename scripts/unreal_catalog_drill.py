@@ -477,6 +477,8 @@ def exercise(s, command, check):
             yield from key("RightMouseButton", True)
             yield from settle(.55)
             check(gun.optic == OPTICS[initial], "restore original optic "+item)
+            # The restored optic can change FOV relative to the bare ADS frame.
+            yield from photo("PRESHOT_"+title)
 
     if "-LDOpticsOnly" in u.SystemLibrary.get_command_line():
         count = 0
@@ -716,8 +718,16 @@ def exercise(s, command, check):
             yield from settle(.2)
             s.cross(X-4.952,-3.77,-90,0.,0.)
             yield from settle(.3)
-            check(rack.model is None and all(not a.get_editor_property("hidden") for a in rack.original),
+            check(all(not a.get_editor_property("hidden") for a in rack.original),
                   "restored complete rack rifle")
+            # The player's pistol replaces the authored example on its own hooks.
+            check(rack.item == PISTOL and rack.model and not rack.model.get_editor_property("hidden")
+                  and rack.lower[PISTOL].get_editor_property("hidden"),
+                  "only the owned pistol is visible on the lower row")
+            check_assembly(rack.model, PISTOL)
+            pistol_center = rack.lower[PISTOL].get_actor_bounds(False)[0]
+            check((rack.model.get_actor_bounds(False)[0]-pistol_center).length() < 1,
+                  "pistol stays on its own hooks after switching from rifle")
             s.cross(*threshold.START,90)
             yield from settle(.5)
             gun.equip(item)
@@ -1000,6 +1010,7 @@ def exercise(s, command, check):
               "smoke "+item)
         if capture_fire:
             if item == "weapon_ld_m4a1":
+                yield from settle(max(0., .014-s.combat.shot_age))
                 yield from photo("ONSET_"+title, show_ui=False, immediate=True)
                 current = u.MathLibrary.get_forward_vector(s.combat.camera.get_camera_rotation())
                 check((direction-current).length() < .01 and s.combat.shot_age < .042,
@@ -1060,6 +1071,18 @@ def exercise(s, command, check):
                       (palm_position(support)-u.Vector(*PROFILES[item].support)).length()<.01,
                       "support stays on fore-end "+title)
                 check(palm_position(closed).y > 4., "cycling hand stays right "+title)
+                # A correct local grip can still obscure the action in perspective.
+                camera_frame = u.Transform(location=camera.get_camera_location(),
+                                           rotation=camera.get_camera_rotation())
+                def screen_x(local):
+                    world = u.MathLibrary.transform_location(view.actor.get_actor_transform(), local)
+                    point = u.MathLibrary.inverse_transform_location(camera_frame, world)
+                    check(point.x > 0., "cycling grip in front of camera "+title)
+                    return point.y / point.x
+
+                receiver = u.Vector(handle.get_editor_property("relative_location").x, 0., 0.)
+                check(screen_x(palm_position(closed)) > screen_x(receiver) + .08,
+                      "cycling palm clears receiver in camera view "+title)
                 check(closed.is_visible() and not view.parts["Glove"].is_visible()
                       and abs(closed.get_editor_property("relative_rotation").roll) > 20,
                       "closed hand follows handle "+title)

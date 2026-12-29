@@ -6,11 +6,24 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from armory_gallery import captures, verify_floor_views, verify_optic_views
+from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_optic_views
 from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_firing_uses_restored_optic_not_bare_aim(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow checks require ModelTools")
+        for prefix, value in (("ADS", 60), ("PRESHOT", 130), ("FIRE", 130)):
+            Image.new("L", (1280,720), value).save(self.folder / (prefix+"_AUG A3.png"))
+        shots = captures(self.folder, selection="aug_a3")
+        verify_firing_views(self.folder, shots)
+        Image.new("L", (1280,720), 60).save(self.folder / "FIRE_AUG A3.png")
+        with self.assertRaisesRegex(ValueError, "Before shot"):
+            verify_firing_views(self.folder, shots)
+
     def test_sight_picture_requires_clear_center_and_correct_reticle(self):
         try:
             from PIL import Image

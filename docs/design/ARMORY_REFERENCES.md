@@ -9,10 +9,9 @@ No source photos, third-party game meshes, marks or UI graphics are imported.
 
 Run the expedition smoke script with `-LDStationStart -LDHubViews -LDHeadquarters
 -LDCatalogReview -LDAllWeaponViews -LDFaction=meg`. Check the log for both
-`CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Use a separate run with
-`-LDHQReview -LDTrainingMounts` instead of the two catalog flags to record
-the mounted range equipment. For a third run, keep the catalog flags but
-replace `-LDAllWeaponViews` with `-LDFiringOnly -LDInspectCatalog` to skip
+`CATALOG FLOOR PASSED` and `CATALOG COMBAT PASSED`. Include `-LDAllOptics`
+and `-LDShotSequence` for the strict gallery command below. In a separate
+session replace `-LDAllWeaponViews` with `-LDFiringOnly -LDInspectCatalog` to skip
 floor drops and exercise the pack's inspection screen instead of combat.
 Check for `LD: INSPECTION PASSED`. The drill clicks each projected marker,
 checks the carried options, previews and installs each compatible part,
@@ -33,15 +32,16 @@ also rejects low-contrast or duplicate grayscale floor samples on the lit carpet
 From the project root, substitute the output folders printed by Unreal:
 
 ```powershell
-py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --require-views --training Saved/MegReview-ID --bench Saved/CatalogReview-BENCHID
+py -3 -B scripts/armory_gallery.py Saved/CatalogReview-ID --check-firing --require-smoke --require-optics --bench Saved/CatalogReview-BENCHID
 ```
 
 Open the generated `index.html` in the catalog folder. Pick Bench, Aim, Fire or
 Reload and use Previous/Next to compare that view across weapons. Switch
-back to Floor to see the loose models. Range-only items have a separate
-Mounted / Reload / Insert sequence. Add `--rack Saved/CatalogReview-RACKID`
-from a separate `-LDStudies=m4a1 -LDDisplayReview` run for wall views of
-the seven training exhibits. These are not proof of a field pickup.
+back to Floor to see the loose models. The gallery covers 60 portable studies
+and four original weapons. The seven mounted studies below are archived art,
+not range equipment or field pickups. For the current wall display, use
+`-LDStudies=m4a1 -LDFiringOnly -LDStationBench` in a separate run. Check for
+`STATION BENCH PASSED`; inspect the rack captures in that run's folder.
 Keep the folders together; pictures are linked,
 not embedded. A complete gallery does not replace checking the Unreal logs.
 
@@ -69,7 +69,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 |---|---|---|
 | `m16a2` | [M16A2](https://commons.wikimedia.org/wiki/File%3AAssault_rifle_M16A2.jpg) | Exterior reference |
 | `727` | [Colt 727 family](https://www.namu.moe/w/CAR-15), [period photo discussion](https://www.ar15.com/forums/ar-15/-ARCHIVED-THREAD-Colt-Military-Carbines-Technical-and-Historical-Guide-Repost-Limited-Time-Only-/123-267251/%26page%3D5) | Fixed handle, short ribbed forearm and triangular stock study. Period photos have ambiguous variant IDs; not a verified replica. |
-| `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | Exterior reference |
+| `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | [Flat-top profile](https://commons.wikimedia.org/wiki/File:M4A1-flattop.jpg). The olive cover and torn M.E.G. issue label are original station details. |
 | `416a5` | [416A5](https://commons.wikimedia.org/wiki/File%3AHK416A5_SB_in_Dutch_service.png) | Exterior reference |
 | `mcx` | [MCX](https://en.wikipedia.org/wiki/SIG_MCX) | Exterior reference |
 | `spear` | [SPEAR](https://en.wikipedia.org/wiki/SIG_MCX_Spear) | Exterior reference |
@@ -133,4 +133,4 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `m240` | [M240](https://commons.wikimedia.org/wiki/Category%3AM240_machine_gun) | Exterior reference |
 | `m242` | [M242](https://weaponsystems.net/system/524-25mm%2BBushmaster) | Exterior reference |
 | `pkmt` | [PKTM exterior photo](https://www.defence21.com/en/node/3270), [PKT family](https://weaponsystems.net/system/609-PKT-16) | Related reference, not a verified PKMT identification. Plain sleeve, arched grip, negative space below the body and loose cable. Keep the requested catalog ID. |
-| `m60d` | [M60D](https://commons.wikimedia.org/wiki/File%3AM60d-on-m23.jpg) | Range only. Spoked ring silhouette, stowed handle and pierced sleeve. Review the aperture from the mounted Aim view, not just the side profile. |
+| `m60d` | [M60D](https://commons.wikimedia.org/wiki/File%3AM60d-on-m23.jpg) | Archived art only. Spoked ring silhouette, stowed handle and pierced sleeve. |

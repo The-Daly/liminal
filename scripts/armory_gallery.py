@@ -87,7 +87,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                         if family == "Original" else "weapon_ld_" + key)
                 required.update(OPTICS[p].upper() for p in compatible_parts(item) if p in OPTICS)
             for prefix, label in (("READY","Ready"), ("ADS","Aim"), ("REFLEX","Reflex"), ("SCOPE","Scope"),
-                                  ("ONSET","Flash"), ("FIRE","Fire"),
+                                  ("PRESHOT","Before shot"), ("ONSET","Flash"), ("FIRE","Fire"),
                                   ("CYCLE","Pump"), ("SLIDE","Slide"), ("FOLLOW","Smoke"),
                                   ("ACTION","Cycle"), ("RETURN","Back on grip")):
                 frame = folder / f"{prefix}_{title}.png"
@@ -655,7 +655,8 @@ def verify_firing_views(folder, shots):
         if not shot["portable"]:
             continue
         views = shot["views"]
-        sequences = {"Aim": ("Fire", "Smoke", "Flash", "Slide", "Pump")}
+        start_view = "Before shot" if "Before shot" in views else "Aim"
+        sequences = {start_view: ("Fire", "Smoke", "Flash", "Slide", "Pump")}
         if "Hip ready" in views:
             sequences["Hip ready"] = ["Hip " + stage.lower() for stage in HIP_SEQUENCE[1:]]
         for start, labels in sequences.items():
