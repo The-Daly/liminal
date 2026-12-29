@@ -9,7 +9,7 @@ from math import atan, cos, degrees, sin, tau
 from random import Random
 
 from expedition_mesh import Model, OUT, bmesh, bpy
-from armory_catalog import MAG_CONTACTS, PORTABLE
+from armory_catalog import MAG_CONTACTS, PORTABLE, check_grip
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 
 
@@ -682,6 +682,7 @@ def build(suffix):
             v.co.x -= midpoint
             v.co *= .001
     palm = (round((18+d.curl*.36-midpoint)/10, 2), round((-41-d.drop*.6)/10, 2))
+    check_grip(suffix, -114, midpoint)
     if palm != MAG_CONTACTS[suffix]:
         raise ValueError(f"Update MAG_CONTACTS for {suffix} to {palm}")
     return m, magazine

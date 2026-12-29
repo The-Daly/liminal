@@ -2,6 +2,24 @@
 from dataclasses import dataclass
 
 
+# Upper grip centres in the shared Blender pivot. Stock length shifts this
+# point independently of overall span, even on related receiver shapes.
+GRIP_X = {
+    "m16a2": -16.22, "727": -11.38, "m4a1": -12.88, "416a5": -12.42,
+    "mcx": -9.23, "spear": -13.43, "scar_l": -11.66, "scar_h": -12.93,
+    "g36": -12.51, "type20": -13.33, "adar": -14.33, "tx15": -13.21,
+    "ak74": -13.22, "ak74u": -7.46, "akm": -10.72, "ak101": -12.57,
+    "ak102": -10.45, "ak103": -13.87, "ak104": -9.95, "ak105": -9.65,
+    "ak12": -12.30, "mk47": -11.55, "rd704": -11.55, "nl545": -12.80,
+}
+
+
+def check_grip(key, center_x, midpoint):
+    measured = (center_x-midpoint)/10
+    if abs(GRIP_X[key]-measured) > .02:
+        raise ValueError(f"Update GRIP_X for {key} to {measured:.2f}")
+
+
 # Palm contacts sampled by the Blender exporters in the shared UE pivot (X, Z).
 CURVED_CONTACTS = {
     "rpk74": (1.86, -19.1),

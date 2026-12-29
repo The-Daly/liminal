@@ -1,7 +1,7 @@
 """Field viewmodel art direction. Camera-local UE centimetres, +X forward."""
 from dataclasses import dataclass
 from math import cos, radians, sin
-from armory_catalog import (CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS,
+from armory_catalog import (CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, GRIP_X,
                             MAG_CONTACTS, PORTABLE, mesh_name)
 from field_attachments import DRIFT, DRIFT_LIFT, MUZZLES
 
@@ -69,6 +69,9 @@ for item, art in PORTABLE.items():
     key = item.removeprefix("weapon_ld_")
     optic_x, surface = _SEATS.get(key, (0., _SEAT_Z))
     palm = _SUPPORT_GRIPS.get(key, (grip,0,-min(11,art.depth*.65)))
+    if key in GRIP_X:
+        # Leave room for the curled finger pads in front of the grip.
+        palm = (GRIP_X[key] - .95, 0., -10.2)
     PROFILES[item] = Profile(mesh_name(item), float(art.half_span), art.crown,
                              palm, (reach,-1.,-4.5), 1.,
                              rise=round(surface-_SEAT_Z, 2),

@@ -9,7 +9,7 @@ from math import cos, sin, tau
 from random import Random
 
 from expedition_mesh import Model, ROOT, bpy
-from armory_catalog import MAG_CONTACTS
+from armory_catalog import MAG_CONTACTS, check_grip
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
 from mathutils.bvhtree import BVHTree
 
@@ -1032,6 +1032,7 @@ def build(s):
             v.co.x -= (x1+x0)*.5
             v.co *= .001
     palm = (round((32+s.sweep*.414-(x1+x0)*.5)/10,2), round((-63-s.drop*.6)/10,2))
+    check_grip(s.key, -111, (x1+x0)*.5)
     if palm != MAG_CONTACTS[s.key]:
         raise ValueError(f"Update MAG_CONTACTS for {s.key} to {palm}")
     return m, magazine

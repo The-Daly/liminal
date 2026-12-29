@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from armory_catalog import GRIP_X
 from field_attachments import DRIFT, HUSH, MUZZLES, OPTICS, compatible_parts
 from long_gun_view import (OPTIC_CENTER, PROFILES, loading, mounted, muzzle_offset,
                            optic_offset, pose, scope_projection)
@@ -37,6 +38,16 @@ class Vector(NamedTuple):
 
 
 class PoseTests(unittest.TestCase):
+    def test_glove_wraps_grip_instead_of_scaling_with_stock_length(self):
+        # Middle finger's inner pad from model_glove.build,
+        # scaled around the same palm used by the field component.
+        for key, center in GRIP_X.items():
+            x, y, z = PROFILES["weapon_ld_"+key].grip
+            pad = x + .83 * (41.7 - 1.45 - 36.7)
+            self.assertAlmostEqual(pad, center + 2.1, delta=.25, msg=key)
+            self.assertEqual(y, 0.)
+            self.assertTrue(-11 < z < -9, key)
+
     def test_scope_projection_keeps_reticle_centered_and_restores_full_length(self):
         for item, profile in PROFILES.items():
             if "Scope" not in [OPTICS.get(part) for part in compatible_parts(item)]:
