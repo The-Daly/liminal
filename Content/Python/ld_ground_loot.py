@@ -7,6 +7,7 @@ import unreal as u
 from expedition_run import AMMO, BATTERY, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATER
 from expedition_scene import EYE
 from expedition_drops import WorldDrop
+from field_attachments import slot_for
 from armory_models import MESHES, PARTS, PROFILES, fitting_offset
 from drop_contact import PAD, tile
 from ld_anchor_signal import _point
@@ -304,7 +305,6 @@ class GroundLoot:
                 return
         name = s.run._registry.item(row.item_id)["display_name"]
         label = name if row.quantity == 1 else f"{name} x{row.quantity}"
-        action = "F) Take"
-        if row.fittings:
-            action += " / " + " + ".join(PARTS[p].removeprefix("Field") for p in row.fittings)
-        s.hud.context.show(action, label, raised=row.item_id in MESHES)
+        fitted = tuple((slot_for(part), s.run._registry.item(part)["display_name"])
+                       for part in row.fittings)
+        s.hud.context.show("F) Take", label, raised=row.item_id in MESHES, fitted=fitted)

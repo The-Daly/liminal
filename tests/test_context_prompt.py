@@ -88,6 +88,22 @@ class ContextTests(unittest.TestCase):
                 self.assertEqual(prompt._last, ("", ""))
                 pin.set_visibility.assert_called_with(self.u.SlateVisibility.COLLAPSED)
 
+    def test_same_rifle_prompt_changes_only_its_fitted_rows(self):
+        prompt = self.make_prompt()
+        kit = (("optic", "Survey Scope"), ("light", "Field Light"), ("muzzle", "Hush Suppressor"))
+        for parts in (kit, kit[:1], (), kit[1:]):
+            prompt.show("F) Take", "Survey Rifle", raised=True, fitted=parts)
+            for i, (slot, part) in enumerate(prompt.mount_rows):
+                for index in (slot, part):
+                    visibility = self.u.SlateVisibility
+                    prompt.hud.widgets[index][0].set_visibility.assert_called_with(
+                        visibility.HIT_TEST_INVISIBLE if i < len(parts) else visibility.COLLAPSED)
+                if i < len(parts):
+                    self.assertEqual(prompt.hud.widgets[slot][1].get_text(), parts[i][0].upper())
+                    self.assertEqual(prompt.hud.widgets[part][1].get_text().strip(), parts[i][1])
+        prompt.show()
+        self.assertEqual(prompt.fitted, ())
+
     def test_world_cap_and_remapped_ladder_progress(self):
         prompt = self.make_prompt()
         cap = prompt.hud.widgets[prompt.mark][1]

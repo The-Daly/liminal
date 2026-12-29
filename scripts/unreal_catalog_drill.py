@@ -67,8 +67,11 @@ def exercise(s, command, check):
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-61.5))
         yield from settle(.5)
         check(s.ground.focus(x,y-.85).id==key_name,"outpost rifle in reach")
+        check(s.hud.context.fitted == (("optic", "Reflex Sight"), ("light", "Field Light")),
+              "pickup identifies fitted parts by inventory name")
         yield from photo("OUTPOST_TAKE")
         yield from press("F")
+        check(not s.hud.context.fitted, "pickup clears mount list")
         check(key_name not in s.ground.actors and s.run.fittings.get(item)==parts,
               "outpost fitted pickup")
         from expedition_run import ExpeditionRun

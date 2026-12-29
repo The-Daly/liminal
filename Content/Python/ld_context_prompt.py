@@ -21,6 +21,7 @@ class ContextPrompt:
     def __init__(self, hud):
         self.hud = hud
         self._last = None
+        self.fitted = ()
         self.parts = []
         self.bindings = {}
 
@@ -50,10 +51,18 @@ class ContextPrompt:
         self.mark = piece(87, -34, 40, 23, (.075, .18, .16, 1.), 12, mint[:3], True)
         self.action = piece(137, -38, 229, 30, clear, 13, mint[:3])
         self.track = piece(74, -3, 297, 3, mint)
+        # Raised weapon prompts have room below the keycap, above the item.
+        self.mount_rows = []
+        for y in (2, 31, 60):
+            self.mount_rows.append((
+                piece(71, y, 85, 28, (.027, .064, .061, .96), 11, mint[:3], True),
+                piece(156, y, 215, 28, ink, 13),
+            ))
+        self.mount_index = {widget: i for i, row in enumerate(self.mount_rows) for widget in row}
         hud.widgets[self.track][0].set_render_transform_pivot(u.Vector2D(0, .5))
         self.show()
 
-    def show(self, action="", name="", *, anchor=None, progress=None, raised=False):
+    def show(self, action="", name="", *, anchor=None, progress=None, raised=False, fitted=()):
         """Use a world point for stationary props; otherwise follow the sight line."""
         action = (action or "").strip()
         placement = (0., 0., False, False)
@@ -62,6 +71,12 @@ class ContextPrompt:
             if placement is None:
                 action = ""
         name = (name or "").strip() if action else ""
+        fitted = fitted if action and raised else ()
+        if fitted != self.fitted:
+            self.fitted = fitted
+            for (slot, part), (mount, title) in zip(self.mount_rows, fitted):
+                self.hud.set(slot, mount.upper())
+                self.hud.set(part, "   " + title)
         if self._last != (action, name):
             self._last = action, name
             if action:
@@ -89,6 +104,8 @@ class ContextPrompt:
         for index in self.parts:
             panel, label = self.hud.widgets[index]
             visible = index != self.track or progress is not None
+            if index in self.mount_index:
+                visible = self.mount_index[index] < len(fitted)
             if index == self.riser:
                 visible = raised
             if index == self.mark and not str(label.get_text()):
