@@ -379,7 +379,20 @@ def _frame(m, key, color):
             for x,z,y in [(-470,-15,18),(-460,-111,18),(-317,-102,11),(-330,-15,16)]:
                 _pin(m,x,y*s,z,6)
             _wear(m,-456,11,-116,70,7)
-        _saddle(m,-472,12,132,"rubber")
+        # Leave air under the pad so the worn metal supports catch light.
+        for x in (-442,-367):
+            m.rod((x,0,-16),(x,0,18),6,"steel")
+            m.rod((x,0,-12),(x,0,1),9,"black")
+            for side in SIDES:
+                _pin(m,x,side*16,-9,4)
+        _saddle(m,-472,26,132,"rubber")
+        for side in SIDES:
+            m.box((-193,side*16,-21),(37,9,39),"black",4)
+            _pin(m,-193,side*21,-21,11,"gunmetal")
+            for x in (-205,-181):
+                _pin(m,x,side*21,-35,2.6)
+            m.rod((-487,side*17,-105),(-487,side*22,-105),9,"black")
+            _pin(m,-487,side*22,-105,6)
     elif key=="axmc":
         _heel(m,-503,22,-148,53)
         _profile(m,[(-486,17),(-393,14),(-323,1),(-186,-6),(-154,-50),
@@ -435,7 +448,7 @@ def _pierced_jacket(m, key, end, color, sections):
     heavy = key == "ak50"
     shell, cuts = Model(), Model()
     _shell(shell,sections,color,.38)
-    count = 6 if heavy else 9
+    count = 6 if heavy else 8 if key=="t5000" else 9
     for i in range(count):
         x = 123+i*(end-177)/(count-1)
         if heavy:
@@ -443,6 +456,13 @@ def _pierced_jacket(m, key, end, color, sections):
                 outline = [(x+side*(17+6*cos(j*tau/16)),z+side*6*sin(j*tau/16))
                            for side in SIDES for j in range(-4,5)]
                 _profile(cuts,outline,0,98,"black")
+        elif key=="t5000":
+            # Slanted, round-ended recesses over a dark interior lining.
+            for z in (-17,3):
+                outline = [(x+side*(7+5*cos(j*tau/16))+dz*.38, z+dz)
+                           for side in SIDES for j in range(-4,5)
+                           for dz in (side*5*sin(j*tau/16),)]
+                _profile(cuts,outline,0,80,"black")
         else:
             for z in (-17,3):
                 outline = [(x+side*(5+5*cos(i*tau/16)), z+side*5*sin(i*tau/16))
@@ -472,7 +492,7 @@ def _jacket(m, key, end, color):
     h = 43 if deep else 31
     sections = [(70,-9,b-5,h-6),(98,-8,b,h),(127,-8,b,h+1),
                 (end-44,-8,b-2,h),(end-16,-7,b-2,h),(end,-5,b-6,h-7)]
-    pierced = key in ("axmc","ak50")
+    pierced = key in ("axmc","ak50","t5000")
     if pierced:
         _pierced_jacket(m,key,end,"steel" if deep else color,sections)
     else:
@@ -516,8 +536,7 @@ def _pressed_panels(m,key,end,color,b,h):
                 x = 118+j*32
                 for z in (-18,6):
                     span = 19
-                    m.box((x,s*(b+3),z),(span,3,12),"black",1.45,
-                          rot=(0,-15 if key=="t5000" else 0,0))
+                    m.box((x,s*(b+3),z),(span,3,12),"black",1.45)
                     m.box((x+2,s*(b+4.3),z-3),(span-6,1.2,2),"gunmetal",.45)
             for x in (93,end-32):
                 _pin(m,x,s*(b+3),-1,5.2)

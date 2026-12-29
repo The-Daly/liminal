@@ -1,6 +1,6 @@
 """Import the sealed Blender studies into the field prop library, without rebuilding a map."""
 import unreal as u
-from armory_catalog import MAG_CONTACTS, selected_studies
+from armory_catalog import ANIMATED_ACTION, MAG_CONTACTS, selected_studies
 from unreal_expedition_models import ASSETS, FOLDER, SOURCE, import_field_mesh
 
 if __name__ == "__main__":
@@ -32,6 +32,8 @@ if __name__ == "__main__":
         if polish:
             finishes.apply(mesh)
             u.log("LD: POLISHED " + name)
+            if key in ANIMATED_ACTION and "-LDIncludeViewBody" in command:
+                finishes.apply(import_field_mesh(name+"_Body", "ARMORY VIEW"))
         half = mesh.get_bounds().box_extent
         if not (20 < half.x < 200 and 1 < half.y < 60 and 3 < half.z < 90):
             raise ValueError(f"Unexpected game scale {name}: {half}")
