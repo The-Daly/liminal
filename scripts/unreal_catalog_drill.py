@@ -263,6 +263,25 @@ def exercise(s, command, check):
         saved = ExpeditionRun(s.run._path)
         check(saved.loose_claimed(key_name) and saved.fittings.get(item)==parts,
               "outpost fitted save")
+        # Follow the actual pickup into the pack, without granting a test loadout.
+        yield from press("Tab")
+        grid = s.terminal.layout
+        grid.select(next(i for i,row in enumerate(grid.cells) if row and row.key == item))
+        yield from press("Enter")
+        actions = s.terminal.context_actions
+        check("Equip" in actions, "outpost rifle can be equipped from pack")
+        for _ in range(actions.index("Equip")):
+            yield from press("Down")
+        yield from press("Enter")
+        yield from press("Tab")
+        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=0))
+        yield from settle(.6)
+        gun = s.combat.field
+        check(gun.item_id == item and gun.optic == "Reflex" and gun.light,
+              "outpost pickup keeps its original fittings in hand")
+        expected = {PROFILES[item].mesh, "Reflex", "FieldLight", "Glove", "Support"}
+        check(expected <= s.combat.long_view.active, "outpost field assembly visible")
+        yield from photo("OUTPOST_EQUIPPED", show_ui=False)
         u.log("LD: OUTPOST WEAPON PASSED")
         return
     x, y = X-1.96, -.24

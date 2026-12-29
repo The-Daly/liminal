@@ -1,6 +1,7 @@
-"""Blender Python + Pillow: project the actual field meshes onto their rest plane."""
+"""Project field meshes onto their rest plane. Use --check to audit without saving."""
+import argparse
 from expedition_mesh import bpy, OUT, ROOT
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from drop_contact import KEYS, COLS, ROWS, PAD
 from armory_models import MESHES, PARTS
 
@@ -44,8 +45,39 @@ def silhouette(item):
     return tile
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("items", nargs="*", help="Atlas keys; omit for a full bake")
+    args = parser.parse_args()
+    unknown = set(args.items) - set(KEYS)
+    if unknown:
+        parser.error(f"Unknown contact keys: {sorted(unknown)}")
+    path = ROOT/"Saved"/"T_LD_DropContact.png"
+    size = W*COLS, H*ROWS
+    if args.items or args.check:
+        if not path.is_file():
+            parser.error("Run a full bake first")
+        with Image.open(path) as source:
+            if source.size != size:
+                parser.error("Atlas layout changed; run a full bake")
+            atlas = source.convert("L")
+    else:
+        atlas = Image.new("L", size)
+    changed = []
+    for item in args.items or KEYS:
+        row, col = divmod(KEYS.index(item), COLS)
+        bounds = col*W, row*H, (col+1)*W, (row+1)*H
+        cell = silhouette(item)
+        if ImageChops.difference(cell, atlas.crop(bounds)).getbbox():
+            changed.append(item)
+            atlas.paste(cell, bounds)
+    if args.check and changed:
+        raise SystemExit("Stale contact shadows: " + ", ".join(changed))
+    if changed:
+        atlas.convert("RGB").save(path)
+    print(f"Contact shadows: {len(changed)} changed, {len(args.items or KEYS)} inspected")
+
+
 if __name__ == "__main__":
-    atlas = Image.new("L",(W*COLS,H*ROWS))
-    for index,item in enumerate(KEYS):
-        atlas.paste(silhouette(item),(index%COLS*W,index//COLS*H))
-    atlas.convert("RGB").save(ROOT/"Saved"/"T_LD_DropContact.png")
+    main()

@@ -599,8 +599,10 @@ class Session:
                 name = f"LD_Ladder{i+1}_{j}" if i else f"LD_Ladder_{j}"
                 self.actors[name].set_actor_hidden_in_game(layer!=i+1)
         self.refresh = self.until = 0
-        self.hud.set(self.hud.header,"")
-        self.hud.set(self.hud.info,"")
+        # Lower layers draw their own HUD and never refresh the HQ directions.
+        for index in (self.hud.header, self.hud.info, self.hud.guide, self.hud.inventory,
+                      self.hud.health, self.hud.alert, self.hud.prompt):
+            self.hud.set(index, "")
 
     def place_depth(self,x,y,depth):
         self.takeoff = None
