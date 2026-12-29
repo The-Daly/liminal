@@ -6,6 +6,7 @@ coordinates. Exported objects share the DisplayCarbine +X / +Z convention.
 from math import cos, sin, tau
 from random import Random
 
+from armory_catalog import COMPACT_GRIPS
 from armory_parts import Assembly
 from expedition_mesh import Model, OUT, ROOT, Vector, bmesh, bpy
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
@@ -119,6 +120,7 @@ def _nose(m, start, end, thickness, cap, color):
 
 
 def _palm(m, x, z, lean, color):
+    m.grip_center = (x+lean*.45, z-62)
     _sweep(m,[(x-5,z+8,19,34),(x,z-12,19,29),(x+4,z-31,16,23),
               (x+lean*.45,z-62,20,24),(x+lean,z-105,19,25),
               (x+lean-2,z-116,17,24)],color,.64)
@@ -476,6 +478,11 @@ def build(art):
     m = Assembly()
     art(m)
     _patina(m,art)
+    xs = [v.co.x for v in m.bm.verts]
+    x, z = m.grip_center
+    contact = round((x-(min(xs)+max(xs))*.5)/10, 2), round(z/10, 2)
+    if contact != COMPACT_GRIPS[art.__name__]:
+        raise ValueError(f"Update COMPACT_GRIPS for {art.__name__} to {contact}")
     # The hanging portion must not lower the illustration's origin.
     return m.finish()
 

@@ -14,6 +14,13 @@ GRIP_X = {
 }
 
 
+# Compact grips use the middle section of the sculpted palm curve (X, Z).
+COMPACT_GRIPS = {
+    "mdr": (1.16, -10.9), "aug_a3": (-3.77, -11.6),
+    "qbz191": (-11.57, -11.2), "ash12": (-3.09, -12.7),
+}
+
+
 def check_grip(key, center_x, midpoint):
     measured = (center_x-midpoint)/10
     if abs(GRIP_X[key]-measured) > .02:
