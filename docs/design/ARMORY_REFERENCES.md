@@ -83,7 +83,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `scar_h` | [SCAR-H](https://fnherstal.com/en/defence/portable-weapons/fn-scar-h-mk2) | Longer dark silhouette. Canvas H / 12 station tab and B-18 plate are fictional. |
 | `mdr` | [MDR](https://en.wikipedia.org/wiki/Desert_Tech_MDR) | Exterior reference |
 | `aug_a3` | [AUG A3](https://commons.wikimedia.org/wiki/Category%3ASteyr_AUG_A3_in_Austrian_service) | Exterior reference |
-| `g36` | [G36](https://commons.wikimedia.org/wiki/Category%3AHeckler_%26_Koch_G36) | Exterior reference |
+| `g36` | [G36](https://commons.wikimedia.org/wiki/Category%3AHeckler_%26_Koch_G36), [patrol photo](https://commons.wikimedia.org/wiki/File%3A800px-G36bw.jpg) | Open polymer frame, molded side relief. No improvised carrier. Station D-12. |
 | `qbz191` | [QBZ191, Zhuhai exhibition, Dan3031949](https://commons.wikimedia.org/wiki/File:QBZ191zhuhai.jpg) | Original stepped cheek cap and ribbed side insert, charcoal finish. |
 | `type20` | [Type 20, Camp Otsu side profile](https://commons.wikimedia.org/wiki/File:JGSDF_Type_20_rifle_right_side_view_at_Camp_Otsu_April_27,_2024.jpg) | Exterior study; original tiered fore-end and cheek panel |
 | `ak74` | [AK74](https://commons.wikimedia.org/wiki/File%3AAK-74_112143.jpg) | Exterior reference |
@@ -105,8 +105,8 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
 | `sks` | [SKS](https://weaponsystems.net/system/1153-Simonov%20SKS) | Exterior reference |
 | `op_sks` | [OP-SKS, 2012 exhibition](https://commons.wikimedia.org/wiki/File:ARMS_%26_Hunting_2012_exhibition_(473-18).jpg) | Identified OP-SKS exterior; the wrapped cheek pad is original art |
-| `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg) | Exterior reference |
-| `tx15` | [TX15 DML, top rifle in Tyler Freel's test lineup](https://www.outdoorlife.com/guns/best-5-56-ammo/#:~:text=Primary%20test%20rifles) | Exterior reference; original open stock and staggered handguard, no preset optic |
+| `adar` | [ADAR](https://www.imfdb.org/wiki/File%3AADAR_2-15.jpg), [wood silhouette](https://gatdaily.com/articles/foreign-ars-a-market-bigger-than-youd-expect/) | Open walnut stock with a continuous lower sweep and recessed-looking inlay. Station A-03. |
+| `tx15` | [TX15 DML, top rifle in Tyler Freel's test lineup](https://www.outdoorlife.com/guns/best-5-56-ammo/#:~:text=Primary%20test%20rifles), [TX family](https://www.lsarifles.com/products/) | Original open truss, ribbed cheek panel and staggered handguard, no preset optic. Station B-19. |
 | `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only |
 | `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
 | `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only; no verified physical counterpart. Original open stock, stepped nose and olive side panels. |

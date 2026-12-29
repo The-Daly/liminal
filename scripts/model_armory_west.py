@@ -136,28 +136,37 @@ def _outline(m, s):
         _retro_stock(m, a)
     elif s.key in ("scar_l","scar_h"):
         _slab_stock(m,s,low)
-    elif s.rear in ("solid", "walnut"):
-        wood = s.rear == "walnut"
+    elif s.rear == "walnut":
+        # Leave actual negative space between the comb and the lower sweep.
+        _skin(m, [(a+13,0,0,17,18),(a+23,0,-27,21,45),
+                  (a+37,0,-51,23,72),(a+49,0,-51,23,73),
+                  (a+87,0,-36,24,54),(a+116,0,-20,24,38),
+                  (a+152,0,-10,23,27),(-230,0,-7,21,23),
+                  (-175,0,-7,19,22),(-140,0,-6,17,22)],s.inset,power=.51)
+        _skin(m, [(a+25,0,10,16,10),(a+62,0,17,24,14),(a+130,0,18,25,12),
+                  (a+154,0,14,22,12),(a+182,0,6,17,9)],"leather")
+        _profile(m,[(a+34,-78),(a+98,-73),(-261,-64),(-194,-61),
+                    (-174,-55),(-153,-29),(-123,-28),(-108,-81),
+                    (-146,-114),(-166,-96),(-192,-91),(-280,-98),
+                    (a+66,-119),(a+34,-120)],0,32,"leather",6)
+        _relief(m,[(a+36,-5),(a+102,-5),(a+76,-57),(a+47,-73)],22,3,"rust",1)
+        for side in SIDES:
+            m.tube([(x,side*16,z) for x,z in ((-389,-93),(-282,-81),(-195,-75),
+                    (-165,-76),(-148,-86))],1.35,"rust",n=8)
+        _studs(m,a+58,23,-47,5)
+    elif s.rear == "solid":
         _skin(m, [(a+13,0,0,17,18),(a+23,0,-27,21,45),
                   (a+37,0,-51,23,72),(a+49,0,-51,23,73),
                   (a+94,0,-39,24,58),(a+152,0,-23,23,40),
                   (-230,0,-14,21,31),(-175,0,-10,19,27),(-140,0,-6,17,22)],
               s.inset,power=.51)
-        if wood:
-            _skin(m, [(a+25,0,10,16,10),(a+62,0,17,24,14),(a+130,0,18,25,12),
-                      (a+154,0,14,22,12),(a+182,0,6,17,9)],"leather")
-            _profile(m,[(a+76,-72),(a+168,-66),(-189,-47),(-132,-59),
-                        (-120,-82),(-145,-86),(-192,-65),(a+123,-92),(a+57,-107)],
-                     0,29,"leather",5)
-            _relief(m,[(a+35,-7),(a+144,-6),(a+75,-63),(a+48,-70)],22,3,"rust",1)
-        else:
-            _skin(m,[(a+95,0,-39,24.3,58.4),(a+98,0,-38,25,58),
-                     (a+114,0,-34,24.8,53.2),(a+116,0,-33,24.6,52)],
-                  "white",power=.51)
-            for side in SIDES:
-                for j in range(5):
-                    m.box((a+103+j*1.9,side*24.9,-21-j*5),(10,1.1,1.8),
-                          "rubber",rot=(0,13,0))
+        _skin(m,[(a+95,0,-39,24.3,58.4),(a+98,0,-38,25,58),
+                 (a+114,0,-34,24.8,53.2),(a+116,0,-33,24.6,52)],
+              "white",power=.51)
+        for side in SIDES:
+            for j in range(5):
+                m.box((a+103+j*1.9,side*24.9,-21-j*5),(10,1.1,1.8),
+                      "rubber",rot=(0,13,0))
         _studs(m,a+58,23,-47,5)
     elif s.rear in ("fork", "web", "wire", "loop", "arch"):
         cable = s.rear == "wire"
@@ -178,13 +187,24 @@ def _outline(m, s):
             m.tube([(end-4,0,low+12),(end+33,0,low+9),(-252,0,-43),
                     (-199,0,-36),(-168,0,-12)],7,"steel",n=14)
             m.tube([(end+10,0,low+32),(-305,0,-35),(-263,0,-3)],6,"gunmetal")
+            _relief(m,[(a+41,17),(a+61,28),(a+112,28),(a+132,18),
+                       (a+127,8),(a+49,8)],24,4,"neutral_trim",1.8)
+            for j in range(8):
+                m.box((a+63+j*6,0,17),(2,53,12),"rubber",.7,rot=(0,-25,0))
         else:
             knee = a+114 if s.rear in ("fork","arch") else a+61
             rise = low+38 if s.rear == "arch" else low+22
             _profile(m,[(end-6,low+21),(knee,rise+12),(-184,-23),(-166,-8),
                         (-148,-14),(-169,-44),(knee,rise-7),(end+4,low+1)],
                      0,26,s.inset,3)
-        if s.rear != "loop":
+        if s.rear == "loop":
+            _relief(m,[(a+32,11),(a+63,16),(-198,12),(-191,3),
+                       (-208,-4),(a+56,-7)],19,3,"glove",1.2)
+            for side in SIDES:
+                m.box((-286,side*20,6),(139,1.6,2.4),"gunmetal",.6)
+                for j in range(4):
+                    m.box((a+47+j*6,side*20,2),(3,2,13),"black",.7,rot=(0,19,0))
+        else:
             _skin(m,[(a+34,0,11,16,9),(a+51,0,19,24,13),
                      (a+104,0,20,25,13),(a+136,0,13,22,12),
                      (a+149,0,9,17,8)],s.shell)
@@ -973,7 +993,7 @@ def _cap(m,s):
               rot=(i*45,0,0))
 
 
-def _field_issue(m):
+def _field_issue(m, code="C-07"):
     """Faded unit print above a torn, separately applied inventory strip."""
     _relief(m, [(8,-46),(49,-46),(48,-50),(50,-52),(47,-59),(11,-59),
                 (8,-55),(10,-52)], 23, 1.1, "leather", .22)
@@ -983,7 +1003,7 @@ def _field_issue(m):
         # The FBX conversion reverses screen right on the near face.
         for legend, x, y, z, size, ink in (
                 ("M.E.G.", 28, 22.91, -39, 13, "patch"),
-                ("C-07", 29+side*7, 23.72, -52, 8, "black")):
+                (code, 29+side*7, 23.72, -52, 8, "black")):
             verts, faces = _type(legend)
             points = [(x+side*u*size, side*(y+d*size), z+v*size) for u,v,d in verts]
             m._surface(ink, points, faces, smooth=False)
@@ -995,6 +1015,8 @@ def _mark(m,s,index):
     """Worn paper and abstract station tally marks, never manufacturer's marks."""
     if s.key=="m4a1":
         _field_issue(m)
+    elif s.key in ("g36","adar","tx15"):
+        _field_issue(m, {"g36":"D-12","adar":"A-03","tx15":"B-19"}[s.key])
     elif s.key=="416a5":
         for side in SIDES:
             m.tube([(x,side*23,z) for x,z in ((8,-37),(16,-32),(42,-32),(42,-53),
