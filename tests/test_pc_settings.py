@@ -101,6 +101,14 @@ class SessionTests(unittest.TestCase):
     def press(self, key, *modifiers):
         self.assertTrue(self.settings.tick(.016, {key}, {key, *modifiers}))
 
+    def test_weapon_moves_with_left_hud_and_returns_on_ultrawide(self):
+        self.settings._counter = self.s.hud.line()
+        for enabled, inset in ((True, 440), (False, 0)):
+            self.settings._inset(enabled)
+            for index in (self.s.hud.info, self.s.hud.weapon):
+                self.s.hud.widgets[index][0].set_render_translation.assert_called_with((inset, 0))
+            self.s.hud.widgets[self.settings._counter][0].set_render_translation.assert_called_with((-inset, 0))
+
     def test_dismiss_and_restore(self):
         self.assertFalse(self.settings.tick(.05, {"Q"}, {"Q"}))
         self.press("F10")

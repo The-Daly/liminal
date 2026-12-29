@@ -22,7 +22,8 @@ class FieldHUD(PackViewMixin):
         self.info = self.line(pc, 32, -93, 1280, 55, 17, (1,.88,.56), (0,1))
         self.prompt = self.line(pc, -268, 114, 536, 53, 19, (1,.91,.57), (.5,.5))
         self.alert = self.line(pc, -268, 177, 536, 53, 19, (1,.38,.21), (.5,.5))
-        self.weapon = self.line(pc, -704, -154, 672, 52, 18, (1,.84,.52), (1,1))
+        # Leave the lower right clear for the receiver and firing hand.
+        self.weapon = self.line(pc, 32, -154, 672, 52, 18, (1,.84,.52), (0,1))
         self.reticle = self.line(pc, -24, -24, 48, 48, 17, (1,.86,.49), (.5,.5))
         panel, _ = self.widgets[self.reticle]
         self.widgets[self.reticle][1].set_shadow_color_and_opacity(u.LinearColor(0,0,0,1))

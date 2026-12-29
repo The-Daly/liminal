@@ -68,11 +68,10 @@ class Settings:
         if size == self._size:
             return
         inset = prefs.safe_inset(*size) if size else 0.
-        for index in (hud.header, hud.inventory, hud.guide, hud.health, hud.info):
+        for index in (hud.header, hud.inventory, hud.guide, hud.health, hud.info, hud.weapon):
             hud.widgets[index][0].set_render_translation(u.Vector2D(inset, 0))
-        for index in (hud.weapon, self._counter):
-            if index is not None:
-                hud.widgets[index][0].set_render_translation(u.Vector2D(-inset, 0))
+        if self._counter is not None:
+            hud.widgets[self._counter][0].set_render_translation(u.Vector2D(-inset, 0))
         self._size = size
 
     def _apply(self, values):

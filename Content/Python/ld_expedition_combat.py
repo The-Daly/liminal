@@ -271,8 +271,11 @@ class Combat:
             return
         self.visible = True
         name = "LOAN / RANGE ONLY" if self.loan else gun.name.upper()
-        action = "Loading...  L Cancel" if gun.reloading else "L Load   RMB Aim   LMB Fire"
-        if not pistol and not gun.reloading:
+        if gun.reloading:
+            action = f"Loading {int(gun.reload_progress*100)}%    L Cancel"
+        elif pistol:
+            action = "L Load   RMB Aim   LMB Fire"
+        else:
             sight = f"K {gun.optic if gun.optic != 'None' else 'Iron'}   " if len(gun.optics)>1 else ""
             light = f"X {'Fitted' if gun.light else 'Light'}   " if LIGHT in compatible_parts(gun.item_id) else ""
             action = sight + light + "L Load"
