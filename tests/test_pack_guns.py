@@ -52,6 +52,20 @@ class PackGunTests(unittest.TestCase):
         self.assertFalse(self.panel.context_actions)
         return result
 
+    def test_move_hints_match_item_footprint_and_quick_slot_rules(self):
+        self.give(RIFLE)
+        self.give(AMMO)
+        for key, rotate, pin in ((RIFLE, True, False), (AMMO, False, True)):
+            with self.subTest(key=key):
+                self.grid.select(next(i for i, row in enumerate(self.grid.cells) if row and row.key == key))
+                self.assertIn("Tab  Close", self.panel.display()[-1])
+                self.panel.handle({"E"})
+                prompt = self.panel.display()[-1]
+                self.assertEqual("Rotate" in prompt, rotate)
+                self.assertEqual("Pin supply" in prompt, pin)
+                self.assertIn("Cancel", prompt)
+                self.panel.handle({"Q"})
+
     def test_stowing_pistol_returns_it_to_grid_without_an_equipment_alias(self):
         self.give(PISTOL)
         self.choose(PISTOL, "Stow in pack")

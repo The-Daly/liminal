@@ -495,9 +495,15 @@ class Terminal:
                 target = "Pouch: 1x1 only" if in_pouch else "Arrows  Move"
                 if self.layout.cells[self.layout.held].key == WATER:
                     target += "     Drag onto operator to drink"
-                prompt = target + "     E  Place     R  Rotate     1-4  Pin supply     Q  Cancel     I  Close"
+                prompt = target + "     E  Place"
+                width, height = self.layout.size(self.layout.held)
+                if width != height:
+                    prompt += "     R  Rotate"
+                if self.layout.can_pin(self.layout.held):
+                    prompt += "     1-4  Pin supply"
+                prompt += "     Q  Cancel"
             else:
-                prompt = "Drag / E  Move     J/K  Cycle     Right-click / Enter  Actions     1-4  Quick access     I  Close"
+                prompt = "Drag / E  Move     Right-click / Enter  Actions     Tab  Close" if focus else "Arrows  Browse     Tab  Close"
         if len(self.actions) > 1:
             prompt = "[J / K] Select     [F] Switch     [Left / Right] Qty     [E] Confirm     [I] Close"
         if self.mode == "trade":

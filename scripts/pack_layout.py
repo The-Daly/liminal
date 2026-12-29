@@ -118,11 +118,15 @@ class PackLayout:
             return self._placed.get(self.occupancy[y][x])
         return None
 
-    def pin(self, key, index):
+    def can_pin(self, index):
         place = self._at(index)
-        if key not in QUICK_KEYS or not place or place.key in LONG_GUNS or place.key in (
-                "armor_scrap_padded_vest", "weapon_service_pistol"):
+        return bool(place and place.key not in LONG_GUNS and place.key not in (
+            "armor_scrap_padded_vest", "weapon_service_pistol"))
+
+    def pin(self, key, index):
+        if key not in QUICK_KEYS or not self.can_pin(index):
             return False
+        place = self._at(index)
         self.quick = {k: uid for k, uid in self.quick.items() if uid != place.uid}
         self.quick[key] = place.uid
         return True

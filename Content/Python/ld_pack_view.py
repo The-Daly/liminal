@@ -203,6 +203,8 @@ class PackViewMixin:
         # The HUD may exist for an entire raid without the pack ever opening.
         self._surface(self.kit_label, "Stub")
         self._surface(self.pack_title, "Record")
+        self._surface(self.inspect_title, "Record")
+        self._surface(self.item_name, "Record")
         self._surface(self.pack_side, "Tray")
         for key, (panel, _, _) in self.gear_tiles.items():
             self._surface(panel, "Sleeve" if key in ("Sling", "Back") else "Pocket")
@@ -272,7 +274,7 @@ class PackViewMixin:
 
         self.pack_side = line(498, -338, 342, 210, 1, ASH, (.064, .066, .056))
         self.inspected = self._image(541, -323, 256, 180)
-        self.item_name = line(498, -124, 342, 66, 16, AMBER, WEBBING)
+        self.item_name = line(498, -124, 342, 66, 16, INK, PAPER)
         self.item_type = line(498, -54, 342, 46, 13, ASH)
         self.item_value = line(498, -4, 342, 48, 14, PAPER)
         self.item_desc = line(498, 48, 342, 262, 15, PAPER)
@@ -295,11 +297,11 @@ class PackViewMixin:
     def _operator(self, terminal, tickets, rounds):
         grid = terminal.layout
         bag = terminal.run._inventory.backpack
-        title = "01     /     EQUIPMENT"
+        title = "01     /     WORN GEAR"
         if self.last_magazine:
             loaded, capacity, reserve, busy = self.last_magazine
             state = "LOADING" if busy else f"{loaded}/{capacity}"
-            title = f"01   /   EQUIPPED    {terminal.field_gun.name}    {state}    {reserve} RESERVE"
+            title = f"01   /   WORN GEAR    {terminal.field_gun.name}    {state}    {reserve} RESERVE"
         self.set(self.worn_title, title)
         self.set(self.portrait_panel, " ")
         target = self.operator_portrait
@@ -314,7 +316,13 @@ class PackViewMixin:
             self.picture(self.portrait_image, None)
         self.picture(self.portrait_fallback, bag.role if target is None else None)
         self.set(self.balance, f"{tickets} TICKETS       /       {rounds} 9MM")
-        self.set(self.quick_label, "QUICK ACCESS     /     DRAG SUPPLY HERE     /     RIGHT-CLICK TO CLEAR")
+        quick = "QUICK ACCESS    /    1 - 4"
+        if grid.held is not None:
+            if grid.can_pin(grid.held):
+                quick += "      DROP HERE TO PIN"
+        elif grid.quick:
+            quick += "      RIGHT-CLICK TO CLEAR"
+        self.set(self.quick_label, quick)
         slots = terminal.gear_slots()
         for key, (panel, label, image) in self.gear_tiles.items():
             anchor = slots.get(key)
@@ -518,7 +526,7 @@ class PackViewMixin:
             description = fill(item["description"], 26)
             ammo, _ = terminal.weapon_status(row.key, row.copy_index)
             if ammo:
-                self.set(self.inspect_title, "03     /     EQUIPPED")
+                self.set(self.item_type, f"EQUIPPED    /    WEAPON    /    {w} x {h}")
                 self.set(self.item_value, ammo)
             elif row.key in ATTACHMENTS:
                 status, stock, owners = terminal.attachment_status(row.key)

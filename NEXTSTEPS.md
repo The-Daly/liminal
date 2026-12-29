@@ -13,6 +13,16 @@ each fitted weapon shows its own configuration. Compare Unreal captures of
 empty, packed and overweight kits, action menus and bench transitions at
 multiple scales. Check drag, rotate, equip and quick use before sign-off.
 
+**Visual review:** The kit should read as a field issue record from Liminal
+Dominion even with the game title hidden. Use the paper spine for faction
+and pack identification, stitched fabric for worn gear, and a detachable
+inspection slip for the selected item. Keep the storage grid quiet so gear
+silhouettes stand out. Reserve amber for the active choice and warnings.
+Replace the duplicate "Equipped" headings with "Worn gear" and "Inspection";
+show equipped status on the item. Show only relevant controls in the footer
+while browsing, dragging or fitting parts. Check that a player can identify
+the worn rifle, a spare copy and its loose optic without opening a menu.
+
 **N09 / F13:** [Weapon bench](docs/design/ATTACHMENTS.md#field-kits) uses pack-sized
 slots with projected leaders. Check alternate pack scales and ultrawide pointer
 alignment. Keep mounted studies display-only and recheck mirrored shotgun labels.
