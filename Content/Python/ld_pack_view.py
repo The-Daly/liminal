@@ -5,7 +5,7 @@ import unreal as u
 from armory_catalog import PORTABLE
 from armory_layout import MOUNTS, choices, sockets
 from armory_models import MESHES
-from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, WATER
+from expedition_run import AMMO, AMMO_BOXES, EMPTY_BOTTLE, RIFLE_AMMO, SHELLS, WATER
 from field_attachments import ATTACHMENTS, MUZZLES, OPTICS, fit_key, slot_for
 from pack_projection import compose
 from pack_layout import QUICK_KEYS
@@ -22,7 +22,6 @@ AMBER = (.99, .55, .16)
 FOCUS = (.195, .085, .018)
 FIT = (.035, .195, .139)
 BLOCKED = (.32, .058, .028)
-RIFLE_AMMO = "ammo_rifle_crude"
 # Visible silhouette in the 256 x 180 brush, not the transparent studio canvas.
 # Use uniform scaling for rotated weapons as well as horizontal ones.
 WEAPON_ART = {
@@ -137,13 +136,11 @@ class PackViewMixin:
         empty = key == EMPTY_BOTTLE
         if empty:
             key = WATER
-        if key == RIFLE_AMMO:
-            key = AMMO  # Shared loose-round art; the stack keeps its rifle label.
         if key:
             self._used_icons.add(key)
             if key not in self.icons:
                 path = "/Game/Expedition/PackIcons/" + key
-                if (key in AMMO_BOXES or key == AMMO or key in ATTACHMENTS) and not (
+                if (key in AMMO_BOXES or key in (AMMO, RIFLE_AMMO, SHELLS) or key in ATTACHMENTS) and not (
                         u.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(path)):
                     self.icons[key] = None
                 else:

@@ -339,9 +339,9 @@ class PackGunTests(unittest.TestCase):
         view.icons.clear()
         registry.get_assets_by_package_name.return_value = ["loose rounds"]
         view.picture(image, ROUNDS)
-        ue.load_asset.assert_called_with("/Game/Expedition/PackIcons/" + AMMO)
+        ue.load_asset.assert_called_with("/Game/Expedition/PackIcons/" + ROUNDS)
         image.set_brush_from_texture.assert_called_once_with(ue.load_asset.return_value, False)
-        for key in (REFLEX, LIGHT, SCOPE):
+        for key in (AMMO, SHELLS, REFLEX, LIGHT, SCOPE):
             view.picture(image, key)
             ue.load_asset.assert_called_with("/Game/Expedition/PackIcons/" + key)
 

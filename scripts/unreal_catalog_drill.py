@@ -146,6 +146,42 @@ def exercise(s, command, check):
     s.cross(x,y,90)
     yield from settle(.6)
     gun = s.combat.field
+    if "-LDLooseAmmoReview" in u.SystemLibrary.get_command_line():
+        from expedition_run import AMMO, RIFLE_AMMO, SHELLS
+        types = ((AMMO,"LoosePistolRounds"), (RIFLE_AMMO,"LooseRifleRounds"), (SHELLS,"LooseShells"))
+        for i, (item, name) in enumerate(types):
+            pack = s.run._inventory.carried
+            if not pack.quantity(item):
+                pack.add_item(s.run._registry, item, 4)
+            count = pack.quantity(item)
+            result = s.run.drop(item, count, x+.21*(i-1), y, 0., gun=gun)
+            check(result.startswith("Dropped"), result)
+            s.ground.sync()
+            actor = s.ground.actors[s.run.drops[-1].id]
+            mesh = actor.get_component_by_class(u.StaticMeshComponent).static_mesh
+            check(mesh.get_name() == "SM_LD_"+name, "distinct floor mesh "+item)
+            center, half = actor.get_actor_bounds(False)
+            check(abs(center.z-half.z)<1., "grounded "+name)
+        s.place_depth(x,y,(1.58-.51)/threshold.DEPTH)
+        s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-89.8))
+        yield from photo("AMMO_FLOOR",show_ui=False)
+        for drop in tuple(s.run.drops):
+            if drop.item_id not in dict(types):
+                continue
+            s.place_depth(drop.x,drop.y-.4,0.)
+            s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
+            yield from settle(.25)
+            check(s.ground.focus(drop.x,drop.y-.4)==drop, "focus "+drop.item_id)
+            yield from press("F")
+            check(s.run._inventory.carried.quantity(drop.item_id)==drop.quantity,
+                  "pickup count "+drop.item_id)
+        yield from press("Tab")
+        yield from settle(.4)
+        for item, _ in types:
+            check(s.hud.icons[item].get_name()==item, "distinct pack brush "+item)
+        yield from photo("AMMO_PACK")
+        u.log("LD: LOOSE AMMO PASSED")
+        return
     for item in (PISTOL, REFLEX, LIGHT):
         if not s.run._inventory.carried.quantity(item):
             s.run._inventory.carried.add_item(s.run._registry,item)

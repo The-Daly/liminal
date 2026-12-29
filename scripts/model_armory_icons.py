@@ -30,12 +30,12 @@ def finishes():
                 and getattr(n.targets[0], "id", None) == "FINISHES")
 
 
-def studio(scene):
+def studio(scene, *, overhead=False):
     cam = obj(bpy.data.cameras.new("Inventory ortho"), None)
     scene.camera = cam
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = 2.56
-    direction = Vector((-.055, -1, .109)).normalized()
+    direction = Vector((-.4, -1, 1.45) if overhead else (-.055, -1, .109)).normalized()
     cam.location = direction * 6
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     for name, point, power, width, height, tint in (
@@ -125,7 +125,7 @@ def render(name, source, palette, *, layer=False, inventory_key=None):
                 rgb, rough, metal = palette[key]
                 materials[key] = finish("Worn "+key, rgb, metal, rough, 215 if metal else 125)
             slot.material = materials[key]
-    bounds = frame(meshes, studio(scene))
+    bounds = frame(meshes, studio(scene, overhead=name in ("LooseShells", "LooseRifleRounds")))
     if layer:
         print("Projected centimetres", name, bounds)
     stem = inventory_key or ("mounted_" if layer else "weapon_ld_")+name

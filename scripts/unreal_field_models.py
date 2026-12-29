@@ -23,6 +23,13 @@ if __name__ == "__main__":
     light = "-LDLightOnly" in u.SystemLibrary.get_command_line()
     shell = "-LDReloadShellOnly" in u.SystemLibrary.get_command_line()
     round_only = "-LDReloadRoundOnly" in u.SystemLibrary.get_command_line()
+    loose = "-LDLooseAmmoOnly" in u.SystemLibrary.get_command_line()
+    if loose:
+        from unreal_pack_studies import import_studies
+        import_field_mesh("SM_LD_LoosePistolRounds", "LOOSE AMMO")
+        for name, key in (("LooseRifleRounds","ammo_rifle_crude"), ("LooseShells","ammo_shell_crude")):
+            import_field_mesh("SM_LD_"+name, "LOOSE AMMO")
+            import_studies(key+".png")
     if round_only:
         import_field_mesh("SM_LD_ReloadRound", "RELOAD ROUND")
     if shell:
@@ -33,7 +40,7 @@ if __name__ == "__main__":
         for optic in selected:
             import_optics(("SM_LD_Field"+optic,))
             import_field_mesh("SM_LD_"+optic,optic.upper())
-    elif not light and not shell and not round_only:
+    elif not light and not shell and not round_only and not loose:
         import_optics()
         prepare()
     u.log("LD: FIELD MODELS READY")
