@@ -527,24 +527,65 @@ def _sa58(m):
     _tip(m,376,538,42)
 
 
+def _resin_flecks(m):
+    """Scatter short embedded chips on the laminate, avoiding exposed metal."""
+    surface = BVHTree.FromBMesh(m.bm)
+    slots = list(m.slots)
+    finishes = [slots[f.material_index] for f in m.bm.faces]
+    rng = Random(58)
+    for side in SIDES:
+        for left, right, bottom, top, count in (
+                (-410,-190,-103,-10,650), (85,250,-40,22,330), (-193,-135,-165,-85,110)):
+            for _ in range(count):
+                origin = (rng.uniform(left,right),side*46,rng.uniform(bottom,top))
+                hit, normal, face, _ = surface.ray_cast(origin,(0,-side,0))
+                if hit is None or abs(normal.y) < .88 or finishes[face] != "rust":
+                    continue
+                m.box(hit,(rng.uniform(.9,3.4),.48,rng.uniform(.35,1.2)),
+                      rng.choice(("leather","clippers","leather")),rot=(0,rng.uniform(-70,70),0))
+
+
 def _vz58(m):
     _heel(m,-429,-11,-108,"leather")
-    _carve(m,[(-414,-11,-106,20),(-364,-9,-99,24),(-282,-13,-65,24),
-              (-233,-20,-53,22),(-170,-9,-43,20)],"rust",("leather","clippers"),.87)
-    _strap(m,-339,-7,-102,26,"leather")
+    _carve(m,[(-414,-11,-106,20),(-364,-9,-96,24),(-282,-10,-63,24),
+              (-233,-15,-51,22),(-170,-9,-43,20)],"rust",power=.79)
+    _carve(m,[(-193,-9,-47,21),(-187,-7,-48,22),(-169,-7,-43,21)],"gunmetal")
+    m.tube([(-392,0,-97),(-392,0,-110),(-389,0,-114),(-366,0,-109),
+            (-364,0,-105),(-364,0,-91)],2,"gunmetal",n=10)
     _palm(m,32,"rust")
-    _apron(m,"gunmetal")
-    _spine(m,[(-191,-13),(-172,11),(-148,19),(32,19),(77,9),(86,-12)],"leather","plate")
+    _panel(m,[(-189,-12),(-171,5),(75,5),(80,-30),(60,-70),(55,-79),
+              (-27,-81),(-41,-56),(-123,-56),(-142,-65),(-175,-55)],41,"gunmetal",2)
+    _arc(m,-56)
+    for s in SIDES:
+        _profile(m,[(-174,-19),(-161,-5),(68,-5),(65,-20)],20*s,3,"black",1)
+        _profile(m,[(-171,-17),(-160,-8),(67,-8),(65,-18)],21*s,3,"gunmetal",1)
+        _profile(m,[(-28,-55),(58,-54),(53,-76),(-21,-77)],20*s,3,"black",1)
+        for x,z,r in ((-158,-35,5),(-118,-36,3),(-77,-36,4),(46,-36,5)):
+            _stud(m,x,20*s,z,r)
+        m.box((-54,s*21,-29),(32,2,2),"rubber",.45)
+        for i in range(8):
+            m.box((-66+i*3,s*21,-34),(1,1.2,3+i%3),"steel")
     _round(m,[(-169,12),(-148,19),(-61,19),(7,18),(23,11)],"gunmetal",z=8)
+    _round(m,[(-188,6),(-186,8),(-177,8),(-174,6),(-158,6)],"black",z=4)
+    for i in range(4):
+        m.box((-178+i*3,0,7),(1,18,3),"gunmetal",.4)
     _panel(m,[(-15,13),(10,32),(66,26),(79,12)],28,"black")
+    for s in SIDES:
+        m.box((13,s*9,34),(10,11,15),"gunmetal",1.2)
+        m.rod((370,s*8,30),(370,s*7,40),1.7,"black",n=10)
+    m.rod((370,0,34),(370,0,43),1.8,"gunmetal",r2=1.1,n=12)
     _skirt(m,156,60,"gunmetal",4,True)
-    _carve(m,[(66,5,-25,18),(97,4,-42,24),(199,1,-47,26),
-              (237,4,-37,24),(261,4,-23,18)],"rust",("clippers","leather"),.79)
-    _carve(m,[(64,10,-4,14),(88,22,-6,20),(162,24,-3,21),
-              (224,12,-5,15)],"leather",("rust","clippers"),.85)
-    _flute(m,176,24,-21,108,"leather",-2)
-    _round(m,[(199,11),(241,14),(261,17),(280,11)],"gunmetal")
+    _carve(m,[(66,2,-25,18),(97,-1,-38,24),(199,-2,-35,26),
+              (237,-1,-30,24),(261,2,-23,18)],"rust",power=.68)
+    _carve(m,[(69,10,2,14),(88,21,4,20),(162,21,5,21),
+              (240,15,4,16)],"rust",power=.65)
+    _round(m,[(76,10),(241,12),(261,17),(280,11)],"gunmetal")
+    for s in SIDES:
+        for x in (88,225):
+            _stud(m,x,s*23,-16,3.2)
+    _carve(m,[(239,13,-29,23),(244,14,-29,24),(249,12,-26,21)],"gunmetal")
     _tip(m,272,429,35)
+    _resin_flecks(m)
 
 
 STUDIES = {

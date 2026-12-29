@@ -15,7 +15,7 @@ from expedition_run import AMMO, ExpeditionRun, RIFLE_AMMO, TICKET, TURNSTILE
 from expedition_viewmodel import HANDLING, pattern
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE, compatible_parts
 from item_registry import RegistryError, load_registry
-from long_gun_view import OPTIC_CENTER, PROFILES, mounted, pose
+from long_gun_view import OPTIC_CENTER, PROFILES, mounted, optic_offset, pose, scope_projection
 from pack_layout import FOOTPRINTS, LONG_GUNS
 from weapon_model import ammo_for_weapon
 
@@ -227,7 +227,10 @@ class ArmoryCatalogTests(unittest.TestCase):
                     profile = PROFILES[key]
                     (_, y, z), angles = pose(profile, gun.optic, 1., 0., 0.)
                     self.assertEqual((y, angles), (0., (0., 0., 0.)))
-                    self.assertAlmostEqual(z + OPTIC_CENTER + profile.rise, 0.)
+                    seat = (scope_projection(profile, 1., 0.)[0] if gun.optic == "Scope"
+                            else optic_offset(profile))
+                    self.assertAlmostEqual(y + seat[1], 0., msg=key)
+                    self.assertAlmostEqual(z + OPTIC_CENTER + seat[2], 0., msg=key)
                     self.assertLess(z + profile.crest, 0.)
                     for other in SIGHTS:
                         self.assertEqual(run.fitted_count(other), int(other == part))
