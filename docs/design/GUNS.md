@@ -7,16 +7,21 @@ documentation IDs, not inventory IDs, save keys or promises of playable weapons.
 The reference names identify the requested studies. Design original silhouettes,
 materials and markings rather than copying another game's assets.
 
-## Classic rifle animation
+## Rifle handle animation
 
-The Mosin, M700 and VPO-215 use separate first-person bodies and one
-shared animated handle. The inventory, rack and floor use intact models.
-Run `model_armory_long.export_classic_views()` in the project's Blender
-Python environment, then run `unreal_armory_finishes.py` with
-`-LDClassicViews`. Check the Cycle frames from the catalog drill with
-`-LDStudies=mosin,m700,vpo215 -LDAllWeaponViews -LDShotSequence`.
-The post-shot hand motion is cosmetic; individual round loading still uses
-the existing reload track.
+Each family shares one moving handle across three first-person bodies.
+Inventory, rack and floor models stay intact. To rebuild, run the Blender
+Python export, then pass the matching flag to `unreal_armory_finishes.py`.
+
+| Models | Blender export | Unreal import |
+| --- | --- | --- |
+| Mosin, M700, VPO-215 | `model_armory_long.export_classic_views()` | `-LDClassicViews` |
+| SV-98, DVL-10, AXMC | `model_armory_long.export_modern_views()` | `-LDModernViews` |
+
+Check the Cycle frames from the catalog drill with
+`-LDStudies=mosin,m700,vpo215,sv98,dvl10,axmc -LDAllWeaponViews -LDShotSequence`.
+The post-shot hand motion is cosmetic. Reloading still uses the individual
+round or detachable magazine track for the selected rifle.
 
 ## Current expedition
 

@@ -10,18 +10,19 @@ from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CO
 from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose, slide_travel, forearm_travel,
                          smoke_curl, smoke_profile, wisp, SHOTGUNS, TIMING)
 from long_gun_view import FIXED_FEED
-from armory_catalog import CLASSIC_ACTION
-from shot_motion import classic_cycle, round_exchange
+from armory_catalog import ANIMATED_ACTION, MODERN_ACTION
+from shot_motion import handle_cycle, round_exchange
 from long_gun_view import PROFILES, loading, magazine_mesh, magazine_transform, pose
 
 
 class ShotMotionTests(unittest.TestCase):
-    def test_classic_handle_contact_and_recovery(self):
-        for key, origin in CLASSIC_ACTION.items():
+    def test_handle_contact_and_recovery(self):
+        for key, origin in ANIMATED_ACTION.items():
+            modern = key in MODERN_ACTION
             item = "weapon_ld_" + key
             rest = PROFILES[item].support
             for fps in (30, 60, 144):
-                samples = [classic_cycle(i/fps, origin, rest)
+                samples = [handle_cycle(i/fps, origin, rest, modern=modern)
                            for i in range(int(fps*HANDLING[item].cycle)+2)]
                 self.assertEqual(samples[0], (origin, 0., 0., rest))
                 self.assertEqual(samples[-1], samples[0])
@@ -29,8 +30,9 @@ class ShotMotionTests(unittest.TestCase):
                 for x, angle, reach, palm in samples:
                     if x < origin:
                         self.assertEqual(reach, 1.)
-                        self.assertAlmostEqual(palm[0], x-1.4)
-                        self.assertAlmostEqual(palm[2], 4.4*sin(radians(angle))-2.9*cos(radians(angle)))
+                        self.assertAlmostEqual(palm[0], x-(.3 if modern else 1.4))
+                        width, depth = (4.3, 3.1) if modern else (4.4, 2.9)
+                        self.assertAlmostEqual(palm[2], width*sin(radians(angle))-depth*cos(radians(angle)))
 
     def test_fixed_feed_round_follows_hand_and_releases(self):
         self.assertEqual(FIXED_FEED, {item for item, p in PROFILES.items()

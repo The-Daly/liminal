@@ -1,7 +1,7 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
 from expedition_panel import Row
-from armory_catalog import CLASSIC_ACTION, FIXED_FEED
+from armory_catalog import ANIMATED_ACTION, MODERN_ACTION, FIXED_FEED
 from ld_ground_loot import _floor_extent
 import threshold
 
@@ -834,7 +834,8 @@ def exercise(s, command, check):
         mesh = MESHES[item][0]
         shotgun = mesh in ("PipeShotgun","SawedOff")
         asset = mesh+"Body" if shotgun else mesh
-        handle_x = CLASSIC_ACTION.get(mesh.removeprefix("Study_"))
+        model = mesh.removeprefix("Study_")
+        handle_x = ANIMATED_ACTION.get(model)
         if handle_x is not None:
             asset += "_Body"
         visible = s.combat.pistol_visible if item == PISTOL else (
@@ -936,7 +937,7 @@ def exercise(s, command, check):
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
             if handle_x is not None:
                 yield from settle(max(0., .255-s.combat.shot_age))
-                handle = view.parts["ClassicHandle"]
+                handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
                 check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
                       "independent handle travel "+title)
                 yield from photo("ACTION_"+title, show_ui=False, immediate=True)

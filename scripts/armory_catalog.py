@@ -4,6 +4,8 @@ from dataclasses import dataclass
 FIXED_FEED = frozenset({"weapon_ld_sks", "weapon_ld_mosin", "weapon_ld_m700", "weapon_ld_vpo215"})
 # Camera-only animation origins on the three classic display models (UE cm).
 CLASSIC_ACTION = {"mosin": -22.35, "m700": -21.15, "vpo215": -17.2}
+MODERN_ACTION = {"sv98": -19.442, "dvl10": -18.344, "axmc": -21.791}
+ANIMATED_ACTION = {**CLASSIC_ACTION, **MODERN_ACTION}
 
 
 # Upper grip centres in the shared Blender pivot. Stock length shifts this

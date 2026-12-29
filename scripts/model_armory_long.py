@@ -6,7 +6,7 @@ labels only. All contour coordinates are illustration units, not plans.
 from math import cos, sin, tau
 from random import Random
 
-from armory_catalog import CLASSIC_ACTION, LONG_GRIPS
+from armory_catalog import CLASSIC_ACTION, LONG_GRIPS, MODERN_ACTION
 from armory_parts import Assembly
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_display_carbine import _cut_shell, _profile, _round, _skin, _stud
@@ -523,7 +523,12 @@ def _pressed_panels(m,key,end,color,b,h):
                 _pin(m,x,s*(b+3),-1,5.2)
 
 
-def _modern(m, key):
+def _modern_handle(m):
+    m.rod((-125,-20,-3),(-127,-41,-29),6,"black",r2=4)
+    m.ell((-128,-43,-31),(10,10,15),"gunmetal",rot=(23,0,0))
+
+
+def _modern(m, key, split=False):
     color, end, radius, style, span, drop, rake = {
         "sv98": ("meg",624,16,"plain",366,79,23),
         "dvl10": ("trim",564,16,"drum",0,59,14),
@@ -570,9 +575,8 @@ def _modern(m, key):
             _pin(m,-112,s*34,15,5)
             _pin(m,40,s*34,12,5)
         _wear(m,-106,34,9,119,900)
-    elif key!="t5000":
-        m.rod((-125,-20,-3),(-127,-41,-29),6,"black",r2=4)
-        m.ell((-128,-43,-31),(10,10,15),"gunmetal",rot=(23,0,0))
+    elif key in MODERN_ACTION and not split:
+        _modern_handle(m)
 
 
 def _field_trim(m, warm, end):
@@ -681,6 +685,25 @@ def _pair(m, key):
         _pin(m,-143,s*22,-42,5)
         _pin(m,63,s*22,-40,4)
     _wear(m,-109,22,-33,137,102)
+
+
+def export_modern_views():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for key, origin in MODERN_ACTION.items():
+        body = Assembly()
+        _modern(body,key,split=True)
+        xs = [v.co.x for v in body.bm.verts]
+        if abs((-125-(min(xs)+max(xs))*.5)/10-origin) > .01:
+            raise ValueError("Stale action origin: "+key)
+        _export(body.finish(), "SM_LD_Study_"+key+"_Body")
+    handle = Model()
+    _modern_handle(handle)
+    handle.rod((-125,0,-3),(-125,-21,-3),6,"black")
+    _round(handle,[(-131,9),(-128,12),(-76,12),(-73,9)],"gunmetal",z=-3)
+    for vertex in handle.bm.verts:
+        vertex.co.x += 125
+        vertex.co *= .001
+    _export(handle, "SM_LD_Study_ModernHandle")
 
 
 def export_classic_views():

@@ -345,12 +345,14 @@ def apply(mesh):
 
 if __name__ == "__main__":
     optic = next((key for key in OPTIC_MESH if "-LDRefresh"+key in u.SystemLibrary.get_command_line()), None)
-    if "-LDClassicViews" in u.SystemLibrary.get_command_line():
-        from armory_catalog import CLASSIC_ACTION
+    modern = "-LDModernViews" in u.SystemLibrary.get_command_line()
+    if modern or "-LDClassicViews" in u.SystemLibrary.get_command_line():
+        from armory_catalog import CLASSIC_ACTION, MODERN_ACTION
         from unreal_expedition_models import import_field_mesh
-        for suffix in ["ClassicHandle", *(key+"_Body" for key in CLASSIC_ACTION)]:
-            apply(import_field_mesh("SM_LD_Study_"+suffix, "CLASSIC VIEW"))
-        u.log("LD: CLASSIC VIEWS READY")
+        family, models = ("Modern", MODERN_ACTION) if modern else ("Classic", CLASSIC_ACTION)
+        for suffix in [family+"Handle", *(key+"_Body" for key in models)]:
+            apply(import_field_mesh("SM_LD_Study_"+suffix, family.upper()+" VIEW"))
+        u.log(f"LD: {family.upper()} VIEWS READY")
     elif optic:
         from unreal_attachment_icons import prepare
         from unreal_expedition_models import import_field_mesh

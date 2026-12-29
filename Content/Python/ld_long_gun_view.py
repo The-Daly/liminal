@@ -1,9 +1,9 @@
 """Local field view only. No preview actors, game traces, inventory or zoom."""
 import unreal as u
 
-from armory_catalog import CLASSIC_ACTION, DRUM_CONTACTS
+from armory_catalog import ANIMATED_ACTION, MODERN_ACTION, DRUM_CONTACTS
 from long_gun_view import FIXED_FEED
-from shot_motion import classic_cycle, round_exchange
+from shot_motion import handle_cycle, round_exchange
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
 from long_gun_view import (OPTIC_MESH, PROFILES, loading, magazine_mesh, magazine_transform,
@@ -46,9 +46,9 @@ class LongGunView:
             return self.parts[name]
         hand = name in ("Glove", "Support")
         asset = {"Glove":"FieldGlove", "Support":"SupportGlove"}.get(name, OPTIC_MESH.get(name, name))
-        if name == "ClassicHandle":
-            asset = "Study_ClassicHandle"
-        elif name.removeprefix("Study_") in CLASSIC_ACTION:
+        if name in ("ClassicHandle", "ModernHandle"):
+            asset = "Study_"+name
+        elif name.removeprefix("Study_") in ANIMATED_ACTION:
             asset += "_Body"
         elif name in ("PipeShotgun", "SawedOff"):
             asset += "Body"
@@ -140,8 +140,10 @@ class LongGunView:
                     if key in MUZZLES and key in compatible_parts(gun.item_id)), None)
         visible = mounted(profile, optic, gun.light, tip)
         changed = profile.mesh not in self.active
-        origin_x = CLASSIC_ACTION.get(profile.mesh.removeprefix("Study_"))
-        cycle = classic_cycle(shot_age, origin_x, profile.support) if origin_x is not None else None
+        model = profile.mesh.removeprefix("Study_")
+        origin_x = ANIMATED_ACTION.get(model)
+        modern = model in MODERN_ACTION
+        cycle = handle_cycle(shot_age, origin_x, profile.support, modern=modern) if origin_x is not None else None
         # Carry the rifle away from the eye as the glove passes the rear sight.
         away = cycle[2]*aim*(1-lower) if cycle else 0.
         view_aim = aim*(1-.55*away)
@@ -172,10 +174,11 @@ class LongGunView:
         drop, support = loading(profile, reach, insert)
         if cycle:
             x, angle, approach, palm = cycle
-            handle = self._part("ClassicHandle")
+            handle_name = "ModernHandle" if modern else "ClassicHandle"
+            handle = self._part(handle_name)
             handle.set_relative_location(u.Vector(x,0,0),False,True)
             handle.set_relative_rotation(u.Rotator(roll=angle),False,True)
-            visible.add("ClassicHandle")
+            visible.add(handle_name)
             if not lower:
                 reach, support = approach, palm
         if lower and gun.item_id in FIXED_FEED:
@@ -208,7 +211,7 @@ class LongGunView:
             wrist = u.Rotator(pitch=22-18*reach, yaw=12-19*reach, roll=-22+28*reach)
             if gun.item_id in SHOTGUNS:
                 wrist = u.Rotator(pitch=22+14*reach, yaw=12+32*reach, roll=-22-18*reach)
-            elif gun.item_id in FIXED_FEED:
+            elif gun.item_id in FIXED_FEED or (cycle and not lower):
                 wrist = u.Rotator(pitch=22+12*reach, yaw=12+37*reach, roll=-22-20*reach)
             elif profile.mesh.removeprefix("Study_") in DRUM_CONTACTS:
                 # Reach over the broad drum from its side rather than
