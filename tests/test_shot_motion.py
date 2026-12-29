@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from expedition_viewmodel import HANDLING
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, MAG_CONTACTS
 from shot_motion import (motion, pistol_exchange, reload_pose, shell_hand, shell_pose, slide_travel, forearm_travel,
-                         smoke_profile, wisp, SHOTGUNS, TIMING)
+                         smoke_curl, smoke_profile, wisp, SHOTGUNS, TIMING)
 from long_gun_view import FIXED_FEED
 from shot_motion import round_exchange
 from long_gun_view import PROFILES, loading, magazine_mesh, magazine_transform, pose
@@ -146,6 +146,14 @@ class ShotMotionTests(unittest.TestCase):
             self.assertEqual(motion(item, 0., 0., 2, cycle),
                              tuple(a+b for a,b in zip(previous, first)))
             self.assertEqual(motion(item, duration, 0., 2, cycle), (0.,0.,0.))
+
+    def test_curl_is_bounded_and_changes_direction(self):
+        for trailing in (True,False):
+            self.assertEqual(smoke_curl(0,trailing), 0.)
+            self.assertEqual(smoke_curl(1,trailing), 0.)
+            self.assertLess(smoke_curl(.25,trailing)*smoke_curl(.75,trailing), 0.)
+            self.assertLess(max(abs(smoke_curl(i/60,trailing)) for i in range(61)), 3.)
+        self.assertLess(smoke_curl(.25,True)*smoke_curl(.25,False), 0.)
 
     def test_smoke_stays_light_and_clears(self):
         for item in HANDLING:

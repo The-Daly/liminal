@@ -2,7 +2,7 @@
 from math import sin
 import unreal as u
 from ld_office_traces import _spawn
-from shot_motion import smoke_profile, wisp
+from shot_motion import smoke_curl, smoke_profile, wisp
 
 
 class Smoke:
@@ -36,7 +36,7 @@ class Smoke:
             obj.set_actor_hidden_in_game(False)
             drift = forward*(6+11*i)+lateral*(5*sin(shot+i*3))
             # The faster strand disperses first; leave a faint trailing curl.
-            state = (at, drift, 0., lifetime + .08*(1-i), i == 0, density*(.68 if not i else 1.))
+            state = (at, drift, lateral, 0., lifetime + .08*(1-i), i == 0, density*(.68 if not i else 1.))
             self.pool[self.cursor] = obj,mat,state
             self.cursor = (self.cursor+1)%len(self.pool)
 
@@ -44,7 +44,7 @@ class Smoke:
         for index,(obj,mat,state) in enumerate(self.pool):
             if state is None:
                 continue
-            at, drift, age, duration, trailing, density = state
+            at, drift, lateral, age, duration, trailing, density = state
             age += dt
             t = age/duration
             if t >= 1:
@@ -52,10 +52,10 @@ class Smoke:
                 self.pool[index] = obj,mat,None
                 continue
             travel, rise, size, opacity = wisp(t, trailing)
-            pos = at+drift*travel+u.Vector(0,0,rise)
+            pos = at + drift*travel + lateral*smoke_curl(t,trailing) + u.Vector(0,0,rise)
             facing = u.MathLibrary.make_rot_from_z(camera.get_camera_location()-pos)
             obj.set_actor_location_and_rotation(pos,facing,False,True)
             obj.set_actor_scale3d(u.Vector(size,size*1.2,1))
             mat.set_scalar_parameter_value("Age",t)
             mat.set_scalar_parameter_value("Density",density*opacity)
-            self.pool[index] = obj,mat,(at,drift,age,duration,trailing,density)
+            self.pool[index] = obj,mat,(at,drift,lateral,age,duration,trailing,density)

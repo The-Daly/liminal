@@ -823,10 +823,6 @@ def exercise(s, command, check):
                 check(offset.x < -2 and (hand-palm-offset).length() < .01,
                       "hand follows moving grip "+item)
                 yield from photo("CYCLE_"+title, show_ui=False, immediate=True)
-                command("slomo 1")
-                yield from settle(.4)
-                check(forearm.get_editor_property("relative_location").length() < .01,
-                      "grip returned "+item)
             if item == PISTOL:
                 yield from settle(.022)
                 slide = s.combat.slide
@@ -842,9 +838,15 @@ def exercise(s, command, check):
             check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),
                   "reused smoke actors "+item)
             if item == "weapon_ld_m4a1" or "-LDShotSequence" in flags:
-                yield from settle(.04)
+                yield from settle(max(0., .19-s.combat.shot_age))
+                check(.18 <= s.combat.shot_age < .26 and s.combat.smoke.pool[cursor][2] is not None,
+                      "live smoke in follow-through "+item)
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
             command("slomo 1")
+            if shotgun:
+                yield from settle(.4)
+                check(forearm.get_editor_property("relative_location").length() < .01,
+                      "grip returned "+item)
         yield from key("RightMouseButton", False)
         if item == "weapon_ld_m4a1":
             yield from settle(.7)

@@ -118,6 +118,12 @@ def smoke_profile(item, quiet, aim):
     return (lifetime*.7, density*.4) if quiet else (lifetime, density)
 
 
+def smoke_curl(t, trailing):
+    """A short sideways eddy, strongest as the two wisps separate."""
+    t = min(1., max(0., t))
+    return (1.7 if trailing else -2.8) * sin(6.28*t) * (4*t*(1-t))
+
+
 def wisp(t, trailing):
     """Forward travel fraction, rise in cm, card scale and opacity envelope."""
     t = min(1., max(0., t))
