@@ -179,6 +179,26 @@ def _insert(m, length, sweep, color):
         _pin(m,16+sweep,s*19.8,-47-length,2.6)
 
 
+def _heavy_insert(m):
+    """Broad, flat-sided prop with stamped panels and a separate rolled shoe."""
+    x = 27.2
+    _skin(m, [(x,0,z,w,d) for z,w,d in (
+        (-207,59,22),(-203,63,24),(-194,64,24),(-82,64,24),
+        (-68,63,24),(-54,58,21),(-28.6,52,19))],"gunmetal",True,.23)
+    _skin(m, [(x,0,z,w,d) for z,w,d in (
+        (-211,62,23),(-209,67,26),(-202,67,26),(-200,64,24))],"black",True,.32)
+    for s in SIDES:
+        for offset in (-42,-14,14,42):
+            u = x+offset
+            _profile(m,[(u-9,-91),(u-6,-84),(u+7,-84),(u+9,-90),
+                        (u+9,-184),(u+6,-188),(u-7,-188),(u-9,-183)],
+                     s*24,3,"black",1.3)
+            m.box((u,s*25.4,-136),(13,1.5,95),"gunmetal",.66)
+        for offset in (-49,49):
+            _pin(m,x+offset,s*24,-76,3.1,"gunmetal")
+    _wear(m,x-57,24,-197,114,501)
+
+
 def _heel(m, x, top, low, width, angle=9):
     _profile(m, [(x,top-8),(x+6,top),(x+22,top-2),(x+angle+22,low+2),
                  (x+angle+7,low),(x+angle,low+7)],0,width,"black",3)
@@ -410,23 +430,26 @@ def _pierced_jacket(m, key, end, color, sections):
     heavy = key == "ak50"
     shell, cuts = Model(), Model()
     _shell(shell,sections,color,.38)
-    count = 8 if heavy else 9
+    count = 6 if heavy else 9
     for i in range(count):
         x = 123+i*(end-177)/(count-1)
         if heavy:
-            # Broad raked windows in the heavy dark shell.
-            outline = [(-17,11),(-13,18),(13,18),(17,12),(8,-27),
-                       (3,-32),(-18,-32),(-23,-26)]
-            _profile(cuts,[(x+dx,z) for dx,z in outline],0,98,"black")
+            for z in (-24,9):
+                outline = [(x+side*(17+6*cos(j*tau/16)),z+side*6*sin(j*tau/16))
+                           for side in SIDES for j in range(-4,5)]
+                _profile(cuts,outline,0,98,"black")
         else:
             for z in (-17,3):
                 outline = [(x+side*(5+5*cos(i*tau/16)), z+side*5*sin(i*tau/16))
                            for side in SIDES for i in range(-4,5)]
                 _profile(cuts,outline,0,80,"black")
-    _cut_shell(m,shell,cuts,color,count if heavy else count*2,key)
+    _cut_shell(m,shell,cuts,color,count*2,key)
     width = 36 if heavy else 28
     m.box(((end+70)/2,0,-7),(end-109,2*width-20,56 if heavy else 37),"black",4)
     for side in SIDES:
+        if heavy:
+            for z in (-36,-12,-4,21):
+                m.rod((100,side*35,z),(end-29,side*33,z),2.3,"steel",n=10)
         for x in (92,end-23):
             m.box((x,side*(width-3),-7),(15,9,57 if heavy else 42),"gunmetal",2)
             for z in (6,-20):
@@ -446,7 +469,7 @@ def _jacket(m, key, end, color):
                 (end-44,-8,b-2,h),(end-16,-7,b-2,h),(end,-5,b-6,h-7)]
     pierced = key in ("axmc","ak50")
     if pierced:
-        _pierced_jacket(m,key,end,color,sections)
+        _pierced_jacket(m,key,end,"steel" if deep else color,sections)
     else:
         _shell(m,sections,"gunmetal",.38)
     if not pierced:
@@ -457,11 +480,17 @@ def _jacket(m, key, end, color):
         for x in range(106,end-13,12):
             m.box((x,0,h),(7,28,5),"gunmetal",.85)
     if deep:
-        _shell(m,[(135,-47,22,10),(180,-55,31,16),(411,-52,29,14),
-                  (439,-42,22,9)],"rubber",.42)
+        _shell(m,[(110,-44,22,8),(155,-49,31,13),(end-28,-46,29,11),
+                  (end-6,-41,22,8)],"steel",.42)
+        _round(m,[(end-12,13),(end+9,16),(end+18,13),(end+114,12),
+                  (end+119,15),(end+137,15)],"gunmetal",z=29)
+        _profile(m,[(end+112,39),(end+138,43),(end+164,16),
+                    (end+164,-20),(end+128,-22)],0,42,"black",3)
         for s in SIDES:
-            for i in range(8):
-                m.box((211+i*24,s*30,-54),(16,3,14),"glove",1.3)
+            for j in range(5):
+                u = end+26+17*j
+                m.rod((u,s*11,29),(u,s*13,29),3.5,"black",n=12)
+            _pin(m,end+137,s*21,7,5)
 
 
 def _pressed_panels(m,key,end,color,b,h):
@@ -504,7 +533,10 @@ def _modern(m, key):
                 (60,-62),(-19,-65),(-41,-52),(-144,-56),(-184,-46)],
              0,50,color,3.6)
     _palm(m,"rubber" if key!="ak50" else "glove",rake,183 if key=="ak50" else 158)
-    _insert(m,drop,27 if key=="ak50" else 4,"gunmetal" if key=="dvl10" else "black")
+    if key=="ak50":
+        _heavy_insert(m.magazine)
+    else:
+        _insert(m,drop,4,"gunmetal" if key=="dvl10" else "black")
     _guard(m,True)
     for s in SIDES:
         for x,z in ((-162,-32),(-122,-44),(-21,-42),(72,-43)):

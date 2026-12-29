@@ -116,7 +116,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `t5000` | [T5000](https://commons.wikimedia.org/wiki/Category%3AORSIS_T-5000) | Exterior reference |
 | `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
 | `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Exterior reference; contrasting chassis, dark recesses, original cheek and heel trim |
-| `ak50` | [Finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Exterior reference; oversized silhouette, original raked cutouts and stock relief |
+| `ak50` | [Creator's cover photo](https://www.youtube.com/watch?v=gisbc8h1tAc), [finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Silver fore-end and paired slot rows from the cover; original stock relief and stamped box silhouette |
 | `rpk74` | [RPK-74](https://commons.wikimedia.org/wiki/File:Machine_Gun_RPK-74.jpg) | Exterior reference; wood grain and wear are original |
 | `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |
 | `pkm` | [PKM](https://commons.wikimedia.org/wiki/File%3A7%2C62_KK_PKM.JPG) | Exterior reference |
