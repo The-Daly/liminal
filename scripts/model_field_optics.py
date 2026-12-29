@@ -1,7 +1,7 @@
 """Blender: py -3.13 -B scripts/model_field_optics.py
 Then run unreal_armory_finishes.py with -LDImportOpticView.
 Use --scope-kit / --reflex-kit and then -LDRefreshScope / -LDRefreshReflex
-to update all views of one optic.
+with -LDRefreshMountedIcon to update all views of one optic.
 """
 from math import copysign, cos, sin, tau
 
@@ -129,9 +129,20 @@ def scope(m):
                 m.box((x,side*24,z), (20,7,4.4), "gunmetal", .7)
             for dx in (-6,6):
                 _stud(m,x+dx,side*27.5,76,2.2)
-            m.box((x,side*16,51),(15,2,8),"black",.7)
-            for dx in (-4,0,4):
-                m.box((x+dx,side*17,51),(1.6,.7,5),"gunmetal",.2,rot=(0,18,0))
+            # Carry the visible ring down to its foot, even against a black
+            # inspection backdrop. Keep the relief outside the open lens.
+            _profile(m, [(x-12,46),(x-10,51),(x-9,61),(x+9,61),
+                         (x+10,51),(x+12,46)],side*16,5,"gunmetal",1.1)
+            # The lower arc otherwise reads as empty space under bench lighting.
+            _profile(m, [(x-9,56),(x-8,72),(x+8,72),(x+9,56)],
+                     side*20.5,6,"gunmetal",1)
+            for dx in (-6,6):
+                m.box((x+dx,side*23.5,64),(1.8,1.2,14),"reflect",.45)
+            for edge in (-1,1):
+                m.rod((x+edge*9,side*18.3,48),(x+edge*7.5,side*18.3,60),
+                      .78,"steel",r2=.5,n=8)
+            m.box((x,side*18.5,54),(10,1,7),"black",.45)
+            _stud(m,x,side*19,54,3.1)
     rim(m, [(-166,20),(-166,26),(-124,26),(-102,23),(8,23),(46,30),
             (82,30),(87,27),(87,20)], "gunmetal")
     rim(m, [(-173,20),(-173,25),(-169,29),(-134,29),(-130,25),(-130,20)], "rubber")
@@ -191,7 +202,14 @@ def export(scope_kit=False, reflex_kit=False):
         mesh.export("SM_LD_"+name)
     if scope_kit or reflex_kit:
         from model_attachment_icons import render
-        render("attachment_scope" if scope_kit else "attachment_reflex")
+        import model_armory_icons as icons
+        optic = "Scope" if scope_kit else "Reflex"
+        key = "attachment_" + optic.lower()
+        render(key)
+        # Use the solid world mesh for the pack overlay, not the hollow ADS view.
+        icons.OUT.mkdir(exist_ok=True, parents=True)
+        icons.render(key, expedition_mesh.ROOT / "Saved/Models" / ("SM_LD_"+optic+".fbx"),
+                     icons.finishes(), layer=True)
 
 
 if __name__ == "__main__":

@@ -367,6 +367,9 @@ if __name__ == "__main__":
         apply(ASSETS.load_asset(FOLDER + "/" + field))
         apply(import_field_mesh("SM_LD_"+optic, optic.upper()))
         prepare(("attachment_"+optic.lower(),))
+        if "-LDRefreshMountedIcon" in u.SystemLibrary.get_command_line():
+            from unreal_pack_studies import import_studies
+            import_studies("mounted_attachment_"+optic.lower()+".png")
         u.log(f"LD: {optic.upper()} REFRESH COMPLETE")
     elif "-LDImportOpticView" in u.SystemLibrary.get_command_line():
         from unreal_field_models import import_optics
