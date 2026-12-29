@@ -74,7 +74,17 @@ def _slab_stock(m, s, low):
                (a+45,low+18)],22,3,"rubber",1.3)
     _relief(m,[(a+37,-19),(a+80,-22),(a+61,-47),(a+53,low+29)],
             23.6,2,s.inset,.8)
+    # A worn identification tab on the cheek shell, not the moving insert.
+    tab = a+85
+    _relief(m,[(tab-29,28),(tab+28,28),(tab+26,24),(tab+29,19),
+               (tab+24,12),(tab-25,13),(tab-27,18),(tab-25,21)],
+            25,1.2,"canvas" if heavy else "meg",.35)
+    legend, faces = _type("H / 12" if heavy else "L / 03")
     for side in SIDES:
+        points = [(tab+side*u*13,side*(25.7+d*13),20+v*13) for u,v,d in legend]
+        m._surface("white",points,faces,smooth=False)
+        for j in range(4):
+            m.box((a+51+j*5,side*24.6,-31),(2,1.5,11),"rubber",.5,rot=(0,17,0))
         m.box((a+60,side*23,0),(36,4,10),"black",1.6)
         m.box((a+60,side*25,0),(23,2,6),"gunmetal",.9)
         _stud(m,a+103,side*23,-12,5)
@@ -377,6 +387,17 @@ def _slab_detail(m, s, side):
     else:
         for i in range(3 if heavy else 2):
             m.box((-86+i*14,y+side,0),(9,1.5,2.5),"neutral",.48)
+        # Split the broad flat flank with a recessed, stamped inspection plate.
+        _profile(m,[(-42,3),(34,3),(38,-1),(38,-13),(-42,-13)],
+                 side*27,1.5,"black",.55)
+        m.box((-2,side*28,-5),(74,1.2,13),"neutral_trim" if heavy else "canvas",.65)
+        for x in (-35,31):
+            _stud(m,x,side*28.6,-5,2.2)
+        for i, width in enumerate((1,2,1,1,2,1,2)):
+            m.box((-27+i*3,side*28.7,-5),(width,.45,8),"black")
+        serial, faces = _type("B-18" if heavy else "A-04")
+        points = [(12+side*u*11,side*(28.8+d*11),-5+v*11) for u,v,d in serial]
+        m._surface("white",points,faces,smooth=False)
     for x in (-128,68):
         m.box((x,y,2),(19,5,36),s.inset,2.2)
         for z in (-8,12):
@@ -659,10 +680,13 @@ def _vented_shell(m, sections, finish, power, section, shape):
     """Cut only the isolated outer skin, before adding ribs or weathering."""
     shell, vents = Model(), Model()
     _skin(shell, sections, finish, power=power, n=36)
-    count = {"sail":6, "ledge":7, "scallop":5, "lace":17, "tier":7}[shape]
+    count = {"sail":6, "ledge":7, "scallop":5, "lace":17, "tier":7, "square":20}[shape]
     for j in range(count):
         x = section(.18+.62*j/(count-1))[0]
-        if shape == "tier":
+        if shape == "square":
+            x = 117+(j%10)*22
+            vents.box((x,0,19 if j<10 else -19),(16,80,9),"black",2.8)
+        elif shape == "tier":
             x = section(.13+.745*j/(count-1))[0]
             outline = []
             for sign in (1,-1):
@@ -692,7 +716,12 @@ def _vented_shell(m, sections, finish, power, section, shape):
 
     _cut_shell(m, shell, vents, finish, count, shape)
     # Shadowed inset, well behind both lips.
-    if shape == "sail":
+    if shape == "square":
+        for z in (-19,19):
+            m.box((216,0,z),(225,24,14),"black",2)
+            for side in SIDES:
+                m.rod((106,side*12,z-3),(326,side*12,z-3),1,"gunmetal",n=8)
+    elif shape == "sail":
         m.box((206,0,-1),(205,17,24),"black",2)
     elif shape == "tier":
         m.box((198,0,7),(218,22,19),"black",2)
@@ -726,7 +755,7 @@ def _fore(m,s):
     sections = [section(row[0]) for row in shape]
     if s.fore in ("slope","keel"):
         _folding_shell(m,sections,body,power,section,s.fore)
-    elif s.fore in ("sail","scallop","ledge","lace","tier"):
+    elif s.fore in ("sail","scallop","ledge","lace","tier","square"):
         _vented_shell(m,sections,body,power,section,s.fore)
     else:
         _skin(m,sections,body,power=power,n=36)
@@ -793,11 +822,6 @@ def _fore(m,s):
             m.box((213,side*26,0),(222,6,16),"black",2)
             for j in range(20):
                 m.box((109+j*11,side*30,0),(7,6,20),"gunmetal",1.45)
-            for row in (-19,19):
-                for j in range(10):
-                    x = 117+j*22
-                    m.box((x,side*24,row),(17,5,9),"gunmetal",1.8)
-                    m.box((x,side*26,row),(14,2,7),"black",.95)
             for x in (93,330):
                 _stud(m,x,side*27,0,6)
         m.box((213,0,-34),(222,16,4),"black",1)
