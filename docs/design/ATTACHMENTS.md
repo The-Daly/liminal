@@ -33,7 +33,9 @@ its assembled weight in kg, the change from the current setup and occupied
 mounts. Pack weight does not change: the parts are already carried.
 **Esc** discards the preview without changing the weapon.
 **Up/Down** chooses a mount or row, **F/Enter** opens or confirms, **Esc** closes
-the dropdown, **Q** returns to inventory. Left/Right rotates; right mouse zooms.
+the dropdown, **Q** returns to inventory. Drag across the preview to turn
+the weapon horizontally or tilt it to inspect its top and underside. Left/Right
+and the square brackets step through the same views. Right mouse zooms.
 The hub preview cannot commit changes. Test with `-LDArmoryReview`.
 
 **Owned equipment.** Find parts in loot or buy

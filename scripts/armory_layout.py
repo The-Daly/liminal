@@ -122,12 +122,19 @@ def framing(pivot, span, focus=None, part_half=None):
     return focus, min(span, field * 1.55)
 
 
-def project(point, pivot, yaw, span, zoom):
+def rotate_local(point, yaw, roll):
+    """Unreal Rotator with zero pitch: roll around the barrel, then yaw."""
+    x, y, z = point
+    a, b = radians(yaw), radians(roll)
+    y, z = y*cos(b)+z*sin(b), z*cos(b)-y*sin(b)
+    return x*cos(a)-y*sin(a), x*sin(a)+y*cos(a), z
+
+
+def project(point, pivot, yaw, span, zoom, roll=0):
     """Project a mesh-local point through the turntable's horizontal-FOV camera."""
-    x, y, z = (v-c for v, c in zip(point, pivot))
-    a = radians(yaw)
-    depth = 180 + x*cos(a) - y*sin(a)
+    x, y, z = rotate_local((v-c for v, c in zip(point, pivot)), yaw, roll)
+    depth = 180 + x
     scale = WIDTH / span * (1.55 if zoom else 1.)
-    px = (x*sin(a) + y*cos(a)) * scale * 180/depth
+    px = y * scale * 180/depth
     py = CENTER_Y + ((0 if zoom else REST_Y) - z*scale) * 180/depth
     return px, py

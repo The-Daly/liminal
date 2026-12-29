@@ -8,7 +8,8 @@ from interaction_sight import entry
 from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, REST_Y, WIDTH, choices, selector_positions, socket_effect,
-                           assembly_label, contains, framing, mount_effect, pin_at, preview_parts, project, sockets)
+                           assembly_label, contains, framing, mount_effect, pin_at, preview_parts,
+                           project, rotate_local, sockets)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import slot_for
 from ld_anchor_signal import _point
@@ -139,6 +140,7 @@ class Turntable:
         self.target = None
         self.capture = None
         self.yaw = -90
+        self.roll = 0
         self.zoom = False
         self.locked_frame = None
         self.focus = None
@@ -245,7 +247,7 @@ class Turntable:
             self.capture.capture_scene()
 
     def anchor(self, mount):
-        return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom)
+        return project(self.anchors[mount.key], self.center, self.yaw, self.span, self.zoom, self.roll)
 
     def select(self, mount):
         if self.focus != mount:
@@ -254,20 +256,16 @@ class Turntable:
                 self.render()
 
     def render(self):
-        rotation = u.Rotator(yaw=self.yaw)
-        angle = math.radians(self.yaw)
+        rotation = u.Rotator(yaw=self.yaw, roll=self.roll)
         p = self.pivot
         target = self.anchors[self.focus.key] if self.zoom and self.focus else None
         half = self.part_extents.get(self.focus.key) if target else None
         self.center, self.span = self.locked_frame or framing((p.x,p.y,p.z), self.width, target, half)
-        x,y,z = self.center
-        origin = STAGE - u.Vector(x*math.cos(angle)-y*math.sin(angle),
-                                  x*math.sin(angle)+y*math.cos(angle), z)
+        origin = STAGE - u.Vector(*rotate_local(self.center, self.yaw, self.roll))
         if not self.zoom:
             origin.z -= REST_Y*self.span/WIDTH
         for actor, offset in zip(self.models,self.offsets):
-            rotated = u.Vector(offset.x*math.cos(angle)-offset.y*math.sin(angle),
-                               offset.x*math.sin(angle)+offset.y*math.cos(angle), offset.z)
+            rotated = u.Vector(*rotate_local((offset.x,offset.y,offset.z), self.yaw, self.roll))
             actor.set_actor_location_and_rotation(origin+rotated,rotation,False,True)
         angle = math.degrees(2*math.atan(self.span/(360*(1.55 if self.zoom else 1.))))
         self.capture.set_editor_property("fov_angle", angle)
@@ -355,6 +353,7 @@ class Workbench:
         self.active = True
         hud = s.hud
         self.table = Turntable()
+        self.drag_point = None
         try:
             if not self.cells:
                 self._create(hud)
@@ -486,7 +485,7 @@ class Workbench:
         else:
             hud.set(self.cells["menu_back"],"")
         zoom = "Full view" if self.table.zoom else "Zoom to mount" if self.mounts else "Zoom"
-        keys = f"LEFT / RIGHT   Rotate        RMB   {zoom}"
+        keys = f"Drag to turn    [ ] Tilt    RMB   {zoom}"
         if self.mounts:
             keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
                      else "        UP / DOWN   Mount        F or click diamond   Parts")
@@ -564,6 +563,8 @@ class Workbench:
         if mount := pin_at(self.pins, point):
             self._toggle(s, mount)
             return True
+        if not self.comparing and contains((-WIDTH/2, CENTER_Y-HEIGHT/2, WIDTH, HEIGHT), point):
+            self.drag_point = point
         self.menu = False
         self.draw(s)
         return True
@@ -586,6 +587,15 @@ class Workbench:
             self.draw(s)
         if "LeftMouseButton" in pressed and (point := hud._mouse()):
             return self.click(s,point)
+        if self.drag_point is not None:
+            point = hud._mouse()
+            if "LeftMouseButton" not in s.held or not point:
+                self.drag_point = None
+            elif point != self.drag_point:
+                x, y = self.drag_point
+                self.drag_point = point
+                self._turn(s, (point[0]-x)*.32, (point[1]-y)*.32)
+                return True
         if self.menu and (point := hud._mouse()) and point != self.last_mouse:
             self.last_mouse = point
             hovered = next((i for i in range(len(self.options))
@@ -610,12 +620,17 @@ class Workbench:
             else:
                 self._toggle(s,self.selected)
         turn = ("Right" in pressed) - ("Left" in pressed)
-        if not self.comparing and (turn or "RightMouseButton" in pressed):
-            self.table.yaw = (self.table.yaw + turn*15) % 360
+        tilt = ("RightBracket" in pressed) - ("LeftBracket" in pressed)
+        if not self.comparing and (turn or tilt or "RightMouseButton" in pressed):
             self.table.zoom ^= "RightMouseButton" in pressed
-            self.table.render()
-            self.draw(s)
+            self._turn(s, turn*15, tilt*15)
         return True
+
+    def _turn(self, s, yaw, roll):
+        self.table.yaw = (self.table.yaw + yaw) % 360
+        self.table.roll = max(-90, min(90, self.table.roll + roll))
+        self.table.render()
+        self.draw(s)
 
     def close(self, s):
         if not self.active:

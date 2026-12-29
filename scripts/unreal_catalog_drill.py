@@ -363,6 +363,31 @@ def exercise(s, command, check):
                 check(ExpeditionRun(s.run._path).fittings.get(item) == (REFLEX,),
                       "station optic persisted")
                 yield from photo("STATION_OPTIC")
+                from ld_armory import STAGE
+                from armory_layout import WIDTH
+                table = s.bench.table
+                for _ in range(4):
+                    yield from press("RightBracket")
+                check(table.roll == 60, "bench tilt through keyboard")
+                optic = table.models[table.names.index(PARTS[REFLEX])]
+                center = optic.get_actor_bounds(False)[0] - STAGE
+                scale = WIDTH/table.span * 180/(180+center.x)
+                px, py = table.anchor(s.bench.selected)
+                check(abs(px-center.y*scale)<1 and abs(py-CENTER_Y+center.z*scale)<1,
+                      "tilted optic pin matches Unreal bounds")
+                yield from photo("STATION_TILT")
+                # Inject logical pointer samples, not OS input into the user's desktop.
+                from unittest.mock import patch
+                with patch.object(s.hud, "_mouse", return_value=(0,200)) as mouse:
+                    with patch.object(s, "held", {"LeftMouseButton"}):
+                        s.bench.update(s, {"LeftMouseButton"})
+                        mouse.return_value = (75,-175)
+                        s.bench.update(s, set())
+                    mouse.return_value = (100,-220)
+                    s.bench.update(s, set())
+                check(table.roll == -60 and table.yaw % 360 == 294 and s.bench.drag_point is None,
+                      "diagonal drag and release")
+                yield from photo("STATION_TOP")
                 yield from press("Q")
                 yield from press("Tab")
                 yield from settle(.5)

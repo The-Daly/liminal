@@ -8,12 +8,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import mount_effect, pin_at, selector_positions, socket_effect
+from armory_layout import mount_effect, pin_at, rotate_local, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_top_and_underside_views_preserve_mount_alignment(self):
+        for tilt in (-90, -45, 0, 45, 90):
+            self.assertEqual(project((3,2,1),(3,2,1),35,80,True,tilt), (0,CENTER_Y))
+        x,y,z = rotate_local((2,3,4), -90, 90)
+        self.assertAlmostEqual(x, 4)
+        self.assertAlmostEqual(y, -2)
+        self.assertAlmostEqual(z, -3)
+        self.assertAlmostEqual(project((0,0,4),(0,0,0),-90,80,True,90)[1], CENTER_Y)
+
     def test_dropdown_matches_installed_effect_with_other_mounts_filled(self):
         optic, muzzle, light = MOUNTS
         for sight in (SCOPE, REFLEX):
