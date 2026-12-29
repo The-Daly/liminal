@@ -121,10 +121,25 @@ def exercise(s, command, check):
             pick(optic)
             yield from photo("OPTICS")
             yield from press("F")
+            check(bench.menu and bench.preview and "Reflex" in bench.table.names
+                  and not s.run.fitted_count(REFLEX), "first key previews default row")
+            yield from press("Enter")
             check(s.combat.field.optic == "Reflex", "installed sight on carried weapon")
             pick(optic)
             yield from press("Down")
             check(bench.table.names[-1] == "Scope", "replacement preview")
+            from unittest.mock import patch
+            with patch.object(s.hud, "_mouse", return_value=(0., 100.)):
+                bench.last_mouse = bench.pins[optic]
+                bench.update(s, set())
+                check(not bench.preview and bench.table.names[-1] == "Reflex",
+                      "pointer exit restores installed sight")
+                yield from press("F")
+                check(bench.menu and bench.preview and bench.table.names[-1] == "Scope"
+                      and s.combat.field.optic == "Reflex" and not s.run.fitted_count(SCOPE),
+                      "keyboard restores hovered proposal without installing it")
+            # Restoring the real viewport pointer is not player movement.
+            bench.last_mouse = s.hud._mouse()
             yield from photo("SWAP_PREVIEW")
             preview_frame = bench.table.center, bench.table.span
             yield from key("SpaceBar",True)

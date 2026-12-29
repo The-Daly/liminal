@@ -40,7 +40,10 @@ part. The marked square and model show the proposed setup. The header shows
 its assembled weight in kg, the change from the current setup and occupied
 mounts. Pack weight does not change: the parts are already carried.
 **Esc** discards the preview without changing the weapon.
-**Up/Down** chooses a mount or row, **F/Enter** opens or confirms, **Esc** closes
+Click a row to apply it directly. **F/Enter** opens the list, previews the
+highlighted change if it is not visible, or confirms a visible preview.
+Moving the pointer off a row restores the installed model without applying it.
+**Up/Down** chooses a mount or row, **Esc** closes
 the dropdown, **Q** returns to inventory. Drag across the preview to turn
 the weapon horizontally or tilt it to inspect its top and underside. Left/Right
 and the square brackets step through the same views. Right mouse zooms.

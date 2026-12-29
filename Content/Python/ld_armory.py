@@ -664,8 +664,10 @@ class Workbench:
         zoom = "Full view" if self.table.zoom else "Zoom to mount" if self.mounts else "Zoom"
         keys = f"Drag to turn    [ ] Tilt    V Flip    RMB {zoom}"
         if self.mounts:
-            keys += ("        UP / DOWN   Select        F   Confirm        ESC   Cancel" if self.menu
+            keys += ("        UP / DOWN   Select        F   Preview        ESC   Cancel" if self.menu
                      else "        UP / DOWN   Mount        F or click diamond   Parts")
+            if self.menu and not self.options:
+                keys = "No compatible parts in pack        ESC   Close"
         hint = ""
         if not self.mounts:
             hint = "Fixed equipment. No available mounts."
@@ -722,14 +724,17 @@ class Workbench:
         self.message = ""
         self.draw(s)
 
-    def _choose(self, s, row):
+    def _choose(self, s, row, *, keyboard=False):
         if not self.options or self.comparing:
             return
         part = self.options[row]
         fitted = part in s.run.fittings.get(self.fit_key, ())
         if s.combat.field.reloading:
             self.message = "Wait for reload."
-        elif not fitted and s.run.fitted_count(part) >= s.run._inventory.carried.quantity(part):
+        elif ((keyboard and not self.preview) or
+              (not fitted and s.run.fitted_count(part) >= s.run._inventory.carried.quantity(part))):
+            # Pointer exit restores the installed model but retains the row.
+            # Reveal that row's effect before accepting a keyboard commit.
             self.cursor = row
             self.preview = True
             self.draw(s)
@@ -825,7 +830,7 @@ class Workbench:
             self.draw(s)
         if self.mounts and not self.clean and pressed.intersection(("F","Enter")):
             if self.menu:
-                self._choose(s,self.cursor)
+                self._choose(s,self.cursor,keyboard=True)
             else:
                 self._toggle(s,self.selected)
         turn = ("Right" in pressed) - ("Left" in pressed)
