@@ -107,6 +107,7 @@ class LootRelevanceTests(unittest.TestCase):
         loot = self.ground.GroundLoot(self.s)
         loot.clear = Mock(return_value=True)
         pieces = {key: (Mock(), Mock()) for key in loot.actors}
+        silent = self.ground.u.PropertyAccessChangeNotifyMode.NEVER
         for key, actor in loot.actors.items():
             loot.contacts[key] = (Mock(),)
             actor.get_components_by_class.return_value = pieces[key]
@@ -114,16 +115,16 @@ class LootRelevanceTests(unittest.TestCase):
             loot.focus(0, 0)
             loot.focus(0, 0)
             for mesh in pieces["a"]:
-                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True)
+                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True, notify_mode=silent)
             loot.focus(1, 0)
             for mesh in pieces["a"]:
-                mesh.set_editor_property.assert_called_with("force_mip_streaming", False)
+                mesh.set_editor_property.assert_called_with("force_mip_streaming", False, notify_mode=silent)
             for mesh in pieces["b"]:
-                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True)
+                mesh.set_editor_property.assert_called_once_with("force_mip_streaming", True, notify_mode=silent)
             clock.return_value = 2.
             loot.sync()
             for mesh in pieces["b"]:
-                mesh.set_editor_property.assert_called_with("force_mip_streaming", False)
+                mesh.set_editor_property.assert_called_with("force_mip_streaming", False, notify_mode=silent)
             self.assertIsNone(loot._detail_key)
 
     def test_empty_floor_skips_camera_and_occluded_best_does_not_mask_next_pickup(self):

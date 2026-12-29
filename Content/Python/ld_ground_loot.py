@@ -104,16 +104,22 @@ def _equipment(world, item, at, fittings=()):
 def exhibit_contact(world, actor, key, *, rack=False):
     """Project a single display mesh onto the rack slats or the floor."""
     center, half = actor.get_actor_bounds(False)
-    if rack:
-        # Backboard slats in meg_west; yaw 180 reverses the mesh's long axis.
-        point = u.Vector(center.x, -530.5, center.z)
-        rotation = u.Rotator(yaw=-90, roll=-90)
-        size = u.Vector(2., half.z*(1+2*PAD), half.x*(1+2*PAD))
-    else:
-        point = u.Vector(center.x, center.y, center.z-half.z)
-        rotation = u.Rotator(pitch=-90)
-        size = u.Vector(.65, half.y*(1+2*PAD), half.x*(1+2*PAD))
     material = u.load_asset("/Game/Expedition/M_LD_DropContact")
+    return _project_contact(world, material, key, center.x, center.z if rack else center.y,
+                            half.x*(1+2*PAD), (half.z if rack else half.y)*(1+2*PAD),
+                            None if rack else center.z-half.z)
+
+
+def _project_contact(world, material, key, x, across, w, h, floor_z):
+    if floor_z is None:
+        # The upper and lower rack slats share a plane in meg_west.
+        point = u.Vector(x, -530.5, across)
+        rotation = u.Rotator(yaw=-90, roll=-90)
+        size = u.Vector(2., h, w)
+    else:
+        point = u.Vector(x, across, floor_z)
+        rotation = u.Rotator(pitch=-90)
+        size = u.Vector(.65, h, w)
     decal = u.GameplayStatics.spawn_decal_at_location(world,material,size,point,rotation,0.)
     decal.set_fade_screen_size(.006)
     decal.create_dynamic_material_instance().set_vector_parameter_value(
@@ -121,33 +127,30 @@ def exhibit_contact(world, actor, key, *, rack=False):
     return decal
 
 
-def _contacts(world, actor, row):
-    """Project onto the floor only, without expanding the pickup bounds."""
+def assembly_contacts(world, actor, weapon, fittings=(), *, floor_z=None):
+    """Project the body and fitted parts onto either the carpet or the range slats."""
     material = u.load_asset("/Game/Expedition/M_LD_DropContact")
     pivot = actor.get_actor_location()
-    for item in (row.item_id, *row.fittings):
+    scale = actor.get_actor_scale3d().x
+    for item in (weapon, *fittings):
         names = MESHES.get(item) or (PARTS[item],)
         offset = u.Vector()
-        if item != row.item_id:
-            offset = u.Vector(*fitting_offset(PROFILES[row.item_id],names[0]))
+        if item != weapon:
+            offset = u.Vector(*fitting_offset(PROFILES[weapon],names[0]))
         bounds = [u.load_asset("/Game/Expedition/Models/SM_LD_"+name).get_bounds()
                   for name in names]
         def span(axis):
             low = min(getattr(b.origin,axis)-getattr(b.box_extent,axis) for b in bounds)
             high = max(getattr(b.origin,axis)+getattr(b.box_extent,axis) for b in bounds)
-            return (low+high)*.5 + getattr(offset,axis), (high-low)*(.5+PAD)
+            return ((low+high)*.5 + getattr(offset,axis))*scale, (high-low)*(.5+PAD)*scale
 
-        # Weapon roll maps local X/Z onto world X/Y. Decal UV uses Z/Y.
         x,w = span("x")
-        y,h = span("z")
-        point = u.Vector(pivot.x+x,pivot.y+y,row.z*100)
-        size = u.Vector(.65,h,w)
-        decal = u.GameplayStatics.spawn_decal_at_location(
-            world,material,size,point,u.Rotator(pitch=-90),0.)
-        decal.set_fade_screen_size(.006)
-        decal.create_dynamic_material_instance().set_vector_parameter_value(
-            "Tile",u.LinearColor(*tile(item)))
-        yield decal
+        z,h = span("z")
+        if floor_z is None:
+            # Wall cradle yaw reverses local X, including off-centre mounts.
+            yield _project_contact(world, material, item, pivot.x-x, pivot.z+z, w, h, None)
+        else:
+            yield _project_contact(world, material, item, pivot.x+x, pivot.y+z, w, h, floor_z)
 
 
 class GroundLoot:
@@ -173,7 +176,10 @@ class GroundLoot:
         for target, enabled in ((self._detail_key, False), (key, True)):
             if target is not None:
                 for mesh in self.actors[target].get_components_by_class(u.StaticMeshComponent):
-                    mesh.set_editor_property("force_mip_streaming", enabled)
+                    # PIE editor notifications reconstruct the root actor and
+                    # strip runtime magazine and attachment components.
+                    mesh.set_editor_property("force_mip_streaming", enabled,
+                                             notify_mode=u.PropertyAccessChangeNotifyMode.NEVER)
         self._detail_key = key
 
     def _remove(self,key):
@@ -244,7 +250,8 @@ class GroundLoot:
                 at = u.Vector(row.x*100, row.y*100, row.z*100+.25)
                 if row.item_id in MESHES or row.item_id in PARTS:
                     self.actors[row.id] = _equipment(s.world, row.item_id, at, row.fittings)
-                    self.contacts[row.id] = tuple(_contacts(s.world,self.actors[row.id],row))
+                    self.contacts[row.id] = tuple(assembly_contacts(
+                        s.world, self.actors[row.id], row.item_id, row.fittings, floor_z=row.z*100))
                 else:
                     name = "Loose" + MODELS.get(row.item_id, "Parcel")
                     self.actors[row.id] = _scenery(s.world, name, at)

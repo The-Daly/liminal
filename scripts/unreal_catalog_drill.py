@@ -1,6 +1,6 @@
 """Review each silhouette in PIE on a disposable profile, with one drop at a time."""
 import unreal as u
-from types import SimpleNamespace
+from expedition_panel import Row
 from ld_ground_loot import _floor_extent
 import threshold
 
@@ -217,6 +217,7 @@ def exercise(s, command, check):
         s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
         yield from settle(.12)
         check(s.ground.focus(x,y-.4)==drop, "focus "+name)
+        check_assembly(actor, item, fitted)
         pieces = actor.get_components_by_class(u.StaticMeshComponent)
         check(all(p.get_editor_property("force_mip_streaming") for p in pieces),
               "focused surface detail "+name)
@@ -278,10 +279,13 @@ def exercise(s, command, check):
             yield from settle(.7)
             rack = s.range_display
             check(rack.item == item and rack.model is not None, "equipped study on rack")
+            check(len(rack.cradle_shadows)==1 and len(rack.lower_shadows)==3,
+                  "four rack silhouettes")
             center, half = rack.model.get_actor_bounds(False)
             check((center-rack.center).length() < 1 and half.x <= 73.1 and half.z <= 17.1,
                   "study fits upper cradle")
             check_assembly(rack.model, item)
+            initial_shadows = rack.cradle_shadows + rack.lower_shadows
             yield from photo("RACK_STUDY",show_ui=False)
             if "-LDDisplayReview" in u.SystemLibrary.get_command_line():
                 before = tuple(s.run.pack)
@@ -295,6 +299,7 @@ def exercise(s, command, check):
                     yield from settle(.25)
                     check(u.SystemLibrary.is_valid(rack.contact) and
                           not u.SystemLibrary.is_valid(old_shadow), "rack shadow "+key_name)
+                    check(not rack.cradle_shadows, "no leftover rifle shadow "+key_name)
                     display = rack.model.get_component_by_class(u.StaticMeshComponent)
                     check(display.static_mesh.get_name()=="SM_LD_Study_"+key_name,
                           "display mesh "+key_name)
@@ -309,6 +314,8 @@ def exercise(s, command, check):
             s.cross(*threshold.START,90)
             yield from settle(.3)
             check(rack.exhibit is None,"left rack display")
+            check(not rack.near and not any(u.SystemLibrary.is_valid(c) for c in initial_shadows),
+                  "rack shadows retired outside station")
             gun.equip(PISTOL)
             yield from settle(.2)
             s.cross(X-4.952,-3.77,-90,0.,0.)
@@ -372,11 +379,14 @@ def exercise(s, command, check):
                 s.cross(X-4.952,-3.77,-90,0.,0.)
                 yield from settle(.7)
                 check_assembly(rack.model,item,fitted)
+                shadows = rack.cradle_shadows + rack.lower_shadows
+                check(len(rack.cradle_shadows)==1+len(fitted) and
+                      all(u.SystemLibrary.is_valid(c) for c in shadows), "fitted rack shadows")
                 yield from photo("FITTED_RACK",show_ui=False)
                 s.cross(x,y,90)
                 yield from settle(.5)
                 gun.equip(PISTOL)
-                msg = s.ground.drop(SimpleNamespace(key=item,quantity=1))
+                msg = s.ground.drop(Row(item, title, 1))
                 check(msg.startswith("Dropped"), msg)
                 drop = s.run.drops[-1]
                 s.ground.sync()
@@ -397,7 +407,9 @@ def exercise(s, command, check):
                 yield from settle(.12)
                 check(s.ground.focus(x,y-.4)==drop,"focus fitted weapon")
                 yield from photo("FITTED_PROMPT")
-                check(all(PARTS[p].removeprefix("Field") in s.hud.context._last[0] for p in fitted),
+                check_assembly(actor, item, fitted)
+                check(s.hud.context.fitted == tuple(
+                    (slot_for(p), s.run._registry.item(p)["display_name"]) for p in fitted),
                       "pickup prompt shows all fitted parts")
                 s.ground.interact(drop,{"F"})
                 check(s.run._inventory.carried.quantity(item)==1 and s.run.fittings.get(item)==fitted

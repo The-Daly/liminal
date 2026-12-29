@@ -33,6 +33,9 @@ class RangeDisplay:
         self.last_field_item = None
         self.last_fit_key = None
         self.contact = None
+        self.cradle_shadows = ()
+        self.lower_shadows = ()
+        self.near = False
         self.fittings = ()
         self.exhibit = None
 
@@ -64,13 +67,26 @@ class RangeDisplay:
         distance = (s.pawn.get_actor_location()-self.center).length()
         if distance > 300 or gun.controls:
             self.exhibit = None
-        if item and distance > 1600:
+        near = distance <= 1600
+        if item and not near:
             item = None
         if self.exhibit:
             item = self.exhibit
         fittings = s.run.fittings.get(item if self.exhibit else self.last_fit_key, ()) if item else ()
-        if self.item == item and self.fittings == fittings:
+        if self.item == item and self.fittings == fittings and self.near == near:
             return
+        from ld_ground_loot import assembly_contacts, equipment_model
+        if near != self.near:
+            self.near = near
+            for shadow in self.lower_shadows:
+                shadow.destroy_component(shadow)
+            self.lower_shadows = tuple(
+                shadow for key, *_ in RACK[1:]
+                for shadow in assembly_contacts(s.world, s.actors["LD_Rack_"+MESHES[key][0]], key)
+            ) if near else ()
+        for shadow in self.cradle_shadows:
+            shadow.destroy_component(shadow)
+        self.cradle_shadows = ()
         if self.contact:
             self.contact.destroy_component(self.contact)
             self.contact = None
@@ -78,7 +94,6 @@ class RangeDisplay:
             self.model.destroy_actor()
             self.model = None
         if item:
-            from ld_ground_loot import equipment_model
             self.model = (_scenery(s.world, "Study_"+self.exhibit, self.center) if self.exhibit
                           else equipment_model(s.world, item, self.center, fittings))
             self.model.set_actor_rotation(u.Rotator(yaw=180), False)
@@ -90,6 +105,9 @@ class RangeDisplay:
             if self.exhibit:
                 from ld_ground_loot import exhibit_contact
                 self.contact = exhibit_contact(s.world,self.model,self.exhibit,rack=True)
+        if near and not self.exhibit:
+            self.cradle_shadows = tuple(assembly_contacts(
+                s.world, self.model or self.original[0], item or RACK[0][0], fittings))
         for actor in self.original:
             actor.set_actor_hidden_in_game(item is not None)
         self.item = item
