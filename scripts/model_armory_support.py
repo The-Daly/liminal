@@ -584,14 +584,57 @@ def _uk59l(m):
     _case(m.magazine,72,-82,132,126,"bntg",3)
 
 
+def _field_can(m, x, z, tint):
+    """One continuous stamped cheek per side, with a folded wire pull on the edge."""
+    m.rod((x,-39,z),(x,39,z),94,"black",n=64)
+    for s in SIDES:
+        # Trace the rolled outer edge, sunken field and shallow centre emboss.
+        section = [(35,95),(36,97.3),(39,97.3),(41,95),(42,92),(46,91),
+                   (48,88),(48,82),(47,80),(45,78),(45,69),(46,67),
+                   (47,65),(47,62),(45,59),(45,31),(46,29),(48,27),
+                   (48,24),(46,21),(46,17)]
+        m.loft([(x,s*y,z,r,r) for y,r in section],tint,axis="y",n=56)
+        m.rod((x,s*45,z),(x,s*49,z),11,"black",n=24)
+        _stud(m,x,s*49,z,7)
+        # Small interrupted highlight where the finish has worn off the seam.
+        for start, count in ((.2,7),(2.1,4),(4.2,9)):
+            angles = [start+i*.042 for i in range(count)]
+            m.tube([(x+88*cos(t),s*48,z+88*sin(t)) for t in angles],.48,"steel",n=4)
+    m.box((x-94,0,z+5),(8,63,32),"gunmetal",3)
+    for s in SIDES:
+        m.rod((x-99,s*18,z),(x-99,s*33,z),4,"black",n=12)
+    m.tube([(x-99,y,z-h) for y,h in (
+        (-26,0),(-28,-9),(-27,-29),(-24,-34),(-18,-36),
+        (18,-36),(24,-34),(27,-29),(28,-9),(26,0))],2,"gunmetal",n=10)
+
+
+def _field_stock(m, raised):
+    tint = "leather" if raised else "rust"
+    _skin(m, [(x,0,z,w,h) for x,z,w,h in (
+        (-451,-66,20,60),(-446,-66,24,64),(-427,-65,26,65),
+        (-377,-62,26,64),(-349,-60,25,62),(-339,-57,24,57),
+        (-333,-48,23,46),(-323,-40,22,37),(-304,-34,21,30),
+        (-271,-29,19,24),(-225,-25,17,21),(-193,-21,19,25),
+        (-167,-18,23,33),(-146,-18,23,35))],tint,power=.62)
+    _skin(m,[(x,0,-66,w,h) for x,w,h in (
+        (-463,16,56),(-461,21,61),(-455,23,64),(-446,24,64))],"sole")
+    m.box((-165,0,-17),(24,50,69),"gunmetal",6)
+    if raised:
+        _skin(m,[(-439,0,0,17,8),(-426,0,5,25,17),
+                 (-316,0,6,24,17),(-292,0,2,16,10)],"rubber")
+    for s in SIDES:
+        _stud(m,-167,s*25,-23,5)
+        _stud(m,-420,s*26,-69,4)
+
+
 def _round_pair(m, raised):
     _cast(m,-158,138,30,-71,28,"gunmetal",8 if raised else 7)
-    _tail(m,-448,"leather" if raised else "rust",55,raised)
+    _field_stock(m,raised)
     _palm(m,-99,-63,"leather")
     _nose(m,112,599,15,"flat")
     _rail(m,114,393,-37,15)
     _wrap(m,121,307,"leather" if raised else "rust",32,-29,raised)
-    _disc(m.magazine,61,-146,96,"meg" if raised else "gunmetal","brass")
+    _field_can(m.magazine,61,-146,"meg" if raised else "gunmetal")
     _fold(m,480,218,-49)
     _fin(m,506,68,15)
     if raised:
