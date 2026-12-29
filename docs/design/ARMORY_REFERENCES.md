@@ -78,7 +78,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `tx15` | [TX15 DML, top rifle in Tyler Freel's test lineup](https://www.outdoorlife.com/guns/best-5-56-ammo/#:~:text=Primary%20test%20rifles) | Exterior reference; original open stock and staggered handguard, no preset optic |
 | `vepr_hunter` | [Vepr Hunter, Molot catalog p. 10](https://www.acp-waffen.de/downloads/Produktinformationen/Molot/Buechsenprospekt/Molot_Buechsen.pdf#page=10) | Hunter 30/06 variant; wood silhouette and metal contrast only |
 | `vsk94` | [VSK94](https://commons.wikimedia.org/wiki/File%3A%D0%92%D0%B8%D0%BD%D1%82%D0%BE%D0%B2%D0%BA%D0%B0_%D0%92%D0%A1%D0%9A-94.jpg) | Exterior reference |
-| `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only |
+| `tkpd` | [TKPD](https://wikiwiki.jp/eft/TKPD%209.3x64%20carbine) | Game label only; no verified physical counterpart. Original open stock, stepped nose and olive side panels. |
 | `svd` | [SVD](https://commons.wikimedia.org/wiki/File%3ASVD_rifle.jpg) | Exterior reference |
 | `svds` | [SVDS](https://weaponsystems.net/system/487-Dragunov%2BSVDS) | Exterior reference |
 | `m21_sws` | [M21 SWS](https://commons.wikimedia.org/wiki/File%3ARifle_M21_3.jpg) | Exterior reference |

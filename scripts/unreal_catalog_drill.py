@@ -496,7 +496,7 @@ def exercise(s, command, check):
                   "stable firing camera "+item)
             check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),
                   "reused smoke actors "+item)
-            if item == "weapon_ld_m4a1":
+            if item == "weapon_ld_m4a1" or "-LDShotSequence" in flags:
                 yield from settle(.04)
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
             command("slomo 1")
