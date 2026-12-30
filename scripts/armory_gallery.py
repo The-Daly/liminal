@@ -18,7 +18,7 @@ FLOOR_ANGLE = "Floor angle"
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
              originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
              require_angles=False, baseline_bench=None, combat_updates=(), require_grips=False,
-             floor_updates=(), require_detail=False):
+             floor_updates=(), require_detail=False, racks=()):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -77,6 +77,17 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         reload_path = combat / ("RELOAD_"+title+".png")
         if portable:
             views = {}
+            if racks:
+                # Catalog previews and the four owned rows are separate PIE runs.
+                filename = "RACK_" + path.name
+                frame = next((root / filename for root in reversed(racks)
+                              if (root / filename).is_file()), None)
+                if frame is None:
+                    raise FileNotFoundError(f"Missing wall rack capture: {filename}")
+                with frame.open("rb") as stream:
+                    if stream.read(24) != header:
+                        raise ValueError(f"Rack capture needs matching dimensions: {frame}")
+                views["Wall rack"] = quote(Path(os.path.relpath(frame, folder)).as_posix())
             angle = floor / ("REST_" + path.name)
             if require_angles or angle.is_file():
                 with angle.open("rb") as stream:
@@ -447,7 +458,7 @@ const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
 const sight = $("#sight");
-for (const label of ["3x detail", "Reflex", "Scope", "Cycle", "Pump", "Slide", "Between rounds"]) {
+for (const label of ["Wall rack", "3x detail", "Reflex", "Scope", "Cycle", "Pump", "Slide", "Between rounds"]) {
   const count = catalog.filter(item => item.views?.[label]).length;
   if (count) sight.add(new Option(label + " / " + count, label));
 }
@@ -514,7 +525,7 @@ function show(pos) {
   action.replaceChildren(new Option("Floor",""), ...Object.keys(frames).map(label => new Option(label,label)));
   action.value = selected;
   action.title = ["Weapon view", frames["Floor angle"] && "Angle (A)", frames.Bench && "Inspect (I)",
-                  frames.Ready && "Step grip (G)"]
+                  frames["Wall rack"] && "Wall rack (W)", frames.Ready && "Step grip (G)"]
     .filter(Boolean).join(" / ");
   const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.floor || item.file);
   $("#original").href = src;
@@ -605,7 +616,7 @@ $(".empty button").onclick = () => { search.value = ""; sight.value = ""; refres
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
-  const view = {a:"Floor angle", i:"Bench", d:"3x detail"}[key.toLowerCase()];
+  const view = {a:"Floor angle", i:"Bench", d:"3x detail", w:"Wall rack"}[key.toLowerCase()];
   const toggleView = view && matches.length && catalog[current].views?.[view];
   const grip = key.toLowerCase() === "g" && matches.length && catalog[current].views?.Ready;
   if (event.target === sight || (event.target === action && !toggleView && !grip && key.toLowerCase() !== "b")) return;
@@ -684,6 +695,27 @@ def verify_floor_views(folder, shots):
         verify(shot["name"], unquote(shot.get("floor", shot["file"])))
         if angle := shot.get("views", {}).get(FLOOR_ANGLE):
             verify(shot["name"] + " angle", unquote(angle))
+
+
+def verify_rack_views(folder, shots):
+    """Compare the row in focus, excluding the overhead lamp and static guns."""
+    from PIL import Image, ImageChops, ImageStat
+
+    seen = {}
+    for shot in shots:
+        path = folder / unquote(shot["views"]["Wall rack"])
+        with Image.open(path) as image:
+            image.verify()
+        with Image.open(path) as image:
+            w, h = image.size
+            sample = image.crop((w//5, h*3//10, w*4//5, h*6//10)).convert("L").resize((192,54))
+        if ImageStat.Stat(sample).stddev[0] < 5:
+            raise ValueError(f"{path}: blank rack row")
+        for name, prior in seen.items():
+            # Allow small temporal noise between frames from a stationary camera.
+            if ImageStat.Stat(ImageChops.difference(sample, prior)).mean[0] < 1:
+                raise ValueError(f"{path}: repeated rack row from {name}")
+        seen[shot["file"]] = sample
 
 
 def verify_optic_views(folder, shots):
@@ -793,9 +825,13 @@ def main():
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     parser.add_argument("--require-grips", action="store_true", help="Require all model-specific -LDGripReview frames")
     parser.add_argument("--require-detail", action="store_true", help="Require a 3x inspection for each weapon (-LDDetailReview)")
+    parser.add_argument("--rack", action="append", type=Path, default=[],
+                        help="Require per-model wall views; repeat for -LDRackViews and -LDStationBench")
     parser.add_argument("--floor-update", action="append", type=Path, default=[],
                         help="Use both floor angles from a newer drop run; last matching folder wins")
     args = parser.parse_args()
+    if args.parts and args.rack:
+        parser.error("Wall views require a weapon review, not --parts")
     if args.parts and args.require_detail:
         parser.error("Detail views require a weapon review, not --parts")
     if args.baseline_bench and not (args.baseline and args.bench):
@@ -821,9 +857,11 @@ def main():
                      require_smoke=args.require_smoke, bench_updates=args.bench_update,
                      require_angles=args.require_angles, baseline_bench=args.baseline_bench,
                      combat_updates=args.combat_update, require_grips=args.require_grips,
-                     floor_updates=args.floor_update, require_detail=args.require_detail)
+                     floor_updates=args.floor_update, require_detail=args.require_detail, racks=args.rack)
     if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
+    if args.rack:
+        verify_rack_views(folder, shots)
     if args.require_grips:
         verify_grip_views(folder, shots)
     if args.check_firing:

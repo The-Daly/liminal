@@ -18,6 +18,13 @@ The M4A1 starts the interaction; browsing then covers every portable catalog
 study. Check for `RACK CATALOG PASSED` and inspect the family images for hooks
 crossing the model or floating below it. Position checks alone cannot prove contact.
 
+Add `-LDRackViews` to that drill for a HUD-free view of every catalog model.
+Run the separate `-LDStationBench` drill for the four originals. Pass both output
+folders to `scripts/armory_gallery.py` with `--rack <catalog> --rack <station>`.
+The gallery requires a matching frame for each selected weapon and uses Pillow
+to reject blank or repeated center rows. Press **W** to toggle the wall view;
+use the arrows to compare adjacent models without leaving that view.
+
 ## Reviewing actual Unreal captures
 
 For only the 64 portable floor views, use `-LDCatalogReview -LDFloorOnly`

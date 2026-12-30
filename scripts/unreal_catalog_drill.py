@@ -821,6 +821,7 @@ def exercise(s, command, check):
                 return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
                 from armory_catalog import RACK_MODELS
+                capture_models = "-LDRackViews" in u.SystemLibrary.get_command_line()
                 check(len(rack.supports.pieces)==6, "upper rack hardware located")
                 before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key
                 s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
@@ -830,7 +831,9 @@ def exercise(s, command, check):
                 for family, models in RACK_MODELS.items():
                     for i, model in enumerate(models):
                         direction = "RightBracket" if seen and not i else "Period"
-                        last = rack.cradle_shadows[0]
+                        # A screenshot can span GC. Never pass a collected wrapper
+                        # back to Unreal; resolve the previous component by path.
+                        last_path = rack.cradle_shadows[0].get_path_name()
                         yield from press(direction)
                         check(rack.preview == model and rack.item == model and not rack.fittings,
                               f"bare rack model {model}: actual {rack.item}, focus {rack.focus(s)}, "
@@ -841,13 +844,19 @@ def exercise(s, command, check):
                             check((actual-pose.translation).length()<.1 and
                                   (rack.center.x-actual.x)*side>0,
                                   "support tracks silhouette "+model)
-                        check(len(rack.cradle_shadows)==1 and not u.SystemLibrary.is_valid(last),
+                        old = u.find_object(None, last_path)
+                        check(len(rack.cradle_shadows)==1 and
+                              u.SystemLibrary.is_valid(rack.cradle_shadows[0]) and
+                              u.find_object(None, rack.cradle_shadows[0].get_path_name()) == rack.cradle_shadows[0] and
+                              (old is None or not u.SystemLibrary.is_valid(old)),
                               "replaced rack contact "+model)
                         center, half = rack.model.get_actor_bounds(False)
                         check((center-rack.center).length()<1 and half.x<=73.1 and half.z<=17.1,
                               "catalog fits cradle "+model)
                         if not i:
                             yield from photo("RACK_"+family)
+                        if capture_models:
+                            yield from photo("RACK_"+model.removeprefix("weapon_ld_"), show_ui=False)
                         seen.add(model)
                 check(seen == set(PORTABLE), "all portable rack previews")
                 yield from press("LeftBracket")

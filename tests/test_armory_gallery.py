@@ -6,11 +6,47 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_grip_views, verify_optic_views
+from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_grip_views, verify_optic_views, verify_rack_views
 from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_rack_check_ignores_changes_outside_focused_row(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow checks require ModelTools")
+        shots = [dict(file=name, views={"Wall rack":name}) for name in ("one.png","two.png")]
+        frame = Image.new("L", (640,360), 40)
+        frame.save(self.folder / "one.png")
+        with self.assertRaisesRegex(ValueError, "blank rack"):
+            verify_rack_views(self.folder, shots[:1])
+        frame.paste(150, (200,140,410,170))
+        frame.save(self.folder / "one.png")
+        frame.paste(220, (0,260,640,360))
+        frame.save(self.folder / "two.png")
+        with self.assertRaisesRegex(ValueError, "repeated rack"):
+            verify_rack_views(self.folder, shots)
+        frame.paste(220, (250,170,310,210))
+        frame.save(self.folder / "two.png")
+        verify_rack_views(self.folder, shots)
+
+    def test_rack_uses_model_id_not_family_and_checks_latest_frame(self):
+        wall = self.folder / "upper rack"
+        wall.mkdir()
+        (wall / "RACK_STUDY.png").write_bytes(self.header)
+        options = dict(selection="aug_a3", racks=[self.folder, wall])
+        with self.assertRaisesRegex(FileNotFoundError, "RACK_aug_a3"):
+            captures(self.folder, **options)
+        (self.folder / "RACK_aug_a3.png").write_bytes(self.header)
+        frame = wall / "RACK_aug_a3.png"
+        frame.write_bytes(self.header[:-1])
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            captures(self.folder, **options)
+        frame.write_bytes(self.header)
+        shot, = captures(self.folder, **options)
+        self.assertEqual(shot["views"]["Wall rack"], "upper%20rack/RACK_aug_a3.png")
+
     def test_detail_must_belong_to_the_selected_inspection(self):
         (self.folder / "BENCH_AUG A3.png").write_bytes(self.header)
         (self.folder / "DETAIL_OPTIC_AUG A3.png").write_bytes(self.header)
