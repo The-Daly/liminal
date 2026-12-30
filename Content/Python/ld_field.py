@@ -151,7 +151,7 @@ class Field:
 
     def update_torch(self, pressed):
         s = self.s
-        mounted = s.combat.visible and s.combat.weapon.light
+        mounted = s.combat.visible and "FieldLight" in s.combat.long_view.active
         if not s.run.active and not (s.run.in_office and mounted):
             if self.light_on or self.mounted:
                 self.lens.set_intensity(0.)
@@ -166,11 +166,15 @@ class Field:
         camera = s.combat.camera
         if self.light_on:
             origin = camera.get_camera_location()
+            rotation = camera.get_camera_rotation()
             if mounted:
-                rot = camera.get_camera_rotation()
-                origin += u.MathLibrary.get_right_vector(rot)*6 - u.MathLibrary.get_up_vector(rot)*7
-            self.torch.set_actor_location_and_rotation(
-                origin, camera.get_camera_rotation(), False, True)
+                lens, rotation = s.combat.long_view.light_pose()
+                # The view model has no collision. Don't put the emitter through a wall.
+                if not u.SystemLibrary.line_trace_single(
+                        s.world, origin, lens, u.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                        False, [s.pawn], u.DrawDebugTrace.NONE, True):
+                    origin = lens
+            self.torch.set_actor_location_and_rotation(origin, rotation, False, True)
 
     def tick(self, dt, x, y, pressed):
         s = self.s

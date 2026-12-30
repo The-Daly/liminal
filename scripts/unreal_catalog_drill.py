@@ -12,7 +12,7 @@ from shot_motion import smoke_profile
 from expedition_firearm import PISTOL
 from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts, slot_for
 from armory_layout import CENTER_Y
-from ld_office_traces import _scenery
+from ld_office_traces import _blocker, _scenery
 from meg_plan import X
 from unreal_play_review import controls, warmup
 
@@ -513,6 +513,16 @@ def exercise(s, command, check):
     def palm_position(part):
         return glove_point(part, u.Vector(36.7,14.3,-18.6))
 
+    def check_light(stage):
+        view = s.combat.long_view
+        torch = s.field.torch
+        lens = u.MathLibrary.transform_location(
+            view.actor.get_actor_transform(), u.Vector(31.5, -5., -1.8))
+        check(s.field.mounted and s.field.lens.get_editor_property("intensity") > 4300
+              and (torch.get_actor_location()-lens).length() < .1
+              and (torch.get_actor_forward_vector()-view.actor.get_actor_forward_vector()).length() < .001,
+              "beam tracks lens "+stage)
+
     def check_cycle_grip(stage):
         handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
         cycling_hand = view.parts["CycleGlove"]
@@ -985,6 +995,11 @@ def exercise(s, command, check):
                       "re-equipped all three parts outside HQ")
                 s.run.set_attachment(item,HUSH,False)
                 pack = s.run._inventory.carried
+        review_light = gun.light and "-LDBeamReview" in u.SystemLibrary.get_command_line()
+        if review_light:
+            yield from press("G")
+            check_light("ready")
+            yield from photo("BEAM_READY_"+title, show_ui=False)
         ammo = gun._ammo_id
         if not pack.quantity(ammo):
             pack.add_item(s.run._registry, ammo, 12)
@@ -1027,6 +1042,8 @@ def exercise(s, command, check):
                                  "in" if gun.hand_progress > .55 else "held")
             if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
+                if review_light:
+                    check_light("reload")
                 if item != PISTOL:
                     hands = s.combat.long_view.parts
                     check(hands["Support"].static_mesh.get_name() == "SM_LD_SupportGlove"
@@ -1146,6 +1163,28 @@ def exercise(s, command, check):
         visible = s.combat.pistol_visible if item == PISTOL else (
             mesh in view.active and view.parts[mesh].static_mesh.get_name() == "SM_LD_"+asset)
         check(s.combat.aim == 1 and visible, "aim "+item)
+        if review_light:
+            check_light("aimed")
+            yield from photo("BEAM_ADS_"+title, show_ui=False)
+            panel = _blocker(s.world)
+            try:
+                collision = panel.get_component_by_class(u.StaticMeshComponent)
+                collision.set_collision_response_to_channel(
+                    u.CollisionChannel.ECC_PAWN, u.CollisionResponseType.ECR_IGNORE)
+                collision.set_collision_response_to_channel(
+                    u.CollisionChannel.ECC_VISIBILITY, u.CollisionResponseType.ECR_BLOCK)
+                panel.set_actor_scale3d(u.Vector(.15, .15, .15))
+                eye = s.combat.camera.get_camera_location()
+                panel.set_actor_location((eye+s.field.torch.get_actor_location())*.5, False, True)
+                yield from settle(.15)
+                check((s.field.torch.get_actor_location()-eye).length() < .1,
+                      "beam stays on player side of obstruction")
+            finally:
+                panel.destroy_actor()
+            yield from settle(.15)
+            check_light("clear of obstruction")
+            yield from press("G")
+            check(s.field.lens.get_editor_property("intensity") == 0., "beam switched off")
         if capture_all or item in ("weapon_ld_m4a1", "weapon_ld_ak74", "weapon_ld_m700", PISTOL):
             yield from photo("ADS_"+title)
         if review_optics:

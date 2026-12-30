@@ -108,6 +108,11 @@ or removes the current one without changing the optic. **G** controls
 [one beam](../../Content/Python/ld_field.py), not the mount. In Level 0
 offices it requires a visible weapon with a fitted light. In Service Halls
 the handheld beam also works on its own; the fitted light boosts it.
+The mounted beam follows the front glass through aim, recoil and reload.
+If a visibility blocker separates the camera from the glass, the emitter
+falls back to the camera until the model clears the obstruction.
+Run the catalog drill with `-LDFiringOnly -LDStudies=m4a1 -LDBeamReview`
+to check the lens transform, obstruction recovery and power switch in PIE.
 The starter Flashlight is not an `attachment_light` copy.
 
 ### Ownership and persistence

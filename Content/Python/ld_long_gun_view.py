@@ -85,6 +85,13 @@ class LongGunView:
         self.parts[name] = part
         return part
 
+    def light_pose(self):
+        """Front glass of model_display_carbine.field_light, in world space."""
+        light = self.parts["FieldLight"]
+        rotation = light.get_world_rotation()
+        transform = u.Transform(location=light.get_world_location(), rotation=rotation)
+        return u.MathLibrary.transform_location(transform, u.Vector(31.5, -5., -1.8)), rotation
+
     def hide(self):
         if self.active:
             self.actor.set_actor_hidden_in_game(True)
