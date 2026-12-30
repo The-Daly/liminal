@@ -359,6 +359,8 @@ def exercise(s, command, check):
             s.run._inventory.carried.add_item(s.run._registry,item)
     catalog = [(name, "weapon_ld_"+name) for name in STUDIES if "weapon_ld_"+name in PORTABLE]
     wood_review = "-LDWoodReview" in u.SystemLibrary.get_command_line()
+    molded_review = "-LDMoldedReview" in u.SystemLibrary.get_command_line()
+    seen_finishes = set()
     selection = next((part.split("=",1)[1] for part in u.SystemLibrary.get_command_line().split()
                       if part.startswith("-LDStudies=")), None)
     chosen = set(selected_studies(selection))
@@ -413,6 +415,9 @@ def exercise(s, command, check):
         drop = s.run.drops[-1]
         actor = s.ground.actors[drop.id]
         check_assembly(actor, item, fitted)
+        if molded_review:
+            seen_finishes.update(mat.get_name() for mesh in actor.get_components_by_class(u.StaticMeshComponent)
+                                 for mat in mesh.get_materials() if mat)
         if wood_review:
             body = next(c for c in actor.get_components_by_class(u.StaticMeshComponent)
                         if c.static_mesh and c.static_mesh.get_name() == "SM_LD_"+MESHES[item][0])
@@ -479,6 +484,10 @@ def exercise(s, command, check):
             yield from settle(.4)
         if item != PISTOL and item not in PARTS:
             s.run.discard(item)
+    if molded_review:
+        from unreal_armory_finishes import _POLYMER
+        for finish in sorted({*_POLYMER, "rubber"}):
+            check("M_LD_Armory_"+finish in seen_finishes, "molded floor finish "+finish)
     if part_review:
         u.log(f"LD: PART REVIEW PASSED {len(PARTS)}")
         return

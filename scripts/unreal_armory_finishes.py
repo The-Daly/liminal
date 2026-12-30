@@ -58,10 +58,10 @@ _LOOKS = {
     "gunmetal": (1., .31, .51, .25),
     "steel":    (1.2, .26, .40, .18),
     "black":    (1.1, .26, .37, .08),
-    "rubber":   (1.3, .15, .46, .022),
+    "rubber":   (1.3, .31, .68, .044),
     "leather":  (.76, .24, .50, .065),
     "glove":    (.92, .17, .57, .035),
-    **{key: (1.05, .29, .68, .046) for key in _POLYMER},
+    **{key: (1.05, .40, .78, .073) for key in _POLYMER},
 }
 _BOUND = {}
 
@@ -138,13 +138,15 @@ def _material(key, maps):
         coord = node(u.MaterialExpressionTextureCoordinate, -1500, -240,
                      u_tiling=frequency, v_tiling=frequency)
     mask = texture(family+"_mask", coord, st.SAMPLERTYPE_MASKS, -1130, -560)
-    if family == "alloy":
-        # Keep the fine brushing and break up repeated scuffs with a broader,
-        # offset sample. Both use mesh UVs so the finish follows moving parts.
-        scale = node(u.MaterialExpressionConstant2Vector,-2040,-1040,r=.39,g=.58)
+    molded = key in _POLYMER or key == "rubber"
+    if family == "alloy" or molded:
+        # A broader second pass keeps scuffs visible when fine grain mips out.
+        # Moulded parts need isotropic stipple rather than brushed metal streaks.
+        sx, sy = (.46, .46) if molded else (.39, .58)
+        scale = node(u.MaterialExpressionConstant2Vector,-2040,-1040,r=sx,g=sy)
         offset = node(u.MaterialExpressionConstant2Vector,-1820,-890,r=.31,g=.73)
         second = op(add,op(mul,coord,scale,-1820,-1080),offset,-1610,-1080)
-        broad = texture("alloy_mask",second,st.SAMPLERTYPE_MASKS,-1380,-1060)
+        broad = texture(family+"_mask",second,st.SAMPLERTYPE_MASKS,-1380,-1060)
         blend = node(u.MaterialExpressionLinearInterpolate,-1100,-1030,const_alpha=.42)
         link(mask,blend,"A","RGB")
         link(broad,blend,"B","RGB")
@@ -191,7 +193,9 @@ def _material(key, maps):
     else:
         low, high = (.24,1.94) if family=="alloy" else (.64,1.52)
         value = node(u.MaterialExpressionLinearInterpolate, -850, -520, const_a=low, const_b=high)
-        if family=="alloy":
+        if molded:
+            value.set_editor_properties(dict(const_a=.18, const_b=1.98))
+        if family=="alloy" or molded:
             link(color,value,"Alpha")
         else:
             link(mask, value, "Alpha", "R")
@@ -203,7 +207,7 @@ def _material(key, maps):
         link(mask,variation,"A","G")
         link(chips,variation,"B","G")
         link(variation,satin,"Alpha")
-    elif family=="alloy":
+    elif family=="alloy" or molded:
         link(sheen,satin,"Alpha")
     else:
         link(mask, satin, "Alpha", "G")
@@ -220,7 +224,7 @@ def _material(key, maps):
     edge = link(op(mul, change, 7., -870, 260), node(u.MaterialExpressionSaturate, -690, 260))
     score = node(u.MaterialExpressionMultiply, -830, -350,
                  const_b=3.6 if family=="alloy" else 2.7)
-    if family=="alloy":
+    if family=="alloy" or molded:
         link(scratches,score,"A")
     else:
         link(mask, score, "A", "B")
@@ -234,9 +238,15 @@ def _material(key, maps):
     link(wear, base, "Alpha")
     rough = op(u.MaterialExpressionSubtract, satin, op(mul, wear, .13, -350,-65), -70,-65)
     relief = texture(family+"_normal", coord, st.SAMPLERTYPE_NORMAL, -1120, 670)
+    if molded:
+        coarse = texture("grip_normal", second, st.SAMPLERTYPE_NORMAL, -1120, 960)
+        stipple = node(u.MaterialExpressionLinearInterpolate, -820, 810, const_alpha=.58)
+        link(relief, stipple, "A", "RGB")
+        link(coarse, stipple, "B", "RGB")
+        relief = stipple
     normal = node(u.MaterialExpressionLinearInterpolate, -540, 630, const_alpha=strength)
     link(flat, normal, "A")
-    link(relief, normal, "B", "RGB")
+    link(relief, normal, "B", "" if molded else "RGB")
     p = u.MaterialProperty
     if family=="alloy":
         metallic = node(u.MaterialExpressionLinearInterpolate,-290,-225,
@@ -285,6 +295,7 @@ def build():
     command = u.SystemLibrary.get_command_line()
     refresh = _LOOKS
     for flag, subset in (("-LDNLFinishOnly", {"sand", "amber"}),
+                         ("-LDMoldedOnly", {*_POLYMER, "rubber"}),
                          ("-LDHardwoodOnly", {"walnut", "cherry"}),
                          ("-LDLaminateOnly", {"laminate"}),
                          ("-LDWoodOnly", _STAINS), ("-LDPolymerOnly", _POLYMER),

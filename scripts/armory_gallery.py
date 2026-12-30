@@ -17,7 +17,7 @@ FLOOR_ANGLE = "Floor angle"
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
              originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
-             require_angles=False):
+             require_angles=False, baseline_bench=None):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -71,6 +71,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 views[FLOOR_ANGLE] = quote(angle.name)
             # A replacement session owns every angle for that weapon. Mixing
             # profiles from different mesh revisions makes visual review unreliable.
+            inspection_views = set()
             source = next((root for root in reversed(bench_updates)
                            if (root / f"BENCH_{title}.png").is_file()), bench)
             if source is not None:
@@ -87,6 +88,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     with frame.open("rb") as stream:
                         if stream.read(24) != header:
                             raise ValueError(f"Bench capture needs matching dimensions: {frame}")
+                    inspection_views.add(label)
                     views[label] = quote(Path(os.path.relpath(frame, folder)).as_posix())
             required = {"ADS", "FIRE"} if require_views else set()
             if require_smoke:
@@ -147,7 +149,10 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     frames["Next shell"] = shots[-1]["second"]
                 previous = {}
                 for label, filename in frames.items():
-                    prior = baseline / Path(unquote(filename)).name
+                    root = baseline_bench if baseline_bench and label in inspection_views else baseline
+                    prior = root / Path(unquote(filename)).name
+                    if baseline_bench and label == "Bench" and not prior.is_file():
+                        raise FileNotFoundError(prior)
                     if prior.is_file():
                         with prior.open("rb") as stream:
                             if stream.read(24) != header:
@@ -702,6 +707,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
     parser.add_argument("--baseline", type=Path, help="Earlier Unreal captures kept beside the gallery folder")
+    parser.add_argument("--baseline-bench", type=Path, help="Separate earlier inspection run for comparison")
     parser.add_argument("--studies", help="Comma-separated IDs from the -LDStudies review")
     parser.add_argument("--originals", action="store_true", help="Also include the original rack (-LDOriginals)")
     parser.add_argument("--check-floor", action="store_true", help="Check contrast and distinct floor images without requiring combat views (Pillow)")
@@ -715,6 +721,8 @@ def main():
     parser.add_argument("--check-firing", action="store_true", help="Check fixed-camera firing backgrounds (Pillow)")
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     args = parser.parse_args()
+    if args.baseline_bench and not (args.baseline and args.bench):
+        parser.error("--baseline-bench requires --baseline and --bench")
     if args.parts and args.require_angles:
         parser.error("Floor angles require a weapon review, not --parts")
     for update in args.bench_update:
@@ -727,7 +735,7 @@ def main():
                      require_views=args.require_views or args.check_firing,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
                      require_smoke=args.require_smoke, bench_updates=args.bench_update,
-                     require_angles=args.require_angles)
+                     require_angles=args.require_angles, baseline_bench=args.baseline_bench)
     if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
     if args.check_firing:

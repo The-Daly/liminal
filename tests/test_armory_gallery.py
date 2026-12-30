@@ -221,6 +221,23 @@ class GalleryTests(unittest.TestCase):
             "Aim": "old%20views/ADS_AUG%20A3.png",
             "Reload": "old%20views/RELOAD_AUG%20A3.png"})
 
+    def test_split_baseline_uses_matching_inspection_not_old_floor_session(self):
+        prior = self.folder / "old"
+        bench = self.folder / "old bench"
+        prior.mkdir()
+        bench.mkdir()
+        for name in ("aug_a3", "BENCH_AUG A3", "REST_aug_a3"):
+            for root in (self.folder, prior):
+                (root / (name+".png")).write_bytes(self.header)
+        options = dict(selection="aug_a3", bench=self.folder, baseline_bench=bench)
+        with self.assertRaises(FileNotFoundError):
+            captures(self.folder, prior, **options)
+        (bench / "BENCH_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, prior, **options)
+        self.assertEqual(shot["beforeViews"], {
+            "Floor angle": "old/REST_aug_a3.png",
+            "Bench": "old%20bench/BENCH_AUG%20A3.png"})
+
     def test_floor_only_and_invalid_reload(self):
         shot, = captures(self.folder, selection="aug_a3")
         self.assertNotIn("reload", shot)
