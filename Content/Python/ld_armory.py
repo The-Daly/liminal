@@ -421,6 +421,7 @@ class Workbench:
     """Reusable UMG controls. Only a changed loadout rebuilds the preview actors."""
 
     BACK = (535, 352, 305, 76)
+    COPY_SELECTOR = (-840, -428, 260, 66)
 
     def __init__(self):
         self.active = False
@@ -444,7 +445,7 @@ class Workbench:
             panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
 
         cell("mat", -858,-444,1716,888,base=COAL)
-        cell("id", -840,-428,260,66,20,COAL,BRASS)
+        cell("id", *self.COPY_SELECTOR,20,COAL,BRASS)
         cell("title", -580,-428,906,66,25,COAL,PAPER)
         hud._surface(self.cells["id"], "Stub")
         hud._surface(self.cells["title"], "Record")
@@ -649,10 +650,12 @@ class Workbench:
         for icon in self.icons.values():
             hud.picture(icon,None)
         hud.set(self.cells["mat"], " ")
-        hud.set(self.cells["id"], "FIELD   /   FITTING")
+        copies = run._inventory.carried.quantity(self.item)
+        selector = f"J  <   {self.copy_index+1} / {copies}   >  K"
+        hud.set(self.cells["id"], selector if copies > 1 else "FIELD   /   FITTING")
         self._draw_scale(hud, proposed != fitted)
         title = info["display_name"].upper()
-        if run._inventory.carried.quantity(self.item) > 1:
+        if copies > 1:
             title += f"   /   #{self.copy_index+1}"
         hud.set(self.cells["title"], title)
         hud.set(self.cells["weight"], assembly_label(run._registry,self.item,fitted,shown,len(self.mounts)))
@@ -748,10 +751,34 @@ class Workbench:
         self.menu = False
         self.draw(s)
 
+    def _cycle_copy(self, s, step):
+        """Change the inspected pack row, never the active firearm or its reservations."""
+        count = s.run._inventory.carried.quantity(self.item)
+        if count < 2:
+            return
+        number = (self.copy_index + step) % count
+        grid = s.terminal.layout
+        index = next((i for i, row in enumerate(grid.cells)
+                      if row and row.key == self.item and row.copy_index == number), None)
+        if index is None:
+            return
+        grid.select(index)
+        self.copy_index = s.terminal.inspect_copy = number
+        self.fit_key = fit_key(self.item, number)
+        self.menu = self.preview = False
+        self.drag_point = None
+        self.message = ""
+        self.draw(s)
+        s.range_display.inspect_owned(s, self.fit_key)
+
     def click(self, s, point):
         if contains(self.BACK,point):
             return False
         if self.comparing:
+            return True
+        if contains(self.COPY_SELECTOR, point):
+            x, _, width, _ = self.COPY_SELECTOR
+            self._cycle_copy(s, -1 if point[0] < x+width/2 else 1)
             return True
         if self.clean:
             if not self.comparing and contains((-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT),point):
@@ -802,6 +829,10 @@ class Workbench:
             self.drag_point = None
             self.draw(s)
         if self.comparing:
+            return True
+        step = ("K" in pressed) - ("J" in pressed)
+        if step:
+            self._cycle_copy(s, step)
             return True
         if "LeftMouseButton" in pressed and (point := hud._mouse()):
             return self.click(s,point)

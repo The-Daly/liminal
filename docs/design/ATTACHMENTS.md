@@ -13,6 +13,12 @@ right-click to zoom and hold the jump key to compare with the installed part.
 Hidden choices cannot be confirmed. **H** or **Escape** restores the controls
 without changing the loadout. **Q** returns directly to the pack.
 
+With multiple copies of one weapon, press **J** / **K** or click the left
+or right half of the brass counter to inspect the previous or next copy.
+The view keeps its angle and zoom. Switching cancels an unconfirmed preview
+and moves pack focus without equipping anything. Release the comparison key
+before switching. Numbers reflect current pack order, not permanent IDs.
+
 ## Active armory goal
 
 Attachments are part of the weapon deliverable, not just an inspection UI.

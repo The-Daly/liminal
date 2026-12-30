@@ -260,6 +260,31 @@ def exercise(s, command, check):
     pick(optic,0)
     check(s.run.fittings.get(study+"#1") == (REFLEX,), "second rifle has its own reflex")
     yield from photo("SECOND_REFLEX")
+    saved = dict(s.run.fittings)
+    table = bench.table
+    yield from press("Right")
+    yaw = table.yaw
+    pick(optic)
+    yield from press("F")
+    check(bench.preview and "Reflex" not in table.names, "preview second sight removal")
+    yield from key("SpaceBar", True)
+    yield from press("J")
+    check(bench.comparing and bench.copy_index == 1, "comparison locks weapon copy")
+    yield from key("SpaceBar", False)
+    yield from press("J")
+    check(bench.table is table and table.yaw == yaw and not bench.menu and
+          bench.copy_index == 0 and {"Scope","Hush"} <= set(table.names),
+          "switch copy cancels preview without changing angle")
+    yield from photo("COPY_SCOPE")
+    yield from press("K")
+    check(bench.copy_index == 1 and "Reflex" in table.names, "next copy by key")
+    left, top, width, height = bench.COPY_SELECTOR
+    for fraction, expected in ((.9,0), (.1,1)):
+        bench.click(s,(left+width*fraction,top+height/2))
+        check(bench.copy_index == expected and grid.cells[grid.cursor].copy_index == expected,
+              "header wraps and follows pack selection")
+    check(saved == s.run.fittings and s.combat.field.fit_key == study, "no transfer or equip")
+    yield from photo("COPY_REFLEX")
     yield from press("Q")
     yield from settle(.35)
     check(pack_parts() == ("Reflex Sight","Empty","Empty"), "second pack copy has reflex only")
@@ -277,4 +302,22 @@ def exercise(s, command, check):
     yield from settle(.4)
     check(s.combat.field.optic == "Scope" and "Hush" in s.combat.long_view.active,
           "first rifle retains scope and suppressor")
+    gun = s.combat.field
+    gun.equip(study,1)
+    x,y = threshold.START
+    result = s.run.drop(study,1,x,y,0.,gun=gun,copy_index=0)
+    check(result.startswith("Dropped"), result)
+    s.ground.sync()
+    row = s.run.drops[-1]
+    check(row.fittings == saved[study] and gun.copy_index == 0 and gun.optic == "Reflex",
+          "dropping earlier copy preserves equipped sight")
+    s.place_depth(x,y-.4,0.)
+    s.pc.set_control_rotation(u.Rotator(yaw=90,pitch=-75.4))
+    yield from settle(.3)
+    check(s.ground.focus(x,y-.4) == row, "aim at dropped copy")
+    yield from photo("COPY_DROP")
+    yield from press("F")
+    check(row.id not in s.ground.actors and s.run.fittings[study] == (REFLEX,)
+          and s.run.fittings[study+"#1"] == saved[study] and gun.optic == "Reflex",
+          "pickup restores scoped copy separately")
     u.log("LD: ARMORY PASSED")
