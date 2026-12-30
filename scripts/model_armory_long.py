@@ -210,10 +210,25 @@ def _heel(m, x, top, low, width, angle=9):
                   (13,1.8,3.5),"rubber",.7,rot=(0,10,0))
 
 
-def _saddle(m, x, z, span, color):
+def _saddle(m, x, z, span, color, supports=()):
     surface = _shell(m,[(x,z-3,17,6),(x+7,z,26,13),(x+25,z+2,27,15),
               (x+span-23,z,27,14),(x+span-6,z-4,26,12),(x+span,z-7,19,6)],
            color,.65)
+    if supports:
+        # Overlap both the chassis and cushion; leave daylight between brackets.
+        for center, base in supports:
+            height = z - base
+            m.box((center,0,base+height/2),(20,38,height),"steel",2)
+            m.box((center,0,base+3),(26,42,7),"gunmetal",1.5)
+            for side in SIDES:
+                _pin(m,center,side*19,base+height*.48,3.5,"gunmetal")
+        for side in SIDES:
+            def seam(at, h):
+                return surface(x+at,h,side,.25)
+            m.tube([seam(i,-.52) for i in range(8,span-6,3)],1.2,"black",n=8)
+            for i in range(12,span-14,7):
+                m.rod(seam(i,-.31),seam(i+4,-.31),.62,"canvas",n=6)
+        return surface
     for s in SIDES:
         m.tube([(x+10,s*25,z-6),(x+28,s*26,z-4),(x+span-28,s*26,z-6),
                 (x+span-7,s*24,z-9)],1.15,"black")
@@ -386,17 +401,14 @@ def _frame(m, key, color):
             for x,z in ((-437,-20),(-384,-20),(-209,-36)):
                 _pin(m,x,s*26,z,5)
             _wear(m,-432,24.6,-100,82,key)
-        for x in (-416,-307):
-            m.rod((x,0,5),(x,0,24),5,"steel")
-            m.rod((x,0,5),(x,0,12),8,"black")
-        _saddle(m,-444,29,167,"rubber")
+        _saddle(m,-444,29,167,"rubber",((-416,5),(-307,3)))
     elif key=="dvl10":
         _heel(m,-448,13,-120,45)
         _profile(m,[(-439,8),(-414,12),(-397,-61),(-406,-114),(-428,-117)],
                  0,32,"gunmetal",4)
         _round(m,[(-424,14),(-378,17),(-357,12),(-206,12),(-184,17),
                   (-161,17)],"gunmetal",z=-14)
-        _saddle(m,-424,12,119,"black")
+        _saddle(m,-424,12,119,"black",((-392,-9),(-330,-11)))
         _profile(m,[(-428,-87),(-354,-24),(-337,-21),(-412,-104)],0,22,"trim",3)
         for s in SIDES:
             _pin(m,-417,s*16,-70,5.2)
@@ -417,11 +429,9 @@ def _frame(m, key, color):
             _wear(m,-456,11,-116,70,7)
         # Leave air under the pad so the worn metal supports catch light.
         for x in (-442,-367):
-            m.rod((x,0,-16),(x,0,18),6,"steel")
-            m.rod((x,0,-12),(x,0,1),9,"black")
             for side in SIDES:
                 _pin(m,x,side*16,-9,4)
-        _saddle(m,-472,26,132,"rubber")
+        _saddle(m,-472,26,132,"rubber",((-442,-2),(-367,-5)))
         for side in SIDES:
             m.box((-193,side*16,-21),(37,9,39),"black",4)
             _pin(m,-193,side*21,-21,11,"gunmetal")
@@ -453,7 +463,7 @@ def _frame(m, key, color):
                 m.box((-479+i*6,s*23,-52),(3,3,107),"black",1)
             for x,z,y in ((-457,-3,26),(-378,-22,26),(-342,-111,15)):
                 _pin(m,x,y*s,z,5)
-        _saddle(m,-461,24,141,"leather")
+        _saddle(m,-461,24,141,"leather",((-430,10),(-346,0)))
     else:  # ak50
         _heel(m,-571,31,-163,58)
         _profile(m,[(-558,29),(-390,31),(-331,6),(-146,8),(-158,-39),(-270,-47),
