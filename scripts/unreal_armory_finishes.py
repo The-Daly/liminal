@@ -25,7 +25,7 @@ _STAINS = {
 _WOOD = {
     "PipeShotgun": {"rust": "walnut"},
     "SawedOff": {"rust": "cherry"},
-    "ak74": {"rust":"walnut"},
+    "ak74": {"rust":"walnut"}, "ak103": {"rust":"cherry"},
     "mosin": {"leather":"walnut"}, "svd": {"leather":"cherry"},
     "akm": {"leather":"cherry"}, "adar": {"leather":"walnut"},
     "sks": {"rust":"cherry"}, "op_sks": {"leather":"walnut"},

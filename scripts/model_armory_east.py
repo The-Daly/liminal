@@ -57,23 +57,6 @@ def _chip(m, x, y, z, width, height, color, slope=0.):
              y, .45, color)
 
 
-def _grain(m, rng, x, end, y, z, height, dark, light):
-    """Long tapered grain lines part around an eccentric knot on the flat cheeks."""
-    for i in range(9):
-        a, b = rng.uniform(.02, .24), rng.uniform(.71, .98)
-        def line(t, edge):
-            u = a+(b-a)*t
-            knot = 1/(1+125*(u-.41)**2)
-            wave = sin(9*u+.23*i)*.06 + sin(19*u+i)*.016
-            v = (i-4)*.092 + wave + (.105 if i >= 4 else -.10)*knot
-            return x+(end-x)*u, z+v*height+edge*sin(t*3.12+.01)*(.48 if i%3 else .84)
-        points = [line(k/16, 1) for k in range(17)]
-        points += [line(k/16, -1) for k in range(16, -1, -1)]
-        _profile(m, points, y, .46, dark if i%4 else light)
-    knot_x = x+.41*(end-x)
-    m.ell((knot_x, y, z-.074*height), ((end-x)*.047, .55, .074*height), dark, n=12)
-
-
 def _heel(m, back, top, bottom, skew, face):
     _profile(m, [(back, top-7), (back+6, top), (back+18, top-2),
                  (back+skew+18, bottom+2), (back+skew+6, bottom),
@@ -104,13 +87,9 @@ def _solid(m, d, rng):
               d.accent, power=.48)
     for s in SIDES:
         if d.back in TIMBER:
-            if d.back == "saddle":
-                _grain(m, rng, x+24, -243, s*20, -35, 45, d.accent, "clippers")
-            else:
-                # The stained material now supplies these nine lines. Preserve
-                # the random sequence used by the independently exported magazine.
-                for _ in range(18):
-                    rng.random()
+            # Preserve the old grain RNG draws for the separate magazine mesh.
+            for _ in range(18):
+                rng.random()
             for i in range(4):
                 _chip(m, x+26+i*5, s*20, bottom+25+i*2, 7, 1.8, "khaki", .3)
         else:
@@ -708,17 +687,14 @@ def _front(m, d, rng):
         cheek = [(94, z+3), (105, z+12), (end-28, z+12), (end-16, z+2),
                  (end-24, z-11), (111, z-15), (95, z-9)]
         _profile(m, cheek, 25*s, 4.8, d.panel if wood else "rubber", 2.1)
-        if wood:
-            if d.back == "saddle":
-                _grain(m, rng, 109, end-29, 27.4*s, z-1, 18, d.accent, "clippers")
-        elif d.front == "inlay":
+        if d.front == "inlay":
             _profile(m, [(107, z+1), (115, z+9), (end-38, z+9), (end-30, z+2),
                          (end-40, z-8), (116, z-9)], 27.5*s, 2.8, d.panel, 1.1)
             m.box((mid, 29*s, z), (width*.56, 1.7, 4), d.accent, .76)
         elif d.front == "round":
             m.ell((mid, 26*s, z), (width*.43, 5, 13), d.panel, n=20)
             m.box((mid, 30.3*s, z), (width*.49, 1.9, 4), "rubber", .8)
-        else:
+        elif not wood:
             count = round((width-20)/(24 if high else 14))
             step = (width-21)/count
             for j in range(count):

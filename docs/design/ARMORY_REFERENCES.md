@@ -150,7 +150,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `akm` | [AKM](https://commons.wikimedia.org/wiki/File%3APolish_AKM_1971%2C_AM.016072%2C_02.jpg) | Exterior reference |
 | `ak101` | [AK-100 display](https://commons.wikimedia.org/wiki/File:AK-100s_displayed.jpg) | Long silhouette; original desert inlay and R-02 stamp. |
 | `ak102` | [AK-102 exhibition](https://commons.wikimedia.org/wiki/File:AK-102_assault_rifle_at_Engineering_Technologies_2012.jpg) | Short silhouette; squared furniture and C-17 stamp. |
-| `ak103` | [AK-103 forum photograph](https://commons.wikimedia.org/wiki/File:AK-103_rifle.jpg) | Original timber finish and W-08 stamp, not a reproduction of the photographed finish. |
+| `ak103` | [AK-103 forum photograph](https://commons.wikimedia.org/wiki/File:AK-103_rifle.jpg) | Original cherry-stained furniture and W-08 stamp. Grain is shaded on the stock and fore-end rather than modeled as raised lines. |
 | `ak104` | [AK-104 exhibition](https://commons.wikimedia.org/wiki/File:AK-104_assault_rifle_at_Engineering_Technologies_2012.jpg) | Compact silhouette; original green wedge and K-33 stamp. |
 | `ak105` | [AK-105 photo collection](https://commons.wikimedia.org/wiki/Category:AK-105) | Rounded furniture and E-15 stamp are original station details. |
 | `ak12` | [AK12](https://commons.wikimedia.org/wiki/File%3AAK-12-exhibition.jpg) | Original graphite cheek inset, offset raised seam, torn tally and scalloped magazine with a broad dark spine. |
