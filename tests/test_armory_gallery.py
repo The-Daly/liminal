@@ -6,11 +6,52 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_optic_views
+from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_grip_views, verify_optic_views
 from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_grip_check_ignores_hud_only_changes(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow checks require ModelTools")
+        shot = dict(name="sample", views={"Ready":"ready.png"}, reload="load.png")
+        frame = Image.new("L", (640,360), 40)
+        frame.save(self.folder / "ready.png")
+        frame.paste(200, (0,320,200,350))
+        frame.save(self.folder / "load.png")
+        with self.assertRaisesRegex(ValueError, "repeated Ready"):
+            verify_grip_views(self.folder, [shot])
+        frame.paste(130, (300,240,460,285))
+        frame.save(self.folder / "load.png")
+        verify_grip_views(self.folder, [shot])
+
+    def test_updated_floor_pair_keeps_id_but_never_reuses_old_angle(self):
+        recent = self.folder / "new floor"
+        recent.mkdir()
+        (self.folder / "REST_aug_a3.png").write_bytes(self.header)
+        (recent / "aug_a3.png").write_bytes(self.header)
+        options = dict(selection="aug_a3", floor_updates=[recent], require_angles=True)
+        with self.assertRaisesRegex(FileNotFoundError, "REST_aug_a3"):
+            captures(self.folder, **options)
+        (recent / "REST_aug_a3.png").write_bytes(self.header)
+        shot, = captures(self.folder, **options)
+        self.assertEqual(shot["file"], "aug_a3.png")
+        self.assertEqual(shot["floor"], "new%20floor/aug_a3.png")
+        self.assertEqual(shot["views"]["Floor angle"], "new%20floor/REST_aug_a3.png")
+
+    def test_grip_review_rejects_missing_recovery_and_reload_stages(self):
+        (self.folder / "m700.png").write_bytes(self.header)
+        for stage in ("READY", "ADS", "FIRE", "RELOAD", "REACH", "ACTION", "RELEASE"):
+            (self.folder / f"{stage}_M700.png").write_bytes(self.header)
+        for stage in ("RETURN", "POUCH", "SECOND"):
+            with self.assertRaisesRegex(FileNotFoundError, stage + "_M700"):
+                captures(self.folder, selection="m700", require_grips=True)
+            (self.folder / f"{stage}_M700.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="m700", require_grips=True)
+        self.assertIn("Back on grip", shot["views"])
+
     def test_firing_uses_restored_optic_not_bare_aim(self):
         try:
             from PIL import Image

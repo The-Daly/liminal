@@ -140,6 +140,36 @@ def _solid(m, d, rng):
         _stud(m,x+75,-14,-107,3.2)
 
 
+def _field_cover(m, x, side, bridge):
+    """Differentiate the two open stocks even at inventory scale."""
+    if bridge:
+        # Double welt around a patched canvas panel, with two missing stitches.
+        outline = [(48,6),(62,22),(163,22),(177,12),(167,-18),(54,-18)]
+        _profile(m, [(x+u,z) for u,z in outline], side*24, 3, "glove", 1.3)
+        _profile(m, [(x+54,5),(x+65,18),(x+162,18),(x+172,10),
+                     (x+164,-14),(x+58,-14)], side*25.5, 2, "canvas", .9)
+        for u in range(65,160,6):
+            for z in (-11,15):
+                if (u,z) not in ((89,15),(95,15)):
+                    m.rod((x+u,side*26.5,z),(x+u+3,side*26.5,z),.7,"khaki",n=6)
+        for u in (77,137):
+            m.box((x+u,side*26,2),(12,3,37),"leather",1.3,rot=(0,9,0))
+            _stud(m,x+u+2,side*27.5,-9,2.7)
+        return
+
+    # Moulded inset with a stepped lower edge and rubbed corners.
+    _profile(m, [(x+49,9),(x+57,14),(x+154,14),(x+175,0),
+                 (x+165,-17),(x+88,-17),(x+81,-10),(x+52,-10)],
+             side*23.5, 3, "gunmetal", 1.4)
+    for j in range(9):
+        u = x+91+j*8
+        m.box((u,side*25,0),(4.6,3.4,22),"rubber",1.5,rot=(0,-14,0))
+    _stud(m,x+66,side*25,2,7)
+    _stud(m,x+66,side*26,2,3.8)
+    _chip(m,x+70,side*25,12,17,1.4,"steel")
+    _chip(m,x+136,side*25,-15,31,1.2,"steel",.02)
+
+
 def _open(m, d):
     x = -d.span
     if d.back == "wire":
@@ -206,9 +236,12 @@ def _open(m, d):
                                           (8, 8, 12, 3, 0), (9, -1, 3, 17, 23)):
                 m.box((x+96+xx, 26.2*s, zz-2), (w, 2.1, h), "khaki", rot=(0, angle, 0))
         else:
-            for j in range(4 if low else 6):
-                m.box((x+62+15*j, s*23.5, -9), (6, 1.6, 13),
-                      "black", .6, (0, -28 if wedge else 24, 0))
+            if d.back in ("bridge", "split"):
+                _field_cover(m, x, s, d.back == "bridge")
+            else:
+                for j in range(4 if low else 6):
+                    m.box((x+62+15*j, s*23.5, -9), (6, 1.6, 13),
+                          "black", .6, (0, -28 if wedge else 24, 0))
             if square or wedge:
                 _profile(m, [(x+26, -24), (x+49, -29), (x+43, -75), (x+31, -79)],
                          s*18.4, 2, d.accent, .8)

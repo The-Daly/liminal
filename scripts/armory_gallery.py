@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 from urllib.parse import quote, unquote
 
-from armory_catalog import PORTABLE, STUDIES, selected_studies
+from armory_catalog import ANIMATED_ACTION, FIXED_FEED, PORTABLE, STUDIES, selected_studies
 from armory_models import MESHES, PARTS, RACK
 from field_attachments import OPTICS, compatible_parts, slot_for
 
@@ -17,7 +17,8 @@ FLOOR_ANGLE = "Floor angle"
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
              originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
-             require_angles=False, baseline_bench=None, combat_updates=()):
+             require_angles=False, baseline_bench=None, combat_updates=(), require_grips=False,
+             floor_updates=()):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -37,7 +38,9 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         rows = [row for row in rows if row[0] in chosen or (originals and row[2] == "Original")]
     shots = []
     for key, name, family, portable in rows:
-        path = folder / (key + ".png")
+        floor = next((root for root in reversed(floor_updates)
+                      if (root / (key + ".png")).is_file()), folder)
+        path = floor / (key + ".png")
         with path.open("rb") as stream:
             header = stream.read(24)
         if len(header) != 24 or not header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
@@ -45,6 +48,9 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         width, height = struct.unpack(">II", header[16:])
         shots.append(dict(file=path.name, name=name, family=family, portable=portable,
                           width=width, height=height))
+        # Keep the stable filename for search and URL fragments.
+        if floor != folder:
+            shots[-1]["floor"] = quote(Path(os.path.relpath(path, folder)).as_posix())
         if parts:
             shots[-1]["host"] = STUDIES[host].label
             fitted = folder / ("fitted_"+path.name)
@@ -71,12 +77,12 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
         reload_path = combat / ("RELOAD_"+title+".png")
         if portable:
             views = {}
-            angle = folder / ("REST_" + path.name)
+            angle = floor / ("REST_" + path.name)
             if require_angles or angle.is_file():
                 with angle.open("rb") as stream:
                     if stream.read(24) != header:
                         raise ValueError(f"Floor angle needs matching dimensions: {angle}")
-                views[FLOOR_ANGLE] = quote(angle.name)
+                views[FLOOR_ANGLE] = quote(Path(os.path.relpath(angle, folder)).as_posix())
             # A replacement session owns every angle for that weapon. Mixing
             # profiles from different mesh revisions makes visual review unreliable.
             inspection_views = set()
@@ -98,7 +104,17 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                             raise ValueError(f"Bench capture needs matching dimensions: {frame}")
                     inspection_views.add(label)
                     views[label] = quote(Path(os.path.relpath(frame, folder)).as_posix())
-            required = {"ADS", "FIRE"} if require_views else set()
+            required = {"ADS", "FIRE"} if require_views or require_grips else set()
+            if require_grips:
+                required.add("READY")
+                if key in ANIMATED_ACTION:
+                    required.update(("REACH", "ACTION", "RELEASE", "RETURN"))
+                if "weapon_ld_" + key in FIXED_FEED:
+                    required.add("POUCH")
+                if key in ("PipeShotgun", "SawedOff"):
+                    required.add("CYCLE")
+                if key == "ServicePistol":
+                    required.add("SLIDE")
             if require_smoke:
                 required.update(("ADS", "FIRE", "FOLLOW"))
             if require_optics:
@@ -130,7 +146,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     views["Hip " + stage.lower()] = combat_link(frame)
             if views:
                 shots[-1]["views"] = views
-            if require_views and not reload_path.is_file():
+            if (require_views or require_grips) and not reload_path.is_file():
                 raise FileNotFoundError(reload_path)
         if portable and reload_path.is_file():
             with reload_path.open("rb") as stream:
@@ -138,6 +154,9 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                     raise ValueError(f"Reload capture needs matching dimensions: {reload_path}")
             shots[-1]["reload"] = combat_link(reload_path)
             second = combat / reload_path.name.replace("RELOAD_", "SECOND_", 1)
+            if require_grips and (key == "SawedOff" or "weapon_ld_" + key in FIXED_FEED):
+                if not second.is_file():
+                    raise FileNotFoundError(second)
             if second.is_file():
                 with second.open("rb") as stream:
                     if stream.read(24) != header:
@@ -242,6 +261,12 @@ h1 { margin:0; font:650 clamp(34px,3.6vw,61px)/1 var(--title); letter-spacing:-.
 .frame:focus-visible { outline-offset:3px }
 .transport { margin-top:20px; gap:clamp(14px,2vw,34px) }
 .transport button { min-width:110px }
+#grip { min-width:0; padding:0 10px; gap:6px; font:12px var(--mono); color:var(--amber) }
+@media(max-width:470px) {
+  .transport:has(#grip:not([hidden])) { flex-wrap:wrap; justify-content:space-between; gap:6px }
+  .transport:has(#grip:not([hidden])) .count { margin:0 }
+  #grip { order:1; width:100%; min-height:34px }
+}
 .count { color:var(--soft); font:14px var(--mono); white-space:nowrap }
 #position { color:var(--ink); font-size:17px; font-weight:bold }
 .timeline { flex:1; height:14px; background:repeating-linear-gradient(90deg,#666868 0 1px,transparent 1px 7px);
@@ -391,6 +416,7 @@ body:not(.expanded) #shrink { display:none }
         </button>
         <span class="count"><b id="position"></b> / <span id="length"></span></span>
         <div class="timeline" aria-hidden="true"><div id="progress"></div></div>
+        <button class="control" id="grip" hidden title="Step through recorded grip frames (G)" aria-keyshortcuts="G">Step grip &#9655;</button>
         <button class="control" id="next" title="Next (Right arrow)">Next
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </button>
@@ -405,7 +431,7 @@ body:not(.expanded) #shrink { display:none }
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input type="search" id="search" placeholder="Find a model or family" aria-label="Find a model or family" autocomplete="off">
       </label>
-      <select id="sight" aria-label="Filter by sight" hidden><option value="">All sights</option></select>
+      <select id="sight" aria-label="Filter by sight or motion" hidden><option value="">All weapons</option></select>
     </div>
     <nav id="list" aria-label="Select a capture"></nav>
     <div class="hint row"><kbd>&larr;</kbd><kbd>&rarr;</kbd> Browse <kbd>/</kbd> Search</div>
@@ -418,7 +444,7 @@ const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
 const sight = $("#sight");
-for (const label of ["Reflex", "Scope"]) {
+for (const label of ["Reflex", "Scope", "Cycle", "Pump", "Slide", "Between rounds"]) {
   const count = catalog.filter(item => item.views?.[label]).length;
   if (count) sight.add(new Option(label + " / " + count, label));
 }
@@ -481,11 +507,13 @@ function show(pos) {
   compare.setAttribute("aria-pressed", String(before || aimed));
   compare.textContent = item.aimed ? (aimed ? "Loose" : "Aim") : (before ? "After" : "Before");
   action.hidden = !item.views;
+  $("#grip").hidden = !frames.Ready;
   action.replaceChildren(new Option("Floor",""), ...Object.keys(frames).map(label => new Option(label,label)));
   action.value = selected;
-  action.title = ["Weapon view", frames["Floor angle"] && "Angle (A)", frames.Bench && "Inspect (I)"]
+  action.title = ["Weapon view", frames["Floor angle"] && "Angle (A)", frames.Bench && "Inspect (I)",
+                  frames.Ready && "Step grip (G)"]
     .filter(Boolean).join(" / ");
-  const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.file);
+  const src = before ? prior : frames[selected] || (aimed ? item.aimed : second ? item.second : inHand ? alternate : item.floor || item.file);
   $("#original").href = src;
   const detail = item.fitted ? " fitted to " + item.host : " during reload";
   if (item.host && (aimed || inHand)) $("#family").textContent += " / " + item.host;
@@ -555,6 +583,12 @@ compare.onclick = () => {
 };
 $("#prev").onclick = () => step(-1);
 $("#next").onclick = () => step(1);
+$("#grip").onclick = () => {
+  const sequence = ["Ready", "Aim", "Fire", "Slide", "Reach", "Pump", "Smoke", "Cycle",
+                    "Release", "Back on grip"].filter(label => catalog[current].views[label]);
+  action.value = sequence[(sequence.indexOf(action.value) + 1) % sequence.length];
+  action.onchange();
+};
 $("#expand").onclick = $(".frame").onclick = expand;
 search.oninput = refresh;
 sight.onchange = () => {
@@ -570,7 +604,8 @@ document.addEventListener("keydown", event => {
   const key = event.key;
   const view = {a:"Floor angle", i:"Bench"}[key.toLowerCase()];
   const toggleView = view && matches.length && catalog[current].views?.[view];
-  if (event.target === sight || (event.target === action && !toggleView && key.toLowerCase() !== "b")) return;
+  const grip = key.toLowerCase() === "g" && matches.length && catalog[current].views?.Ready;
+  if (event.target === sight || (event.target === action && !toggleView && !grip && key.toLowerCase() !== "b")) return;
   if (event.target === search) {
     if (key === "Enter" && matches.length) rows[current].focus();
     if (key === "Escape") { search.value = ""; refresh(); search.blur(); }
@@ -580,6 +615,7 @@ document.addEventListener("keydown", event => {
   else if (key === "ArrowLeft" || key === "ArrowUp") step(-1);
   else if (key === "Home") show(0);
   else if (key === "End") show(matches.length-1);
+  else if (grip) $("#grip").click();
   else if (toggleView) {
     action.value = action.value === view ? "" : view;
     action.onchange();
@@ -642,7 +678,7 @@ def verify_floor_views(folder, shots):
         seen[pixels] = name
 
     for shot in shots:
-        verify(shot["name"], shot["file"])
+        verify(shot["name"], unquote(shot.get("floor", shot["file"])))
         if angle := shot.get("views", {}).get(FLOOR_ANGLE):
             verify(shot["name"] + " angle", unquote(angle))
 
@@ -678,6 +714,28 @@ def verify_optic_views(folder, shots):
             red = any(r > 190 and g < 90 and b < 90 for _, (r,g,b) in center.getcolors())
             if red != (optic == "Reflex"):
                 raise ValueError(f"{label}: incorrect center dot")
+
+
+def verify_grip_views(folder, shots):
+    """Catch repeated poses even when only the ammo count or muzzle flash changes."""
+    from PIL import Image, ImageChops
+
+    for shot in shots:
+        views = {**shot["views"], "Reload": shot["reload"]}
+        # The second round and the returned grip can legitimately match earlier poses.
+        seen = {}
+        for label in ("Ready", "Aim", "Reload", "Between rounds", "Reach", "Cycle",
+                      "Release", "Pump", "Slide"):
+            if label not in views:
+                continue
+            with Image.open(folder / unquote(views[label])) as frame:
+                w, h = frame.size
+                pose = frame.crop((w//4, h*3//5, w*9//10, h*4//5)).convert("L").resize((160,40))
+            for previous, other in seen.items():
+                difference = ImageChops.difference(pose, other)
+                if difference.getextrema()[1] < 5:
+                    raise ValueError(f"{shot['name']} / {label}: repeated {previous} grip frame")
+            seen[label] = pose
 
 
 def verify_firing_views(folder, shots):
@@ -730,18 +788,25 @@ def main():
     parser.add_argument("--combat-update", action="append", type=Path, default=[],
                         help="Link whole firing sequences from separate Unreal runs; last matching folder wins")
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
+    parser.add_argument("--require-grips", action="store_true", help="Require all model-specific -LDGripReview frames")
+    parser.add_argument("--floor-update", action="append", type=Path, default=[],
+                        help="Use both floor angles from a newer drop run; last matching folder wins")
     args = parser.parse_args()
     if args.baseline_bench and not (args.baseline and args.bench):
         parser.error("--baseline-bench requires --baseline and --bench")
-    if args.parts and args.require_angles:
+    if args.parts and (args.require_angles or args.floor_update):
         parser.error("Floor angles require a weapon review, not --parts")
+    for update in args.floor_update:
+        if not any((update / (key + ".png")).is_file() for key in
+                   [*STUDIES, *(MESHES[item][0] for item, *_ in RACK)]):
+            parser.error(f"No weapon floor captures in {update}")
     for update in args.bench_update:
         if not any(update.glob("BENCH_*.png")):
             parser.error(f"No inspection captures in {update}")
     for update in args.combat_update:
         if not any(update.glob("ADS_*.png")):
             parser.error(f"No aiming captures in {update}")
-    if (args.check_firing or args.require_smoke or args.combat_update) and args.parts:
+    if (args.check_firing or args.require_smoke or args.combat_update or args.require_grips) and args.parts:
         parser.error("Firing checks need weapon captures, not --parts")
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
@@ -749,9 +814,12 @@ def main():
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
                      require_smoke=args.require_smoke, bench_updates=args.bench_update,
                      require_angles=args.require_angles, baseline_bench=args.baseline_bench,
-                     combat_updates=args.combat_update)
+                     combat_updates=args.combat_update, require_grips=args.require_grips,
+                     floor_updates=args.floor_update)
     if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
+    if args.require_grips:
+        verify_grip_views(folder, shots)
     if args.check_firing:
         verify_firing_views(folder, shots)
         if args.require_optics:

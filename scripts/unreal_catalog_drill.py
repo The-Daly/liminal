@@ -1010,9 +1010,21 @@ def exercise(s, command, check):
             check_light("ready")
             yield from photo("BEAM_READY_"+title, show_ui=False)
         ammo = gun._ammo_id
-        if not pack.quantity(ammo):
-            pack.add_item(s.run._registry, ammo, 12)
+        # The previous study may leave just one round of a shared ammo type.
+        # Always exercise the second hand-off on individual-round reloads.
+        minimum = 2 if item in FIXED_FEED or item == "weapon_sawed_off" else 1
+        available = pack.quantity(ammo)
+        if minimum == 2 and "-LDLastRoundReview" in u.SystemLibrary.get_command_line():
+            if available > 1:
+                pack.remove_item(ammo, available-1)
+            elif not available:
+                pack.add_item(s.run._registry, ammo, 1)
+            available = pack.quantity(ammo)
+            check(available == 1 and not gun.loaded, "single spare before review "+item)
+        if available < minimum:
+            pack.add_item(s.run._registry, ammo, 12 - available)
         before = pack.quantity(ammo)
+        check(before >= minimum, "enough ammunition for reload review "+item)
         # Exercise the same reload path as the player, including audio and HUD.
         yield from key("L", True)
         yield from key("L", False)
