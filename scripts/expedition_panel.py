@@ -38,6 +38,7 @@ class Terminal:
         self.inspect_weapon = None
         self.inspect_copy = 0
         self.mode = mode
+        self.PAGE = 12 if mode == "trade" else type(self).PAGE
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
         self.index = 0

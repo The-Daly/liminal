@@ -238,7 +238,7 @@ def exercise(s, command, check):
               "pointer increases quantity")
         check(click(110,275)=={"Left"} and panel.quantity==1, "pointer decreases quantity")
         check(click(50,204)=={"E"}, "only explicit confirmation requests purchase")
-        click(-260,-240)
+        click(-180,-240)
         check(panel.index >= panel.PAGE, "pointer pages stock")
         click(-525,-185)
         check(panel.index==panel.PAGE, "pointer selects visible stock")
@@ -247,7 +247,7 @@ def exercise(s, command, check):
         s.hud.show_terminal(panel)
         yield from photo("COUNTER_SELL")
         click(-520,275)
-        click(-525,-120)
+        click(-375,-165)
         check(panel.browsing_packs and panel.index==1, "pointer selects backpack")
         s.hud.show_terminal(panel)
         check(s.hud.trade_key == s.run.pack_offers[panel.index].role and image.is_visible(),

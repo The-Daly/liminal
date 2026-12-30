@@ -109,10 +109,10 @@ class FieldHUD(PackViewMixin):
             texture = u.load_asset("/Game/Expedition/PackIcons/" + key)
             if texture:
                 if self.trade_image is None:
-                    self.trade_image = self._image(-128,-188,256,180,scale_with_pack=False)
+                    self.trade_image = self._image(-44,-188,256,180,scale_with_pack=False)
                 _, height, _ = WEAPON_ART.get(key, (256,180,None))
                 scale = min(1.62, 116/height)
-                self._position_trade(self.trade_image,0,-98,scale)
+                self._position_trade(self.trade_image,84,-98,scale)
                 self.trade_image.set_brush_from_texture(texture, False)
                 self.trade_image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
                 self.trade_key = key
@@ -227,44 +227,48 @@ class FieldHUD(PackViewMixin):
         cell(-594,-266,1188,2,1,EDGE,INK)
         source = "BACKPACKS" if terminal.browsing_packs else "STOCK"
         stock_page = f"{first} / {len(stock_rows)}" if buy else str(len(stock_rows))
-        cell(-594,-256,264,36,14,TRAY,AMBER if buy else ASH,f"{source}      {stock_page}",
+        cell(-594,-256,348,36,14,TRAY,AMBER if buy else ASH,f"{source}      {stock_page}",
              target=None if buy else "F")
-        cell(-328,-256,41,36,17,PLATE,PAPER if buy and start else ASH,"<",target="Up" if buy and start else None)
+        cell(-244,-256,41,36,17,PLATE,PAPER if buy and start else ASH,"<",target="Up" if buy and start else None)
         more = buy and start+terminal.PAGE < len(rows)
-        cell(-285,-256,41,36,17,PLATE,PAPER if more else ASH,">",target="Down" if more else None)
-        cell(244,-256,350,36,14,TRAY,MINT if not buy else ASH,
+        cell(-201,-256,41,36,17,PLATE,PAPER if more else ASH,">",target="Down" if more else None)
+        cell(328,-256,266,36,14,TRAY,MINT if not buy else ASH,
              f"YOUR PACK      {min(8,len(carried))} / {len(carried)}" if buy else f"SELL      {len(rows)} ACCEPTED",
              target="F" if buy else None)
         packs = {p.key:p for p in terminal.run.pack_offers} if terminal.browsing_packs else {}
         for i in range(terminal.PAGE):
             n = (start if buy else 0)+i
             row = stock_rows[n] if n < len(stock_rows) else None
-            y = -216+i*65
+            x,y = -594+(i%3)*146,-216+(i//3)*114
             selected = buy and n == terminal.index and row
             if row:
-                self.trade_targets.append((-594,y,350,62,("Buy",row.key)))
+                self.trade_targets.append((x,y,142,111,("Buy",row.key)))
             base, tint = (FOCUS,AMBER) if selected else (TRAY,PAPER)
-            cell(-594,y,4,62,1,AMBER if selected else PLATE,INK)
-            cell(-590,y,105,62,1,base,tint," ","Tray")
-            cell(-483,y,239,33,13,base,tint,row.name if row else "")
             offer = packs.get(row.key) if row else None
-            note = f"{offer.rows*8} cells" if offer else f"{row.quantity} left" if row else ""
-            cell(-483,y+33,239,29,12,base,ASH,f"{row.price} T      /      {note}" if row else "")
+            note = f"{offer.rows*8}c" if offer else f"x{row.quantity}" if row else ""
+            name = row.name.split(" / ")[0] if row else ""
+            if len(name)>19:
+                name = name[:17].rstrip()+"..."
+            cell(x,y,142,22,11,base,tint,name)
+            cell(x,y+22,142,63,1,base,tint," ","Tray")
+            cell(x,y+85,87,26,12,AMBER if selected else PLATE,INK if selected else PAPER,
+                 f"{row.price} T" if row else "")
+            cell(x+87,y+85,55,26,11,base,ASH,note)
             art = offer.role if offer else row.key if row else None
-            self._trade_tile(-537,y+31,art,96,51)
+            self._trade_tile(x+71,y+53,art,134,59)
         for i in range(8):
-            x,y = 244+(i%2)*176,-216+(i//2)*114
+            x,y = 328+(i%2)*134,-216+(i//2)*114
             key,name,count = carried[i] if i<len(carried) else (None,"",0)
             selected = not buy and focus and focus.key==key
             if key:
-                self.trade_targets.append((x,y,174,111,("Sell",key)))
-            cell(x,y,174,82,1,FOCUS if selected else TRAY,ASH," ","Tray")
+                self.trade_targets.append((x,y,132,111,("Sell",key)))
+            cell(x,y,132,82,1,FOCUS if selected else TRAY,ASH," ","Tray")
             short = name.replace("Crude Rifle Rounds","Rifle rounds").replace("Old Movie Ticket","Ticket")
-            if len(short)>15:
-                short = short[:13].rstrip()+"..."
-            cell(x,y+82,174,29,11,PLATE,MINT if selected else PAPER,
+            if len(short)>12:
+                short = short[:10].rstrip()+"..."
+            cell(x,y+82,132,29,11,PLATE,MINT if selected else PAPER,
                  f"{short}   x{count}" if key else "")
-            self._trade_tile(x+87,y+41,key,158,72)
+            self._trade_tile(x+66,y+41,key,126,72)
         sample = focus and (focus.key in WEAPON_ART or focus.key in ATTACHMENTS)
         art = focus.key if focus else None
         if art in packs:
@@ -280,17 +284,17 @@ class FieldHUD(PackViewMixin):
                 state = "NOT AN UPGRADE" if terminal.browsing_packs else "OUT OF STOCK"
             elif buy and total > tickets:
                 state = f"SHORT BY {total-tickets} T"
-        cell(-234,-256,468,36,14,PLATE,AMBER if buy else MINT,
+        cell(-150,-256,468,36,14,PLATE,AMBER if buy else MINT,
              "PURCHASE" if buy else "BUYBACK","Tray")
-        cell(-234,-216,468,48,20,TRAY,PAPER,details[0])
-        cell(-234,-168,468,140,14,TRAY,ASH," " if art or not focus else details[1],"Tray")
+        cell(-150,-216,468,48,20,TRAY,PAPER,details[0])
+        cell(-150,-168,468,140,14,TRAY,ASH," " if art or not focus else details[1],"Tray")
         subtitle = terminal.counter_fit(focus.key) if sample else details[1] if art else ""
-        cell(-234,-26,468,38,13,PLATE,MINT,subtitle)
-        cell(-234,14,468,35,13,TRAY,ASH,details[2] if focus else "")
-        cell(-234,49,468,115,14,TRAY,PAPER,"\n".join(wrap(details[3],43)[:4]) if focus else "")
-        cell(-234,167,468,2,1,EDGE,INK)
-        cell(-234,170,195,66,14,PLATE,ASH,state)
-        cell(-39,170,273,66,17,FOCUS if buy else PLATE,AMBER if buy else MINT,
+        cell(-150,-26,468,38,13,PLATE,MINT,subtitle)
+        cell(-150,14,468,35,13,TRAY,ASH,details[2] if focus else "")
+        cell(-150,49,468,115,14,TRAY,PAPER,"\n".join(wrap(details[3],43)[:4]) if focus else "")
+        cell(-150,167,468,2,1,EDGE,INK)
+        cell(-150,170,195,66,14,PLATE,ASH,state)
+        cell(45,170,273,66,17,FOCUS if buy else PLATE,AMBER if buy else MINT,
              details[4] if focus else " ",target="E" if focus and focus.quantity else None)
         cell(-594,247,170,61,14,PLATE,AMBER,"R   Stock" if packs else "R   Packs",target="R")
         cell(-420,247,170,61,14,PLATE,MINT,"F   Sell" if buy else "F   Buy",target="F")
