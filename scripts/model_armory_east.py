@@ -282,6 +282,27 @@ def _lower_arc(m, d, rng):
             m.rod((px,17.4*s,pz),(px,17.8*s,pz),5,shell,n=20)
             for mark in (-2,0,2):
                 m.box((px+mark,17.9*s,pz),(.85,.3,5-abs(mark)),ribs,rot=(0,-19,0))
+        elif d.back == "bridge":
+            # Three long rolled beads, interrupted by a faded inventory band.
+            for xx in (-17, 0, 17):
+                start = .17 if xx else .22
+                band(start, .905, xx, 9, 17*s, 3.2, ribs)
+                band(start+.02, .886, xx, 5, 18.5*s, 1.4, shell)
+            band(.73, .819, 0, 67, 19.4*s, 1.6, "canvas")
+            band(.745, .762, 0, 66, 20.2*s, .45, "glove")
+            for xx in (-25, -17, -8, 24):
+                band(.77, .811, xx, 2, 20.2*s, .55, "rubber")
+        elif d.back == "split":
+            # Broad moulded spine with short grip scallops on either side.
+            band(.137, .923, 0, 17, 17*s, 2.8, "black")
+            band(.17, .862, 0, 10, 18.3*s, 1.1, ribs)
+            for i in range(6):
+                t = .18+i*.117
+                for xx in (-18, 18):
+                    band(t, t+.063, xx, 15, 17*s, 2.4, shell, 1.1)
+                    band(t, t+.016, xx, 13, 18.1*s, .6, ribs)
+            for xx in (-4, 0, 4):
+                band(.877, .909, xx, 1.7, 18.4*s, .6, "canvas")
         elif d.back in LAYERED or d.back == "wedge":
             for i in range(4):
                 t = .155+i*.193
@@ -419,6 +440,42 @@ def _field_pressing(m, d, side):
             m.box((-44+j*4,25,-21+j*.45),(2.2,2,8),"gunmetal",.5,rot=(0,-12,0))
 
 
+def _bridge_panel(m, side):
+    """Chamfered outer casting with a dark seam and a worn depot badge."""
+    _profile(m, [(-133,4),(-112,25),(-63,25),(-42,19),(35,19),(51,5)],
+             side*21, 4, "black", 1.4)
+    _profile(m, [(-127,6),(-110,22),(-65,22),(-45,16),(34,16),(45,6)],
+             side*23, 2.6, "gunmetal", 1)
+    m.rod((-58,side*24,7),(36,side*24,7),1.2,"steel",n=10)
+    for x in (-105,-96,-87,-78):
+        m.box((x,side*24,14),(4,2.8,12),"rubber",.9,rot=(0,-18,0))
+    _profile(m, [(-119,-14),(-104,-11),(-63,-12),(-49,-22),(-61,-36),
+                 (-111,-36)], 21*side, 4, "black", 1.6)
+    _profile(m, [(-114,-16),(-68,-15),(-56,-22),(-65,-32),(-110,-32)],
+             23*side, 2.8, "gunmetal", 1.2)
+    if side < 0:
+        verts, faces = _type("B-47")
+        m._surface("canvas", [(-86-u*13,-24.4-dz*13,-24+v*13) for u,v,dz in verts],
+                   faces, smooth=False)
+    else:
+        for x in (-101,-91,-81):
+            _stud(m,x,side*24.5,-24,3)
+    _chip(m,-85,side*24.4,-31,25,1.4,"steel",.015)
+
+
+def _split_panel(m, side):
+    """Rounded stamped edge with two shallow, offset shoulders."""
+    _profile(m,[(-126,1),(-116,16),(-62,18),(-54,12),(39,12),(52,2)],
+             side*21, 4.5, "gunmetal", 1.5)
+    m.tube([(-118,side*23,6),(-110,side*23,12),(-66,side*23,13),
+            (-57,side*23,7),(39,side*23,7)],1.8,"black",n=10)
+    for x in (-104,-78,28):
+        _stud(m,x,side*23,6,3)
+    for x in (-42,-31,-20):
+        m.box((x,side*21.8,15),(5,2.4,11),"rubber",1.1,rot=(0,18,0))
+    _chip(m,-89,side*23.25,15,23,1.4,"steel",.025)
+
+
 def _body(m, d, rng):
     finish = "khaki" if d.back == "facet" else "gunmetal"
     legacy = d.back in ("comb","swan","wire")
@@ -454,7 +511,9 @@ def _body(m, d, rng):
         m.box((-36, 22.7*s, -6), (191, 1.5, 2), "gunmetal", .52)
         if legacy:
             _legacy_pressing(m,d.back,s)
-        if s < 0 and not legacy:
+        if d.back == "bridge":
+            _bridge_panel(m,s)
+        elif s < 0 and not legacy:
             _profile(m, [(-126, -15), (-93, -12), (-79, -17), (-6, -18),
                          (-14, -32), (-103, -37), (-122, -31)],
                      s*21, 3.2, "rubber", 1.4)
@@ -495,11 +554,8 @@ def _body(m, d, rng):
             m.rod((-66,s*25,4),(40,s*25,4),1.3,"steel",n=12)
             for x in (-59,34):
                 _stud(m,x,s*25,10,2.6)
-        elif flat:
-            for j in range(6):
-                xx = -97+j*26
-                _profile(m, [(xx, 3), (xx+10, top-14), (xx+19, top-14), (xx+14, 3)],
-                         22*s, 1.5, "black", .55)
+        elif d.back == "split":
+            _split_panel(m,s)
         elif legacy:
             center = 36 if d.back == "swan" else 14
             m.box((center, s*22, 9),(61,3,12),"black",1.45)
