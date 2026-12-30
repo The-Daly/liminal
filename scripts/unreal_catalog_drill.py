@@ -216,6 +216,7 @@ def exercise(s, command, check):
         image = None
         for item, index in samples.items():
             panel.index = index
+            panel.reveal_offer()
             s.hud.show_terminal(panel)
             image = image or s.hud.trade_image
             check(image and image == s.hud.trade_image and s.hud.trade_key == item,
@@ -224,10 +225,13 @@ def exercise(s, command, check):
                 yield from photo("COUNTER_"+item)
             yield
         panel.index = next(i for i,row in enumerate(panel.rows()) if row.key == WATER)
+        panel.reveal_offer()
         s.hud.show_terminal(panel)
         check(s.hud.trade_key == WATER and image.is_visible(), "supply replaces weapon sample")
         width, height = s.pc.get_viewport_size()
         scale = u.WidgetLayoutLibrary.get_viewport_scale(s.pc)*s.hud.trade_scale
+        from ld_expedition import WHEEL
+        s.pc.get_input_analog_key_state(WHEEL)
         def click(x,y):
             keys = s.hud.trade_click(panel, (width/2+x*scale,height/2+y*scale))
             if keys and "E" not in keys:
@@ -238,10 +242,22 @@ def exercise(s, command, check):
               "pointer increases quantity")
         check(click(110,275)=={"Left"} and panel.quantity==1, "pointer decreases quantity")
         check(click(50,204)=={"E"}, "only explicit confirmation requests purchase")
-        click(-180,-240)
-        check(panel.index >= panel.PAGE, "pointer pages stock")
+        click(-164,236)
+        check(panel.stock_top == panel.stock_limit(len(panel.rows())), "scrollbar reaches final row")
+        click(-164,-215)
+        check(panel.stock_top == 0 and panel.scroll_stock(1), "scroll one stock row")
+        s.hud.show_terminal(panel)
         click(-525,-185)
-        check(panel.index==panel.PAGE, "pointer selects visible stock")
+        check(panel.index==panel.STOCK_COLUMNS, "pointer selects scrolled stock")
+        panel.select_offer("Buy","weapon_ld_m4a1")
+        panel.reveal_offer()
+        s.hud.show_terminal(panel)
+        selection = panel.index
+        x,y,w,h,_ = next(t for t in s.hud.trade_targets if t[-1]==("Buy","weapon_ld_m4a1"))
+        s.hud.trade_hover(panel,(width/2+(x+w/2)*scale,height/2+(y+h/2)*scale))
+        check(s.hud.hovered_weapon=="weapon_ld_m4a1" and panel.index==selection,"weapon hover preserves quote")
+        yield from photo("COUNTER_HOVER")
+        s.hud.trade_hover(panel,None)
         click(-345,275)
         check(panel.action=="Sell", "pointer opens buyback")
         s.hud.show_terminal(panel)

@@ -44,6 +44,7 @@ class FieldHUD(PackViewMixin):
         self.trade_visible = False
         self.trade_scale = 1.
         self.trade_targets = []
+        self.hovered_weapon = None
         self.terminal = []
         for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
                         *[(-580,-158+i*51,580,51) for i in range(7)],
@@ -150,22 +151,38 @@ class FieldHUD(PackViewMixin):
             image.set_brush_from_texture(texture,False)
             image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
 
-    def trade_click(self, terminal, mouse):
-        """Translate a viewport click into selection or an existing terminal action."""
+    def trade_target(self, mouse):
         if not self.trade_visible or not mouse:
-            return set()
+            return None
         width, height = self.pc.get_viewport_size()
         scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc) * self.trade_scale
         if scale <= 0:
-            return set()
+            return None
         x, y = (mouse[0]-width/2)/scale, (mouse[1]-height/2)/scale
         for left, top, w, h, target in self.trade_targets:
             if left <= x < left+w and top <= y < top+h:
-                if isinstance(target, tuple):
-                    terminal.select_offer(*target)
-                    return set()
-                return {target}
-        return set()
+                if isinstance(target, tuple) and target[0] == "scroll":
+                    return ("scroll", round((y-top)/h * target[1]))
+                return target
+        return None
+
+    def trade_click(self, terminal, mouse):
+        target = self.trade_target(mouse)
+        if isinstance(target, tuple):
+            if target[0] == "scroll":
+                terminal.scroll_stock(target[1] - terminal.stock_top)
+            else:
+                terminal.select_offer(*target)
+            return set()
+        return {target} if target else set()
+
+    def trade_hover(self, terminal, mouse):
+        target = self.trade_target(mouse)
+        key = target[1] if isinstance(target, tuple) and target[0] != "scroll" else None
+        if key == self.hovered_weapon:
+            return
+        self.hovered_weapon = key
+        self.set(self.trade_description, terminal.weapon_stats(key) or self.quote_description)
 
     def draw_trade(self, terminal):
         from expedition_run import TICKET
@@ -210,11 +227,12 @@ class FieldHUD(PackViewMixin):
         bag = terminal.run._inventory.carried
         tickets = bag.quantity(TICKET)
         weight = bag.total_weight(terminal.run._registry)
-        start = terminal.index // terminal.PAGE * terminal.PAGE
-        first = terminal.index+1 if rows else 0
         from expedition_panel import Terminal
         from ld_equipment_style import INK, TRAY, PLATE, PAPER, ASH, AMBER, FOCUS, MINT, EDGE
         stock_rows = rows if buy else Terminal(terminal.run,"trade").rows()
+        limit = terminal.stock_limit(len(stock_rows))
+        terminal.stock_top = min(terminal.stock_top, limit)
+        start = terminal.stock_top * terminal.STOCK_COLUMNS
         carried = list(terminal.run.pack)
         if not buy and focus:
             carried.sort(key=lambda item: item[0] != focus.key)
@@ -226,20 +244,22 @@ class FieldHUD(PackViewMixin):
         cell(384,-310,210,44,16,PLATE,MINT,f"BALANCE    {tickets} T","Tray")
         cell(-594,-266,1188,2,1,EDGE,INK)
         source = "BACKPACKS" if terminal.browsing_packs else "STOCK"
-        stock_page = f"{first} / {len(stock_rows)}" if buy else str(len(stock_rows))
-        cell(-594,-256,348,36,14,TRAY,AMBER if buy else ASH,f"{source}      {stock_page}",
+        cell(-594,-256,286,36,14,TRAY,AMBER if buy else ASH,f"{source}      {len(stock_rows)}",
              target=None if buy else "F")
-        cell(-244,-256,41,36,17,PLATE,PAPER if buy and start else ASH,"<",target="Up" if buy and start else None)
-        more = buy and start+terminal.PAGE < len(rows)
-        cell(-201,-256,41,36,17,PLATE,PAPER if more else ASH,">",target="Down" if more else None)
+        cell(-308,-256,148,36,12,TRAY,ASH,"Wheel   Scroll" if limit else "")
+        cell(-168,-216,8,453,1,PLATE,INK,target=("scroll",limit) if limit else None)
+        offset = round(385*terminal.stock_top/max(1,limit))
+        cell(-168,-216,8,68,1,AMBER if limit else PLATE,INK)
+        thumb = self.widgets[self.trade_lines[cursor-1]][0]
+        thumb.set_render_translation(u.Vector2D(-164*(fit-1), -182*(fit-1)+offset*fit))
         cell(328,-256,266,36,14,TRAY,MINT if not buy else ASH,
              f"YOUR PACK      {min(8,len(carried))} / {len(carried)}" if buy else f"SELL      {len(rows)} ACCEPTED",
              target="F" if buy else None)
         packs = {p.key:p for p in terminal.run.pack_offers} if terminal.browsing_packs else {}
         for i in range(terminal.PAGE):
-            n = (start if buy else 0)+i
+            n = start+i
             row = stock_rows[n] if n < len(stock_rows) else None
-            x,y = -594+(i%3)*146,-216+(i//3)*114
+            x,y = -600+(i%3)*144,-216+(i//3)*114
             selected = buy and n == terminal.index and row
             if row:
                 self.trade_targets.append((x,y,142,111,("Buy",row.key)))
@@ -291,7 +311,10 @@ class FieldHUD(PackViewMixin):
         subtitle = terminal.counter_fit(focus.key) if sample else details[1] if art else ""
         cell(-150,-26,468,38,13,PLATE,MINT,subtitle)
         cell(-150,14,468,35,13,TRAY,ASH,details[2] if focus else "")
-        cell(-150,49,468,115,14,TRAY,PAPER,"\n".join(wrap(details[3],43)[:4]) if focus else "")
+        self.quote_description = "\n".join(wrap(details[3],43)[:4]) if focus else " "
+        cell(-150,49,468,115,13,TRAY,PAPER,self.quote_description)
+        self.trade_description = self.trade_lines[cursor-1]
+        self.hovered_weapon = None
         cell(-150,167,468,2,1,EDGE,INK)
         cell(-150,170,195,66,14,PLATE,ASH,state)
         cell(45,170,273,66,17,FOCUS if buy else PLATE,AMBER if buy else MINT,

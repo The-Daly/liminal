@@ -32,6 +32,38 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(panel.context_actions[0], "Inspect")
         return panel.context_actions
 
+    def test_weapon_hover_uses_live_stock_without_changing_the_quote(self):
+        panel = Terminal(self.run, "trade")
+        weapons = [row.key for row in panel.rows() if row.key + "_v0" in self.run._registry.weapons]
+        self.assertGreaterEqual(len(weapons), 64)
+        for key in weapons:
+            weapon = self.run._registry.weapons[key + "_v0"]
+            stats = panel.weapon_stats(key)
+            self.assertIn(f'Capacity {weapon["magazine_size"]}', stats)
+            self.assertIn("5 pellets" if weapon["weapon_type"] == "Shotgun" else "Single projectile", stats)
+        self.assertFalse(panel.weapon_stats(WATER))
+        self.assertEqual((panel.action, panel.index, panel.quantity), ("Buy", 0, 1))
+
+    def test_scroll_keeps_quote_and_covers_every_offer(self):
+        panel = Terminal(self.run, "trade")
+        panel.handle({"Right"})
+        quote = panel.index, panel.quantity
+        self.assertFalse(panel.scroll_stock(-1))
+        rows = panel.rows()
+        seen = set()
+        while True:
+            start = panel.stock_top * panel.STOCK_COLUMNS
+            seen.update(row.key for row in rows[start:start+panel.PAGE])
+            if not panel.scroll_stock(1):
+                break
+        self.assertEqual(seen, {row.key for row in rows})
+        self.assertEqual((panel.index, panel.quantity), quote)
+        panel.handle({"Down"})
+        self.assertEqual((panel.index, panel.stock_top), (3, 1))
+        panel.handle({"R"})
+        self.assertEqual(panel.stock_top, 0)
+        self.assertFalse(panel.scroll_stock(1))
+
     def test_trade_slip_reports_only_carried_compatible_models(self):
         panel = Terminal(self.run, "trade")
         part = "attachment_scope"

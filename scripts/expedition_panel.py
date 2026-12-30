@@ -1,7 +1,8 @@
 """Selection and transaction rules for the expedition's field terminal."""
 from dataclasses import dataclass
 
-from expedition_firearm import PISTOL
+from expedition_firearm import PISTOL, projectiles_per_shot
+from weapon_model import ammo_for_weapon
 from expedition_locker import contents, transfer
 from expedition_injury import VEST
 from expedition_run import AMMO_BOXES, BATTERY, SCRAP, TICKET, WATER
@@ -30,6 +31,8 @@ class Row:
 class Terminal:
     MODES = {"pack": ("Inspect",), "locker": ("Withdraw", "Store"), "trade": ("Buy", "Sell")}
     PAGE = 7
+    STOCK_COLUMNS = 3
+    STOCK_ROWS = 4
 
     def __init__(self, run, mode, layout=None, *, field_gun=None, drop_stack=None):
         self.run = run
@@ -38,7 +41,8 @@ class Terminal:
         self.inspect_weapon = None
         self.inspect_copy = 0
         self.mode = mode
-        self.PAGE = 12 if mode == "trade" else type(self).PAGE
+        self.stock_top = 0
+        self.PAGE = self.STOCK_COLUMNS * self.STOCK_ROWS if mode == "trade" else type(self).PAGE
         self.actions = self.MODES[mode]
         self.action = self.actions[0]
         self.index = 0
@@ -432,6 +436,41 @@ class Terminal:
         source = contents(self.run) if self.action == "Withdraw" else self.run.pack
         return [Row(*entry) for entry in source]
 
+    def weapon_stats(self, key):
+        registry = self.run._registry
+        weapon = registry.weapons.get(f"{key}_v0")
+        if not weapon:
+            return ""
+        ammo = ammo_for_weapon(registry, weapon["weapon_id"])
+        rounds = registry.item(ammo["item_id"])["display_name"]
+        noise = weapon["noise_level"].replace("VeryLoud", "Very loud")
+        count = projectiles_per_shot(weapon)
+        shot = "Single projectile" if count == 1 else f"{count} pellets per shot"
+        # Encounters stagger; hostile patrols go down once per confirmed hit.
+        return "\n".join((
+            f'{registry.item(key)["display_name"]}    /    {weapon["weapon_type"]}',
+            "Damage    1 hit downs hostile patrol members",
+            "Entities    Stagger only",
+            f'{rounds}    /    Capacity {weapon["magazine_size"]}',
+            f'{shot}    /    Noise    {noise}',
+        ))
+
+    def stock_limit(self, count):
+        return max(0, (count + self.STOCK_COLUMNS - 1) // self.STOCK_COLUMNS - self.STOCK_ROWS)
+
+    def scroll_stock(self, delta):
+        """Move the visible rows without changing the offer or its quantity."""
+        count = len(self.rows()) if self.action == "Buy" else len(Terminal(self.run, "trade").rows())
+        top = max(0, min(self.stock_limit(count), self.stock_top + delta))
+        changed = top != self.stock_top
+        self.stock_top = top
+        return changed
+
+    def reveal_offer(self):
+        if self.mode == "trade" and self.action == "Buy":
+            row = self.index // self.STOCK_COLUMNS
+            self.stock_top = max(row - self.STOCK_ROWS + 1, min(self.stock_top, row))
+
     def select_offer(self, action, key):
         """Select a visible stock or buyback lot without authorizing a trade."""
         if self.mode != "trade" or action not in self.actions:
@@ -449,10 +488,12 @@ class Terminal:
         if self.layout:
             return self._pack_input(pressed)
         if self.mode == "trade" and "R" in pressed:
+            self.stock_top = 0
             self.browsing_packs = not self.browsing_packs
             self.action, self.index, self.quantity = "Buy", 0, 1
             return ""
         if "F" in pressed and len(self.actions) > 1:
+            self.stock_top = 0
             self.browsing_packs = False
             self.action = self.actions[(self.actions.index(self.action)+1) % len(self.actions)]
             self.index, self.quantity = 0, 1
@@ -462,12 +503,14 @@ class Terminal:
             return ""
         self.index = min(self.index,len(rows)-1)
         if self.mode == "trade" and pressed.intersection(("Up", "Down")):
-            step = self.PAGE if "Down" in pressed else -self.PAGE
+            step = self.STOCK_COLUMNS if "Down" in pressed else -self.STOCK_COLUMNS
             self.index = min(len(rows)-1, max(0, self.index+step))
+            self.reveal_offer()
             self.quantity = 1
             return ""
         if "J" in pressed or "K" in pressed:
             self.index = (self.index + (1 if "K" in pressed else -1)) % len(rows)
+            self.reveal_offer()
             self.quantity = 1
             return ""
         row = rows[self.index]
@@ -503,7 +546,7 @@ class Terminal:
         registry = self.run._registry
         bag = self.run._inventory.carried
         self.index = min(self.index,max(0,len(rows)-1))
-        start = self.index // self.PAGE * self.PAGE
+        start = self.stock_top * self.STOCK_COLUMNS if self.action == "Buy" else self.index // self.PAGE * self.PAGE
         mode = {"trade": "B.N.T.G.   /   THE TURNSTILE", "locker": ISSUE[self.run.team].faction.upper() + "   /   PERSONAL LOCKER",
                 "pack": "FIELD KIT   /   CARRIED ITEMS"}[self.mode]
         header = f"{mode}     +     {bag.quantity(TICKET)} TICKETS     /     {bag.total_weight(registry):.2f} KG"

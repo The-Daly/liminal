@@ -30,6 +30,10 @@ SHELL_REPEAT = .88  # Repeat the wrist track from .06 to .94, not the gun lift.
 INDIVIDUAL_LOAD = FIXED_FEED | {"weapon_sawed_off"}
 
 
+def projectiles_per_shot(weapon):
+    return 5 if weapon["weapon_type"] == "Shotgun" else 1
+
+
 class Firearm:
     def __init__(self, run: "ExpeditionRun", *, practice=False):
         self._run = run
@@ -113,7 +117,7 @@ class Firearm:
 
     @property
     def pellets(self) -> int:
-        return 5 if self._weapon["weapon_type"] == "Shotgun" else 1
+        return projectiles_per_shot(self._weapon)
 
     @property
     def _pack(self) -> InventoryContainer:

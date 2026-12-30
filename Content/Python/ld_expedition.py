@@ -57,6 +57,8 @@ def key(name):
     return result
 
 
+WHEEL = key("MouseWheelAxis")
+WHEEL_UP, WHEEL_DOWN = key("MouseScrollUp"), key("MouseScrollDown")
 KEYS = {name: key(name) for name in (
     "E", "Q", "N", "R", "I", "J", "K", "F", "Left", "Right", "T", "L", "C", "P", "Z", "U",
     "LeftMouseButton", "RightMouseButton", "V", "O", "G", "H", "B", "Up", "Down",
@@ -435,10 +437,16 @@ class Session:
             self.hud.show_terminal(self.terminal)
             return True
         if self.terminal and self.terminal.mode == "trade":
-            if self.hud.trade_scale != 1.4 * self.hud.pack_fit():
+            wheel = self.pc.get_input_analog_key_state(WHEEL)
+            if not wheel:
+                wheel = int(self.pc.was_input_key_just_pressed(WHEEL_UP)) - int(self.pc.was_input_key_just_pressed(WHEEL_DOWN))
+            delta = -max(1, round(wheel)) if wheel > 0 else max(1, round(-wheel)) if wheel else 0
+            if (delta and self.terminal.scroll_stock(delta)) or self.hud.trade_scale != 1.4 * self.hud.pack_fit():
                 self.hud.show_terminal(self.terminal)
+            mouse = self.pc.get_mouse_position()
+            self.hud.trade_hover(self.terminal, mouse)
             if "LeftMouseButton" in pressed:
-                pressed = self.hud.trade_click(self.terminal, self.pc.get_mouse_position())
+                pressed = self.hud.trade_click(self.terminal, mouse)
                 if "I" in pressed:
                     self.close_terminal()
                     return True
