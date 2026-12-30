@@ -26,6 +26,17 @@ def load(data, defaults=DEFAULTS):
 
 
 class InputBindingsTests(unittest.TestCase):
+    def test_trade_click_is_a_physical_edge_not_continuous_fire(self):
+        bindings = load({"LeftMouseButton": {"key": "Y", "mode": "Continuous"}})
+        self.assertFalse(bindings.error)
+        for _ in range(2):
+            self.assertIn("LeftMouseButton", bindings.update({"Y"}, .01)[1])
+            self.assertNotIn("LeftMouseButton", bindings.physical_presses)
+        bindings.update({"LeftMouseButton"}, .01)
+        self.assertEqual(bindings.physical_presses, {"LeftMouseButton"})
+        bindings.update({"LeftMouseButton"}, .01)
+        self.assertFalse(bindings.physical_presses)
+
     def test_prompt_keycaps_use_the_physical_button(self):
         caps = load({"E": "ThumbMouseButton", "C": "Y", "I": "Tab"}).keycaps()
         self.assertEqual((caps["E"], caps["C"], caps["I"]), ("M4", "Y", "Tab"))

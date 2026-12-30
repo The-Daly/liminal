@@ -53,6 +53,23 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.run.pack,before)
         self.assertEqual(panel.index,0)
 
+    def test_counter_selection_never_commits_or_switches_to_an_invalid_sale(self):
+        panel = Terminal(self.run, "trade")
+        before = tuple(self.run.pack)
+        panel.select_offer("Buy", BATTERY)
+        panel.handle({"Right"})
+        panel.select_offer("Sell", "unknown")
+        self.assertEqual((panel.action, panel.rows()[panel.index].key, panel.quantity),
+                         ("Buy", BATTERY, 2))
+        panel.select_offer("Sell", SCRAP)
+        self.assertEqual((panel.action, panel.rows()[panel.index].key, panel.quantity),
+                         ("Sell", SCRAP, 1))
+        panel.handle({"R"})
+        panel.select_offer("Buy", self.run.pack_offers[-1].key)
+        self.assertTrue(panel.browsing_packs)
+        self.assertEqual(panel.index, len(self.run.pack_offers)-1)
+        self.assertEqual(tuple(self.run.pack), before)
+
     def test_sale_and_quantity(self):
         panel = Terminal(self.run,"trade")
         self.assertIn("Need",panel.handle({"E"}))

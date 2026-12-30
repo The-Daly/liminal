@@ -226,10 +226,29 @@ def exercise(s, command, check):
         panel.index = next(i for i,row in enumerate(panel.rows()) if row.key == WATER)
         s.hud.show_terminal(panel)
         check(s.hud.trade_key == WATER and image.is_visible(), "supply replaces weapon sample")
-        panel.handle({"F"})
+        width, height = s.pc.get_viewport_size()
+        scale = u.WidgetLayoutLibrary.get_viewport_scale(s.pc)*s.hud.trade_scale
+        def click(x,y):
+            keys = s.hud.trade_click(panel, (width/2+x*scale,height/2+y*scale))
+            if keys and "E" not in keys:
+                panel.handle(keys)
+            s.hud.show_terminal(panel)
+            return keys
+        check(s.pc.show_mouse_cursor and click(310,275)=={"Right"} and panel.quantity==2,
+              "pointer increases quantity")
+        check(click(110,275)=={"Left"} and panel.quantity==1, "pointer decreases quantity")
+        check(click(50,204)=={"E"}, "only explicit confirmation requests purchase")
+        click(-260,-240)
+        check(panel.index >= panel.PAGE, "pointer pages stock")
+        click(-525,-185)
+        check(panel.index==panel.PAGE, "pointer selects visible stock")
+        click(-345,275)
+        check(panel.action=="Sell", "pointer opens buyback")
         s.hud.show_terminal(panel)
         yield from photo("COUNTER_SELL")
-        panel.handle({"R"})
+        click(-520,275)
+        click(-525,-120)
+        check(panel.browsing_packs and panel.index==1, "pointer selects backpack")
         s.hud.show_terminal(panel)
         check(s.hud.trade_key == s.run.pack_offers[panel.index].role and image.is_visible(),
               "pack preview follows faction offer")
@@ -238,6 +257,7 @@ def exercise(s, command, check):
         panel.index = samples[HUSH]
         s.hud.show_terminal(panel)
         s.hud.show_terminal(None)
+        check(not s.pc.show_mouse_cursor and not s.hud.trade_targets, "exchange releases pointer")
         check(not image.is_visible() and not s.hud.trade_key and before == (tuple(s.run.pack), s.run.fittings),
               "counter closes without changing equipment")
         check(all(not tile.is_visible() for tile,_ in s.hud.trade_tiles.values()), "stock tiles released")

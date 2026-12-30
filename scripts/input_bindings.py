@@ -101,6 +101,8 @@ class InputBindings:
                                if action in ("Tab", "I") and mode == "Press"}
         self.keys = tuple(self._bindings)
         self._down = set()
+        self._physical_down = set()
+        self.physical_presses = set()
         self._pending = {}
 
     def keycaps(self):
@@ -111,6 +113,9 @@ class InputBindings:
 
     def update(self, raw_held: set[str], dt: float) -> tuple[set[str], set[str]]:
         """Take a physical snapshot and elapsed seconds. Only triggers depend on mode."""
+        # Transaction screens need one physical edge, even with continuous fire.
+        self.physical_presses = raw_held - self._physical_down
+        self._physical_down = raw_held.copy()
         down = self._bindings.keys() & raw_held
         held = {self._bindings[key][0] for key in down}
         pressed = set()

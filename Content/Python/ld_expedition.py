@@ -91,6 +91,7 @@ class Session:
         self.run = ExpeditionRun(save_path)
         self.bindings = InputBindings(save_path.parent / "input_bindings.json", tuple(KEYS))
         self.physical_keys = {name: key(name) for name in self.bindings.keys}
+        self.physical_keys.update(KEYS)
         caps = self.bindings.keycaps()
         self.pack_key = caps.get("Tab", caps["I"])
         self.jump_key = caps["SpaceBar"].replace("SpaceBar", "Space")
@@ -433,6 +434,16 @@ class Session:
                 self.portrait.show(self)
             self.hud.show_terminal(self.terminal)
             return True
+        if self.terminal and self.terminal.mode == "trade":
+            if self.hud.trade_scale != 1.4 * self.hud.pack_fit():
+                self.hud.show_terminal(self.terminal)
+            if "LeftMouseButton" in pressed:
+                pressed = self.hud.trade_click(self.terminal, self.pc.get_mouse_position())
+                if "I" in pressed:
+                    self.close_terminal()
+                    return True
+                if not pressed:
+                    self.hud.show_terminal(self.terminal)
         if self.terminal and self.terminal.layout:
             if self.portrait.open:
                 self.operator.follow_head()
@@ -822,6 +833,8 @@ class Session:
             if (name.endswith("MouseButton") or name in ("Escape", "BackSpace", "E", "F", "Tab", "SpaceBar")) and self.pc.was_input_key_just_pressed(button):
                 raw.add(name)
         held, pressed = self.bindings.update(raw, dt)
+        if self.terminal and self.terminal.mode == "trade" and not self.menu.page:
+            pressed = self.bindings.physical_presses.intersection(KEYS)
         release = "Escape" in pressed or ("F" in pressed and "F" not in self.held)
         self.held = held
         # Mounted movement owns both input axes until we reach a safe landing.

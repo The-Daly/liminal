@@ -43,6 +43,7 @@ class FieldHUD(PackViewMixin):
         self.trade_key = None
         self.trade_visible = False
         self.trade_scale = 1.
+        self.trade_targets = []
         self.terminal = []
         for x,y,w,h in [(-580,-274,1160,64),(-580,-210,1160,52),
                         *[(-580,-158+i*51,580,51) for i in range(7)],
@@ -149,12 +150,30 @@ class FieldHUD(PackViewMixin):
             image.set_brush_from_texture(texture,False)
             image.set_visibility(u.SlateVisibility.HIT_TEST_INVISIBLE)
 
+    def trade_click(self, terminal, mouse):
+        """Translate a viewport click into selection or an existing terminal action."""
+        if not self.trade_visible or not mouse:
+            return set()
+        width, height = self.pc.get_viewport_size()
+        scale = u.WidgetLayoutLibrary.get_viewport_scale(self.pc) * self.trade_scale
+        if scale <= 0:
+            return set()
+        x, y = (mouse[0]-width/2)/scale, (mouse[1]-height/2)/scale
+        for left, top, w, h, target in self.trade_targets:
+            if left <= x < left+w and top <= y < top+h:
+                if isinstance(target, tuple):
+                    terminal.select_offer(*target)
+                    return set()
+                return {target}
+        return set()
+
     def draw_trade(self, terminal):
         from expedition_run import TICKET
 
         if not self.trade_lines:
             self.exchange_backdrop = self.equipment_backdrop()
         self.set(self.exchange_backdrop, " ")
+        self.trade_targets.clear()
         fit = 1.4 * self.pack_fit()
         if fit != self.trade_scale:
             self.trade_scale = fit
@@ -163,8 +182,10 @@ class FieldHUD(PackViewMixin):
                 self._trade_tile(x,y,None,0,0)
         # Fixed ledger cells: reuse the same viewport widgets for every quote.
         cursor = 0
-        def cell(x, y, w, h, size, paper, ink, text=" ", surface=None):
+        def cell(x, y, w, h, size, paper, ink, text=" ", surface=None, target=None):
             nonlocal cursor
+            if target:
+                self.trade_targets.append((x,y,w,h,target))
             if cursor == len(self.trade_lines):
                 index = self.line(self.pc,x,y,w,h,size,ink,(.5,.5))
                 border = self.widgets[index][0]
@@ -206,15 +227,22 @@ class FieldHUD(PackViewMixin):
         cell(-594,-266,1188,2,1,EDGE,INK)
         source = "BACKPACKS" if terminal.browsing_packs else "STOCK"
         stock_page = f"{first} / {len(stock_rows)}" if buy else str(len(stock_rows))
-        cell(-594,-256,350,36,14,TRAY,AMBER if buy else ASH,f"{source}      {stock_page}")
+        cell(-594,-256,264,36,14,TRAY,AMBER if buy else ASH,f"{source}      {stock_page}",
+             target=None if buy else "F")
+        cell(-328,-256,41,36,17,PLATE,PAPER if buy and start else ASH,"<",target="Up" if buy and start else None)
+        more = buy and start+terminal.PAGE < len(rows)
+        cell(-285,-256,41,36,17,PLATE,PAPER if more else ASH,">",target="Down" if more else None)
         cell(244,-256,350,36,14,TRAY,MINT if not buy else ASH,
-             f"YOUR PACK      {min(8,len(carried))} / {len(carried)}" if buy else f"SELL      {len(rows)} ACCEPTED")
+             f"YOUR PACK      {min(8,len(carried))} / {len(carried)}" if buy else f"SELL      {len(rows)} ACCEPTED",
+             target="F" if buy else None)
         packs = {p.key:p for p in terminal.run.pack_offers} if terminal.browsing_packs else {}
         for i in range(terminal.PAGE):
             n = (start if buy else 0)+i
             row = stock_rows[n] if n < len(stock_rows) else None
             y = -216+i*65
             selected = buy and n == terminal.index and row
+            if row:
+                self.trade_targets.append((-594,y,350,62,("Buy",row.key)))
             base, tint = (FOCUS,AMBER) if selected else (TRAY,PAPER)
             cell(-594,y,4,62,1,AMBER if selected else PLATE,INK)
             cell(-590,y,105,62,1,base,tint," ","Tray")
@@ -228,6 +256,8 @@ class FieldHUD(PackViewMixin):
             x,y = 244+(i%2)*176,-216+(i//2)*114
             key,name,count = carried[i] if i<len(carried) else (None,"",0)
             selected = not buy and focus and focus.key==key
+            if key:
+                self.trade_targets.append((x,y,174,111,("Sell",key)))
             cell(x,y,174,82,1,FOCUS if selected else TRAY,ASH," ","Tray")
             short = name.replace("Crude Rifle Rounds","Rifle rounds").replace("Old Movie Ticket","Ticket")
             if len(short)>15:
@@ -260,8 +290,16 @@ class FieldHUD(PackViewMixin):
         cell(-234,49,468,115,14,TRAY,PAPER,"\n".join(wrap(details[3],43)[:4]) if focus else "")
         cell(-234,167,468,2,1,EDGE,INK)
         cell(-234,170,195,66,14,PLATE,ASH,state)
-        cell(-39,170,273,66,17,FOCUS if buy else PLATE,AMBER if buy else MINT,details[4] if focus else " ")
-        cell(-594,247,1188,61,14,TRAY,PAPER,prompt)
+        cell(-39,170,273,66,17,FOCUS if buy else PLATE,AMBER if buy else MINT,
+             details[4] if focus else " ",target="E" if focus and focus.quantity else None)
+        cell(-594,247,170,61,14,PLATE,AMBER,"R   Stock" if packs else "R   Packs",target="R")
+        cell(-420,247,170,61,14,PLATE,MINT,"F   Sell" if buy else "F   Buy",target="F")
+        cell(-246,247,328,61,13,TRAY,ASH,"J/K   Select      E   Confirm")
+        adjustable = focus and focus.quantity > 1 and not packs
+        cell(86,247,59,61,19,PLATE,PAPER if adjustable else ASH,"-",target="Left" if adjustable else None)
+        cell(147,247,135,61,14,TRAY,PAPER,f"Qty    {terminal.quantity}")
+        cell(284,247,59,61,19,PLATE,PAPER if adjustable else ASH,"+",target="Right" if adjustable else None)
+        cell(347,247,247,61,14,PLATE,AMBER,"I   Close exchange",target="I")
         self._trade_sample(art)
         self.trade_visible = True
 
@@ -281,6 +319,8 @@ class FieldHUD(PackViewMixin):
             for index in self.trade_lines:
                 self.set(index,"")
             self.trade_visible = False
+            self.trade_targets.clear()
+            self.pc.show_mouse_cursor = opened
         if self.pack_open != opened:
             self.pack_open = opened
             self.pc.show_mouse_cursor = opened
@@ -292,6 +332,7 @@ class FieldHUD(PackViewMixin):
             if opened:
                 self.draw_pack(terminal)
             elif trade:
+                self.pc.show_mouse_cursor = True
                 self.draw_trade(terminal)
             return
         header, title, items, details, prompt = terminal.display()

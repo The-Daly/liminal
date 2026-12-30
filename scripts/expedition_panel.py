@@ -431,6 +431,19 @@ class Terminal:
         source = contents(self.run) if self.action == "Withdraw" else self.run.pack
         return [Row(*entry) for entry in source]
 
+    def select_offer(self, action, key):
+        """Select a visible stock or buyback lot without authorizing a trade."""
+        if self.mode != "trade" or action not in self.actions:
+            return
+        previous = self.action, self.browsing_packs
+        if action != self.action:
+            self.action, self.browsing_packs = action, False
+        for index, row in enumerate(self.rows()):
+            if row.key == key:
+                self.index, self.quantity = index, 1
+                return
+        self.action, self.browsing_packs = previous
+
     def handle(self, pressed):
         if self.layout:
             return self._pack_input(pressed)
