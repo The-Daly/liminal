@@ -560,6 +560,15 @@ def exercise(s, command, check):
               and (torch.get_actor_forward_vector()-view.actor.get_actor_forward_vector()).length() < .001,
               "beam tracks lens "+stage)
 
+    def wait_for_grip(stage, target, limit):
+        # PIE session time can advance before the combat tick on a capture frame.
+        for _ in range(180):
+            age = s.combat.shot_age
+            if age >= target:
+                break
+            yield
+        check(target <= age < limit, f"{title} {stage} sample at {age:.4f}s")
+
     def check_cycle_grip(stage):
         handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
         cycling_hand = view.parts["CycleGlove"]
@@ -1314,7 +1323,7 @@ def exercise(s, command, check):
             check(len(cards)==10 and cards==tuple(obj for obj,_,_ in s.combat.smoke.pool),
                   "reused smoke actors "+item)
             if handle_x is not None and "-LDGripReview" in flags:
-                yield from settle(max(0., .12-s.combat.shot_age))
+                yield from wait_for_grip("reach", .12, .175)
                 check_cycle_grip("reach")
                 yield from photo("REACH_"+title, show_ui=False, immediate=True)
             if item == "weapon_ld_m4a1" or "-LDShotSequence" in flags:
@@ -1323,7 +1332,7 @@ def exercise(s, command, check):
                       "live smoke in follow-through "+item)
                 yield from photo("FOLLOW_"+title, show_ui=False, immediate=True)
             if handle_x is not None:
-                yield from settle(max(0., .255-s.combat.shot_age))
+                yield from wait_for_grip("pull", .255, .30)
                 handle = view.parts["ModernHandle" if model in MODERN_ACTION else "ClassicHandle"]
                 check(handle.is_visible() and handle.get_editor_property("relative_location").x < handle_x-3,
                       "independent handle travel "+title)
@@ -1333,7 +1342,7 @@ def exercise(s, command, check):
                       "closed hand follows handle "+title)
                 yield from photo("ACTION_"+title, show_ui=False, immediate=True)
                 if "-LDGripReview" in flags:
-                    yield from settle(max(0., .418-s.combat.shot_age))
+                    yield from wait_for_grip("release", .418, .435)
                     check_cycle_grip("release")
                     yield from photo("RELEASE_"+title, show_ui=False, immediate=True)
             command("slomo 1")

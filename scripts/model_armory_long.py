@@ -185,14 +185,56 @@ def _side_finish(m, key):
     _wear(m,x,y,z,length,key)
 
 
+def _classic_finish(m, key):
+    """Keep the wood line continuous below the exposed metal."""
+    for s in SIDES:
+        if key == "mosin":
+            _profile(m,[(-152,-8),(-132,5),(49,5),(85,-6),(67,-15),
+                        (-104,-18),(-141,-15)],s*22,5,"gunmetal",1.6)
+            m.rod((-122,s*24,-12),(54,s*24,-10),1.35,"black",n=12)
+            for x in (-130,61):
+                _pin(m,x,s*24.5,-6,3.6,"brass")
+            for i in range(3):
+                m.box((-95+i*4,s*24.6,-5),(1.3,.6,6-i),"steel",rot=(0,15,0))
+        elif key == "m700":
+            _profile(m,[(-139,-8),(-119,3),(44,3),(73,-7),(54,-20),
+                        (-116,-20)],s*22,5,"black",1.6)
+            m.rod((-123,s*21,-8),(57,s*21,-8),8,"gunmetal",n=24)
+            for x in (-116,48):
+                _pin(m,x,s*29,-8,3.8,"gunmetal")
+            m.box((-79,s*28.8,-8),(27,1,8),"black",.4)
+            for i in range(5):
+                m.box((-88+i*4,s*29.4,-8),(1.5,.6,4+i%2),"neutral")
+        elif key == "vpo215":
+            _profile(m,[(-143,-7),(-122,3),(-51,3),(-38,-6),(-52,-21),
+                        (-129,-21)],s*22,6,"black",1.5)
+            _profile(m,[(-136,-8),(-120,0),(-54,0),(-44,-6),(-54,-18),
+                        (-126,-18)],s*25,2,"glove",.7)
+            for x in (-122,-58):
+                _pin(m,x,s*26,-9,3.5,"brass")
+            for x in (-19,5,29,53):
+                m.box((x,s*23,-8),(17,3,6),"black",1.2,rot=(0,-6,0))
+    if key == "mosin":
+        _wear(m,-118,24.5,3,151,key)
+    elif key == "m700":
+        _wear(m,-52,29,-7,84,key)
+    else:
+        _wear(m,-112,26,-14,48,key,"khaki")
+
+
 def _spine(m, tall=0, ornate=False, finish=None):
     crown = 22+tall
     _shell(m,[(-171,-7,12,12),(-161,-4,22,20),(-130,-2,24,crown-2),
               (-94,0,24,crown),(52,0,23,crown),(91,-2,22,22),(116,-4,18,18)],
            "gunmetal", .48 if tall else .77)
+    # The classic stock curves inward below the metal; a full-width slab
+    # breaks through the timber as the view rotates.
+    classic = finish in CLASSIC_ACTION
     _profile(m,[(-160,-9),(-136,8),(73,8),(99,-9),(84,-35),
-                (-24,-42),(-135,-39)],0,48,"gunmetal",3)
-    if finish:
+                (-24,-42),(-135,-39)],0,36 if classic else 48,"gunmetal",3)
+    if classic:
+        _classic_finish(m,finish)
+    elif finish:
         _side_finish(m,finish)
     else:
         _standard_inset(m,tall,ornate)
@@ -371,7 +413,7 @@ def _classic(m, key, split=False):
                       (-296,-63,25,47),(-258,-66,21,32),(-220,-62,21,22),
                       (-190,-60,22,27),(-169,-55,24,35)]
         _nose(m,end,15,"plain")
-    _spine(m)
+    _spine(m,finish=key)
     _guard(m,False)
     wrist = {"mosin": -2, "m700": -3, "vpo215": -3}[key]
     m.grip_center = silhouette[wrist][:2]
@@ -382,10 +424,9 @@ def _classic(m, key, split=False):
              (front-10,-14,19,18),(front,-12,14,13)]
     side = _shell(m,rings,color,.76)
     if key=="mosin":
-        _grain(m,side,-481,-230,310,37,("clippers","clippers","glove","rust"))
-        _grain(m,side,96,422,106,24,("clippers","glove","rust"))
+        # The walnut shader supplies grain at inspection scale on both pieces.
         _shell(m,[(102,5,15,8),(138,9,22,12),(255,8,21,11),(402,6,17,9),
-                  (434,5,15,7)],"clippers")
+                  (434,5,15,7)],color)
         for x in (157,323,420):
             _shell(m,[(x,-8,24,27),(x+3,-8,26,29),(x+11,-8,26,29),
                       (x+13,-8,24,27)],"gunmetal",.49)
