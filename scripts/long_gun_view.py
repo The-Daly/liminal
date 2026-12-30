@@ -165,7 +165,10 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     clearance = _scope_clearance(profile, _scope_blend(aim, lower)) if optic == "Scope" else 0.
     # Keep raised cheek pads behind the camera near plane while aiming.
     tuck = 10. * blend if profile.mesh == "Study_tkpd" else 0.
-    if profile.mesh == "Study_type20" and optic != "Scope":
+    if profile.mesh == "Study_sv98" and optic not in OPTIC_MESH:
+        # The saddle lip is 34.6 cm behind the centered mesh pivot.
+        tuck = 5. * blend
+    elif profile.mesh == "Study_type20" and optic != "Scope":
         tuck = 7. * blend
     elif profile.mesh == "Study_mdr":
         tuck = 13. * blend

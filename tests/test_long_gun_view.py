@@ -38,6 +38,15 @@ class Vector(NamedTuple):
 
 
 class PoseTests(unittest.TestCase):
+    def test_sv98_saddle_clears_camera_when_shouldered(self):
+        profile = PROFILES["weapon_ld_sv98"]
+        # Blender saddle starts at -444 mm, spans 167 mm, pivot is +69 mm.
+        lip = (-444 + 167 - 69) / 10
+        offset, _ = pose(profile, "None", 1., 0., 0.)
+        self.assertLess(offset[0] + lip, 10.)
+        ready, _ = pose(profile, "None", 0., 0., 0.)
+        self.assertEqual(ready, pose(profile, "Scope", 0., 0., 0.)[0])
+
     def test_glove_wraps_grip_instead_of_scaling_with_stock_length(self):
         # Middle finger's inner pad from model_glove.build,
         # scaled around the same palm used by the field component.
