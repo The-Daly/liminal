@@ -9,7 +9,7 @@ from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, cradle_pose, fitting_offset
 from rack_seats import SEATS
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, WIDTH, choices, selector_positions, socket_effect,
-                           assembly_span, stage_layout,
+                           assembly_span, detail_pan, stage_layout,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
@@ -249,6 +249,7 @@ class Turntable:
         self.yaw = -90
         self.roll = 0
         self.zoom = False
+        self.pan = (0., 0.)
         self.clean = False
         self.rows = 0
         self.mesh_bounds = {}
@@ -293,7 +294,7 @@ class Turntable:
             (-.76,.73,-.12,(.84,.91,1.), 5, 220.),
             (.36,.08,.74,(.88,.94,1.), 11, 220.),
             # Grazing fill on the board keeps dark trigger guards readable.
-            (.60,.24,-.31,(.84,.88,1.), 2.4, 151.),
+            (.84,.04,-.09,(.96,.95,1.), 7., 109.),
         ):
             light = _point(world, x,y,z+STAGE.z/100, rgb, radius, 23.)
             self.actors.append(light.get_owner())
@@ -390,11 +391,20 @@ class Turntable:
         pivot = (p.x,p.y,p.z)
         width = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, self.clean and not self.zoom, self.rows)
         self.center, self.span = framing(pivot, width, target, half)
+        detail = self.clean and self.zoom and not self.focus
+        if detail:
+            # The scale bar, FOV and drag all use the same effective field width.
+            self.span = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, True) * 1.55 / 3
+            self.pan = detail_pan(self.frame_boxes, pivot, self.yaw, self.roll, self.span, self.pan)
+        else:
+            self.pan = (0., 0.)
         if self.rows and half:
             # Zoom keeps the selected part, rather than the entire rifle, below the list.
             minimum = assembly_span([(target, half)], target, self.yaw, self.roll, False, self.rows)
             self.span = max(self.span, minimum * 1.55)
         origin = STAGE - u.Vector(*rotate_local(self.center, self.yaw, self.roll))
+        if detail:
+            origin += u.Vector(0, self.pan[0], -self.pan[1]) * (view_width(self.span, True)/WIDTH)
         if not self.zoom or self.rows:
             origin.z -= stage_layout(self.clean, self.rows)[0]*view_width(self.span, self.zoom)/WIDTH
         for actor, offset in zip(self.models,self.offsets):
@@ -641,7 +651,7 @@ class Workbench:
         rows = max(1, len(self.options)) if self.menu and not self.clean else 0
         self.table.load(s.world, models, PROFILES.get(self.item), alternates,
                         clean=self.clean or not self.mounts, rows=rows)
-        self.table.select(self.selected)
+        self.table.select(None if self.clean and not self.menu else self.selected)
         self.positions = selector_positions(self.mounts, self.table.yaw)
         info = run._registry.item(self.item)
         for key,index in self.cells.items():
@@ -716,6 +726,11 @@ class Workbench:
                 keys = f"H   Show mounts      Release {s.jump_key} to resume fitting"
             elif proposed != fitted:
                 keys += f"      Hold {s.jump_key}   Compare"
+        if self.table.clean and not self.menu:
+            keys = "Drag to turn    [ ] Tilt    V Flip    RMB "
+            keys += "Full view    Shift + drag to pan" if self.table.zoom else "3x detail"
+            if self.mounts:
+                keys += "    H Show mounts"
         elif self.mounts:
             keys += "      H   Hide mounts"
         hud.set(self.cells["turn"],keys)
@@ -813,6 +828,8 @@ class Workbench:
         if self.mounts and ("H" in pressed or (self.clean and pressed.intersection(("Escape","BackSpace")))):
             # Freeze the proposed assembly; never apply an invisible menu action.
             self.clean = not self.clean
+            if not self.menu:
+                self.table.zoom = False
             self.drag_point = None
             self.last_mouse = hud._mouse()
             self.draw(s)
@@ -843,7 +860,7 @@ class Workbench:
             elif point != self.drag_point:
                 x, y = self.drag_point
                 self.drag_point = point
-                self._turn(s, (point[0]-x)*.32, (point[1]-y)*.32)
+                self._drag(s, point[0]-x, point[1]-y)
                 return True
         if self.menu and not self.clean and (point := hud._mouse()) and point != self.last_mouse:
             self.last_mouse = point
@@ -877,13 +894,22 @@ class Workbench:
             self.table.zoom = False
             self._turn(s, opposite-self.table.yaw, -self.table.roll)
         elif (not self.comparing and "RightMouseButton" in pressed and not self.table.zoom
-              and far_side(self.selected, self.table.yaw, self.table.roll)):
+              and far_side(self.table.focus, self.table.yaw, self.table.roll)):
             self.table.zoom = True
             self._turn(s, 270-self.table.yaw, -self.table.roll)
         elif not self.comparing and (turn or tilt or "RightMouseButton" in pressed):
             self.table.zoom ^= "RightMouseButton" in pressed
             self._turn(s, turn*15, tilt*15)
         return True
+
+    def _drag(self, s, dx, dy):
+        if self.table.clean and self.table.zoom and not self.menu and s.held.intersection(("LeftShift","RightShift")):
+            x, y = self.table.pan
+            self.table.pan = (x+dx, y+dy)
+            self.table.render()
+            self.draw(s)
+        else:
+            self._turn(s, dx*.32, dy*.32)
 
     def _turn(self, s, yaw, roll):
         self.table.yaw = (self.table.yaw + yaw) % 360

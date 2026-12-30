@@ -11,6 +11,15 @@ from armory_models import PARTS
 
 
 class GalleryTests(unittest.TestCase):
+    def test_detail_must_belong_to_the_selected_inspection(self):
+        (self.folder / "BENCH_AUG A3.png").write_bytes(self.header)
+        (self.folder / "DETAIL_OPTIC_AUG A3.png").write_bytes(self.header)
+        with self.assertRaisesRegex(FileNotFoundError, "DETAIL_AUG"):
+            captures(self.folder, selection="aug_a3", require_detail=True)
+        (self.folder / "DETAIL_AUG A3.png").write_bytes(self.header)
+        shot, = captures(self.folder, selection="aug_a3", require_detail=True)
+        self.assertEqual(shot["views"]["3x detail"], "DETAIL_AUG%20A3.png")
+
     def test_grip_check_ignores_hud_only_changes(self):
         try:
             from PIL import Image

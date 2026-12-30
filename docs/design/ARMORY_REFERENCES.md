@@ -98,6 +98,16 @@ only; the player does not get free ammunition.
 
 ## Interaction references
 
+For a free close-up, close the part list and press **H** to hide the mount
+labels. Fixed assemblies already use this view. Right-click for 3x, then
+Shift-drag to move the model and drag normally to turn it. Right-click again
+to recenter. With the parts list open, zoom stays on the selected fitting
+instead so the installed and preview views remain aligned.
+
+Add `-LDDetailReview` to `-LDInspectCatalog` for magnification, pan and
+reset checks. Use `--require-detail` when building the gallery and press
+**D** or select **3x detail** to review the captured pose.
+
 - [Arma inspection](https://www.youtube.com/watch?v=NLn4H_uviPA): keep the item in view while changing a selection.
 - [Tarkov presets](https://www.slythergames.com/2020/01/31/escape-from-tarkov-how-to-edit-presets/): separate compatible options from owned equipment.
 - [STALKER fitting](https://www.videogamer.com/guides/stalker-2-all-weapon-attachments/): direct field actions without a second inventory.

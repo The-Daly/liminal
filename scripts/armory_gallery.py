@@ -18,7 +18,7 @@ FLOOR_ANGLE = "Floor angle"
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
              originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
              require_angles=False, baseline_bench=None, combat_updates=(), require_grips=False,
-             floor_updates=()):
+             floor_updates=(), require_detail=False):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -88,16 +88,19 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             inspection_views = set()
             source = next((root for root in reversed(bench_updates)
                            if (root / f"BENCH_{title}.png").is_file()), bench)
+            if require_detail and source is None:
+                source = folder
             if source is not None:
                 for prefix, label in (("BENCH","Bench"), ("CLEAN","Fitted"), ("REVERSE","Reverse"),
-                                      ("TILTED","Angled"),
+                                      ("TILTED","Angled"), ("DETAIL","3x detail"),
                                       ("CHOICE_OPTIC","Optics"), ("DETAIL_OPTIC","Optic detail"),
                                       ("INSTALLED_OPTIC","Installed optic"),
                                       ("CHOICE_MUZZLE","Muzzles"), ("DETAIL_MUZZLE","Muzzle detail"),
                                       ("INSTALLED_MUZZLE","Installed muzzle"),
                                       ("LIGHT_DETAIL","Light detail")):
                     frame = source / f"{prefix}_{title}.png"
-                    if prefix != "BENCH" and not frame.is_file():
+                    required_frame = prefix == "BENCH" or (require_detail and prefix == "DETAIL")
+                    if not required_frame and not frame.is_file():
                         continue
                     with frame.open("rb") as stream:
                         if stream.read(24) != header:
@@ -444,7 +447,7 @@ const $ = selector => document.querySelector(selector);
 const number = n => String(n).padStart(2, "0");
 const list = $("#list"), photo = $("#photo"), search = $("#search");
 const sight = $("#sight");
-for (const label of ["Reflex", "Scope", "Cycle", "Pump", "Slide", "Between rounds"]) {
+for (const label of ["3x detail", "Reflex", "Scope", "Cycle", "Pump", "Slide", "Between rounds"]) {
   const count = catalog.filter(item => item.views?.[label]).length;
   if (count) sight.add(new Option(label + " / " + count, label));
 }
@@ -602,7 +605,7 @@ $(".empty button").onclick = () => { search.value = ""; sight.value = ""; refres
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key;
-  const view = {a:"Floor angle", i:"Bench"}[key.toLowerCase()];
+  const view = {a:"Floor angle", i:"Bench", d:"3x detail"}[key.toLowerCase()];
   const toggleView = view && matches.length && catalog[current].views?.[view];
   const grip = key.toLowerCase() === "g" && matches.length && catalog[current].views?.Ready;
   if (event.target === sight || (event.target === action && !toggleView && !grip && key.toLowerCase() !== "b")) return;
@@ -789,9 +792,12 @@ def main():
                         help="Link whole firing sequences from separate Unreal runs; last matching folder wins")
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     parser.add_argument("--require-grips", action="store_true", help="Require all model-specific -LDGripReview frames")
+    parser.add_argument("--require-detail", action="store_true", help="Require a 3x inspection for each weapon (-LDDetailReview)")
     parser.add_argument("--floor-update", action="append", type=Path, default=[],
                         help="Use both floor angles from a newer drop run; last matching folder wins")
     args = parser.parse_args()
+    if args.parts and args.require_detail:
+        parser.error("Detail views require a weapon review, not --parts")
     if args.baseline_bench and not (args.baseline and args.bench):
         parser.error("--baseline-bench requires --baseline and --bench")
     if args.parts and (args.require_angles or args.floor_update):
@@ -815,7 +821,7 @@ def main():
                      require_smoke=args.require_smoke, bench_updates=args.bench_update,
                      require_angles=args.require_angles, baseline_bench=args.baseline_bench,
                      combat_updates=args.combat_update, require_grips=args.require_grips,
-                     floor_updates=args.floor_update)
+                     floor_updates=args.floor_update, require_detail=args.require_detail)
     if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
     if args.require_grips:

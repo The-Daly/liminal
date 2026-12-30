@@ -87,6 +87,34 @@ def inspect_catalog(s, shots, key, photo, check):
                       and PARTS[part] in bench.table.names, f"{title} installed {part}")
                 count += 1
         yield from photo("BENCH_"+title)
+        if "-LDDetailReview" in u.SystemLibrary.get_command_line():
+            if bench.mounts:
+                yield from tap("H")
+            table = bench.table
+            span, yaw = table.span, table.yaw
+            yield from tap("RightMouseButton")
+            check(table.zoom and table.focus is None and abs(table.span / 1.55 * 3 - span) < .01,
+                  "threefold assembly detail "+title)
+            yield from key("LeftShift", True)
+            from unittest.mock import patch
+            # Exercise press, movement and release without moving the desktop cursor.
+            with patch.object(s.hud, "_mouse", return_value=(0, 0)) as mouse:
+                with patch.object(s, "held", s.held | {"LeftMouseButton"}):
+                    bench.update(s, {"LeftMouseButton"})
+                    mouse.return_value = (-160, -80)
+                    bench.update(s, set())
+                mouse.return_value = (-180, -90)
+                bench.update(s, set())
+            check(bench.drag_point is None and table.pan == (-160,-80) and (table.yaw-yaw) % 360 == 0,
+                  f"detail pan without rotation {title} pan={table.pan} yaw={table.yaw}/{yaw} held={s.held}")
+            yield from photo("DETAIL_"+title)
+            yield from key("LeftShift", False)
+            yield from tap("RightMouseButton")
+            check(not table.zoom and table.pan == (0,0) and abs(table.span-span)<.01,
+                  "detail reset "+title)
+            if bench.mounts:
+                yield from tap("H")
+                check(bench.pins and table.focus == bench.selected, "detail restores mounts "+title)
         if bench.mounts and "-LDCleanReview" in u.SystemLibrary.get_command_line():
             full_span = bench.table.span
             yield from tap("H")

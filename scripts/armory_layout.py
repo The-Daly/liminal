@@ -154,6 +154,19 @@ def view_width(span, zoom):
     return span / (1.55 if zoom else 1.)
 
 
+def detail_pan(boxes, pivot, yaw, roll, span, offset):
+    """Clamp drag in screen units so a rotated assembly can't leave the frame."""
+    scale = WIDTH / view_width(span, True)
+    points = []
+    for center, half in boxes:
+        for signs in product((-1, 1), repeat=3):
+            local = (c+s*h-p for c,s,h,p in zip(center, signs, half, pivot))
+            _, y, z = rotate_local(local, yaw, roll)
+            points.append((-y*scale, z*scale))
+    return tuple(max(min(axis), min(max(axis), value))
+                 for value, axis in zip(offset, zip(*points)))
+
+
 def scale_bar(span, zoom):
     """Largest round reference distance fitting the centre of the footer."""
     width = view_width(span, zoom)

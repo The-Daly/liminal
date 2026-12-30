@@ -9,12 +9,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, combined_bounds, contains, framing, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
-from armory_layout import assembly_span, far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
+from armory_layout import assembly_span, detail_pan, far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
 from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_detail_drag_tracks_rotated_bounds_and_keeps_pixel_delta(self):
+        boxes = [((0,0,0), (50,4,12))]
+        for yaw, roll in product((0,90,180,270), (-90,0,90)):
+            self.assertEqual(detail_pan(boxes, (0,0,0), yaw, roll, 155, (24,-16)), (24,-16))
+            x, y = detail_pan(boxes, (0,0,0), yaw, roll, 155, (9999,-9999))
+            self.assertAlmostEqual(x, 16.8 * (50 if yaw % 180 else 12 if roll else 4))
+            self.assertAlmostEqual(y, -16.8 * (4 if roll else 12))
+
     def test_turntable_keeps_magazine_and_alternate_optics_inside_visible_area(self):
         boxes = [((0,0,0),(52,4,6)), ((10,0,-15),(6,2,13)),
                  ((-7,0,11),(14,3,6)), ((-2,0,8),(4,3,3))]
