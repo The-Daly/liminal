@@ -7,7 +7,8 @@ import threshold
 
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, PARTS, RACK, fitting_offset
-from long_gun_view import PROFILES
+from long_gun_view import PROFILES, REAR_FEED
+from armory_catalog import MAG_CONTACTS
 from shot_motion import smoke_profile
 from expedition_firearm import PISTOL
 from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts, slot_for
@@ -222,14 +223,16 @@ def exercise(s, command, check):
             if item in ("weapon_ld_m4a1", "weapon_ld_ak50", HUSH, REFLEX):
                 yield from photo("COUNTER_"+item)
             yield
-        panel.index = next(i for i,row in enumerate(panel.rows()) if row.key not in samples)
+        panel.index = next(i for i,row in enumerate(panel.rows()) if row.key == WATER)
         s.hud.show_terminal(panel)
-        check(not s.hud.trade_key and not image.is_visible(), "ordinary lot clears sample")
+        check(s.hud.trade_key == WATER and image.is_visible(), "supply replaces weapon sample")
         panel.handle({"F"})
         s.hud.show_terminal(panel)
         yield from photo("COUNTER_SELL")
         panel.handle({"R"})
         s.hud.show_terminal(panel)
+        check(s.hud.trade_key == s.run.pack_offers[panel.index].role and image.is_visible(),
+              "pack preview follows faction offer")
         yield from photo("COUNTER_PACKS")
         panel.handle({"R"})
         panel.index = samples[HUSH]
@@ -1110,15 +1113,20 @@ def exercise(s, command, check):
         review_pouch = sequential and "-LDGripReview" in u.SystemLibrary.get_command_line()
         pouch_seen = False
         case = CASE_CONTACTS.get(item.removeprefix("weapon_ld_"))
-        tracked_case = set()
+        rear = item in PROFILES and PROFILES[item].mesh in REAR_FEED
+        anchor = MAG_CONTACTS[item.removeprefix("weapon_ld_")] if rear else case
+        tracked_insert = set()
+        if anchor:
+            command("slomo 0.25")
         while gun.reloading:
-            if case and .28 <= gun.hand_progress <= .71:
+            if anchor and .28 <= gun.hand_progress <= .71:
                 pieces = s.combat.long_view.parts
                 box = pieces[MESHES[item][1]]
-                contact = glove_point(box, u.Vector(case[0], PROFILES[item].support[1]-4.6, case[1]))
+                side = PROFILES[item].support[1] - (4.6 if case else 0.)
+                contact = glove_point(box, u.Vector(anchor[0], side, anchor[1]))
                 if (palm_position(pieces["Support"])-contact).length() > .05:
-                    raise AssertionError(f"Case slipped from palm {item} at {gun.hand_progress}")
-                tracked_case.add("out" if gun.hand_progress < .43 else
+                    raise AssertionError(f"Insert slipped from palm {item} at {gun.hand_progress}")
+                tracked_insert.add("out" if gun.hand_progress < .43 else
                                  "in" if gun.hand_progress > .55 else "held")
             if not recorded and gun.hand_progress >= .42:
                 check(s.combat.lower > .4, "reload pose "+item)
@@ -1148,7 +1156,7 @@ def exercise(s, command, check):
                     expected = -9 if case else 17 if study in CURVED_CONTACTS else -13 if study in DRUM_CONTACTS else 0
                     check(abs(angle-expected) < 2, "magazine pitch "+item)
                     wrist = hands["Support"].get_editor_property("relative_rotation")
-                    base = 40 if case else 34 if study in DRUM_CONTACTS else 4
+                    base = 40 if case else 38 if rear else 34 if study in DRUM_CONTACTS else 4
                     check(abs(wrist.pitch - (base + angle)) < 1, "wrist follows insert "+item)
                 recorded = True
                 if item == PISTOL:
@@ -1185,8 +1193,9 @@ def exercise(s, command, check):
                 second = True
                 yield from photo("SECOND_"+title,immediate=True)
             yield
-        if case:
-            check(tracked_case == {"out","held","in"}, "case stays in hand throughout exchange "+item)
+        if anchor:
+            command("slomo 1")
+            check(tracked_insert == {"out","held","in"}, "insert stays in hand throughout exchange "+item)
         if sequential:
             check(second and gun.loaded == min(gun.capacity, before) and pack.quantity(ammo) == before,
                   "individual cartridge count "+item)

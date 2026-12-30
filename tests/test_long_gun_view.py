@@ -180,7 +180,7 @@ class ComponentTests(unittest.TestCase):
         gun = SimpleNamespace(item_id=item, fit_key=item, optic="None",
                               optics=("None",), light=False, hand_progress=.48)
         self.view.show(gun, self.camera, 0., 0., 1.)
-        self.assertEqual(wrist.call_args.args[0], SimpleNamespace(pitch=4., yaw=-7., roll=6.))
+        self.assertEqual(wrist.call_args.args[0], SimpleNamespace(pitch=38., yaw=-26., roll=6.))
         self.show(item)
         self.assertEqual(wrist.call_args.args[0], ready)
         self.show(STUDY)

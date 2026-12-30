@@ -173,10 +173,11 @@ def pose(profile, optic, aim, kick, lower, motion=None, tip=None):
     elif profile.mesh == "Study_mdr":
         tuck = 13. * blend
     offset = (38 + profile.forward + 5 * hip - 3.2 * profile.recoil * push + 4 * lower + 7 * present + 10 * rear + 9 * fixed - tuck,
-              14 * hip + .45 * twist - 5 * lower,
-              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 4 * rear + 6 * shotgun + 5 * fixed - clearance)
+              14 * hip + .45 * twist - 5 * lower - 5 * rear,
+              -13.3 * hip - sight * blend + 1.35 * impulse - 3 * lower + 12 * present + 8 * rear + 6 * shotgun + 5 * fixed - clearance)
+    # Show the rear magazine beside the firing wrist, not directly behind it.
     angles = (2.2 * hip + 4.1 * impulse + 3 * lower,
-              -9.5 * hip + .72 * twist - 15 * lower - 29 * shotgun,
+              -9.5 * hip + .72 * twist - 15 * lower - 29 * shotgun - 15 * rear,
               -3 * hip - 1.35 * twist + 57 * lower + 21 * present - 34 * shotgun - 64 * fixed)
     return offset, angles
 

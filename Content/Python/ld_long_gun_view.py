@@ -2,7 +2,7 @@
 import unreal as u
 
 from armory_catalog import ANIMATED_ACTION, CASE_CONTACTS, MODERN_ACTION, DRUM_CONTACTS
-from long_gun_view import FIXED_FEED
+from long_gun_view import FIXED_FEED, REAR_FEED
 from shot_motion import handle_cycle, pistol_reach, round_exchange
 from field_attachments import MUZZLES, compatible_parts
 from shot_motion import SHOTGUNS, forearm_travel, pistol_exchange, reload_pose, shell_hand, shell_pose
@@ -259,6 +259,10 @@ class LongGunView:
                 # Reach over the broad drum from its side rather than
                 # obscuring the exchange with the support sleeve.
                 wrist = u.Rotator(pitch=22+12*reach, yaw=12-32*reach, roll=-22+28*reach)
+            if profile.mesh in REAR_FEED:
+                # Bring the support elbow down and out around the firing wrist.
+                wrist.pitch += 34 * reach
+                wrist.yaw -= 19 * reach
             if magazine and mag_pitch:
                 # Rock the entire grip in the insert's frame. Adding Euler
                 # pitch directly would twist the fingers away from the shell.

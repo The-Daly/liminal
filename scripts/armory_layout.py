@@ -174,11 +174,6 @@ def detail_pan(boxes, pivot, yaw, roll, span, offset):
                  for value, axis in zip(offset, zip(*points)))
 
 
-def scale_bar(span, zoom):
-    """Largest round reference distance fitting the centre of the footer."""
-    width = view_width(span, zoom)
-    cm = next(d for d in (20, 10, 5, 2, 1, .5, .2, .1) if d*WIDTH <= 220*width)
-    return f"{cm:g} cm", cm*WIDTH/width
 
 
 def stage_layout(clean, rows=0):

@@ -1,0 +1,10 @@
+"""Shared linear colours for the workshop and exchange, not world materials."""
+INK = (.005, .006, .007)
+TRAY = (.012, .015, .017)
+PLATE = (.028, .033, .035)
+EDGE = (.093, .102, .098)
+PAPER = (.83, .81, .72)
+ASH = (.47, .51, .48)
+AMBER = (.96, .61, .21)
+FOCUS = (.10, .069, .034)
+MINT = (.44, .72, .58)

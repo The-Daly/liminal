@@ -11,16 +11,16 @@ from rack_seats import SEATS
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, WIDTH, choices, selector_positions, socket_effect,
                            assembly_span, detail_pan, leader_elbow, stage_layout,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
-                           far_side, project, rotate_local, scale_bar, sockets, view_width)
+                           far_side, project, rotate_local, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
 from field_attachments import fit_identity, fit_key, slot_for
 from ld_anchor_signal import _point
-from ld_pack_view import AMBER as BRASS, INK as COAL, LINER as DARK, PAPER, WEBBING as STEEL
+from ld_equipment_style import (AMBER as BRASS, INK as COAL, TRAY as DARK, PLATE as STEEL,
+                                PAPER, MINT, EDGE, FOCUS)
 from ld_office_traces import _blocker, _scenery
 
 STAGE = u.Vector(0, 0, -25000)
 PART_SLOTS = {mesh: slot_for(part) for part, mesh in PARTS.items()}
-MINT = (.53,.81,.68)
 
 
 def _rack_bounds(item):
@@ -403,7 +403,7 @@ class Turntable:
         self.center, self.span = framing(pivot, width, target, half)
         detail = self.clean and self.zoom and not self.focus
         if detail:
-            # The scale bar, FOV and drag all use the same effective field width.
+            # Keep FOV and drag on the same effective field width.
             self.span = assembly_span(self.frame_boxes, pivot, self.yaw, self.roll, True) * 1.55 / 3
             self.pan = detail_pan(self.frame_boxes, pivot, self.yaw, self.roll, self.span, self.pan)
         else:
@@ -464,27 +464,25 @@ class Workbench:
             panel.set_padding(u.Margin())
             panel.set_horizontal_alignment(u.HorizontalAlignment.H_ALIGN_CENTER)
 
-        cell("mat", -858,-444,1716,888,base=COAL)
-        cell("id", *self.COPY_SELECTOR,20,COAL,BRASS)
-        cell("title", -580,-428,906,66,25,COAL,PAPER)
-        hud._surface(self.cells["id"], "Stub")
-        hud._surface(self.cells["title"], "Record")
-        cell("weight", 332,-428,508,66,17,MINT,STEEL)
+        self.cells["backdrop"] = hud.equipment_backdrop()
+        cell("mat", -864,-450,1728,900,base=COAL)
+        cell("rail", -840,-431,6,65,base=BRASS)
+        cell("id", -834,-431,254,65,16,BRASS,STEEL)
+        cell("title", -580,-431,912,65,24,PAPER,STEEL)
+        cell("weight", 332,-431,508,65,16,MINT,STEEL)
+        cell("rule", -840,-366,1680,2,base=EDGE)
         self.image = hud._image(-WIDTH/2,CENTER_Y-HEIGHT/2,WIDTH,HEIGHT)
         cell("turn", -840,352,1369,76,16,PAPER,DARK)
-        cell("back", *self.BACK,17,COAL,PAPER)
-        cell("message", -840,286,830,58,16,MINT,STEEL)
-        cell("effect", 310,286,530,58,16,PAPER,STEEL)
-        for key in ("turn", "back", "weight", "message", "effect"):
-            hud._surface(self.cells[key], "Record")
-        mobile(("scale","label"),310,58,15,PAPER)
-        for i in range(10):
-            mobile(("scale",i),20,8)
+        cell("back", *self.BACK,16,BRASS,STEEL)
+        cell("message", -840,286,1056,58,16,MINT,STEEL)
+        cell("effect", 218,286,622,58,16,PAPER,STEEL)
+        for key in ("turn", "back", "weight", "title", "id", "message", "effect"):
+            hud._surface(self.cells[key], "Tray")
         for state in ("installed", "preview"):
-            mobile((state,"bar"),6,58)
-            mobile((state,"status"),166,58,15,COAL)
-            mobile((state,"name"),256,58,17)
-            mobile((state,"effect"),266,58,15)
+            mobile((state,"bar"),5,58)
+            mobile((state,"status"),165,58,14,MINT if state == "installed" else BRASS)
+            mobile((state,"name"),346,58,18)
+            mobile((state,"effect"),318,58,15)
         for m in MOUNTS:
             mobile((m,"lead_border"),100,6)
             mobile((m,"stem_border"),6,100)
@@ -501,7 +499,7 @@ class Workbench:
             mobile((m,"part"),240,44,19)
             mobile((m,"arrow"),40,62,18,BRASS)
             for key in ("label","part","arrow"):
-                hud._surface(self.cells[m,key], "Record")
+                hud._surface(self.cells[m,key], "Tray")
         # Build the longest dropdown once. It floats above all leader lines.
         mobile("menu_back",354,124)
         for i in range(max(sum(slot_for(p)==m.key for p in PARTS) for m in MOUNTS)):
@@ -599,8 +597,9 @@ class Workbench:
             label += " / PREVIEW"
         self._place(hud,(mount,"label"),left+120,y+(title_h-edge)/2,240,title_h,bg,label)
         self._place(hud,(mount,"part"),left+120,y+title_h/2,240,edge-title_h,bg,name)
-        self._place(hud,(mount,"arrow"),left+261,y,40,edge,(.15,.074,.018) if active else STEEL,
+        self._place(hud,(mount,"arrow"),left+261,y,40,edge,FOCUS if active else STEEL,
                     "^" if self.menu and active else "v")
+
 
     def _draw_menu(self, s, fitted):
         run, hud = s.run, s.hud
@@ -611,7 +610,7 @@ class Workbench:
         for i, part in enumerate(self.options or (None,)):
             x, y, w, h = anchor.row(self.edge, i)
             y += h/2
-            base = (.135,.077,.022) if self.cursor == i else DARK
+            base = FOCUS if self.cursor == i else DARK
             self._place(hud,("row",i),x+w/2,y,w,h,base)
             if part is None:
                 self._place(hud,("name",i),x+w/2,y,218,h/2,base,"No parts in pack")
@@ -629,27 +628,20 @@ class Workbench:
             self._place(hud,("effect",i),x+162,bottom,196,h/2,base,socket_effect(self.selected,(part,)))
             self._place(hud,("mass",i),x+308,bottom,90,h/2,base,f"{info['weight']*1000:.0f} g")
 
-    def _draw_scale(self, hud, comparing_parts=False):
-        label, width = scale_bar(self.table.span, self.table.zoom)
-        center = 0 if comparing_parts else 150
-        self._place(hud,("scale","label"),center,315,300 if comparing_parts else 312,58,DARK,label)
-        for i in range(10):
-            x = center + (i-4.5)*width/10
-            self._place(hud,("scale",i),x,334,width/10,6,BRASS if i%2 else STEEL)
-
     def _comparison_strip(self, s, fitted, proposed):
         for state, left, parts, accent, visible in (
                 ("installed", -840, fitted, MINT, self.comparing),
-                ("preview", 154, proposed, BRASS, not self.comparing)):
+                ("preview", 6, proposed, BRASS, not self.comparing)):
             part = next((p for p in parts if slot_for(p)==self.selected.key), None)
             name = s.run._registry.item(part)["display_name"] if part else "Empty mount"
             base = STEEL if visible else DARK
-            self._place(s.hud,(state,"bar"),left+3,315,6,58,accent)
-            self._place(s.hud,(state,"status"),left+89,315,166,58,
-                        accent if visible else (.24,.26,.25),state.upper())
-            self._place(s.hud,(state,"name"),left+300,315,256,58,base,name)
-            self._place(s.hud,(state,"effect"),left+553,315,266,58,base,
+            self._place(s.hud,(state,"bar"),left+2.5,315,5,58,accent if visible else EDGE)
+            self._place(s.hud,(state,"status"),left+87.5,315,165,58,base,
+                        "EQUIPPED" if state == "installed" else "PREVIEW")
+            self._place(s.hud,(state,"name"),left+343,315,346,58,base,name)
+            self._place(s.hud,(state,"effect"),left+675,315,318,58,base,
                         socket_effect(self.selected,parts))
+
 
     def draw(self, s):
         run, hud = s.run, s.hud
@@ -673,12 +665,15 @@ class Workbench:
                 hud.set(index,"")
         for icon in self.icons.values():
             hud.picture(icon,None)
+        hud.set(self.cells["backdrop"], " ")
         hud.set(self.cells["mat"], " ")
         copies = run._inventory.carried.quantity(self.item)
         selector = f"J  <   {self.copy_index+1} / {copies}   >  K"
-        hud.set(self.cells["id"], selector if copies > 1 else "FIELD   /   FITTING")
-        self._draw_scale(hud, proposed != fitted)
-        title = info["display_name"].upper()
+        hud.set(self.cells["rail"], " ")
+        hud.set(self.cells["rule"], " ")
+        hud.set(self.cells["id"], selector if copies > 1 else "WORKBENCH")
+
+        title = info["display_name"].upper().replace(" / ", "    |    ")
         if copies > 1:
             title += f"   /   #{self.copy_index+1}"
         hud.set(self.cells["title"], title)
@@ -748,7 +743,7 @@ class Workbench:
         elif self.mounts:
             keys += "      H   Hide mounts"
         hud.set(self.cells["turn"],keys)
-        hud.set(self.cells["back"],"Q     /     BACK TO PACK")
+        hud.set(self.cells["back"],"Q     Return to pack")
 
     def _toggle(self, s, mount):
         self.menu = not (self.menu and self.selected == mount)
