@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, combined_bounds, contains, framing, preview_parts, project, sockets
+from armory_layout import CENTER_Y, MOUNTS, REST_Y, assembly_label, choices, combined_bounds, contains, framing, leader_elbow, preview_parts, project, sockets
 from expedition_run import ExpeditionRun
 from armory_layout import assembly_span, detail_pan, far_side, mount_effect, pin_at, rotate_local, scale_bar, selector_positions, socket_effect
 from long_gun_view import PROFILES, pose
@@ -15,6 +15,16 @@ from field_attachments import DRIFT, HUSH, LIGHT, REFLEX, SCOPE
 
 
 class ArmoryLayoutTests(unittest.TestCase):
+    def test_leaders_clear_neighbour_dropdown_on_both_faces(self):
+        for yaw, rows in product((90,270), (0,1,2)):
+            positions = selector_positions(MOUNTS,yaw)
+            for mount, other in product(positions.values(), repeat=2):
+                elbow = leader_elbow(mount,80,rows)
+                x,y,w,h = other.row(80,rows-1) if rows else other.selector(80)
+                self.assertGreater(elbow,y+h)
+                if rows:
+                    self.assertFalse(x-4 <= mount.x <= x+w+4)
+
     def test_detail_drag_tracks_rotated_bounds_and_keeps_pixel_delta(self):
         boxes = [((0,0,0), (50,4,12))]
         for yaw, roll in product((0,90,180,270), (-90,0,90)):

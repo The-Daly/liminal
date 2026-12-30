@@ -60,6 +60,13 @@ def selector_positions(mounts, yaw):
     return {m: Mount(m.key, x, m.y) for m, x in zip(ordered, columns)}
 
 
+def leader_elbow(mount, edge, rows):
+    """Keep every diagonal below the controls, including adjacent open menus."""
+    if rows:
+        return mount.row(edge, rows)[1] + 6
+    return mount.y + edge/2 + 12
+
+
 def sockets(weapon):
     available = {slot_for(key) for key in compatible_parts(weapon)}
     return tuple(m for m in MOUNTS if m.key in available)

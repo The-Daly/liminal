@@ -9,7 +9,7 @@ from ld_focus import Sight
 from armory_models import MESHES, PARTS, RACK, cradle_pose, fitting_offset
 from rack_seats import SEATS
 from armory_layout import (CENTER_Y, HEIGHT, MOUNTS, WIDTH, choices, selector_positions, socket_effect,
-                           assembly_span, detail_pan, stage_layout,
+                           assembly_span, detail_pan, leader_elbow, stage_layout,
                            assembly_label, combined_bounds, contains, framing, mount_effect, pin_at, preview_parts,
                            far_side, project, rotate_local, scale_bar, sockets, view_width)
 from long_gun_view import PROFILES, muzzle_offset
@@ -476,6 +476,8 @@ class Workbench:
             mobile((state,"name"),256,58,17)
             mobile((state,"effect"),266,58,15)
         for m in MOUNTS:
+            mobile((m,"lead_border"),100,6)
+            mobile((m,"stem_border"),6,100)
             mobile((m,"lead"),100,4)
             mobile((m,"stem"),4,100)
             mobile((m,"point"))
@@ -563,13 +565,15 @@ class Workbench:
         behind = far_side(mount, self.table.yaw, self.table.roll)
         if not behind and abs(px) < WIDTH/2-14 and CENTER_Y-HEIGHT/2+14 < py < 270:
             self.pins[mount] = (px, py)
-            start = y
-            if active and self.table.rows:
-                start = self.positions[mount].row(edge, self.table.rows)[1] + 6
-                self._place(hud,(mount,"stem"),x,(y+start)/2,2.6,start-y,color)
+            start = leader_elbow(self.positions[mount], edge, self.table.rows)
             dy, dx = py-start, px-x
-            self._place(hud,(mount,"lead"),(x+px)/2,(start+py)/2,math.hypot(dx,dy),
-                        2.6 if active else 1.7,color,angle=math.degrees(math.atan2(dy,dx)))
+            angle = math.degrees(math.atan2(dy,dx))
+            width = 3.2 if active else 2.2
+            # Dark keyline keeps the thin mint stroke visible over brushed metal.
+            for suffix, ink, thickness in (("_border", COAL, width+3), ("", color, width)):
+                self._place(hud,(mount,"stem"+suffix),x,(y+start)/2,thickness,start-y+thickness,ink)
+                self._place(hud,(mount,"lead"+suffix),(x+px)/2,(start+py)/2,
+                            math.hypot(dx,dy)+thickness,thickness,ink,angle=angle)
             self._place(hud,(mount,"point"),px,py,19,19,COAL,angle=45.)
             self._place(hud,(mount,"pin"),px,py,12,12,color,angle=45.)
         self._place(hud,(mount,"frame"),x,y,edge,edge,color)
