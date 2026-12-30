@@ -132,13 +132,82 @@ def _nose(m, end, r, style):
     _round(m, [(end,.64*tip),(end+.65,.58*tip)],"black")
 
 
-def _spine(m, tall=0, ornate=False):
+def _side_finish(m, key):
+    """Exterior relief shared by the static portrait and the animated body."""
+    for s in SIDES:
+        if key == "sv98":
+            _profile(m,[(-147,-15),(-134,3),(-39,3),(-28,-5),(-40,-23),(-137,-23)],
+                     s*24,4,"black",1.6)
+            _profile(m,[(-141,-14),(-131,0),(-43,0),(-34,-6),(-44,-20),(-133,-20)],
+                     s*26,2,"meg",.9)
+            for x in (-126,-49):
+                _pin(m,x,s*27,-10)
+            for i in range(3):
+                m.box((-15+i*26,s*24,-11),(20,3,6),"black",1.4)
+            m.box((19,s*25,-46),(42,2,15),"canvas",.85,rot=(0,4,0))
+            for x in (5,8,14,19,22,30,34):
+                m.box((x,s*26,-46),(1.4,1,8),"black",rot=(0,4,0))
+        elif key == "dvl10":
+            for start,end in ((-132,-54),(-43,57)):
+                m.rod((start,s*23,-10),(end,s*23,-10),8,"black",n=20)
+                m.rod((start+3,s*25,-9),(end-3,s*25,-9),6,"gunmetal",n=20)
+            for x in (-148,-49,67):
+                _pin(m,x,s*24,-10,3.4)
+            for x in (7,18,29):
+                m.box((x,s*25,-44),(5,2,14),"black",.8,rot=(0,24,0))
+        elif key == "t5000":
+            _profile(m,[(-150,-6),(-129,12),(-75,12),(-55,3),(60,3),(74,-10),
+                        (58,-21),(-130,-21)],s*24,5,"black",1.6)
+            _profile(m,[(-143,-6),(-127,8),(-76,8),(-55,-1),(58,-1),(68,-10),
+                        (56,-17),(-128,-17)],s*26.5,2,"gunmetal",.8)
+            for x in range(-114,-72,7):
+                m.box((x,s*27.5,-4),(3,1.8,13),"black",.55,rot=(0,-27,0))
+            for x in (-129,52):
+                _pin(m,x,s*27.5,-8)
+            m.box((21,s*25,-45),(51,3,12),"black",1.8)
+            m.box((21,s*26.5,-45),(43,1.5,4),"steel",.7)
+        elif key == "axmc":
+            _profile(m,[(-145,2),(-130,10),(-71,10),(-58,-1),(-65,-20),(-139,-20)],
+                     s*24,6,"khaki",2)
+            for x in (-132,-75):
+                _pin(m,x,s*27,-6,5,"gunmetal")
+            for z in (-14,-3,8):
+                m.box((5,s*24,z),(105,3,6),"black",1.3)
+                m.box((1,s*25.5,z+1),(93,1.2,2),"gunmetal",.45)
+            _profile(m,[(-6,-35),(44,-35),(49,-46),(37,-56),(-3,-56)],
+                     s*25,3,"glove",.9)
+            for x in (5,35):
+                _pin(m,x,s*26.5,-46,3)
+    x, y, z, length = {
+        "sv98":(-119,27,-18,61), "dvl10":(-124,30,-12,60),
+        "t5000":(-112,27.5,-15,138), "axmc":(-123,27,-17,43),
+    }[key]
+    _wear(m,x,y,z,length,key)
+
+
+def _spine(m, tall=0, ornate=False, finish=None):
     crown = 22+tall
     _shell(m,[(-171,-7,12,12),(-161,-4,22,20),(-130,-2,24,crown-2),
               (-94,0,24,crown),(52,0,23,crown),(91,-2,22,22),(116,-4,18,18)],
            "gunmetal", .48 if tall else .77)
     _profile(m,[(-160,-9),(-136,8),(73,8),(99,-9),(84,-35),
                 (-24,-42),(-135,-39)],0,48,"gunmetal",3)
+    if finish:
+        _side_finish(m,finish)
+    else:
+        _standard_inset(m,tall,ornate)
+    if tall:
+        _profile(m,[(-117,crown-6),(-93,crown+5),(42,crown+5),(65,crown-6)],
+                 0,31,"black",1.8)
+        for i in range(17):
+            m.box((-87+i*8,0,crown+5),(5.6,33,4.6),"gunmetal",.85)
+    else:
+        for x in (-117, 37):
+            m.box((x,0,19),(30,27,8),"black",2)
+            m.box((x,0,23),(25,31,3),"steel",1)
+
+
+def _standard_inset(m,tall,ornate):
     for s in SIDES:
         _profile(m,[(-145,-11),(-128,1),(53,1),(79,-8),(65,-24),
                     (-120,-25)],s*24,3,"black",1.2)
@@ -152,15 +221,6 @@ def _spine(m, tall=0, ornate=False):
             for i in range(6):
                 m.box((8-i*9,s*24,13),(4,2.5,12),"black",.9,rot=(0,25,0))
     _wear(m,-119,26.45,-17,137,8+tall)
-    if tall:
-        _profile(m,[(-117,crown-6),(-93,crown+5),(42,crown+5),(65,crown-6)],
-                 0,31,"black",1.8)
-        for i in range(17):
-            m.box((-87+i*8,0,crown+5),(5.6,33,4.6),"gunmetal",.85)
-    else:
-        for x in (-117, 37):
-            m.box((x,0,19),(30,27,8),"black",2)
-            m.box((x,0,23),(25,31,3),"steel",1)
 
 
 def _insert(m, length, sweep, color):
@@ -596,7 +656,8 @@ def _modern(m, key, split=False):
     }[key]
     _nose(m,end,radius,style)
     _frame(m,key,color)
-    _spine(m,{"dvl10":3,"sv98":7,"t5000":9,"axmc":12,"ak50":21}[key],True)
+    _spine(m,{"dvl10":3,"sv98":7,"t5000":9,"axmc":12,"ak50":21}[key],True,
+           finish=key if key in MODERN_ACTION else None)
     _profile(m,[(-185,-11),(-124,-27),(86,-25),(137,-18),(119,-54),
                 (60,-62),(-19,-65),(-41,-52),(-144,-56),(-184,-46)],
              0,50,color,3.6)
@@ -609,6 +670,8 @@ def _modern(m, key, split=False):
     for s in SIDES:
         for x,z in ((-162,-32),(-122,-44),(-21,-42),(72,-43)):
             _stud(m,x,s*25,z,4.3)
+        if key in MODERN_ACTION:
+            continue
         m.box((20,s*25,-46),(36,2,16),"black",.9)
         for i in range(5):
             m.box((8+i*6,s*26,-46),(3,1,8 if i else 11),"canvas",.4)

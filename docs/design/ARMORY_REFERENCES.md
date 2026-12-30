@@ -19,6 +19,9 @@ study. Check for `RACK CATALOG PASSED` and inspect the family images for hooks
 crossing the model or floating below it. Position checks alone cannot prove contact.
 
 Add `-LDRackViews` to that drill for a HUD-free view of every catalog model.
+For art revisions, `-LDRackViews=sv98,dvl10` checks the full rack but only
+saves individual views for the listed models. Append this run last with
+`--rack` so the new frames take priority.
 Run the separate `-LDStationBench` drill for the four originals. Pass both output
 folders to `scripts/armory_gallery.py` with `--rack <catalog> --rack <station>`.
 The gallery requires a matching frame for each selected weapon and uses Pillow
@@ -175,11 +178,11 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `vss` | [VSS](https://commons.wikimedia.org/wiki/File%3AAS_Val_and_VSS_Vintorez_at_Tula_State_Museum_of_Weapons.jpg) | Open walnut stock contrasted with dark forearm; original curved inlay and saddle stitches. |
 | `mosin` | [Mosin](https://commons.wikimedia.org/wiki/File%3AMosin.jpg) | Exterior reference |
 | `m700` | [M700](https://commons.wikimedia.org/wiki/File%3ARemington_Model_700.JPG) | Exterior reference |
-| `sv98` | [SV98](https://commons.wikimedia.org/wiki/File%3ASV-98_sniper_rifle_at_Interpolitex-2016_01.jpg) | Exterior reference |
-| `dvl10` | [DVL10](https://commons.wikimedia.org/wiki/Category%3ADVL-10) | Exterior reference |
-| `t5000` | [T5000](https://commons.wikimedia.org/wiki/Category%3AORSIS_T-5000) | Exterior reference |
+| `sv98` | [SV98](https://commons.wikimedia.org/wiki/File%3ASV-98_sniper_rifle_at_Interpolitex-2016_01.jpg) | Original green side panel, three dark insets and canvas inventory tag. |
+| `dvl10` | [DVL10](https://commons.wikimedia.org/wiki/Category%3ADVL-10) | Paired rounded highlights and three diagonal marks on the pale shell. |
+| `t5000` | [T5000](https://commons.wikimedia.org/wiki/Category%3AORSIS_T-5000) | Faceted stepped panel with short dark ribs and a narrow steel strip. |
 | `vpo215` | [VPO215](https://firearmwiki.com/wiki/Molot_VPO-215_%22Gornostay%22) | Exterior reference |
-| `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Exterior reference; contrasting chassis, dark recesses, original cheek and heel trim |
+| `axmc` | [AXMC exterior sheet](https://tiradoresprecision.com/wp-content/uploads/2020/04/axmc_datasheet_uk.pdf) | Contrasting chassis, sand side plate, three horizontal dark recesses and original cheek and heel trim. |
 | `ak50` | [Creator's cover photo](https://www.youtube.com/watch?v=gisbc8h1tAc), [finished AK-50 coverage](https://gunsamerica.com/digest/brandon-herreras-finished-ak-50/) | Silver fore-end and paired slot rows from the cover; original stock relief and stamped box silhouette |
 | `rpk74` | [RPK-74](https://commons.wikimedia.org/wiki/File:Machine_Gun_RPK-74.jpg) | Laminate stain and dark 74 depot stamp. The separate magazine retains its own finish. |
 | `rpk16` | [RPK16](https://commons.wikimedia.org/wiki/File%3ARPK-16_machine_gun_at_Military-technical_forum_ARMY-2016_04.jpg) | Exterior reference |

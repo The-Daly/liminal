@@ -821,7 +821,12 @@ def exercise(s, command, check):
                 return
             if "-LDRackCatalog" in u.SystemLibrary.get_command_line():
                 from armory_catalog import RACK_MODELS
-                capture_models = "-LDRackViews" in u.SystemLibrary.get_command_line()
+                args = u.SystemLibrary.get_command_line().split()
+                subset = next((a.partition("=")[2] for a in args if a.startswith("-LDRackViews=")), None)
+                capture_models = set(PORTABLE) if "-LDRackViews" in args else set()
+                if subset is not None:
+                    capture_models = {"weapon_ld_"+k for k in selected_studies(subset)}
+                    check(capture_models <= PORTABLE.keys(), "rack captures require portable models")
                 check(len(rack.supports.pieces)==6, "upper rack hardware located")
                 before = tuple(s.run.pack), dict(s.run.fittings), gun.fit_key
                 s.pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(
@@ -855,7 +860,7 @@ def exercise(s, command, check):
                               "catalog fits cradle "+model)
                         if not i:
                             yield from photo("RACK_"+family)
-                        if capture_models:
+                        if model in capture_models:
                             yield from photo("RACK_"+model.removeprefix("weapon_ld_"), show_ui=False)
                         seen.add(model)
                 check(seen == set(PORTABLE), "all portable rack previews")
