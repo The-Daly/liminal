@@ -295,8 +295,9 @@ class Combat:
         if self.smoke.pending:
             self.smoke.emit(loc, pose, quiet, self.shot, item, self.aim)
             self.smoke.pending = False
-        lit = self.shot_age < .042
-        self.burst.set_actor_hidden_in_game(not lit or quiet)
+        # The flash card and its light spill must agree, including after a swap.
+        lit = not quiet and self.shot_age < .042
+        self.burst.set_actor_hidden_in_game(not lit)
         if lit:
             face = u.MathLibrary.make_rot_from_z(self.camera.get_camera_location()-loc)
             self.burst.set_actor_location_and_rotation(loc,face,False,True)
@@ -306,7 +307,7 @@ class Combat:
             self.flare.set_scalar_parameter_value("Density",1.25*(1-phase))
             self.flare.set_scalar_parameter_value("Age",phase)
             self.s.actors["LD_Flash"].set_actor_location(loc,False,True)
-        self.flash.set_intensity((65 if quiet else 540)*max(0.,1-self.shot_age/.042)**2)
+        self.flash.set_intensity(540*(1-phase)**2 if lit else 0.)
 
     def pistol_pose(self, movement):
         origin = self.camera.get_camera_location()

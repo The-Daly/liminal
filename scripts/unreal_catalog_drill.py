@@ -8,6 +8,7 @@ import threshold
 from armory_catalog import CASE_CONTACTS, CURVED_CONTACTS, DRUM_CONTACTS, STUDIES, PORTABLE, selected_studies
 from armory_models import MESHES, PARTS, RACK, fitting_offset
 from long_gun_view import PROFILES
+from shot_motion import smoke_profile
 from expedition_firearm import PISTOL
 from field_attachments import DRIFT, HUSH, REFLEX, LIGHT, OPTICS, compatible_parts, slot_for
 from armory_layout import CENTER_Y
@@ -869,8 +870,12 @@ def exercise(s, command, check):
             check(s.bench.active, "study inspection")
             yield from press("Enter")
             yield from press("F")
+            check(s.bench.preview and gun.optic != "Reflex", "sight preview leaves weapon unchanged")
+            yield from press("F")
             yield from press("Up")
             yield from press("Enter")
+            yield from press("F")
+            check(s.bench.preview and not gun.light, "light preview leaves weapon unchanged")
             yield from press("F")
             check(gun.light and gun.optic=="Reflex", "fitted study optic and light")
             yield from photo("LOADOUT")
@@ -1265,24 +1270,47 @@ def exercise(s, command, check):
                     yield from photo("HIP_"+name,show_ui=False,immediate=True)
                 command("slomo 1")
                 pack = s.run._inventory.carried
-            if not pack.quantity(HUSH):
-                pack.add_item(s.run._registry,HUSH)
-            s.run.set_attachment(item,HUSH,True)
-            yield from settle(.35)
-            check("Hush" in view.active and not s.combat.aim, "suppressed hip view")
-            if gun.loaded < 1:
-                if not pack.quantity(ammo):
-                    pack.add_item(s.run._registry,ammo)
-                gun.reload()
-                while gun.reloading:
-                    yield
-            cursor = s.combat.smoke.cursor
-            s.combat.fire(*threshold.START)
-            yield from settle(.055)
-            state = s.combat.smoke.pool[cursor][2]
-            check(state is not None and state[-1] < .15, "reduced smoke with Hush")
-            yield from photo("HUSH",show_ui=False,immediate=True)
+        if item == "weapon_ld_m4a1" or ("-LDFlashReview" in flags and HUSH in compatible_parts(item)):
             yield from settle(.7)
+            for part in (HUSH, DRIFT):
+                pack = s.run._inventory.carried
+                if not pack.quantity(part):
+                    pack.add_item(s.run._registry,part)
+                s.run.set_attachment(item,part,True)
+                yield from settle(.35)
+                tip = PARTS[part]
+                check(view.active.intersection({"Hush","Drift"}) == {tip} and not s.combat.aim,
+                      "exclusive field tip "+tip+" "+title)
+                if not gun.loaded:
+                    if not pack.quantity(ammo):
+                        pack.add_item(s.run._registry,ammo)
+                    gun.reload()
+                    while gun.reloading:
+                        yield
+                cursor = s.combat.smoke.cursor
+                command("slomo 0.1")
+                yield from settle(.05)
+                s.combat.fire(*threshold.START)
+                yield from settle(.014)
+                quiet = part == HUSH
+                check(s.combat.shot_age < .042 and s.combat.smoke.cursor == (cursor+2)%10,
+                      "sample live shot "+tip+" "+title)
+                check(s.combat.burst.get_editor_property("hidden") == quiet and
+                      (s.combat.flash.get_editor_property("intensity") == 0.) == quiet,
+                      "flash card and light match "+tip+" "+title)
+                _, density = smoke_profile(item, quiet, 0.)
+                for offset, gain in enumerate((.68, 1.)):
+                    state = s.combat.smoke.pool[(cursor+offset)%10][2]
+                    check(state is not None and abs(state[-1]-density*gain)<1e-6,
+                          "smoke density "+tip+" "+title)
+                yield from photo(tip.upper()+"_ONSET_"+title,show_ui=False,immediate=True)
+                command("slomo 1")
+                yield from settle(.055)
+                check(s.combat.flash.get_editor_property("intensity") == 0., "no residual light "+tip)
+                if quiet and item == "weapon_ld_m4a1":
+                    yield from photo("HUSH",show_ui=False,immediate=True)
+                yield from settle(.7)
+            s.run.set_attachment(item,DRIFT,False)
             gun.unload()
             count = s.combat.shot
             s.combat.fire(*threshold.START)
