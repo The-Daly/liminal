@@ -239,6 +239,7 @@ header { background:#101214; border-bottom:1px solid var(--line); padding:0 3vw 
 .section { font:18px var(--title); color:#cccac6; padding-left:22px; margin-left:10px; border-left:1px solid #484949 }
 .location { margin-left:auto; color:var(--soft) }
 .location b { color:var(--amber); font-weight:400 }
+.switch { color:var(--amber); font:15px var(--title); margin-left:auto; text-underline-offset:4px }
 main { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,24vw,380px); min-height:0 }
 .theater { display:grid; place-items:center; min-height:0; padding:0 clamp(24px,3vw,72px) }
 .sheet { width:100%; max-width:max(510px,calc((100dvh - 248px) * 16 / 9)); min-width:0 }
@@ -400,6 +401,7 @@ body:not(.expanded) #shrink { display:none }
   </svg>
   <strong class="brand">Liminal Dominion</strong><span class="section">Armory</span>
   <span class="location row small"><b>Level 0</b> / Floor captures</span>
+  <!-- companion -->
 </header>
 <main>
   <section class="theater" aria-label="Floor photograph">
@@ -693,6 +695,9 @@ def verify_floor_views(folder, shots):
 
     for shot in shots:
         verify(shot["name"], unquote(shot.get("floor", shot["file"])))
+        for view in ("fitted", "aimed"):
+            if view in shot:
+                verify(shot["name"] + " " + view, unquote(shot[view]))
         if angle := shot.get("views", {}).get(FLOOR_ANGLE):
             verify(shot["name"] + " angle", unquote(angle))
 
@@ -804,6 +809,27 @@ def verify_firing_views(folder, shots):
                     raise ValueError(f"{shot['name']} / {label}: background matches only {agreement:.0%} of {start}; recapture")
 
 
+def attachment_page(folder, source):
+    """Link a complete part run without mixing it into the weapon index."""
+    host = (source / "attachment-host.txt").read_text(encoding="ascii").strip()
+    if host not in STUDIES or "weapon_ld_"+host not in PORTABLE:
+        raise ValueError("Missing or invalid attachment host")
+    shots = captures(source, parts=True, selection=host)
+    for shot in shots:
+        if "aimed" not in shot:
+            raise ValueError("Missing aimed attachment: " + shot["file"])
+        for view in ("floor", "fitted", "aimed"):
+            path = source / shot.get(view, shot["file"])
+            shot[view] = quote(Path(os.path.relpath(path, folder)).as_posix())
+    return shots
+
+
+def write_page(output, shots, companion=""):
+    payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
+    page = PAGE.replace("<!-- companion -->", companion)
+    output.write_text(page.replace("__CAPTURES__", payload), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder with the floor captures")
@@ -815,6 +841,7 @@ def main():
     parser.add_argument("--require-angles", action="store_true", help="Require and check paired overhead and angled floor shots (-LDFloorAngles)")
     parser.add_argument("--require-optics", action="store_true", help="Require every compatible sight (-LDAllOptics)")
     parser.add_argument("--parts", action="store_true", help="Pair loose and fitted -LDPartReview captures")
+    parser.add_argument("--attachments", type=Path, help="Link a complete -LDPartReview folder")
     parser.add_argument("--require-views", action="store_true", help="Require reload, aim and fire for each portable weapon (-LDAllWeaponViews)")
     parser.add_argument("--bench", type=Path, help="Require portable inspection frames from -LDInspectCatalog")
     parser.add_argument("--bench-update", action="append", type=Path, default=[],
@@ -868,9 +895,17 @@ def main():
         verify_firing_views(folder, shots)
         if args.require_optics:
             verify_optic_views(folder, shots)
-    payload = json.dumps(shots, separators=(",", ":")).replace("<", r"\u003c")
+    companion = ""
+    if args.attachments:
+        if args.parts:
+            parser.error("--attachments belongs to a weapon gallery, not --parts")
+        parts = attachment_page(folder, args.attachments)
+        verify_floor_views(folder, parts)
+        write_page(folder / "attachments.html", parts,
+                   '<a class="switch" href="index.html">Weapons</a>')
+        companion = '<a class="switch" href="attachments.html">Attachments</a>'
     output = folder / "index.html"
-    output.write_text(PAGE.replace("__CAPTURES__", payload), encoding="utf-8")
+    write_page(output, shots, companion)
     portable = sum(shot["portable"] for shot in shots)
     print(f"{output}: {len(shots)} captures ({portable} portable)")
 

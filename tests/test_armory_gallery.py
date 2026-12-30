@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from armory_gallery import captures, verify_firing_views, verify_floor_views, verify_grip_views, verify_optic_views, verify_rack_views
+from armory_gallery import attachment_page
 from armory_models import PARTS
 
 
@@ -184,6 +185,27 @@ class GalleryTests(unittest.TestCase):
             ("Reach", "REACH_M700.png"), ("Cycle", "ACTION_M700.png"),
             ("Release", "RELEASE_M700.png"), ("Back on grip", "RETURN_M700.png"),
             ("Between rounds", "POUCH_M700.png")])
+
+    def test_companion_uses_recorded_host_and_requires_each_aimed_view(self):
+        source = self.folder / "parts run"
+        source.mkdir()
+        for key in PARTS:
+            for prefix in ("", "fitted_", "aimed_"):
+                (source / f"{prefix}{key}.png").write_bytes(self.header)
+        with self.assertRaises(FileNotFoundError):
+            attachment_page(self.folder, source)
+        host = source / "attachment-host.txt"
+        host.write_text("ak12")
+        for shot in attachment_page(self.folder, source):
+            self.assertEqual(shot["host"], "AK12")
+            for view, prefix in (("floor", ""), ("fitted", "fitted_"), ("aimed", "aimed_")):
+                self.assertEqual(shot[view], "parts%20run/" + prefix + shot["file"])
+        (source / f"aimed_{key}.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing aimed"):
+            attachment_page(self.folder, source)
+        host.write_text("")
+        with self.assertRaisesRegex(ValueError, "invalid attachment host"):
+            attachment_page(self.folder, source)
 
     def test_each_loose_attachment_requires_its_own_fitted_capture(self):
         for key in PARTS:

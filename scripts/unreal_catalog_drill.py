@@ -524,6 +524,7 @@ def exercise(s, command, check):
         for finish in sorted({*_POLYMER, "rubber"}):
             check("M_LD_Armory_"+finish in seen_finishes, "molded floor finish "+finish)
     if part_review:
+        (photo.folder / "attachment-host.txt").write_text(host.removeprefix("weapon_ld_"), encoding="ascii")
         u.log(f"LD: PART REVIEW PASSED {len(PARTS)}")
         return
     if wood_review:

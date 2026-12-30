@@ -38,6 +38,13 @@ separately from the inventory IDs below; a concept or icon alone is not playable
 
 ## Field kits
 
+For a linked Unreal review, run `-LDCatalogReview -LDPartReview -LDStudies=ak12`
+or another single portable host compatible with every part. The drill writes
+`attachment-host.txt` only after all pickup, aim and removal checks pass.
+Append `--attachments Saved/CatalogReview-<parts-run>` to the weapon gallery
+command. Open **Attachments**, select a loose item, then use **R** for its
+fitted floor view or **B** for the aimed view. **Weapons** returns to the catalog.
+
 **Tab > right-click weapon > Inspect.** Click a square or its label to open
 the compatible parts in your pack. An installed icon fills the square. Choose
 another row to swap, or **Remove** to free the fitted copy. **In use** is a

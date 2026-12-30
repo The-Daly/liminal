@@ -55,6 +55,7 @@ def controls(s, command, label):
                 return
         raise TimeoutError("Missing " + name)
 
+    photo.folder = review
     return settle, input_state, press, photo
 
 
