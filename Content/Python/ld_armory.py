@@ -267,6 +267,7 @@ class Turntable:
         self.capture = camera.get_component_by_class(u.SceneCaptureComponent2D)
         post = self.capture.get_editor_property("post_process_settings")
         post.set_editor_properties(dict(override_motion_blur_amount=True, motion_blur_amount=0.,
+                                        override_auto_exposure_bias=True, auto_exposure_bias=-.6,
                                         override_film_grain_intensity=True, film_grain_intensity=0.,
                                         override_vignette_intensity=True, vignette_intensity=.4))
         self.target = u.RenderingLibrary.create_render_target2d(
@@ -327,7 +328,10 @@ class Turntable:
                 # The inspection stage is far outside the player camera's streaming
                 # range. Request full detail only on these temporary components.
                 mesh = actor.get_component_by_class(u.StaticMeshComponent)
-                mesh.set_editor_property("force_mip_streaming", True)
+                mesh.set_editor_property("force_mip_streaming", True,
+                                         notify_mode=u.PropertyAccessChangeNotifyMode.NEVER)
+                # Request sharp maps before the first settled frame, not every turn.
+                actor.call_method("PrestreamTextures", (1.5, True, 0))
             else:
                 # Measure bounds in the original pose, not the last inspection angle.
                 actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)

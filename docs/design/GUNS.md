@@ -9,14 +9,14 @@ materials and markings rather than copying another game's assets.
 
 ## Timber finish review
 
-Twelve portable weapons share walnut or cherry. The Vz58 uses laminate.
+Fourteen portable weapons share walnut or cherry. The Vz58 and RPK74 use laminate.
 The hardwood shaders sample the same timber mask at two scales in mesh-local
 space. Keep the separate resin magazines out of the stain mapping in
 `scripts/unreal_armory_finishes.py`.
 
 Rebuild with `unreal_armory_finishes.py -LDHardwoodOnly` in the rendered editor.
 In a fresh session run `unreal_expedition_smoke.py -LDCatalogReview -LDWoodReview`
-without a study filter. Expect `WOOD FLOOR PASSED 13`, no material compile
+without a study filter. Expect `WOOD FLOOR PASSED 16`, no material compile
 failures in the play log, and one floor capture per model. Check the AK74
 stock and Sawed-Off grip at full size. This pass verifies material assignments,
 drop and pickup, not firing or reload.
@@ -202,6 +202,11 @@ for the [attachment bench](ATTACHMENTS.md#field-kits), not the separate **U** de
 The [catalog drill](../../scripts/unreal_catalog_drill.py) stages all 64 portable
 silhouettes one at a time on a disposable profile. Run
 `py -3 scripts/armory_gallery.py Saved/CatalogReview-<run>` on its output.
+For a paired review, run `-LDCatalogReview -LDFloorOnly -LDFloorAngles` and
+`-LDCatalogReview -LDFiringOnly -LDInspectCatalog` on the same revision.
+Pass the first folder to the gallery with `--require-angles --bench <second-folder>`.
+Keep the folders together. Use arrows to browse, **A** for the low angle and
+**I** for the inspection screen. Repeat the shortcut to return to overhead.
 The [reference ledger](ARMORY_REFERENCES.md) records exterior study sources.
 Each row below is an **art brief**, not a gameplay specification. Split references
 get separate IDs: AK74/U, SCAR-L/H, SVD/SVDS, RPD/N and each AK 101-105 variant.
