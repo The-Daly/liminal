@@ -11,6 +11,7 @@ from unittest.mock import Mock, mock_open, patch
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "Saved" / "AttachmentIcons"
 KEYS = ("attachment_reflex", "attachment_scope", "attachment_light")
+PORTRAITS = KEYS + ("attachment_hush", "attachment_drift")
 MARKER = "LD: ATTACHMENT ICONS READY"
 HEADER = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sIIBB", 13, b"IHDR", 256, 180, 8, 6)
 
@@ -65,11 +66,11 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.api.TOOLS.import_asset_tasks.call_count, 3)
 
 
-@unittest.skipUnless(SOURCES.is_dir(), "Render model_attachment_icons.py to check the PNGs")
+@unittest.skipUnless(SOURCES.is_dir(), "Render model_attachment_icons.py and model_muzzle_art.py")
 class PortraitTests(unittest.TestCase):
     def test_portraits_are_distinct_rgba(self):
-        images = [(SOURCES / (k+".png")).read_bytes() for k in KEYS]
-        self.assertEqual(len(set(images)), len(KEYS))
+        images = [(SOURCES / (k+".png")).read_bytes() for k in PORTRAITS]
+        self.assertEqual(len(set(images)), len(PORTRAITS))
         for data in images:
             self.assertTrue(data.startswith(HEADER))
             self.assertTrue(data.endswith(b"IEND\xaeB\x60\x82"))
@@ -80,7 +81,7 @@ class PortraitTests(unittest.TestCase):
             self.skipTest("Project bpy requires Python 3.13 and Saved/ModelTools")
         with patch.object(sys, "path", [str(tools), *sys.path]):
             import bpy
-        for key in KEYS:
+        for key in PORTRAITS:
             with self.subTest(key=key):
                 image = bpy.data.images.load(str(SOURCES / (key+".png")), check_existing=False)
                 try:

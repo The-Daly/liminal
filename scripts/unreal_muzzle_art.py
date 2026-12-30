@@ -51,11 +51,15 @@ def prepare():
     if "-run=pythonscript" in u.SystemLibrary.get_command_line().lower():
         raise RuntimeError("Use a rendered editor session for texture reimport")
     _preflight()
+    from unreal_armory_finishes import apply
+    from unreal_pack_studies import import_studies
     paths = []
     for name, key in ART:
-        import_field_mesh(name, name)
+        apply(import_field_mesh(name, name))
         paths.append(FOLDER + "/" + name)
         paths.append(_portrait(key))
+        if "-LDRefreshMountedIcon" in u.SystemLibrary.get_command_line():
+            import_studies("mounted_"+key+".png")
     u.log("LD: MUZZLE ART READY")
     return paths
 

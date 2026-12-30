@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from expedition_mesh import Model, OUT, ROOT, bmesh, bpy
 from model_display_carbine import _profile, _round, _skin, _stud
+from mathutils.bvhtree import BVHTree
 import model_attachment_icons as studio
 
 
@@ -54,11 +55,32 @@ def hush(m):
           "fabric",wrinkle=.72)
     for x in (29,136):
         _wrap(m,[(x-2,23.6),(x-1,25),(x+1,25),(x+2,23.6)],"rubber",wrinkle=.42)
+    sleeve = BVHTree.FromBMesh(m.bm)
+
+    def stitch_point(x, side, z):
+        hit = sleeve.ray_cast((x,side*35,z),(0,-side,0))[0]
+        if hit is None:
+            raise ValueError("Stitch outside sleeve")
+        return (x,hit.y+side*.22,z)
+
     for side in (-1,1):
         line = [(x,side*(19.9+.34*sin(x*.24)),14.1+.45*sin(x*.13)) for x in range(30,135,2)]
         m.tube(line,1.15,"rubber",n=8)
         for i in range(0,len(line)-1,2):
             m.rod(line[i],line[i+1],1.21,"gunmetal",n=6)
+        # Folded canvas keeper and worn cross-stitch on the sleeve, not the metal.
+        _profile(m,[(39,-7),(61,-7),(68,-4),(68,5),(61,8),(39,8)],
+                 side*24,2.6,"rubber",.9)
+        _profile(m,[(41,-6),(61,-6),(65,-4),(65,4),(61,7),(41,7)],
+                 side*25.2,1.7,"khaki",.65)
+        for sign in (-1,1):
+            for j in range(5):
+                x = 43+3.6*j
+                z = sign*(4.5-1.8*j)
+                m.rod((x,side*26,z),(x+2.6,side*26,z-sign*1.3),.48,"sole",n=5)
+        for i in range(16):
+            x = 32+i*6.4
+            m.rod(stitch_point(x,side,12.3),stitch_point(x+3.5,side,12.1),.51,"khaki",n=5)
     for x in (20,146,150,156):
         _round(m,[(x,21.5),(x+1,22.6),(x+2,22.6),(x+3,21.5)],"black",n=48)
     _round(m,[(168,17),(169.5,16.6),(170,15.2)],"gunmetal",n=48)
@@ -79,8 +101,13 @@ def drift(m):
         _profile(m,[(31,-10),(36,-15),(80,-15),(89,-8),(89,8),(80,15),
                     (36,15),(31,10)],side*24,5,"gunmetal",1.8)
         for x in (39,53,67):
+            # A broken bright edge separates the inset panels at pack scale.
+            _profile(m,[(x-1,-8),(x,-9),(x+5,9),(x+3.6,8)],side*26.6,
+                     .85,"steel",.2)
             _profile(m,[(x,-9),(x+7,-9),(x+12,9),(x+5,9)],side*26.5,
                      1.2,"sole",.55)
+        for a,b in ((34,42),(43,57),(59,62),(63,79)):
+            _profile(m,[(a,10),(b,10),(b+1,13),(a+1,13)],side*26.45,.55,"patch",.15)
         _stud(m,83,side*26,0,2.6)
     _round(m,[(92,21),(95,24),(97,24),(101,22),(104,20)],"gunmetal",n=40)
     _round(m,[(103,19),(104.6,18),(105,14)],"sole",n=40)
