@@ -238,7 +238,11 @@ class RangeDisplay:
 class Turntable:
     """A single off-map camera with model-relative framing for different pivots."""
 
+    STREAM_SECONDS = 1.5
+
     def __init__(self):
+        self.pending_capture = 0
+        self.detail_refresh = self.final_refresh = None
         self.actors = []
         self.models = []
         # One inspection owns one weapon and only the alternatives actually viewed.
@@ -332,7 +336,10 @@ class Turntable:
                 mesh.set_editor_property("force_mip_streaming", True,
                                          notify_mode=u.PropertyAccessChangeNotifyMode.NEVER)
                 # Request sharp maps before the first settled frame, not every turn.
-                actor.call_method("PrestreamTextures", (1.5, True, 0))
+                actor.call_method("PrestreamTextures", (self.STREAM_SECONDS, True, 0))
+                # A cold timber or metal map can miss the first settled capture.
+                # Coalesce new parts, but don't extend the timer on cached swaps.
+                self.final_refresh = monotonic() + self.STREAM_SECONDS - .1
             else:
                 # Measure bounds in the original pose, not the last inspection angle.
                 actor.set_actor_location_and_rotation(STAGE+offset,u.Rotator(),False,True)
@@ -365,6 +372,9 @@ class Turntable:
             self.pending_capture -= 1
             if not self.pending_capture:
                 self.capture.capture_scene()
+        elif self.final_refresh and monotonic() >= self.final_refresh:
+            self.final_refresh = self.detail_refresh = None
+            self.capture.capture_scene()
         elif self.detail_refresh and monotonic() >= self.detail_refresh:
             self.detail_refresh = None
             self.capture.capture_scene()

@@ -57,6 +57,13 @@ def inspect_catalog(s, shots, key, photo, check):
                 check(PARTS[part] in bench.table.names and mount.key in bench.table.part_extents
                       and before == tuple(s.run.fittings.get(item, ())), f"{title} preview {part}")
                 if i == 1 and "-LDChoiceReview" in u.SystemLibrary.get_command_line():
+                    # Keep the first preview stationary through the cold texture
+                    # window. No mouse motion should be needed to resolve detail.
+                    for _ in range(600):
+                        if bench.table.final_refresh is None:
+                            break
+                        yield
+                    check(bench.table.final_refresh is None, f"{title} settled {mount.key} preview")
                     yield from photo("CHOICE_"+mount.key.upper()+"_"+title)
                     yield from tap("H")
                     check(bench.clean and not bench.pins, "hidden leaders "+title)
