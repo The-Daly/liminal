@@ -148,7 +148,7 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 | `vz58` | [Vz58](https://weaponsystems.net/system/335-AA04%20-%20Vz%2058), [fixed-stock side photo](https://gunsamerica.com/digest/the-czech-vz-58/) | Split reddish furniture, dark rolled back and tapered solid stock; original resin fleck pattern. |
 | `velociraptor` | [Velociraptor](https://gunsamerica.com/digest/aklys-defense-integrally-suppressed-ak/) | Exterior reference |
 | `nl545` | [CGNL catalog p.12](https://cgnl.ru/upload/pdf/catalog_2025_4NEW.pdf#page=12) | Sand finish, black stock and amber magazine palette. Original two-tier vent pattern. |
-| `mk47` | [Mk47](https://commons.wikimedia.org/wiki/File%3ACMMG_Mk47_Mutant.jpg) | Original stitched canvas patch and twin leather bands, B-47 depot plate and three magazine ribs under a faded inventory stripe. |
+| `mk47` | [Mk47](https://commons.wikimedia.org/wiki/File%3ACMMG_Mk47_Mutant.jpg) | Stitched canvas patch, twin leather bands and B-47 depot plate. The angled lower panel, three diagonal recesses and black ladder tread distinguish it from the AK12. Three magazine ribs sit under a faded inventory stripe. |
 | `rd704` | [RD704 GT](https://theloadoutblog.com/2020/07/15/rifle-dynamics-releases-the-garand-thumb-rd-704-rifle/) | Pistol variant for exterior cues only; original rifle stock and shroud |
 | `val` | [VAL](https://weaponsystems.net/system/373-AA04%20-%20AS%20Val) | Tubular stock and olive forearm; original overlapping canvas repair bands. |
 | `ash12` | [ASh12](https://commons.wikimedia.org/wiki/File%3AShAK-12_battle_rifle.jpg) | Exterior reference |
