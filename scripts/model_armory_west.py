@@ -375,6 +375,20 @@ def _lower(m, s):
     _relief(m,[(palm-12,-168),(-123,-94),(-99,-96),(palm+14,-169)],19,2.8,
             "rust" if s.key=="adar" else "glove",1)
     for side in SIDES:
+        if s.key in ("m16a2", "727", "416a5"):
+            # Keep the raised texture inside the tapered grip insert.
+            for i in range(11):
+                t = i/10
+                x, z = -111+(palm+114)*t, -102-58*t
+                if s.key == "416a5":
+                    for dx in (-5,5):
+                        m.box((x+dx,side*20.6,z),(8,2,3.6),"black",.85,rot=(0,12,0))
+                elif s.key == "727":
+                    m.box((x,side*20.5,z),(18,1.7,2.5),"rubber",.7,rot=(0,-9,0))
+                else:
+                    for dx in (-7,-2.3,2.3,7):
+                        m.box((x+dx,side*20.5,z),(3,1.7,3),"rubber",.52,rot=(0,45,0))
+            continue
         if s.key in ("mcx", "spear"):
             # Follow the taper of the palm pad rather than the shared chevrons.
             heavy = s.key == "spear"
@@ -496,9 +510,17 @@ def _patrol_cast(m, side):
     _profile(m,[(-81,-26),(-54,-25),(-45,-38),(-57,-44),(-78,-41)],
              side*21,5,"gunmetal",2)
     _stud(m,-64,side*24,-33,5)
-    for x in (0,58):
-        m.box((x,side*23,-46),(5,4,39),"gunmetal",1.8,rot=(0,-6,0))
-    m.box((30,side*22,-65),(61,4,4),"gunmetal",1.3)
+    _profile(m,[(-13,-25),(68,-25),(74,-54),(61,-71),(-1,-72),(-12,-60)],
+             side*21,5,"gunmetal",1.6)
+    _profile(m,[(-7,-29),(58,-29),(65,-50),(54,-65),(4,-65),(-6,-54)],
+             side*23.5,2.2,"black",1)
+    _profile(m,[(-4,-31),(55,-31),(62,-49),(52,-62),(6,-62),(-3,-53)],
+             side*24.6,2.4,"neutral_trim",1)
+    for x in (4,51):
+        _stud(m,x,side*26,-37,2.7)
+    for i in range(3):
+        m.box((20+i*8,side*26,-47),(4,1.4,14),"rubber",.6,rot=(0,-21,0))
+    m.box((28,side*26,-58),(27,1,1.6),"steel",.4)
 
 
 def _folding_inset(m, s, side):
@@ -608,6 +630,12 @@ def _main_shell(m, s):
                  0,48,"gunmetal",2)
     elif s.key == "mcx":
         _profile(m,[(-10,-68),(79,-65),(77,-75),(69,-78),(-9,-81)],0,44,"black",1.5)
+    elif s.key == "416a5":
+        _profile(m,[(-10,-66),(75,-66),(85,-78),(82,-85),(-12,-85),(-15,-78)],
+                 0,49,"gunmetal",2)
+        m.box((35,0,-80),(94,50,3),"black",1)
+    elif s.key == "m16a2":
+        _profile(m,[(-9,-69),(79,-66),(80,-78),(72,-81),(-10,-81)],0,43,"gunmetal",1.5)
     else:
         _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
     long = s.key in ("type20","mcx","scar_h","g36")
@@ -620,7 +648,7 @@ def _main_shell(m, s):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
-        if s.key not in ("mcx","spear"):
+        if s.key not in ("mcx","spear","416a5"):
             _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
                      s.inset,1.4)
         if s.key == "g36":
@@ -688,7 +716,7 @@ def _main_shell(m, s):
     for x,y,z,r in ((-134,25.5,-16,4),(-79,21,-35,4.8),(-27,21,-32,3.2),
                     (56,25.5,4,4.8),(58,23,-58,3.8),(-3,23,-61,3.7)):
         # The carry-handle cast already has a larger rear pin at this shoulder.
-        if s.key in ("mcx","spear") and z < -50:
+        if s.key in ("mcx","spear","416a5") and z < -50:
             continue
         if not (carry and x == -134):
             _studs(m,x,y,z,r)
@@ -1059,20 +1087,39 @@ def _field_issue(m, code="C-07"):
             m.box((29+side*(i*1.9-14), side*23.72,-52), (width,.42,6), "black")
 
 
+def _carry_marks(m, compact):
+    """A torn quartermaster tag on the short model; ink directly on the long one."""
+    if compact:
+        _relief(m,[(8,-37),(50,-34),(51,-46),(48,-49),(51,-52),(15,-55),
+                   (10,-53),(12,-49),(8,-46)],23,.65,"canvas",.18)
+        _relief(m,[(9,-38),(49,-35),(50,-46),(46,-49),(48,-51),(16,-54),
+                   (12,-52),(14,-49),(10,-46)],23.4,.36,"white",.1)
+    for side in SIDES:
+        lines = (("C-27", -43, 10),) if compact else (("M.E.G.", -38, 10),("L0  162", -50, 7))
+        for text, z, scale in lines:
+            verts, faces = _type(text)
+            y = 23.65 if compact else 22.86
+            points = [(29+side*u*scale,side*(y+d*scale),z+(v+.075*side*u if compact else v)*scale)
+                      for u,v,d in verts]
+            m._surface("black" if compact else "neutral",points,faces,smooth=False)
+        if compact:
+            for x in (18,22,24,29,32,34,38,40):
+                m.box((x,side*23.67,-50+(x-29)*.075),(1,.48,2.6),"black")
+        else:
+            for x in (11,46):
+                m.box((x,side*22.9,-44),(1,.6,17),"black",.2)
+
+
 def _mark(m,s,index):
     """Worn paper and abstract station tally marks, never manufacturer's marks."""
-    if s.key in ("mcx","spear"):
-        return  # The folding inset replaces the flat tally plate.
+    if s.key in ("mcx","spear","416a5"):
+        return  # Sculpted insets replace the flat tally plate.
+    if s.key in ("727","m16a2"):
+        return _carry_marks(m,s.key=="727")
     if s.key=="m4a1":
         _field_issue(m)
     elif s.key in ("g36","adar","tx15"):
         _field_issue(m, {"g36":"D-12","adar":"A-03","tx15":"B-19"}[s.key])
-    elif s.key=="416a5":
-        for side in SIDES:
-            m.tube([(x,side*23,z) for x,z in ((8,-37),(16,-32),(42,-32),(42,-53),
-                    (8,-53),(8,-37))],1,"reflect",n=6)
-            for j in range(4):
-                m.box((16+j*6,side*23,-43),(3,1,11),"reflect",rot=(0,-21,0))
     else:
         for side in SIDES:
             m.box((23,side*23,-45),(41,1.2,16),"rubber",.5)

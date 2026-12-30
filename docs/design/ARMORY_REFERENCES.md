@@ -122,10 +122,10 @@ Only use silhouette, finish and wear as cues for original, sealed game props.
 
 | ID | Search lead | Scope |
 |---|---|---|
-| `m16a2` | [M16A2](https://commons.wikimedia.org/wiki/File%3AAssault_rifle_M16A2.jpg) | Exterior reference |
-| `727` | [Colt 727 family](https://www.namu.moe/w/CAR-15), [period photo discussion](https://www.ar15.com/forums/ar-15/-ARCHIVED-THREAD-Colt-Military-Carbines-Technical-and-Historical-Guide-Repost-Limited-Time-Only-/123-267251/%26page%3D5) | Fixed handle, short ribbed forearm and triangular stock study. Period photos have ambiguous variant IDs; not a verified replica. |
+| `m16a2` | [M16A2](https://commons.wikimedia.org/wiki/File%3AAssault_rifle_M16A2.jpg) | Solid stock and long fluted silhouette with an original faded M.E.G. depot stamp and diamond grip pattern. |
+| `727` | [Colt 727 family](https://www.namu.moe/w/CAR-15), [period photo discussion](https://www.ar15.com/forums/ar-15/-ARCHIVED-THREAD-Colt-Military-Carbines-Technical-and-Historical-Guide-Repost-Limited-Time-Only-/123-267251/%26page%3D5) | Fixed handle, short ribbed forearm and triangular stock study with an original torn C-27 tag. Period photos have ambiguous variant IDs; not a verified replica. |
 | `m4a1` | [M4A1](https://commons.wikimedia.org/wiki/File%3A1-68_AR_Conduct_an_M4A1_Carbine_Qualification_%287327473%29.jpg) | [Flat-top profile](https://commons.wikimedia.org/wiki/File:M4A1-flattop.jpg). The olive cover and torn M.E.G. issue label are original station details. |
-| `416a5` | [416A5 in service](https://commons.wikimedia.org/wiki/File:Koninklijke_Marechaussee_-_Special_operator_-_HK416_A5.png) | Dark ribbed silhouette; recessed double-row panel study. |
+| `416a5` | [416A5 in service](https://commons.wikimedia.org/wiki/File:Koninklijke_Marechaussee_-_Special_operator_-_HK416_A5.png) | Dark ribbed silhouette, stepped lower lip, recessed three-stripe panel and paired grip blocks. |
 | `mcx` | [MCX Virtus in service](https://commons.wikimedia.org/wiki/File:Sig_MCX_Virtus.jpg) | Compact silhouette, sloped openings, dark inset with five short ribs and a fine checkered palm pad. |
 | `spear` | [XM7 field photo](https://commons.wikimedia.org/wiki/File:XM7_rifle.jpg) | Family reference for the longer, warm-toned shell. Original stepped surround with three broad ribs, dark lip and transverse grip tread. |
 | `scar_l` | [SCAR-L](https://fnherstal.com/en/security/carbines-rifles/fn-scar-l-mk2/) | Short tan silhouette. Olive L / 03 station tab and A-04 plate are fictional. |
