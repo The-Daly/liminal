@@ -375,6 +375,18 @@ def _lower(m, s):
     _relief(m,[(palm-12,-168),(-123,-94),(-99,-96),(palm+14,-169)],19,2.8,
             "rust" if s.key=="adar" else "glove",1)
     for side in SIDES:
+        if s.key in ("mcx", "spear"):
+            # Follow the taper of the palm pad rather than the shared chevrons.
+            heavy = s.key == "spear"
+            for i in range(8 if heavy else 11):
+                t = i / (7 if heavy else 10)
+                x, z = -111-17*t, -101-54*t
+                if heavy:
+                    m.box((x,side*20.5,z),(18,2.4,4),leather,1,rot=(0,14,0))
+                else:
+                    for dx in (-6,0,6):
+                        m.box((x+dx,side*20.5,z),(4,1.6,3.6),leather,.7,rot=(0,-18,0))
+            continue
         for i in range(13):
             x = -111+(palm+111)*i/13
             for direction in (-1,1):
@@ -489,6 +501,35 @@ def _patrol_cast(m, side):
     m.box((30,side*22,-65),(61,4,4),"gunmetal",1.3)
 
 
+def _folding_inset(m, s, side):
+    """Different relief and station markings on the two folding silhouettes."""
+    if s.key == "spear":
+        _profile(m,[(-13,-25),(70,-21),(76,-60),(65,-77),(-3,-76),(-14,-62)],
+                 side*21,5,s.inset,2)
+        _profile(m,[(-6,-29),(63,-26),(68,-58),(57,-69),(4,-69),(-6,-59)],
+                 side*23.5,2.6,"black",1.2)
+        _profile(m,[(-3,-31),(60,-29),(65,-56),(55,-66),(7,-66),(-3,-57)],
+                 side*25,2.4,s.shell,1)
+        for x in (10,21,32):
+            m.box((x,side*26.2,-46),(6,2,22),s.inset,.9,rot=(0,16,0))
+        for x,z in ((3,-36),(55,-35),(54,-59),(10,-61)):
+            _stud(m,x,side*26,z,2.5)
+        m.box((30,side*24,-73),(57,3,3),"gunmetal",.8)
+    else:
+        _profile(m,[(-15,-28),(68,-22),(74,-53),(63,-66),(1,-71),(-11,-57)],
+                 side*21,5,"gunmetal",1.6)
+        _profile(m,[(-8,-32),(61,-27),(65,-49),(56,-60),(7,-64),(-6,-54)],
+                 side*23.5,2.6,"black",1.2)
+        _profile(m,[(-5,-34),(58,-30),(62,-48),(54,-57),(9,-61),(-3,-53)],
+                 side*25,2,s.inset,.9)
+        for i in range(5):
+            m.box((35+i*4,side*26,-44),(2,1,15-i),s.shell,.45,rot=(0,-16,0))
+        for x,z in ((3,-40),(55,-51)):
+            _stud(m,x,side*26,z,3.3)
+        m.box((18,side*26,-46),(16,1,6),"black",.55)
+        m.box((18,side*26.6,-46),(10,.7,2),"steel",.25)
+
+
 def _folding_panels(m,s,side):
     heavy = s.key == "spear"
     upper = 32 if heavy else 21
@@ -517,9 +558,7 @@ def _folding_panels(m,s,side):
         m.box((-52,side*30,-3-i*3),(13,2,1.6),"rubber",.55)
     for x in (-134,66):
         _stud(m,x,side*27,-7,5)
-    for x in (0,58):
-        m.box((x,side*23,-46),(5,4,37),s.shell,1.4,rot=(0,-7,0))
-    m.box((30,side*23,-64),(61,4,5),s.shell,1.2)
+    _folding_inset(m,s,side)
     for i in range(3):
         m.box((-105+i*10,side*21,-29),(5,1,2),"white" if i<2 else "rust",.4)
 
@@ -564,7 +603,13 @@ def _main_shell(m, s):
              (64,0,h-30,24,h),(87,0,h-30,23,h-2),(99,0,0,20,21)],s.shell,power=.33)
     _profile(m,[(-149,-13),(79,-13),(82,-64),(72,-73),(-8,-79),(-18,-57),
                 (-104,-53),(-122,-65),(-139,-54)],0,41,s.inset,4)
-    _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
+    if s.key == "spear":
+        _profile(m,[(-11,-68),(79,-68),(85,-78),(83,-86),(-12,-86),(-15,-79)],
+                 0,48,"gunmetal",2)
+    elif s.key == "mcx":
+        _profile(m,[(-10,-68),(79,-65),(77,-75),(69,-78),(-9,-81)],0,44,"black",1.5)
+    else:
+        _profile(m,[(-12,-66),(80,-73),(82,-83),(-12,-81)],0,45,"rubber",2)
     long = s.key in ("type20","mcx","scar_h","g36")
     carry = s.key in ("727","m16a2")
     if s.key in ("m4a1","tx15") or carry:
@@ -575,8 +620,9 @@ def _main_shell(m, s):
             _profile(m,[(-142,-10),(-135,top-10),(-102,top-4),(57,top-4),
                         (72,top-13),(64,-12),(-74,-17),(-93,-27),(-134,-27)],
                      side*23.5,4,s.shell,1.6)
-        _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
-                 s.inset,1.4)
+        if s.key not in ("mcx","spear"):
+            _profile(m,[(-16,-27),(65,-21),(72,-62),(-4,-68)],side*20.8,4,
+                     s.inset,1.4)
         if s.key == "g36":
             _loop_cast(m,side)
             continue
@@ -642,6 +688,8 @@ def _main_shell(m, s):
     for x,y,z,r in ((-134,25.5,-16,4),(-79,21,-35,4.8),(-27,21,-32,3.2),
                     (56,25.5,4,4.8),(58,23,-58,3.8),(-3,23,-61,3.7)):
         # The carry-handle cast already has a larger rear pin at this shoulder.
+        if s.key in ("mcx","spear") and z < -50:
+            continue
         if not (carry and x == -134):
             _studs(m,x,y,z,r)
     _lower(m,s)
@@ -1013,6 +1061,8 @@ def _field_issue(m, code="C-07"):
 
 def _mark(m,s,index):
     """Worn paper and abstract station tally marks, never manufacturer's marks."""
+    if s.key in ("mcx","spear"):
+        return  # The folding inset replaces the flat tally plate.
     if s.key=="m4a1":
         _field_issue(m)
     elif s.key in ("g36","adar","tx15"):
