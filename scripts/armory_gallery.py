@@ -17,7 +17,7 @@ FLOOR_ANGLE = "Floor angle"
 
 def captures(folder, baseline=None, selection=None, *, parts=False, require_views=False,
              originals=False, require_optics=False, bench=None, require_smoke=False, bench_updates=(),
-             require_angles=False, baseline_bench=None):
+             require_angles=False, baseline_bench=None, combat_updates=()):
     """Mirror unreal_catalog_drill's order, not a directory glob of every view."""
     seed = Path(__file__).resolve().parents[1] / "data/seed/items.seed.json"
     labels = {item["item_id"]: item["display_name"]
@@ -60,7 +60,15 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 shots[-1]["aimed"] = aimed.name
             continue
         title = key if family == "Original" else name
-        reload_path = folder / ("RELOAD_"+title+".png")
+        # Keep each firing sequence together even when a later run is incomplete.
+        combat = next((root for root in reversed(combat_updates)
+                       if any((root / f"{prefix}_{title}.png").is_file()
+                              for prefix in ("RELOAD", "READY", "ADS", "FIRE"))), folder)
+
+        def combat_link(frame):
+            return quote(Path(os.path.relpath(frame, folder)).as_posix())
+
+        reload_path = combat / ("RELOAD_"+title+".png")
         if portable:
             views = {}
             angle = folder / ("REST_" + path.name)
@@ -103,7 +111,7 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                                   ("FOLLOW","Smoke"), ("ACTION","Cycle"),
                                   ("RELEASE","Release"), ("RETURN","Back on grip"),
                                   ("POUCH","Between rounds")):
-                frame = folder / f"{prefix}_{title}.png"
+                frame = combat / f"{prefix}_{title}.png"
                 if not frame.is_file():
                     if prefix in required:
                         raise FileNotFoundError(frame)
@@ -111,15 +119,15 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
                 with frame.open("rb") as stream:
                     if stream.read(24) != header:
                         raise ValueError(f"Action view needs matching dimensions: {frame}")
-                views[label] = quote(frame.name)
+                views[label] = combat_link(frame)
             # The drill records the independent hip-fire sequence only for the M4A1.
-            if key == "m4a1" and (require_smoke or (folder / "HIP_READY.png").is_file()):
+            if key == "m4a1" and (require_smoke or (combat / "HIP_READY.png").is_file()):
                 for stage in HIP_SEQUENCE:
-                    frame = folder / f"HIP_{stage.upper()}.png"
+                    frame = combat / f"HIP_{stage.upper()}.png"
                     with frame.open("rb") as stream:
                         if stream.read(24) != header:
                             raise ValueError(f"Hip capture needs matching dimensions: {frame}")
-                    views["Hip " + stage.lower()] = frame.name
+                    views["Hip " + stage.lower()] = combat_link(frame)
             if views:
                 shots[-1]["views"] = views
             if require_views and not reload_path.is_file():
@@ -128,13 +136,13 @@ def captures(folder, baseline=None, selection=None, *, parts=False, require_view
             with reload_path.open("rb") as stream:
                 if stream.read(24) != header:
                     raise ValueError(f"Reload capture needs matching dimensions: {reload_path}")
-            shots[-1]["reload"] = quote(reload_path.name)
-            second = folder / reload_path.name.replace("RELOAD_", "SECOND_", 1)
+            shots[-1]["reload"] = combat_link(reload_path)
+            second = combat / reload_path.name.replace("RELOAD_", "SECOND_", 1)
             if second.is_file():
                 with second.open("rb") as stream:
                     if stream.read(24) != header:
                         raise ValueError(f"Second shell needs matching dimensions: {second}")
-                shots[-1]["second"] = quote(second.name)
+                shots[-1]["second"] = combat_link(second)
         if baseline is not None:
             prior = baseline / path.name
             with prior.open("rb") as stream:
@@ -719,6 +727,8 @@ def main():
     parser.add_argument("--bench-update", action="append", type=Path, default=[],
                         help="Use newer inspection sets for selected weapons; last matching folder wins")
     parser.add_argument("--check-firing", action="store_true", help="Check fixed-camera firing backgrounds (Pillow)")
+    parser.add_argument("--combat-update", action="append", type=Path, default=[],
+                        help="Link whole firing sequences from separate Unreal runs; last matching folder wins")
     parser.add_argument("--require-smoke", action="store_true", help="Require follow-through on every portable weapon (-LDShotSequence)")
     args = parser.parse_args()
     if args.baseline_bench and not (args.baseline and args.bench):
@@ -728,14 +738,18 @@ def main():
     for update in args.bench_update:
         if not any(update.glob("BENCH_*.png")):
             parser.error(f"No inspection captures in {update}")
-    if (args.check_firing or args.require_smoke) and args.parts:
+    for update in args.combat_update:
+        if not any(update.glob("ADS_*.png")):
+            parser.error(f"No aiming captures in {update}")
+    if (args.check_firing or args.require_smoke or args.combat_update) and args.parts:
         parser.error("Firing checks need weapon captures, not --parts")
     folder = args.folder
     shots = captures(folder, args.baseline, args.studies, parts=args.parts,
                      require_views=args.require_views or args.check_firing,
                      originals=args.originals, require_optics=args.require_optics, bench=args.bench,
                      require_smoke=args.require_smoke, bench_updates=args.bench_update,
-                     require_angles=args.require_angles, baseline_bench=args.baseline_bench)
+                     require_angles=args.require_angles, baseline_bench=args.baseline_bench,
+                     combat_updates=args.combat_update)
     if args.check_floor or args.check_firing or args.require_angles:
         verify_floor_views(folder, shots)
     if args.check_firing:

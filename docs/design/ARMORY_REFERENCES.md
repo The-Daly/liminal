@@ -76,6 +76,12 @@ to the gallery command for each smaller inspection run. The last folder with
 a matching bench frame replaces all bench angles for that weapon. The address
 bar tracks the current item and view, e.g. `index.html#item=qbz191&view=Smoke`.
 
+For a floor gallery recorded separately from combat, append
+`--combat-update Saved/CatalogReview-ID` for each firing run, oldest first.
+The newest run with a reload, ready, aim or fire frame owns that weapon's
+entire sequence. Use `--check-firing` to require reload, aim and fire for
+every selected weapon. Missing frames are never borrowed from older runs.
+
 ## Interaction references
 
 - [Arma inspection](https://www.youtube.com/watch?v=NLn4H_uviPA): keep the item in view while changing a selection.

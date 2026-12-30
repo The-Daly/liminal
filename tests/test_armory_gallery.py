@@ -153,6 +153,21 @@ class GalleryTests(unittest.TestCase):
         shot, = captures(self.folder, selection="aug_a3", bench=self.folder, bench_updates=[recent])
         self.assertEqual(shot["views"], {"Bench":"revision/BENCH_AUG%20A3.png"})
 
+    def test_combat_update_owns_entire_sequence_without_filling_missing_frames(self):
+        recent = self.folder / "new grip"
+        recent.mkdir()
+        for prefix in ("ADS", "FIRE", "RELOAD", "SECOND", "REACH"):
+            (self.folder / f"{prefix}_AUG A3.png").write_bytes(self.header)
+        for prefix in ("ADS", "RELOAD"):
+            (recent / f"{prefix}_AUG A3.png").write_bytes(self.header)
+        options = dict(selection="aug_a3", combat_updates=[self.folder, recent])
+        with self.assertRaisesRegex(FileNotFoundError, "FIRE_AUG"):
+            captures(self.folder, require_views=True, **options)
+        shot, = captures(self.folder, **options)
+        self.assertEqual(shot["views"], {"Aim": "new%20grip/ADS_AUG%20A3.png"})
+        self.assertEqual(shot["reload"], "new%20grip/RELOAD_AUG%20A3.png")
+        self.assertNotIn("second", shot)
+
     def test_m4_hip_frames_are_complete_and_not_shared_with_other_weapons(self):
         for name in ("m4a1", "HIP_READY", "HIP_FLASH", "HIP_RISE", "HIP_WISP", "HIP_RECOVERY"):
             (self.folder / f"{name}.png").write_bytes(self.header)
