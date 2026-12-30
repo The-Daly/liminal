@@ -12,6 +12,10 @@ After changing a silhouette, rebuild its contact tile with
 in the art environment with Pillow. Commit the resulting `scripts/rack_seats.py`
 if it changes. Use `--check` to compare without writing. Only the upper row
 changes models; the three lower rows keep their authored hardware.
+After any partial bake, run `py scripts/bake_drop_contact.py --check` without
+item IDs. A successful full check or full bake records the FBX and PNG hashes
+in Saved/DropContact.checked.json. The editor checks those inputs before
+`unreal_drop_contact.py -LDContactTextureOnly` replaces the shared atlas.
 
 Run the station drill with `-LDCatalogReview -LDStudies=m4a1 -LDFiringOnly -LDRackCatalog`.
 The M4A1 starts the interaction; browsing then covers every portable catalog

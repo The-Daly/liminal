@@ -1,4 +1,7 @@
 """Stable atlas addresses; weapon cells include their seated magazine."""
+import hashlib
+import json
+
 # Append only, then rebuild the atlas. Never reorder existing rows.
 KEYS = tuple("""
 attachment_drift attachment_hush attachment_light attachment_reflex attachment_scope weapon_ld_416a5 weapon_ld_727 weapon_ld_adar
@@ -19,3 +22,28 @@ PAD = .12
 def tile(item):
     index = KEYS.index(item)
     return (index % COLS / COLS, index // COLS / ROWS, 1/COLS, 1/ROWS)
+
+
+def sources(saved, item):
+    from armory_models import MESHES, PARTS
+    for mesh in MESHES.get(item) or (PARTS.get(item, "Study_"+item),):
+        path = saved / "Models" / ("SM_LD_"+mesh+".fbx")
+        yield path if path.is_file() else saved / "FieldGuns" / path.name
+
+
+def contact_inputs(saved, *, include_atlas=True):
+    """Fingerprint the exact inputs checked in Blender, not FBX timestamps."""
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    return {
+        "layout": [COLS, ROWS, PAD, *KEYS],
+        "atlas": digest(saved / "T_LD_DropContact.png") if include_atlas else None,
+        **{item: [digest(path) for path in sources(saved, item)] for item in KEYS},
+    }
+
+
+def verify_contacts(saved):
+    path = saved / "DropContact.checked.json"
+    if not path.is_file() or json.loads(path.read_text()) != contact_inputs(saved):
+        raise RuntimeError("Run scripts/bake_drop_contact.py --check on the full atlas before import")

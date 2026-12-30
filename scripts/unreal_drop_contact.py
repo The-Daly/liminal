@@ -1,10 +1,11 @@
 """Run in a rendered editor after bake_drop_contact.py, without -immersive."""
 import unreal as u
 from unreal_expedition_media import ASSETS, ROOT, SAVED, TOOLS
-from drop_contact import COLS, ROWS
+from drop_contact import COLS, ROWS, verify_contacts
 
 
 def build(texture_only=False):
+    verify_contacts(SAVED)
     task = u.AssetImportTask()
     task.set_editor_properties(dict(filename=str(SAVED/"T_LD_DropContact.png"),
                                     destination_path=ROOT, automated=True,

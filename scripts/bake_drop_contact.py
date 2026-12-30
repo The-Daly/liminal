@@ -1,19 +1,16 @@
 """Project field meshes onto their rest plane. Use --check to audit without saving."""
 import argparse
-from expedition_mesh import bpy, OUT, ROOT
+import json
+from expedition_mesh import bpy, ROOT
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
-from drop_contact import KEYS, COLS, ROWS, PAD
-from armory_models import MESHES, PARTS
+from drop_contact import KEYS, COLS, ROWS, PAD, sources, contact_inputs
 
 W, H = 256, 128
 
 
 def silhouette(item):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for mesh in MESHES.get(item) or (PARTS.get(item, "Study_"+item),):
-        path = OUT / ("SM_LD_"+mesh+".fbx")
-        if not path.exists():
-            path = ROOT / "Saved/FieldGuns" / path.name
+    for path in sources(ROOT / "Saved", item):
         bpy.ops.import_scene.fbx(filepath=str(path),use_anim=False,use_image_search=False)
     objects = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     points = [[o.matrix_world @ v.co for v in o.data.vertices] for o in objects]
@@ -64,6 +61,7 @@ def main():
             atlas = source.convert("L")
     else:
         atlas = Image.new("L", size)
+    before = contact_inputs(path.parent, include_atlas=args.check) if not args.items else None
     changed = []
     for item in args.items or KEYS:
         row, col = divmod(KEYS.index(item), COLS)
@@ -76,6 +74,15 @@ def main():
         raise SystemExit("Stale contact shadows: " + ", ".join(changed))
     if changed:
         atlas.convert("RGB").save(path)
+    if not args.items:
+        inputs = contact_inputs(path.parent)
+        # A full bake replaces the PNG itself. A check must leave it untouched.
+        if not args.check:
+            before["atlas"] = inputs["atlas"]
+        if before != inputs:
+            raise SystemExit("Contact inputs changed during verification; retry")
+        stamp = path.parent / "DropContact.checked.json"
+        stamp.write_text(json.dumps(inputs, indent=2), encoding="ascii")
     print(f"Contact shadows: {len(changed)} changed, {len(args.items or KEYS)} inspected")
 
 

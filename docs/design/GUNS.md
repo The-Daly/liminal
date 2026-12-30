@@ -9,14 +9,14 @@ materials and markings rather than copying another game's assets.
 
 ## Timber finish review
 
-Fourteen portable weapons share walnut or cherry. The Vz58 and RPK74 use laminate.
+Fifteen portable weapons share walnut or cherry. The Vz58 and RPK74 use laminate.
 The hardwood shaders sample the same timber mask at two scales in mesh-local
 space. Keep the separate resin magazines out of the stain mapping in
 `scripts/unreal_armory_finishes.py`.
 
 Rebuild with `unreal_armory_finishes.py -LDHardwoodOnly` in the rendered editor.
 In a fresh session run `unreal_expedition_smoke.py -LDCatalogReview -LDWoodReview`
-without a study filter. Expect `WOOD FLOOR PASSED 16`, no material compile
+without a study filter. Expect `WOOD FLOOR PASSED 17`, no material compile
 failures in the play log, and one floor capture per model. Check the AK74
 stock and Sawed-Off grip at full size. This pass verifies material assignments,
 drop and pickup, not firing or reload.
